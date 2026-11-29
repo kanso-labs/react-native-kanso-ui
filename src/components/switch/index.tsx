@@ -25,6 +25,7 @@ import Animated, {
 } from 'react-native-reanimated'
 import { useToggleState } from 'react-stately/useToggleState'
 
+import type { IconStep } from '../../glyphs/icon-style'
 import type { ResolvedTheme } from '../../theme/scope'
 
 import {
@@ -151,11 +152,12 @@ const TRACK_WIDTH = 52
 const TRACK_HEIGHT = 32
 const TRACK_RULE = 2
 
-// The handle's three sizes and the icon's, from the page.
+// The handle's three sizes and the icon's, from the page. The icon's 16dp is
+// the icon scale's extra-small step.
 const HANDLE_OFF = 16
 const HANDLE_ON = 24
 const HANDLE_PRESSED = 28
-const ICON_SIZE = 16
+const ICON_SIZE = 'iconXs' satisfies IconStep
 
 // How far the handle's seat, the pressed handle's 28dp, travels: the track's
 // 48dp inside its rule, less the seat. Off, the seat's centre is 16dp from the
@@ -415,7 +417,10 @@ function Switch({
                     )}
                   >
                     {icon && on ? (
-                      <CheckGlyph color={paint.glyph} size={ICON_SIZE} />
+                      <CheckGlyph
+                        color={paint.glyph}
+                        size={theme.sizing[ICON_SIZE]}
+                      />
                     ) : null}
                   </Animated.View>
                 </Animated.View>

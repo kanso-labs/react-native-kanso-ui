@@ -4,7 +4,7 @@ import type { StyleProp, TextStyle, ViewStyle } from 'react-native'
 import { useMemo } from 'react'
 import { Text as NativeText, View } from 'react-native'
 
-import type { IconStyle } from '../glyphs/icon-style'
+import type { IconStep, IconStyle } from '../glyphs/icon-style'
 import type { ResolvedTheme } from '../theme/scope'
 import type { RowVariant } from './styles'
 
@@ -14,8 +14,9 @@ import { composeStyles } from '../theme/styles'
 import { nativeWeight, useTypeRole } from '../typography/roles'
 import { rowContentColor, rowStyles, rowStylesOf } from './styles'
 
-// The size an icon in either slot is drawn at, the lists and menus pages'.
-const ICON_SIZE = 24
+// The size an icon in either slot is drawn at, the lists and menus pages'
+// 24dp, the icon scale's large step.
+const ICON_SIZE = 'iconLg' satisfies IconStep
 
 // The style of each variant's selected container.
 const SELECTED_CONTAINER = {
@@ -95,7 +96,8 @@ function RowContent({
   const overlineRole = useTypeRole('labelSmall')
   const supportingRole = useTypeRole('bodyMedium')
   const color = rowContentColor(theme, { isDisabled, isSelected, variant })
-  const icons = useMemo<IconStyle>(() => ({ color, size: ICON_SIZE }), [color])
+  const size = theme.sizing[ICON_SIZE]
+  const icons = useMemo<IconStyle>(() => ({ color, size }), [color, size])
   // The muted role on the surface; the row's own colour over a selected
   // container, and on a disabled row, which fades the lines with the rest.
   const tone = isDisabled || isSelected ? { color } : own.muted

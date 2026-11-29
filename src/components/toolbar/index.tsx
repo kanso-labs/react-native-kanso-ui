@@ -3,7 +3,8 @@ import type { ColorValue, StyleProp, ViewProps, ViewStyle } from 'react-native'
 
 import { Platform, StyleSheet, View } from 'react-native'
 
-import type { IconStyle } from '../../glyphs/icon-style'
+import type { IconStep, IconStyle } from '../../glyphs/icon-style'
+import type { ResolvedTheme } from '../../theme/scope'
 
 import { StandardIconColorContext } from '../../button/standard'
 import { IconStyleContext } from '../../glyphs/icon-style'
@@ -69,9 +70,9 @@ type ToolbarProps = Omit<ViewProps, 'children' | 'style'> & {
 
 type ToolbarTone = 'neutral' | 'vibrant'
 
-// The icon a bare glyph in the bar draws at, the 24dp grid Material Symbols
-// are drawn on.
-const ICON_SIZE = 24
+// The icon a bare glyph in the bar draws at, the icon scale's large step: the
+// 24dp grid Material Symbols are drawn on.
+const ICON_SIZE = 'iconLg' satisfies IconStep
 
 // React Native Web writes `aria-orientation` onto the element, which React
 // Native's types do not name. A horizontal bar needs none, since that is the
@@ -123,8 +124,11 @@ const stylesOf = themedStyles(({ colors, radii, spacing }) =>
 // Built by a call rather than written inline at the prop, which is what
 // react-perf's jsx-no-new-object-as-prop is after; the React Compiler
 // memoises the result on its inputs.
-function iconStyleOf(color: ColorValue): IconStyle {
-  return { color, size: ICON_SIZE }
+function iconStyleOf(
+  color: ColorValue,
+  sizing: ResolvedTheme['sizing'],
+): IconStyle {
+  return { color, size: sizing[ICON_SIZE] }
 }
 
 /**
@@ -171,7 +175,7 @@ function Toolbar({
     <SeparatorOrientationContext
       value={orientation === 'horizontal' ? 'vertical' : 'horizontal'}
     >
-      <IconStyleContext value={iconStyleOf(content)}>
+      <IconStyleContext value={iconStyleOf(content, theme.sizing)}>
         <StandardIconColorContext
           value={tone === 'vibrant' ? theme.colors.onPrimaryContainer : null}
         >

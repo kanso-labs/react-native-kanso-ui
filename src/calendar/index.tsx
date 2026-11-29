@@ -50,6 +50,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated'
 
+import type { IconStep } from '../glyphs/icon-style'
 import type { ResolvedTheme } from '../theme/scope'
 
 import { IconButton } from '../components/icon-button'
@@ -167,6 +168,10 @@ type Weekday = 'fri' | 'mon' | 'sat' | 'sun' | 'thu' | 'tue' | 'wed'
 // shown, and that year, as kanso-ui's does. The bounds cut it short where they
 // fall inside.
 const LISTED_YEARS = 201
+
+// The arrow beside the month and year menu button's label, at 18dp, the icon
+// scale's small step.
+const ARROW_SIZE = 'iconSm' satisfies IconStep
 
 // An open list holds the weekday row and six weeks of room, seven rows, and
 // opens with the entry shown in the middle one, three rows from the top.
@@ -740,7 +745,7 @@ function MenuButton({
             ? withOpacity(colors.onSurface, stateLayerOpacity.disabledContent)
             : colors.onSurfaceVariant
         }
-        size={18}
+        size={sizing[ARROW_SIZE]}
         style={expanded ? own.arrowExpanded : undefined}
       />
     </Pressable>

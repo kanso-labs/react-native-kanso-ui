@@ -41,6 +41,7 @@ import {
 import { useListState } from 'react-stately/useListState'
 
 import type { AutocompleteValue } from '../autocomplete'
+import type { IconStep } from '../glyphs/icon-style'
 import type { LibraryMessages } from '../i18n/messages'
 import type { RowVariant } from '../row'
 import type { ResolvedTheme } from '../theme/scope'
@@ -134,11 +135,13 @@ import { useTypeRole } from '../typography/roles'
 // element handed over.
 
 // A checkbox drawn in a row sits in a slot an icon's size, the lists page's
-// 24dp, rather than in the 40dp state layer Checkbox draws it in.
-const BOX_SLOT = 24
+// 24dp, the icon scale's large step, rather than in the 40dp state layer
+// Checkbox draws it in. A tree's chevron sits in the same slot.
+const BOX_SLOT = 'iconLg' satisfies IconStep
 
-// The ring the loading row draws, a row's icon across.
-const LOADING_DIAMETER = '24px'
+// The ring the loading row draws, a row's icon across: the icon scale's large
+// step, in the px the ring's diameter takes.
+const LOADING_DIAMETER = 'iconLg' satisfies IconStep
 
 // How far past the visible end of the list `onLoadMore` is called, as a
 // share of the list's visible height, as web's `scrollOffset` defaults.
@@ -157,12 +160,6 @@ const IDLE: CollectionLoadMoreProps = {}
 const CURRENT_PAGE = { 'aria-current': 'page' } as const
 
 const styles = StyleSheet.create({
-  box: {
-    alignItems: 'center',
-    height: BOX_SLOT,
-    justifyContent: 'center',
-    width: BOX_SLOT,
-  },
   // What the `LoadMore` part leaves while nothing is loading: the live
   // region, with nothing in it and no height.
   idle: {
@@ -182,6 +179,12 @@ const styles = StyleSheet.create({
 const stylesOf = themedStyles(
   ({ colors, radii, sizing, spacing }: ResolvedTheme) =>
     StyleSheet.create({
+      box: {
+        alignItems: 'center',
+        height: sizing[BOX_SLOT],
+        justifyContent: 'center',
+        width: sizing[BOX_SLOT],
+      },
       // The 8dp above the first row and below the last, as web's container
       // draws them.
       content: {
@@ -1077,7 +1080,8 @@ function LoadingRow({
   style,
   testID,
 }: CollectionLoadMoreProps & { readonly isMenuRow?: boolean }) {
-  const own = stylesOf(useTheme())
+  const theme = useTheme()
+  const own = stylesOf(theme)
   const messages = useMessages()
   const name = label ?? messages.loadingMore
 
@@ -1096,7 +1100,7 @@ function LoadingRow({
       {isLoading ? (
         <ProgressIndicator
           aria-label={name}
-          diameter={LOADING_DIAMETER}
+          diameter={`${theme.sizing[LOADING_DIAMETER]}px`}
           isIndeterminate
           variant="circular"
         />
@@ -1448,6 +1452,7 @@ function RowNode({ entry }: { readonly entry: RowEntry }) {
           ) : null,
           indent: node.level * theme.spacing.xl,
           leading,
+          spacer: own.box,
           style: own.lead,
         })
   const lines = (
@@ -1638,16 +1643,19 @@ function SelectBox({
   readonly isSelected: boolean
   readonly onPress: (() => void) | undefined
 }) {
+  const theme = useTheme()
+  const own = stylesOf(theme)
+  const slot = theme.sizing[BOX_SLOT]
   const drawn = (
     <CheckboxBox
       isDisabled={isDisabled}
       isSelected={isSelected}
-      within={BOX_SLOT}
+      within={slot}
     />
   )
 
   if (onPress === undefined) {
-    return <View style={styles.box}>{drawn}</View>
+    return <View style={own.box}>{drawn}</View>
   }
 
   return (
@@ -1656,9 +1664,9 @@ function SelectBox({
       aria-hidden
       disabled={isDisabled}
       focusable={false}
-      hitSlop={hitSlop(BOX_SLOT, BOX_SLOT)}
+      hitSlop={hitSlop(slot, slot)}
       onPress={onPress}
-      style={styles.box}
+      style={own.box}
       tabIndex={-1}
     >
       {drawn}
@@ -1730,15 +1738,18 @@ function TreeChevron({
   readonly isExpanded: boolean
   readonly onPress: () => void
 }) {
+  const theme = useTheme()
+  const slot = theme.sizing[BOX_SLOT]
+
   return (
     <Pressable
       accessible={false}
       aria-hidden
       disabled={isDisabled}
       focusable={false}
-      hitSlop={hitSlop(BOX_SLOT, BOX_SLOT)}
+      hitSlop={hitSlop(slot, slot)}
       onPress={onPress}
-      style={styles.box}
+      style={stylesOf(theme).box}
       tabIndex={-1}
     >
       <ExpandChevron color={color} isExpanded={isExpanded} />
@@ -1757,17 +1768,19 @@ function treeLead({
   chevron,
   indent,
   leading,
+  spacer,
   style,
 }: {
   readonly box: ReactNode
   readonly chevron: ReactNode
   readonly indent: number
   readonly leading: ReactNode
+  readonly spacer: StyleProp<ViewStyle>
   readonly style: StyleProp<ViewStyle>
 }): ReactNode {
   return (
     <View style={composeStyles<ViewStyle>(style, { marginStart: indent })}>
-      {chevron ?? <View style={styles.box} />}
+      {chevron ?? <View style={spacer} />}
       {box}
       {leading}
     </View>

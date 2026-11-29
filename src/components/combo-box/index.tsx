@@ -28,6 +28,7 @@ import { useComboBoxState } from 'react-stately/useComboBoxState'
 
 import type { FieldVariant } from '../../field'
 import type { ValidationResult } from '../../form'
+import type { IconStep } from '../../glyphs/icon-style'
 import type { ResolvedTheme } from '../../theme/scope'
 
 import { containsIn } from '../../autocomplete'
@@ -301,36 +302,36 @@ type ToggleProps = {
   readonly onPress: () => void
 }
 
-// The chevron is the page's 24dp trailing icon, which takes a press, and
-// reaches to the 48dp target every control here has.
-const TOGGLE_SIZE = 24
-const TOGGLE_SLOP = hitSlop(TOGGLE_SIZE, TOGGLE_SIZE)
+// The chevron is the page's 24dp trailing icon, the icon scale's large step,
+// which takes a press, and reaches to the 48dp target every control here has.
+const TOGGLE_SIZE = 'iconLg' satisfies IconStep
 
 // The list never grows past its room, and the rows scroll inside it.
 const SHRINKS: ViewStyle = { flexGrow: 0 }
 
-const stylesOf = themedStyles(({ colors, radii, shadows }: ResolvedTheme) =>
-  StyleSheet.create({
-    // The menus page's list surface: surface container low, the
-    // extra-small corner and the second elevation, clipping its rows to
-    // the corner, as Select's list draws it.
-    list: {
-      backgroundColor: colors.surfaceContainerLow,
-      borderRadius: radii.xs,
-      boxShadow: shadows.elevation2,
-      overflow: 'hidden',
-    },
-    // The chevron as a button: the glyph alone, as web draws it, since the
-    // box around it already carries the fill, the indicator and the focus.
-    // Round, for the ring a keyboard's focus draws around it.
-    toggle: {
-      alignItems: 'center',
-      borderRadius: radii.circle,
-      height: TOGGLE_SIZE,
-      justifyContent: 'center',
-      width: TOGGLE_SIZE,
-    },
-  }),
+const stylesOf = themedStyles(
+  ({ colors, radii, shadows, sizing }: ResolvedTheme) =>
+    StyleSheet.create({
+      // The menus page's list surface: surface container low, the
+      // extra-small corner and the second elevation, clipping its rows to
+      // the corner, as Select's list draws it.
+      list: {
+        backgroundColor: colors.surfaceContainerLow,
+        borderRadius: radii.xs,
+        boxShadow: shadows.elevation2,
+        overflow: 'hidden',
+      },
+      // The chevron as a button: the glyph alone, as web draws it, since the
+      // box around it already carries the fill, the indicator and the focus.
+      // Round, for the ring a keyboard's focus draws around it.
+      toggle: {
+        alignItems: 'center',
+        borderRadius: radii.circle,
+        height: sizing[TOGGLE_SIZE],
+        justifyContent: 'center',
+        width: sizing[TOGGLE_SIZE],
+      },
+    }),
 )
 
 /**
@@ -707,7 +708,7 @@ function Toggle({ isDisabled, isOpen, label, onPress }: ToggleProps) {
       aria-expanded={isOpen}
       aria-label={label}
       disabled={isDisabled}
-      hitSlop={TOGGLE_SLOP}
+      hitSlop={hitSlop(theme.sizing[TOGGLE_SIZE], theme.sizing[TOGGLE_SIZE])}
       onPress={onPress}
       role="button"
       style={composeStyles<ViewStyle>(styles.toggle, feedback.ring)}

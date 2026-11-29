@@ -10,6 +10,7 @@ import type { Edge } from 'react-native-safe-area-context'
 import { use, useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
+import type { IconStep } from '../../glyphs/icon-style'
 import type { NavigationItemProps } from '../../navigation'
 
 import { GROUP } from '../../group'
@@ -185,8 +186,9 @@ type TabRoute = {
 // bar, so each one is measured at its own width rather than squeezed.
 const MEASURING_ROOM = 10_000
 
-// The size a tab's icon is drawn at, the page's.
-const ICON_SIZE = 24
+// The size a tab's icon is drawn at, the page's 24dp, the icon scale's large
+// step.
+const ICON_SIZE = 'iconLg' satisfies IconStep
 
 // A route its navigator handed no options for.
 const NO_OPTIONS: TabOptions = {}
@@ -523,7 +525,7 @@ function TabDestination({
       icon={options.tabBarIcon?.({
         color: iconColorOf(theme, false, focused),
         focused,
-        size: ICON_SIZE,
+        size: theme.sizing[ICON_SIZE],
       })}
       onLongPress={onLongPress}
       onPress={onPress}

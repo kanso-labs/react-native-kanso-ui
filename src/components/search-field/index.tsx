@@ -20,7 +20,8 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
 
 import type { AutocompleteValue } from '../../autocomplete'
 import type { ValidationResult } from '../../form'
-import type { IconStyle } from '../../glyphs/icon-style'
+import type { IconStep, IconStyle } from '../../glyphs/icon-style'
+import type { ResolvedTheme } from '../../theme/scope'
 
 import { AutocompleteContext } from '../../autocomplete'
 import {
@@ -196,8 +197,9 @@ type SearchFieldProps = Omit<
   readonly value?: string
 }
 
-// The page's icon, which the magnifier is drawn at.
-const ICON_SIZE = 24
+// The page's 24dp icon, the icon scale's large step, which the magnifier is
+// drawn at.
+const ICON_SIZE = 'iconLg' satisfies IconStep
 
 // The widest the page draws a search bar.
 const MAX_WIDTH = 720
@@ -298,8 +300,11 @@ function focusOf(control: RefObject<ComponentRef<typeof TextInput> | null>) {
   }
 }
 
-function iconStyleOf(color: string): IconStyle {
-  return { color, size: ICON_SIZE }
+function iconStyleOf(
+  color: string,
+  sizing: ResolvedTheme['sizing'],
+): IconStyle {
+  return { color, size: sizing[ICON_SIZE] }
 }
 
 // Escape empties a field that holds anything, from a hardware keyboard or
@@ -398,6 +403,7 @@ function SearchBar({
           isDisabled
             ? withOpacity(colors.onSurface, stateLayerOpacity.disabledContent)
             : colors.onSurfaceVariant,
+          theme.sizing,
         )}
       >
         <SearchGlyph />

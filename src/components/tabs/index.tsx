@@ -48,7 +48,7 @@ import Animated, {
 } from 'react-native-reanimated'
 import { useTabListState } from 'react-stately/useTabListState'
 
-import type { IconStyle } from '../../glyphs/icon-style'
+import type { IconStep, IconStyle } from '../../glyphs/icon-style'
 import type { ResolvedTheme } from '../../theme/scope'
 
 import { IconStyleContext } from '../../glyphs/icon-style'
@@ -331,9 +331,9 @@ const PRIMARY_THICKNESS = 3
 const SECONDARY_THICKNESS = 2
 const LEAST_INDICATOR = 24
 
-// The page's 24dp icon, and the 64dp a primary bar grows to with one stacked
-// over a label. No sizing token holds 64.
-const ICON_SIZE = 24
+// The page's 24dp icon, the icon scale's large step, and the 64dp a primary
+// bar grows to with one stacked over a label. No sizing token holds 64.
+const ICON_SIZE = 'iconLg' satisfies IconStep
 const STACKED_HEIGHT = 64
 
 // A scrollable bar's tab: MDC-Android's 72dp at the least and 264dp at the
@@ -376,14 +376,6 @@ const styles = StyleSheet.create({
   // whatever the box is, which is what a panel's `onLayout` measures.
   clip: {
     overflow: 'hidden',
-  },
-  // The page's 24dp icon slot.
-  icon: {
-    alignItems: 'center',
-    flexShrink: 0,
-    height: ICON_SIZE,
-    justifyContent: 'center',
-    width: ICON_SIZE,
   },
   // A label longer than its tab narrows to fit inside it rather than pushing
   // out past its padding.
@@ -471,6 +463,14 @@ const stylesOf = themedStyles(({ colors, sizing, spacing }: ResolvedTheme) =>
       position: 'absolute',
       top: 0,
       width: 1,
+    },
+    // The page's 24dp icon slot.
+    icon: {
+      alignItems: 'center',
+      flexShrink: 0,
+      height: sizing[ICON_SIZE],
+      justifyContent: 'center',
+      width: sizing[ICON_SIZE],
     },
     // Under the label along a horizontal bar, rounded along its top.
     indicator: {
@@ -977,8 +977,11 @@ function heightOf(
   }
 }
 
-function iconStyleOf(color: ColorValue): IconStyle {
-  return { color, size: ICON_SIZE }
+function iconStyleOf(
+  color: ColorValue,
+  sizing: ResolvedTheme['sizing'],
+): IconStyle {
+  return { color, size: sizing[ICON_SIZE] }
 }
 
 /**
@@ -1310,8 +1313,8 @@ function ListTab({
           </View>
         )}
         {hasIcon ? (
-          <View style={styles.icon}>
-            <IconStyleContext value={iconStyleOf(color)}>
+          <View style={own.icon}>
+            <IconStyleContext value={iconStyleOf(color, theme.sizing)}>
               {stacked ? badgeFor(badge, icon) : icon}
             </IconStyleContext>
           </View>

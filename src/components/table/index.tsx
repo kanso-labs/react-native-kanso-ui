@@ -60,6 +60,7 @@ import {
 } from 'react-stately/useTableState'
 
 import type { CollectionLoadMoreProps } from '../../collection'
+import type { IconStep } from '../../glyphs/icon-style'
 import type { ResolvedTheme } from '../../theme/scope'
 
 import { toggleState } from '../../button'
@@ -165,8 +166,13 @@ import { Checkbox } from '../checkbox'
 // The archived page's body row, which no token carries.
 const ROW_HEIGHT = 52
 
-// The arrow beside a sorted column's name, at the 18dp web draws it at.
-const ARROW_SIZE = 18
+// The arrow beside a sorted column's name, at the 18dp web draws it at, the
+// icon scale's small step.
+const ARROW_SIZE = 'iconSm' satisfies IconStep
+
+// An icon in a cell, at the 24dp a row's icon takes, the icon scale's large
+// step.
+const CELL_ICON_SIZE = 'iconLg' satisfies IconStep
 
 // The target a resize handle takes, centred on the column's trailing edge,
 // and the one past the last column, which keeps the half inside it, as web
@@ -662,7 +668,8 @@ function BodyCell({
   const own = stylesOf(theme)
   const table = useTable()
   const text = useTypeRole('bodyMedium')
-  const icon = useMemo(() => ({ color, size: 24 }), [color])
+  const size = theme.sizing[CELL_ICON_SIZE]
+  const icon = useMemo(() => ({ color, size }), [color, size])
   // oxlint-disable-next-line typescript/no-unsafe-assignment -- a node carries the props its cell was written with, which React Stately types as `any`
   const { selection = false, style, testID }: TableCellProps = cell.props
   const width = spanWidthOf(table, cell)
@@ -966,9 +973,12 @@ function ColumnHeader({ column }: { readonly column: Node<unknown> }) {
         column.rendered
       )}
       {direction === undefined ? null : direction === 'ascending' ? (
-        <ArrowUpwardGlyph color={arrowColor} size={ARROW_SIZE} />
+        <ArrowUpwardGlyph color={arrowColor} size={theme.sizing[ARROW_SIZE]} />
       ) : (
-        <ArrowDownwardGlyph color={arrowColor} size={ARROW_SIZE} />
+        <ArrowDownwardGlyph
+          color={arrowColor}
+          size={theme.sizing[ARROW_SIZE]}
+        />
       )}
     </View>
   )
@@ -1053,10 +1063,8 @@ function ColumnWords({
     [collection, table.footer],
   )
   const sorted = table.state.sortDescriptor?.column
-  const arrow = useMemo(
-    () => ({ paddingEnd: theme.spacing.sm + ARROW_SIZE }),
-    [theme.spacing.sm],
-  )
+  const room = theme.spacing.sm + theme.sizing[ARROW_SIZE]
+  const arrow = useMemo(() => ({ paddingEnd: room }), [room])
 
   return (
     <View aria-hidden style={styles.measurer}>

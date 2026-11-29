@@ -21,7 +21,7 @@ import {
 
 import type { FieldVariant } from '../../field'
 import type { ValidationResult } from '../../form'
-import type { IconStyle } from '../../glyphs/icon-style'
+import type { IconStep, IconStyle } from '../../glyphs/icon-style'
 import type { NumberFieldState } from '../../number/state'
 import type { ResolvedTheme } from '../../theme/scope'
 
@@ -277,9 +277,10 @@ type SteppersProps = {
 }
 
 // A stacked stepper's width, and the glyph it draws: the icon buttons page's
-// 20dp, for the extra-small size the pair stands in for.
+// 20dp, the icon scale's medium step, for the extra-small size the pair
+// stands in for.
 const STEPPER_WIDTH = 32
-const GLYPH_SIZE = 20
+const GLYPH_SIZE = 'iconMd' satisfies IconStep
 
 // How long a stepper is held before it starts stepping on its own, and how
 // often it steps after that: React Aria's timings for a stepper held by
@@ -372,8 +373,8 @@ function editInto(state: NumberFieldState, onEdit: () => void) {
   }
 }
 
-function glyphOf(color: string): IconStyle {
-  return { color, size: GLYPH_SIZE }
+function glyphOf(color: string, sizing: ResolvedTheme['sizing']): IconStyle {
+  return { color, size: sizing[GLYPH_SIZE] }
 }
 
 // A stacked stepper's half of the box: the box's padding above and below
@@ -624,6 +625,7 @@ function Stepper({
           isDisabled
             ? withOpacity(colors.onSurface, stateLayerOpacity.disabledContent)
             : colors.onSurfaceVariant,
+          theme.sizing,
         )}
       >
         {children}

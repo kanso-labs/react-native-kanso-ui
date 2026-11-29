@@ -102,7 +102,8 @@ function ChipGlyph({
   readonly icon: ReactNode
   readonly selected: boolean
 }) {
-  const own = stylesOf(useTheme())
+  const theme = useTheme()
+  const own = stylesOf(theme)
   const glyph = selected ? CHECK : icon
 
   if (glyph === undefined || glyph === null) {
@@ -110,8 +111,8 @@ function ChipGlyph({
   }
 
   return (
-    <IconStyleContext value={iconStyleOf(color)}>
-      <View style={composeStyles<ViewStyle>(styles.glyph, own.glyphStart)}>
+    <IconStyleContext value={iconStyleOf(color, theme.sizing)}>
+      <View style={composeStyles<ViewStyle>(own.glyph, own.glyphStart)}>
         {glyph}
       </View>
     </IconStyleContext>
@@ -141,8 +142,11 @@ function ChipLabel({
   )
 }
 
-function iconStyleOf(color: string): IconStyle {
-  return { color, size: GLYPH_SIZE }
+function iconStyleOf(
+  color: string,
+  sizing: ResolvedTheme['sizing'],
+): IconStyle {
+  return { color, size: sizing[GLYPH_SIZE] }
 }
 
 /**
