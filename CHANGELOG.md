@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.0](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.16.13...v0.17.0) (2026-11-29)
+
+
+### Features
+
+* **tokens:** size icons by kanso-ui-core's icon steps ([#897](https://github.com/kanso-labs/react-native-kanso-ui/issues/897)) ([4b6333c](https://github.com/kanso-labs/react-native-kanso-ui/commit/4b6333c68179cd365bcd87a64647f3c967be9901))
+
 ## [0.16.13](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.16.12...v0.16.13) (2026-11-28)
 
 
