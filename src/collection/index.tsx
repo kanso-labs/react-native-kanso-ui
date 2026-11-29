@@ -139,8 +139,9 @@ import { useTypeRole } from '../typography/roles'
 // Checkbox draws it in. A tree's chevron sits in the same slot.
 const BOX_SLOT = 'iconLg' satisfies IconStep
 
-// The ring the loading row draws, a row's icon across.
-const LOADING_DIAMETER = '24px'
+// The ring the loading row draws, a row's icon across: the icon scale's large
+// step, in the px the ring's diameter takes.
+const LOADING_DIAMETER = 'iconLg' satisfies IconStep
 
 // How far past the visible end of the list `onLoadMore` is called, as a
 // share of the list's visible height, as web's `scrollOffset` defaults.
@@ -1079,7 +1080,8 @@ function LoadingRow({
   style,
   testID,
 }: CollectionLoadMoreProps & { readonly isMenuRow?: boolean }) {
-  const own = stylesOf(useTheme())
+  const theme = useTheme()
+  const own = stylesOf(theme)
   const messages = useMessages()
   const name = label ?? messages.loadingMore
 
@@ -1098,7 +1100,7 @@ function LoadingRow({
       {isLoading ? (
         <ProgressIndicator
           aria-label={name}
-          diameter={LOADING_DIAMETER}
+          diameter={`${theme.sizing[LOADING_DIAMETER]}px`}
           isIndeterminate
           variant="circular"
         />

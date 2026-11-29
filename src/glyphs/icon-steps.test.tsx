@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react'
+import type { StyleProp, ViewStyle } from 'react-native'
 import type { TestInstance } from 'test-renderer'
 
 import { CalendarDate } from '@internationalized/date'
@@ -15,7 +16,7 @@ import {
   searchPath,
 } from '@kanso-labs/kanso-ui-core/glyphs'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
-import { Text } from 'react-native'
+import { StyleSheet, Text } from 'react-native'
 
 import type {
   ButtonProps,
@@ -125,8 +126,37 @@ function probed(testID = 'icon'): string[] {
     .map((probe) => String(probe.props.children))
 }
 
+// The parent of the first icon probe, the view the slot holds it in.
+function probeSlot(): TestInstance {
+  const slot = screen
+    .getAllByTestId('icon', { includeHiddenElements: true })
+    .at(0)?.parent
+  if (slot === null || slot === undefined) {
+    throw new TypeError('expected a slot around the probe')
+  }
+  return slot
+}
+
+// How far a 48dp target reaches past a box of `side`, either side.
+function reach(side: number) {
+  return (48 - side) / 2
+}
+
 async function renderRestated(element: ReactElement) {
   return render(<ThemeScope theme={RESTATED}>{element}</ThemeScope>)
+}
+
+function styleOf(node: { props: { style?: StyleProp<ViewStyle> } }) {
+  return StyleSheet.flatten([node.props.style]) ?? {}
+}
+
+// Every view drawn with a style `match` accepts.
+function viewsStyled(match: (style: ViewStyle) => boolean): TestInstance[] {
+  return (
+    screen.root?.queryAll(
+      (node) => typeof node.type === 'string' && match(styleOf(node)),
+    ) ?? []
+  )
 }
 
 beforeEach(() => {
@@ -258,6 +288,7 @@ describe('controls', () => {
 
   it.each<[SliderSize, number]>([
     ['md', STEP.lg],
+    ['lg', STEP.lg],
     ['xl', 32],
   ])('sizes a %s slider’s inset icon at %i', async (size, expected) => {
     await renderRestated(
@@ -486,5 +517,150 @@ describe('the calendar', () => {
 
     expect(sides.length).toBeGreaterThan(0)
     expect(new Set(sides)).toEqual(new Set([STEP.sm]))
+  })
+})
+
+// What is laid out around an icon follows its step too: the box a slot holds
+// it in, and the paddings and targets measured from it.
+describe('the geometry around an icon', () => {
+  // The library's own spacing, which RESTATED leaves alone.
+  const SM = 8
+  const LG = 16
+
+  it('holds a chip’s icon in a box of the small step', async () => {
+    await renderRestated(<Chip icon={ICON}>Label</Chip>)
+
+    expect(styleOf(probeSlot())).toMatchObject({
+      height: STEP.sm,
+      width: STEP.sm,
+    })
+  })
+
+  it('holds a segment’s icon in a box of the small step', async () => {
+    await renderRestated(
+      <SegmentedButton aria-label="Label">
+        <SegmentedButton.Segment icon={ICON} id="first">
+          First item
+        </SegmentedButton.Segment>
+      </SegmentedButton>,
+    )
+
+    expect(styleOf(probeSlot())).toMatchObject({
+      height: STEP.sm,
+      width: STEP.sm,
+    })
+  })
+
+  it('holds a tab’s icon in a box of the large step', async () => {
+    await renderRestated(
+      <Tabs>
+        <Tabs.List aria-label="Label">
+          <Tabs.Tab icon={ICON} id="first">
+            First item
+          </Tabs.Tab>
+        </Tabs.List>
+      </Tabs>,
+    )
+
+    expect(styleOf(probeSlot())).toMatchObject({
+      height: STEP.lg,
+      width: STEP.lg,
+    })
+  })
+
+  it('gives a tree’s chevron, and the space a leaf keeps for one, the large step', async () => {
+    await renderRestated(
+      <Tree aria-label="Label" defaultExpandedKeys={FIRST}>
+        <Tree.Item headline="First item" id="first">
+          <Tree.Item headline="Second item" id="second" />
+        </Tree.Item>
+      </Tree>,
+    )
+
+    const chevron = viewsStyled(
+      (style) => style.width === STEP.lg && style.height === STEP.lg,
+    ).filter(
+      (view) =>
+        view.props.hitSlop !== undefined &&
+        pathsIn(view).includes(chevronEndPath),
+    )
+    const space = viewsStyled(
+      (style) => style.width === STEP.lg && style.height === STEP.lg,
+    ).filter((view) => view.children.length === 0)
+
+    expect(chevron).toHaveLength(1)
+    expect(chevron[0]?.props.hitSlop).toEqual({
+      bottom: reach(STEP.lg),
+      left: reach(STEP.lg),
+      right: reach(STEP.lg),
+      top: reach(STEP.lg),
+    })
+    expect(space).toHaveLength(1)
+  })
+
+  it('sizes a combo box’s toggle, and its reach to the target, by the large step', async () => {
+    await renderRestated(<ComboBox label="Label" options={OPTIONS} />)
+
+    const toggle = viewsStyled(
+      (style) => style.width === STEP.lg && style.height === STEP.lg,
+    ).filter((view) => pathsIn(view).includes(chevronDownPath))
+
+    expect(toggle.map((view): unknown => view.props.hitSlop)).toEqual([
+      {
+        bottom: reach(STEP.lg),
+        left: reach(STEP.lg),
+        right: reach(STEP.lg),
+        top: reach(STEP.lg),
+      },
+    ])
+  })
+
+  it('leaves a removable chip room for its close target at the small step', async () => {
+    await renderRestated(
+      <ChipGroup label="Label" onRemove={jest.fn()} selectionMode="multiple">
+        <ChipGroup.Chip id="first">First item</ChipGroup.Chip>
+      </ChipGroup>,
+    )
+
+    expect(
+      viewsStyled((style) => style.paddingEnd === LG + STEP.sm),
+    ).not.toEqual([])
+    expect(
+      viewsStyled(
+        (style) =>
+          style.position === 'absolute' &&
+          style.width === STEP.sm &&
+          style.height === STEP.sm,
+      ),
+    ).toHaveLength(1)
+  })
+
+  it('pads the app bar’s edge by where a glyph of the large step sits in its target', async () => {
+    await renderRestated(<AppBar headline="Headline" leading={ICON} />)
+
+    expect(
+      viewsStyled((style) => style.paddingStart === LG - reach(STEP.lg)),
+    ).not.toEqual([])
+  })
+
+  it('pads a sorted column for its arrow at the small step', async () => {
+    await renderRestated(
+      <Table aria-label="Label" sortDescriptor={SORTED}>
+        <Table.Header>
+          <Table.Column allowsSorting id="colName">
+            Label
+          </Table.Column>
+        </Table.Header>
+        <Table.Body>
+          <Table.Row id="first">
+            <Table.Cell>First item</Table.Cell>
+          </Table.Row>
+        </Table.Body>
+      </Table>,
+    )
+
+    expect(
+      viewsStyled((style) => style.paddingEnd === SM + STEP.sm),
+    ).not.toEqual([])
   })
 })

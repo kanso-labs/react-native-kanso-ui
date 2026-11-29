@@ -76,12 +76,11 @@ import { Text } from '../text'
 
 // The geometry Material Design lays a bar's icon buttons out on: a 48dp
 // target per button, edge to edge, with a 24dp icon, the icon scale's large
-// step, centred in each, and the
-// outermost target 4dp in from the bar's edge, so a glyph lands at the
-// page's margin. IconButton draws a 40dp box with its 48dp target spilling
-// out through `hitSlop`, so a slot pads half the difference either side and
-// puts the whole of it between two buttons, which lays the targets edge to
-// edge as the spec does.
+// step, centred in each, and the outermost target 4dp in from the bar's edge,
+// so a glyph lands at the page's margin. IconButton draws a 40dp box with its
+// 48dp target spilling out through `hitSlop`, so a slot pads half the
+// difference either side and puts the whole of it between two buttons, which
+// lays the targets edge to edge as the spec does.
 const ICON_SIZE = 'iconLg' satisfies IconStep
 
 // The bar's minimum height before a kicker, which adds its own line.
