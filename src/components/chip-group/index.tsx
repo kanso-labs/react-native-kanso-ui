@@ -257,7 +257,7 @@ const groupStylesOf = themedStyles(
       // A removable pill leaves room at its end for the close target, its 8dp
       // gap before it and the 8dp the page pads after it.
       removable: {
-        paddingEnd: spacing.lg + GLYPH_SIZE,
+        paddingEnd: spacing.lg + sizing[GLYPH_SIZE],
       },
       // The close target, over the pill's end, where the pill's own padding
       // would end: the page pads 8dp on the side the glyph is on, and the
@@ -267,10 +267,10 @@ const groupStylesOf = themedStyles(
         alignItems: 'center',
         borderRadius: radii.circle,
         end: RULE_WIDTH + spacing.lg - spacing.sm,
-        height: GLYPH_SIZE,
+        height: sizing[GLYPH_SIZE],
         justifyContent: 'center',
         position: 'absolute',
-        width: GLYPH_SIZE,
+        width: sizing[GLYPH_SIZE],
       },
       removeHovered: {
         opacity: stateLayerOpacity.hover,
@@ -621,7 +621,7 @@ function RemoveButton({
           feedback.pressed ? own.removePressed : undefined,
         )}
       />
-      <CloseGlyph color={color} size={GLYPH_SIZE} />
+      <CloseGlyph color={color} size={theme.sizing[GLYPH_SIZE]} />
       {Platform.OS === 'web' ? <View style={styles.reach} /> : null}
     </Pressable>
   )

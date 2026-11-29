@@ -23,7 +23,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated'
 
-import type { IconStyle } from '../glyphs/icon-style'
+import type { IconStep, IconStyle } from '../glyphs/icon-style'
 import type { ResolvedTheme } from '../theme/scope'
 
 import { BadgeInFlowContext } from '../badge'
@@ -146,7 +146,8 @@ type NavigationItemProps = NavigationDestinationProps & {
 const GROWN_FROM = 0.4
 const FADE_SHARE = 0.2
 
-const ICON_SIZE = 24
+// The icon a destination draws, the icon scale's large step, the page's 24dp.
+const ICON_SIZE = 'iconLg' satisfies IconStep
 
 // Whether a form sets the label beside the icon rather than under it.
 const BESIDE: Readonly<Record<NavigationForm, boolean>> = {
@@ -238,7 +239,10 @@ function DestinationContent({
       ) : null}
       <View style={styles.icon}>
         <IconStyleContext
-          value={iconStyleOf(iconColorOf(theme, isDisabled, selected))}
+          value={iconStyleOf(
+            iconColorOf(theme, isDisabled, selected),
+            theme.sizing,
+          )}
         >
           {badge === undefined || badge === false ? (
             icon
@@ -268,8 +272,11 @@ function iconColorOf(
 // Built by a call rather than written inline at the prop, which is what
 // react-perf's jsx-no-new-object-as-prop is after; the React Compiler
 // memoises the result on its inputs.
-function iconStyleOf(color: ColorValue): IconStyle {
-  return { color, size: ICON_SIZE }
+function iconStyleOf(
+  color: ColorValue,
+  sizing: ResolvedTheme['sizing'],
+): IconStyle {
+  return { color, size: sizing[ICON_SIZE] }
 }
 
 /**

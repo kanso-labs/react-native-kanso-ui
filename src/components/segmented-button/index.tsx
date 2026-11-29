@@ -33,7 +33,7 @@ import Animated, {
 } from 'react-native-reanimated'
 import { useToggleGroupState } from 'react-stately/useToggleGroupState'
 
-import type { IconStyle } from '../../glyphs/icon-style'
+import type { IconStep, IconStyle } from '../../glyphs/icon-style'
 import type { ResolvedTheme } from '../../theme/scope'
 
 import { toggleState } from '../../button'
@@ -233,10 +233,9 @@ type SegmentedButtonSegmentProps = Omit<
 
 type SelectionMode = 'multiple' | 'single'
 
-// The page's 18dp icon slot, and the room a segment keeps for it: the slot
-// and the 8dp gap between it and the label. A literal, as on web: the theme
-// has no scale for icon sizes.
-const GLYPH_SIZE = 18
+// The page's 18dp icon slot, the icon scale's small step, and the room a
+// segment keeps for it: the slot and the 8dp gap between it and the label.
+const GLYPH_SIZE = 'iconSm' satisfies IconStep
 
 // The rule every segment draws.
 const RULE_WIDTH = 1
@@ -252,24 +251,6 @@ const GroupContext = createContext<GroupContextValue | null>(null)
 const IndexContext = createContext(0)
 
 const styles = StyleSheet.create({
-  // A glyph sized rather than filling its slot, so a slot part way through
-  // opening clips it instead of squashing it.
-  glyph: {
-    alignItems: 'center',
-    flexShrink: 0,
-    height: GLYPH_SIZE,
-    justifyContent: 'center',
-    width: GLYPH_SIZE,
-  },
-  // Opens from its centre, so the check wipes out from the middle rather
-  // than arriving at full size.
-  glyphSlot: {
-    alignItems: 'center',
-    flexShrink: 0,
-    height: GLYPH_SIZE,
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
   // The chosen container of a set that chooses one: the track's own view,
   // behind the segments, at the start of the track and moved from there to
   // the chosen segment.
@@ -333,6 +314,24 @@ const stylesOf = themedStyles(({ colors, radii, sizing, spacing }) =>
     first: {
       borderStartWidth: RULE_WIDTH,
     },
+    // A glyph sized rather than filling its slot, so a slot part way through
+    // opening clips it instead of squashing it.
+    glyph: {
+      alignItems: 'center',
+      flexShrink: 0,
+      height: sizing[GLYPH_SIZE],
+      justifyContent: 'center',
+      width: sizing[GLYPH_SIZE],
+    },
+    // Opens from its centre, so the check wipes out from the middle rather
+    // than arriving at full size.
+    glyphSlot: {
+      alignItems: 'center',
+      flexShrink: 0,
+      height: sizing[GLYPH_SIZE],
+      justifyContent: 'center',
+      overflow: 'hidden',
+    },
     // An icon with no label, as wide as the target a press needs.
     iconOnly: {
       minWidth: TARGET_SIZE,
@@ -372,8 +371,9 @@ function basisOf(
   segments: readonly ReactElement<SegmentedButtonSegmentProps>[],
   labels: ReadonlyMap<Key, number>,
   showSelectedIcon: boolean,
-  { spacing }: ResolvedTheme,
+  { sizing, spacing }: ResolvedTheme,
 ): number | undefined {
+  const glyph = sizing[GLYPH_SIZE]
   let basis = 0
 
   for (const [index, { props }] of segments.entries()) {
@@ -386,10 +386,10 @@ function basisOf(
 
     const content = labelled
       ? (label ?? 0) +
-        (reservesGlyph(props, showSelectedIcon) ? GLYPH_SIZE + spacing.sm : 0)
+        (reservesGlyph(props, showSelectedIcon) ? glyph + spacing.sm : 0)
       : props.icon === undefined
         ? 0
-        : GLYPH_SIZE
+        : glyph
 
     basis = Math.max(
       basis,
@@ -474,7 +474,7 @@ function crowdedOf(
   labels: ReadonlyMap<Key, number>,
   places: ReadonlyMap<Key, Place>,
   showSelectedIcon: boolean,
-  { spacing }: ResolvedTheme,
+  { sizing, spacing }: ResolvedTheme,
 ): boolean {
   return segments.some(({ props }, index) => {
     const label = labels.get(props.id)
@@ -485,7 +485,7 @@ function crowdedOf(
       reservesGlyph(props, showSelectedIcon) &&
       label !== undefined &&
       place !== undefined &&
-      label + GLYPH_SIZE + spacing.sm >
+      label + sizing[GLYPH_SIZE] + spacing.sm >
         place.width - ruleOf(index) - RULE_WIDTH - spacing.sm * 2
     )
   })
@@ -502,8 +502,11 @@ function hasLabel(children: ReactNode) {
   )
 }
 
-function iconStyleOf(color: string): IconStyle {
-  return { color, size: GLYPH_SIZE }
+function iconStyleOf(
+  color: string,
+  sizing: ResolvedTheme['sizing'],
+): IconStyle {
+  return { color, size: sizing[GLYPH_SIZE] }
 }
 
 /**
@@ -860,7 +863,7 @@ function SegmentedButtonSegment({
   const first = index === 0
   const last = index === (group?.count ?? 0) - 1
 
-  const { radii, spacing } = theme
+  const { radii, sizing, spacing } = theme
   const content = contentOf(theme, { disabled, marked: checks, selected })
   const corners = cornersOf(radii.pill, first, last)
   const own = stylesOf(theme)
@@ -869,13 +872,14 @@ function SegmentedButtonSegment({
   // label while nothing is drawn, all of it before the label once something
   // is, and the glyph alone before an icon with no label.
   const give = spacing.md - spacing.sm
-  const reserve = GLYPH_SIZE + spacing.sm
+  const glyphSize = sizing[GLYPH_SIZE]
+  const reserve = glyphSize + spacing.sm
   const leading = reserves
     ? drawn
-      ? give + (labelled ? reserve : GLYPH_SIZE)
+      ? give + (labelled ? reserve : glyphSize)
       : give + reserve / 2
     : give
-  const leadingFloor = drawn ? (labelled ? reserve : GLYPH_SIZE) : 0
+  const leadingFloor = drawn ? (labelled ? reserve : glyphSize) : 0
   const trailing = reserves && !drawn ? give + reserve / 2 : give
   // The most the label takes: what is left of the segment once its rule, its
   // padding and a drawn glyph are taken out.
@@ -966,12 +970,12 @@ function SegmentedButtonSegment({
         {reserves ? (
           <Animated.View
             style={composeStyles<AnimatedStyle<ViewStyle>>(
-              styles.glyphSlot,
+              own.glyphSlot,
               motion.slot,
             )}
           >
-            <IconStyleContext value={iconStyleOf(content)}>
-              <View style={styles.glyph}>{glyph}</View>
+            <IconStyleContext value={iconStyleOf(content, sizing)}>
+              <View style={own.glyph}>{glyph}</View>
             </IconStyleContext>
           </Animated.View>
         ) : null}
@@ -1061,14 +1065,14 @@ function useSegmentMotion({
   readonly room: number | undefined
   readonly trailing: number
 }) {
-  const { motion, spacing } = useTheme()
+  const { motion, sizing, spacing } = useTheme()
   const reduceMotion = useReducedMotion()
   const timing = {
     duration: motion.durationShort2,
     easing: Easing.bezier(...motion.easingStandard),
   }
   const gap = drawn && labelled ? spacing.sm : 0
-  const slot = drawn ? GLYPH_SIZE : 0
+  const slot = drawn ? sizing[GLYPH_SIZE] : 0
   const opacity = filled ? 1 : 0
 
   return {

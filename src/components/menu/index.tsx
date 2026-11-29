@@ -44,6 +44,7 @@ import {
 import { useTreeState } from 'react-stately/useTreeState'
 
 import type { ButtonSlots } from '../../button/slots'
+import type { IconStep } from '../../glyphs/icon-style'
 import type { OverlayAlign, OverlaySide } from '../../overlay'
 import type { ResolvedTheme } from '../../theme/scope'
 
@@ -126,10 +127,10 @@ import { Separator } from '../separator'
 const MENU_MIN = 112
 const MENU_MAX = 280
 
-// The check at the menus page's 24dp icon size, and the chevron at web's
-// 20dp.
-const CHECK_SIZE = 24
-const CHEVRON_SIZE = 20
+// The check at the menus page's 24dp icon size, the icon scale's large step,
+// and the chevron at web's 20dp, its medium step.
+const CHECK_SIZE = 'iconLg' satisfies IconStep
+const CHEVRON_SIZE = 'iconMd' satisfies IconStep
 
 // The loading ring at web's 20dp, which leaves the row an item's height.
 const LOADING_DIAMETER = '20px'
@@ -1077,7 +1078,7 @@ function MenuRow<T>({
 
   const hasLeading = leading !== undefined && leading !== null
   const check = selected ? (
-    <CheckGlyph color={content} size={CHECK_SIZE} />
+    <CheckGlyph color={content} size={theme.sizing[CHECK_SIZE]} />
   ) : null
   const lead = hasLeading ? (check ?? leading) : null
   const end =
@@ -1089,7 +1090,7 @@ function MenuRow<T>({
     ) : (
       <>
         {trailing}
-        <ChevronEndGlyph color={content} size={CHEVRON_SIZE} />
+        <ChevronEndGlyph color={content} size={theme.sizing[CHEVRON_SIZE]} />
       </>
     )
   const hasEnd =

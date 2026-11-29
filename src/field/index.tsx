@@ -39,7 +39,7 @@ import Animated, {
 } from 'react-native-reanimated'
 
 import type { Focusable } from '../form'
-import type { IconStyle } from '../glyphs/icon-style'
+import type { IconStep, IconStyle } from '../glyphs/icon-style'
 import type { ResolvedTheme } from '../theme/scope'
 
 import { useInsideForm } from '../form'
@@ -338,8 +338,9 @@ type WebState = {
   readonly 'aria-required'?: true
 }
 
-// The page's icon, which the box's outline is laid out around.
-const ICON_SIZE = 24
+// The page's 24dp icon, the icon scale's large step, which the box's outline
+// is laid out around.
+const ICON_SIZE = 'iconLg' satisfies IconStep
 
 // A control outside any box has no label over it.
 const OUTSIDE_BOX: BoxControl = {
@@ -503,7 +504,7 @@ function FieldBox({
           <View
             style={composeStyles<ViewStyle>(
               styles.outlineStart,
-              widthOf(outlineInset(spacing, leading)),
+              widthOf(outlineInset(theme, leading)),
             )}
           >
             <FieldStroke
@@ -529,7 +530,7 @@ function FieldBox({
           <View
             style={composeStyles<ViewStyle>(
               styles.outlineEnd,
-              minWidthOf(outlineInset(spacing, trailing)),
+              minWidthOf(outlineInset(theme, trailing)),
             )}
           >
             <FieldStroke
@@ -561,6 +562,7 @@ function FieldBox({
           <IconStyleContext
             value={iconStyleOf(
               isDisabled ? disabledContent : colors.onSurfaceVariant,
+              theme.sizing,
             )}
           >
             {leading}
@@ -605,6 +607,7 @@ function FieldBox({
                 : isInvalid
                   ? colors.error
                   : colors.onSurfaceVariant,
+              theme.sizing,
             )}
           >
             {trailing}
@@ -1445,8 +1448,11 @@ function heightTo(set: (height: number) => void) {
   }
 }
 
-function iconStyleOf(color: string): IconStyle {
-  return { color, size: ICON_SIZE }
+function iconStyleOf(
+  color: string,
+  sizing: ResolvedTheme['sizing'],
+): IconStyle {
+  return { color, size: sizing[ICON_SIZE] }
 }
 
 function idsOf(id: string) {
@@ -1539,10 +1545,14 @@ function numericOf(fontFamily: string | undefined): TextStyle {
 // begins or after it ends: the box's padding at that end, and past an icon
 // the page's 12dp, the icon and its 16dp, less the notch's own 4dp beside the
 // label.
-function outlineInset(spacing: ResolvedTheme['spacing'], icon: ReactNode) {
+function outlineInset(
+  { sizing, spacing }: ResolvedTheme,
+  icon: ReactNode,
+): number {
   return (
-    (icon === undefined ? spacing.lg : spacing.md + ICON_SIZE + spacing.lg) -
-    spacing.xs
+    (icon === undefined
+      ? spacing.lg
+      : spacing.md + sizing[ICON_SIZE] + spacing.lg) - spacing.xs
   )
 }
 

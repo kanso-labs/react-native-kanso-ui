@@ -12,6 +12,8 @@ import {
   View,
 } from 'react-native'
 
+import type { IconStep } from '../../glyphs/icon-style'
+
 import { ChevronEndGlyph } from '../../glyphs'
 import { GROUP } from '../../group'
 import { hitSlop, TARGET_SIZE } from '../../press'
@@ -122,8 +124,8 @@ const DISABLED_LINK = {
 
 // 18dp, a step under the 20dp the menus page gives the same glyph, as web's
 // is: a separator inside a row of label large links sits heavier than the
-// words either side of it at 20.
-const CHEVRON_SIZE = 18
+// words either side of it at 20. It is the icon scale's small step.
+const CHEVRON_SIZE = 'iconSm' satisfies IconStep
 
 const stylesOf = themedStyles(({ colors, spacing }) =>
   StyleSheet.create({
@@ -289,7 +291,7 @@ function BreadcrumbsItem({
           )}
           <ChevronEndGlyph
             color={theme.colors.onSurfaceVariant}
-            size={CHEVRON_SIZE}
+            size={theme.sizing[CHEVRON_SIZE]}
             style={own.chevron}
           />
         </>

@@ -3,10 +3,12 @@ import type { ViewStyle } from 'react-native'
 import { StyleSheet } from 'react-native'
 
 import type { Palette } from '../button/palettes'
+import type { IconStep } from '../glyphs/icon-style'
 import type { ResolvedTheme } from '../theme/scope'
 import type { TypeRole } from '../typography/roles'
 
 import { palettesOf } from '../button/palettes'
+import { iconSizeOf } from '../glyphs/icon-style'
 import { themedStyles } from '../theme/styles'
 
 // The FAB's metrics and colours, shared by Fab and by the FAB that opens
@@ -35,10 +37,12 @@ type FabVariant = 'filled' | 'tonal'
 const MEDIUM_SIZE = 80
 const MEDIUM_CORNER = 20
 
-/** The icon each size draws, from the pages' size token sets. */
-const FAB_ICON_SIZES: Readonly<Record<FabSize, number>> = {
+// The icon each size draws, from the pages' size token sets, as a step of the
+// icon scale. The medium and large FABs' 28 and 36dp fall between the scale's
+// 24 and 40, so they are written out.
+const FAB_ICON_SIZES: Readonly<Record<FabSize, IconStep | number>> = {
   lg: 28,
-  md: 24,
+  md: 'iconLg',
   xl: 36,
 }
 
@@ -163,6 +167,11 @@ const fabShadowsOf = themedStyles(({ shadows }) =>
   }),
 )
 
+/** The side of the icon a FAB of `size` draws, in dp. */
+function fabIconSizeOf({ sizing }: ResolvedTheme, size: FabSize): number {
+  return iconSizeOf(sizing, FAB_ICON_SIZES[size])
+}
+
 /**
  * The shadow a FAB draws in its state: level 3 at rest and while pressed,
  * level 4 under a hovering pointer, and none while disabled, since a shadow
@@ -204,9 +213,9 @@ function palettesFor(
 export {
   EXTENDED_FAB_ROLES,
   extendedFabSizesOf,
-  FAB_ICON_SIZES,
   fabColorsOf,
   fabCornersOf,
+  fabIconSizeOf,
   fabPalettesOf,
   fabShadowOf,
   fabSizesOf,

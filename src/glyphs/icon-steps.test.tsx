@@ -1,0 +1,490 @@
+import type { ReactElement } from 'react'
+import type { TestInstance } from 'test-renderer'
+
+import { CalendarDate } from '@internationalized/date'
+import { beforeEach, describe, expect, it, jest } from '@jest/globals'
+import {
+  arrowDropDownPath,
+  arrowUpwardPath,
+  checkPath,
+  chevronDownPath,
+  chevronEndPath,
+  closePath,
+  errorPath,
+  plusPath,
+  searchPath,
+} from '@kanso-labs/kanso-ui-core/glyphs'
+import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import { Text } from 'react-native'
+
+import type {
+  ButtonProps,
+  EmptyStateSize,
+  FabSize,
+  IconButtonProps,
+  SliderSize,
+} from '..'
+import type { KuiTheme } from '../tokens/defaults'
+
+import { CheckGlyph } from '.'
+import {
+  AppBar,
+  Breadcrumbs,
+  BreadcrumbsItem,
+  Button,
+  Calendar,
+  Chip,
+  ChipGroup,
+  ComboBox,
+  EmptyState,
+  Fab,
+  FabMenu,
+  FabMenuItem,
+  IconButton,
+  ListBox,
+  ListItem,
+  Menu,
+  NavigationBar,
+  NumberField,
+  SearchField,
+  SegmentedButton,
+  Slider,
+  Snackbar,
+  Switch,
+  Table,
+  Tabs,
+  TextField,
+  ThemeScope,
+  Toolbar,
+  Tree,
+} from '..'
+import { useIconStyle } from './icon-style'
+
+// Every slot that draws or sizes an icon, read under a scope restating the
+// five steps of kanso-ui-core's icon scale at sizes none of the defaults use.
+// Each slot has to land on the restated value of the step its spec page names,
+// which pins both which step it reads and that a theme restating that step
+// reaches it. A size the page gives that no step holds stays where it is.
+
+const RESTATED: KuiTheme = {
+  '--kui-sizing-icon-lg': '17px',
+  '--kui-sizing-icon-md': '15px',
+  '--kui-sizing-icon-sm': '13px',
+  '--kui-sizing-icon-xl': '19px',
+  '--kui-sizing-icon-xs': '11px',
+}
+
+const STEP = { lg: 17, md: 15, sm: 13, xl: 19, xs: 11 }
+
+// An icon of the app's own, which writes the size its slot hands it.
+function IconProbe({ testID = 'icon' }: { readonly testID?: string }) {
+  const { size } = useIconStyle()
+
+  return <Text testID={testID}>{String(size)}</Text>
+}
+
+// Hoisted so each is one stable element or value per render, which is what
+// react-perf's rules are after.
+const ICON = <IconProbe />
+const ACTION_ICON = <IconProbe testID="action" />
+const FIRST = ['first']
+const SORTED = { column: 'colName', direction: 'ascending' } as const
+const OPTIONS = [
+  <ListBox.Item id="first" key="first">
+    First item
+  </ListBox.Item>,
+]
+
+async function advance(milliseconds = 0) {
+  await act(() => {
+    jest.advanceTimersByTime(milliseconds)
+  })
+}
+
+// The sides of every glyph drawing `d`, as its svg is sized.
+function glyphSides(d: string): unknown[] {
+  return (screen.root?.queryAll((node) => node.type === 'RNSVGSvgView') ?? [])
+    .filter((svg) => pathsIn(svg).includes(d))
+    .map((svg): unknown => svg.props.width)
+}
+
+function pathsIn(node: TestInstance): unknown[] {
+  const d: unknown = node.props.d
+  return [
+    ...(node.type === 'RNSVGPath' ? [d] : []),
+    ...node.children.flatMap((part) =>
+      typeof part === 'string' ? [] : pathsIn(part),
+    ),
+  ]
+}
+
+// The sizes every icon probe was handed, by test ID.
+function probed(testID = 'icon'): string[] {
+  return screen
+    .getAllByTestId(testID, { includeHiddenElements: true })
+    .map((probe) => String(probe.props.children))
+}
+
+async function renderRestated(element: ReactElement) {
+  return render(<ThemeScope theme={RESTATED}>{element}</ThemeScope>)
+}
+
+beforeEach(() => {
+  jest.useFakeTimers()
+})
+
+describe('outside a slot', () => {
+  it('draws a glyph and hands an icon the large step', async () => {
+    await renderRestated(
+      <>
+        <CheckGlyph />
+        {ICON}
+      </>,
+    )
+
+    expect(glyphSides(checkPath)).toEqual([STEP.lg])
+    expect(probed()).toEqual([String(STEP.lg)])
+  })
+})
+
+describe('buttons', () => {
+  it.each<[NonNullable<ButtonProps['size']>, number]>([
+    ['xs', STEP.md],
+    ['md', STEP.md],
+    ['lg', STEP.lg],
+    ['xl', 32],
+    ['xxl', STEP.xl],
+  ])('sizes a %s button’s icon at %i', async (size, expected) => {
+    await renderRestated(
+      <Button icon={ICON} size={size}>
+        Label
+      </Button>,
+    )
+
+    expect(probed()).toEqual([String(expected)])
+  })
+
+  it.each<[NonNullable<IconButtonProps['size']>, number]>([
+    ['xs', STEP.md],
+    ['md', STEP.lg],
+    ['lg', STEP.lg],
+    ['xl', 32],
+    ['xxl', STEP.xl],
+  ])('sizes a %s icon button’s icon at %i', async (size, expected) => {
+    await renderRestated(
+      <IconButton aria-label="Label" size={size}>
+        {ICON}
+      </IconButton>,
+    )
+
+    expect(probed()).toEqual([String(expected)])
+  })
+})
+
+describe('the FAB', () => {
+  it.each<[FabSize, number]>([
+    ['md', STEP.lg],
+    ['lg', 28],
+    ['xl', 36],
+  ])('sizes a %s FAB’s icon at %i', async (size, expected) => {
+    await renderRestated(
+      <Fab aria-label="Label" size={size}>
+        {ICON}
+      </Fab>,
+    )
+
+    expect(probed()).toEqual([String(expected)])
+  })
+
+  it('draws the menu’s close mark at the medium step and its actions at the large', async () => {
+    await renderRestated(
+      <FabMenu aria-label="Label" icon={ICON} testID="fab">
+        <FabMenuItem icon={ACTION_ICON} id="first">
+          First item
+        </FabMenuItem>
+      </FabMenu>,
+    )
+
+    expect(probed()).toEqual([String(STEP.lg)])
+
+    await fireEvent.press(screen.getByTestId('fab'))
+    await advance()
+
+    expect(glyphSides(closePath)).toEqual([STEP.md])
+    expect(probed('action')).toEqual([String(STEP.lg)])
+  })
+})
+
+describe('chips and segments', () => {
+  it('sizes a chip’s icon at the small step', async () => {
+    await renderRestated(<Chip icon={ICON}>Label</Chip>)
+
+    expect(probed()).toEqual([String(STEP.sm)])
+  })
+
+  it('draws a chip group’s close glyph at the small step', async () => {
+    await renderRestated(
+      <ChipGroup label="Label" onRemove={jest.fn()} selectionMode="multiple">
+        <ChipGroup.Chip id="first">First item</ChipGroup.Chip>
+      </ChipGroup>,
+    )
+
+    expect(glyphSides(closePath)).toEqual([STEP.sm])
+  })
+
+  it('sizes a segment’s icon at the small step', async () => {
+    await renderRestated(
+      <SegmentedButton aria-label="Label">
+        <SegmentedButton.Segment icon={ICON} id="first">
+          First item
+        </SegmentedButton.Segment>
+      </SegmentedButton>,
+    )
+
+    expect(probed()).toEqual([String(STEP.sm)])
+  })
+})
+
+describe('controls', () => {
+  it('draws a switch’s handle icon at the extra-small step', async () => {
+    await renderRestated(
+      <Switch defaultSelected icon>
+        Label
+      </Switch>,
+    )
+
+    expect(glyphSides(checkPath)).toEqual([STEP.xs])
+  })
+
+  it.each<[SliderSize, number]>([
+    ['md', STEP.lg],
+    ['xl', 32],
+  ])('sizes a %s slider’s inset icon at %i', async (size, expected) => {
+    await renderRestated(
+      <Slider
+        defaultValue={40}
+        icon={ICON}
+        label="Label"
+        size={size}
+        testID="slider"
+      />,
+    )
+    const area = screen
+      .getByTestId('slider')
+      .queryAll((node) => Boolean(node.props.onLayout))
+      .at(0)
+    if (area === undefined) {
+      throw new TypeError('expected a measured view')
+    }
+    await fireEvent(area, 'layout', {
+      nativeEvent: { layout: { height: 44, width: 400, x: 0, y: 0 } },
+    })
+
+    expect(probed()).toEqual([String(expected)])
+  })
+})
+
+describe('fields', () => {
+  it('sizes a text field’s leading and trailing icons at the large step', async () => {
+    await renderRestated(
+      <TextField label="Label" leadingIcon={ICON} trailingIcon={ICON} />,
+    )
+
+    expect(probed()).toEqual([String(STEP.lg), String(STEP.lg)])
+  })
+
+  it('draws a search field’s magnifier at the large step', async () => {
+    await renderRestated(<SearchField label="Label" />)
+
+    expect(glyphSides(searchPath)).toEqual([STEP.lg])
+  })
+
+  it('draws a number field’s stepper glyphs at the medium step', async () => {
+    await renderRestated(<NumberField label="Label" locale="en-US" />)
+
+    expect(glyphSides(plusPath)).toEqual([STEP.md])
+  })
+
+  it('draws a combo box’s chevron at the large step', async () => {
+    await renderRestated(<ComboBox label="Label" options={OPTIONS} />)
+
+    expect(glyphSides(chevronDownPath)).toEqual([STEP.lg])
+  })
+})
+
+describe('rows', () => {
+  it('sizes a list item’s icons at the large step', async () => {
+    await renderRestated(
+      <ListItem leading={ICON} trailing={ICON}>
+        Headline
+      </ListItem>,
+    )
+
+    expect(probed()).toEqual([String(STEP.lg), String(STEP.lg)])
+  })
+
+  it('draws a tree row’s chevron at the large step', async () => {
+    await renderRestated(
+      <Tree aria-label="Label">
+        <Tree.Item headline="First item" id="first">
+          <Tree.Item headline="Second item" id="second" />
+        </Tree.Item>
+      </Tree>,
+    )
+
+    expect(glyphSides(chevronEndPath)).toEqual([STEP.lg])
+  })
+
+  it('draws a menu item’s check at the large step and its submenu chevron at the medium', async () => {
+    await renderRestated(
+      <Menu defaultOpen>
+        <Button>Open</Button>
+        <Menu.Content defaultSelectedKeys={FIRST} selectionMode="single">
+          <Menu.Item id="first">First item</Menu.Item>
+          <Menu.Submenu>
+            <Menu.Item id="second">Second item</Menu.Item>
+            <Menu.Content>
+              <Menu.Item id="third">Third item</Menu.Item>
+            </Menu.Content>
+          </Menu.Submenu>
+        </Menu.Content>
+      </Menu>,
+    )
+    await advance()
+
+    expect(glyphSides(checkPath)).toEqual([STEP.lg])
+    expect(glyphSides(chevronEndPath)).toEqual([STEP.md])
+  })
+
+  it('sizes a table cell’s icon at the large step and its sort arrow at the small', async () => {
+    await renderRestated(
+      <Table aria-label="Label" sortDescriptor={SORTED}>
+        <Table.Header>
+          <Table.Column allowsSorting id="colName">
+            Label
+          </Table.Column>
+        </Table.Header>
+        <Table.Body>
+          <Table.Row id="first">
+            <Table.Cell>{ICON}</Table.Cell>
+          </Table.Row>
+        </Table.Body>
+      </Table>,
+    )
+
+    expect(probed()).toEqual([String(STEP.lg)])
+    expect(glyphSides(arrowUpwardPath)).toEqual([STEP.sm])
+  })
+})
+
+describe('navigation', () => {
+  it('sizes a navigation bar’s icons at the large step', async () => {
+    await renderRestated(
+      <NavigationBar selectedRoute="/first">
+        <NavigationBar.Item href="/first" icon={ICON}>
+          First item
+        </NavigationBar.Item>
+      </NavigationBar>,
+    )
+
+    // The bar draws each destination twice, once to measure it.
+    expect(new Set(probed())).toEqual(new Set([String(STEP.lg)]))
+  })
+
+  it('sizes a tab’s icon at the large step', async () => {
+    await renderRestated(
+      <Tabs>
+        <Tabs.List aria-label="Label">
+          <Tabs.Tab icon={ICON} id="first">
+            First item
+          </Tabs.Tab>
+        </Tabs.List>
+      </Tabs>,
+    )
+
+    expect(probed()).toEqual([String(STEP.lg)])
+  })
+
+  it('draws a breadcrumb’s chevron at the small step', async () => {
+    await renderRestated(
+      <Breadcrumbs aria-label="Label">
+        <BreadcrumbsItem href="/first" id="first">
+          First item
+        </BreadcrumbsItem>
+        <BreadcrumbsItem id="second">Second item</BreadcrumbsItem>
+      </Breadcrumbs>,
+    )
+
+    expect(glyphSides(chevronEndPath)).toEqual([STEP.sm])
+  })
+
+  it('sizes the app bar’s and the toolbar’s icons at the large step', async () => {
+    await renderRestated(
+      <>
+        <AppBar headline="Headline" leading={ICON} />
+        <Toolbar aria-label="Label">{ICON}</Toolbar>
+      </>,
+    )
+
+    expect(probed()).toEqual([String(STEP.lg), String(STEP.lg)])
+  })
+})
+
+describe('feedback', () => {
+  it('draws a snackbar’s failure glyph at the medium step and its close at the large', async () => {
+    const queue = new Snackbar.Queue()
+    await renderRestated(<Snackbar queue={queue} />)
+
+    await act(() => {
+      queue.add('Label', { showCloseButton: true, tone: 'failure' })
+    })
+
+    expect(glyphSides(errorPath)).toEqual([STEP.md])
+    expect(glyphSides(closePath)).toEqual([STEP.lg])
+  })
+
+  it.each<[EmptyStateSize, number]>([
+    ['inline', STEP.md],
+    ['default', 32],
+  ])(
+    'sizes a first empty state’s icon at %s size at %i',
+    async (size, expected) => {
+      await renderRestated(
+        <EmptyState
+          description="Supporting line"
+          icon={ICON}
+          kind="first"
+          size={size}
+        />,
+      )
+
+      expect(probed()).toEqual([String(expected)])
+    },
+  )
+
+  it('draws a done empty state’s check at the large step', async () => {
+    await renderRestated(
+      <EmptyState description="Supporting line" kind="done" />,
+    )
+
+    expect(glyphSides(checkPath)).toEqual([STEP.lg])
+  })
+})
+
+describe('the calendar', () => {
+  it('draws the month and year menus’ arrows at the small step', async () => {
+    await renderRestated(
+      <Calendar
+        aria-label="Label"
+        defaultValue={new CalendarDate(2026, 9, 15)}
+        locale="en-US"
+        showMonthYearMenus
+      />,
+    )
+
+    const sides = glyphSides(arrowDropDownPath)
+
+    expect(sides.length).toBeGreaterThan(0)
+    expect(new Set(sides)).toEqual(new Set([STEP.sm]))
+  })
+})

@@ -30,14 +30,14 @@ import { useMenuTriggerState } from 'react-stately/useMenuTriggerState'
 import { useTreeState } from 'react-stately/useTreeState'
 
 import type { FabSize, FabTone } from '../../fab'
-import type { IconStyle } from '../../glyphs/icon-style'
+import type { IconStep, IconStyle } from '../../glyphs/icon-style'
 import type { KuiTheme } from '../../tokens/defaults'
 
 import { AnimatedPressable, buttonStyles } from '../../button'
 import {
-  FAB_ICON_SIZES,
   fabColorsOf,
   fabCornersOf,
+  fabIconSizeOf,
   fabPalettesOf,
   fabShadowOf,
   fabSizesOf,
@@ -112,8 +112,8 @@ import { useTypeRole } from '../../typography/roles'
 // which this pass leaves out, as Menu does. Web's forced-colours rules have
 // no counterpart on iOS or Android and are not drawn.
 
-// The close mark at the page's 20dp.
-const CLOSE_SIZE = 20
+// The close mark at the page's 20dp, the icon scale's medium step.
+const CLOSE_SIZE = 'iconMd' satisfies IconStep
 
 // How far below its place the column starts as it arrives, web's keyframes'.
 const RISE_FROM = 8
@@ -340,7 +340,7 @@ function FabMenu({
           <IconStyleContext
             value={iconStyleOf(
               content,
-              open ? CLOSE_SIZE : FAB_ICON_SIZES[size],
+              open ? theme.sizing[CLOSE_SIZE] : fabIconSizeOf(theme, size),
             )}
           >
             {open ? CLOSE : icon}
@@ -497,7 +497,7 @@ function FabMenuAction({
       {icon === undefined ? null : (
         <View style={styles.icon}>
           <IconStyleContext
-            value={iconStyleOf(colors.content, FAB_ICON_SIZES.md)}
+            value={iconStyleOf(colors.content, fabIconSizeOf(theme, 'md'))}
           >
             {icon}
           </IconStyleContext>

@@ -132,6 +132,7 @@ const TRAILING_PADDING = { lg: 15, md: 13, xl: 29, xs: 13, xxl: 43 }
 const CLOSED_OFFSET = { lg: 2, md: 1, xl: 3, xs: 1, xxl: 6 }
 
 // The side of the chevron the trailing half holds, at each size's icon size.
+// No step of the icon scale holds these, so they are written out.
 const CHEVRON_SIZES: Readonly<Record<ControlSize, number>> = {
   lg: 26,
   md: 22,

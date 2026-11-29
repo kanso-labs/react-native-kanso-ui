@@ -22,7 +22,7 @@ import type {
   ButtonToggleForm,
 } from '../../button'
 import type { PaletteName } from '../../button/palettes'
-import type { IconStyle } from '../../glyphs/icon-style'
+import type { IconStep, IconStyle } from '../../glyphs/icon-style'
 import type { ResolvedTheme } from '../../theme/scope'
 import type { TypeRole } from '../../typography/roles'
 
@@ -56,7 +56,7 @@ import {
   pendingStyles,
   usePending,
 } from '../../button/pending'
-import { IconStyleContext } from '../../glyphs/icon-style'
+import { iconSizeOf, IconStyleContext } from '../../glyphs/icon-style'
 import { hitSlop, usePressFeedback } from '../../press'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
@@ -206,14 +206,15 @@ const DISABLED: Readonly<Record<ButtonVariant, PaletteName>> = {
   tonal: 'filledDisabled',
 }
 
-// The icon each size draws, from the page's size token sets. Literals, as on
-// web: they are icon sizes, which the theme has no scale for.
-const ICON_SIZES: Readonly<Record<ButtonSize, number>> = {
-  lg: 24,
-  md: 20,
+// The icon each size draws, from the page's size token sets, as a step of the
+// icon scale. `xl`'s 32dp falls between the scale's 24 and 40, so it is
+// written out.
+const ICON_SIZES: Readonly<Record<ButtonSize, IconStep | number>> = {
+  lg: 'iconLg',
+  md: 'iconMd',
   xl: 32,
-  xs: 20,
-  xxl: 40,
+  xs: 'iconMd',
+  xxl: 'iconXl',
 }
 
 // The type role each size sets its label in, taken whole: label-large for the
@@ -566,7 +567,9 @@ function Button({
       </Animated.View>
       {icon === undefined ? null : (
         <PendingContent isPending={pending}>
-          <IconStyleContext value={iconStyleOf(colors.content, size)}>
+          <IconStyleContext
+            value={iconStyleOf(colors.content, theme.sizing, size)}
+          >
             {icon}
           </IconStyleContext>
         </PendingContent>
@@ -602,8 +605,12 @@ function Button({
   )
 }
 
-function iconStyleOf(color: string, size: ButtonSize): IconStyle {
-  return { color, size: ICON_SIZES[size] }
+function iconStyleOf(
+  color: string,
+  sizing: ResolvedTheme['sizing'],
+  size: ButtonSize,
+): IconStyle {
+  return { color, size: iconSizeOf(sizing, ICON_SIZES[size]) }
 }
 
 // The shadow a variant draws in its state: elevated rests at 1 and rises to 2

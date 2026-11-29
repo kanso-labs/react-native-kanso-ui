@@ -22,8 +22,8 @@ import {
 import {
   EXTENDED_FAB_ROLES,
   extendedFabSizesOf,
-  FAB_ICON_SIZES,
   fabCornersOf,
+  fabIconSizeOf,
   fabPalettesOf,
   fabShadowOf,
   fabSizesOf,
@@ -266,7 +266,9 @@ function Fab({
       </View>
       {children === undefined ? null : (
         <View style={styles.icon}>
-          <IconStyleContext value={iconStyleOf(colors.content, size)}>
+          <IconStyleContext
+            value={iconStyleOf(colors.content, fabIconSizeOf(theme, size))}
+          >
             {children}
           </IconStyleContext>
         </View>
@@ -285,8 +287,8 @@ function Fab({
   )
 }
 
-function iconStyleOf(color: string, size: FabSize): IconStyle {
-  return { color, size: FAB_ICON_SIZES[size] }
+function iconStyleOf(color: string, size: number): IconStyle {
+  return { color, size }
 }
 
 export { Fab }

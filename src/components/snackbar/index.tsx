@@ -26,6 +26,8 @@ import Animated, {
 } from 'react-native-reanimated'
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context'
 
+import type { IconStep } from '../../glyphs/icon-style'
+
 import { CloseGlyph, ErrorGlyph } from '../../glyphs'
 import { useWindowSizeClass } from '../../hooks/useWindowSizeClass'
 import { useMessages } from '../../i18n/provider'
@@ -110,8 +112,12 @@ const MESSAGE_BLOCK_PADDING = 14
 const RING_WIDTH = 2
 const RING_OFFSET = -4
 
-// The failure glyph's side, 20dp, which fills the message's 20dp line.
-const GLYPH_SIZE = 20
+// The failure glyph's side, 20dp, the icon scale's medium step, which fills
+// the message's 20dp line.
+const GLYPH_SIZE = 'iconMd' satisfies IconStep
+
+// The close button's 24dp glyph, the page's, the icon scale's large step.
+const CLOSE_SIZE = 'iconLg' satisfies IconStep
 
 // Outside a SafeAreaProvider the insets are unknown, and the window's own edge
 // is the best bound there is.
@@ -631,7 +637,7 @@ function SnackbarStrip({
       {tone === 'failure' ? (
         <ErrorGlyph
           color={colors.inverseError}
-          size={GLYPH_SIZE}
+          size={sizing[GLYPH_SIZE]}
           style={themed.glyph}
         />
       ) : null}
@@ -671,7 +677,10 @@ function SnackbarStrip({
               ring={themed.closeRing}
               style={themed.close}
             >
-              <CloseGlyph color={colors.inverseOnSurface} size={24} />
+              <CloseGlyph
+                color={colors.inverseOnSurface}
+                size={sizing[CLOSE_SIZE]}
+              />
             </SnackbarButton>
           ) : null}
         </View>

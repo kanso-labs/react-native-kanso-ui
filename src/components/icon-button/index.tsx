@@ -12,7 +12,8 @@ import type {
   ButtonToggleForm,
 } from '../../button'
 import type { PaletteName } from '../../button/palettes'
-import type { IconStyle } from '../../glyphs/icon-style'
+import type { IconStep, IconStyle } from '../../glyphs/icon-style'
+import type { ResolvedTheme } from '../../theme/scope'
 
 import {
   AnimatedPressable,
@@ -43,7 +44,7 @@ import {
   usePending,
 } from '../../button/pending'
 import { StandardIconColorContext } from '../../button/standard'
-import { IconStyleContext } from '../../glyphs/icon-style'
+import { iconSizeOf, IconStyleContext } from '../../glyphs/icon-style'
 import { hitSlop, TARGET_SIZE, usePressFeedback } from '../../press'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
@@ -150,14 +151,15 @@ const DISABLED: Readonly<Record<IconButtonVariant, PaletteName>> = {
   tonal: 'filledDisabled',
 }
 
-// The icon each size holds, from the page's size token sets. Literals, as on
-// web: they are icon sizes, which the theme has no scale for.
-const ICON_SIZES: Readonly<Record<IconButtonSize, number>> = {
-  lg: 24,
-  md: 24,
+// The icon each size holds, from the page's size token sets, as a step of the
+// icon scale. `xl`'s 32dp falls between the scale's 24 and 40, so it is
+// written out.
+const ICON_SIZES: Readonly<Record<IconButtonSize, IconStep | number>> = {
+  lg: 'iconLg',
+  md: 'iconLg',
   xl: 32,
-  xs: 20,
-  xxl: 40,
+  xs: 'iconMd',
+  xxl: 'iconXl',
 }
 
 // Which container a toggle draws, selected and not. An unselected outlined,
@@ -319,6 +321,7 @@ function IconButton({
     paletteName === 'standard' && surfaceColor !== null
       ? palette(surfaceColor)
       : palettesOf(theme)[paletteName]
+  const iconStyle = iconStyleOf(colors.content, theme.sizing, size)
 
   // The width a standard group widens the button from, recorded as it is
   // laid out, before the press feedback that tells the group of a press.
@@ -394,14 +397,12 @@ function IconButton({
         {feedback.layer}
       </Animated.View>
       <PendingContent isPending={pending}>
-        <IconStyleContext value={iconStyleOf(colors.content, size)}>
-          {children}
-        </IconStyleContext>
+        <IconStyleContext value={iconStyle}>{children}</IconStyleContext>
       </PendingContent>
       {pending ? (
         <PendingRing
           color={colors.content}
-          diameter={ICON_SIZES[size]}
+          diameter={iconStyle.size}
           label={ringLabel}
         />
       ) : null}
@@ -409,8 +410,12 @@ function IconButton({
   )
 }
 
-function iconStyleOf(color: string, size: IconButtonSize): IconStyle {
-  return { color, size: ICON_SIZES[size] }
+function iconStyleOf(
+  color: string,
+  sizing: ResolvedTheme['sizing'],
+  size: IconButtonSize,
+): IconStyle {
+  return { color, size: iconSizeOf(sizing, ICON_SIZES[size]) }
 }
 
 export { IconButton }

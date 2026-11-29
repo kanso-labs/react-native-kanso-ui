@@ -16,7 +16,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated'
 
-import type { IconStyle } from '../../glyphs/icon-style'
+import type { IconStep, IconStyle } from '../../glyphs/icon-style'
+import type { ResolvedTheme } from '../../theme/scope'
 import type { TypeRole } from '../../typography/roles'
 
 import { IconStyleContext } from '../../glyphs/icon-style'
@@ -74,18 +75,14 @@ import { Text } from '../text'
 //   reduced motion.
 
 // The geometry Material Design lays a bar's icon buttons out on: a 48dp
-// target per button, edge to edge, with a 24dp icon centred in each, and the
+// target per button, edge to edge, with a 24dp icon, the icon scale's large
+// step, centred in each, and the
 // outermost target 4dp in from the bar's edge, so a glyph lands at the
 // page's margin. IconButton draws a 40dp box with its 48dp target spilling
 // out through `hitSlop`, so a slot pads half the difference either side and
 // puts the whole of it between two buttons, which lays the targets edge to
 // edge as the spec does.
-const ICON_SIZE = 24
-
-// How far an icon sits inside its target, which is how much less than the
-// content inset the row is padded on an edge that holds a slot. That puts a
-// leading glyph, rather than the edge of its target, at the inset.
-const GLYPH_INSET = (TARGET_SIZE - ICON_SIZE) / 2
+const ICON_SIZE = 'iconLg' satisfies IconStep
 
 // The bar's minimum height before a kicker, which adds its own line.
 const HEIGHTS = {
@@ -457,8 +454,8 @@ function AppBar({
           >
             <View
               style={composeStyles<ViewStyle>(styles.row, own.row, own.strip, {
-                paddingEnd: edgePadding(inset, hasTrailing),
-                paddingStart: edgePadding(inset, hasLeading),
+                paddingEnd: edgePadding(theme.sizing, inset, hasTrailing),
+                paddingStart: edgePadding(theme.sizing, inset, hasLeading),
               })}
             >
               {leadingSlot}
@@ -478,8 +475,8 @@ function AppBar({
             style={composeStyles<ViewStyle>(styles.row, own.row, {
               maxWidth: contentMaxInlineSize,
               minHeight,
-              paddingEnd: edgePadding(inset, hasTrailing),
-              paddingStart: edgePadding(inset, hasLeading),
+              paddingEnd: edgePadding(theme.sizing, inset, hasTrailing),
+              paddingStart: edgePadding(theme.sizing, inset, hasLeading),
             })}
           >
             {leadingSlot}
@@ -493,26 +490,38 @@ function AppBar({
 }
 
 // The row's padding on one edge, for the inset the call site gave. Where the
-// edge holds a slot the row stops short of the inset by GLYPH_INSET, clamped
-// at zero for an inset smaller than a glyph's own room.
-function edgePadding(inset: number, hasSlot: boolean): number {
-  return hasSlot ? Math.max(0, inset - GLYPH_INSET) : inset
+// edge holds a slot the row stops short of the inset by how far an icon sits
+// inside its target, so a leading glyph, rather than the edge of its target,
+// lands at the inset. It is clamped at zero for an inset smaller than a
+// glyph's own room.
+function edgePadding(
+  sizing: ResolvedTheme['sizing'],
+  inset: number,
+  hasSlot: boolean,
+): number {
+  const glyphInset = (TARGET_SIZE - sizing[ICON_SIZE]) / 2
+
+  return hasSlot ? Math.max(0, inset - glyphInset) : inset
 }
 
 // Built by a call rather than written inline at the prop, which is what
 // react-perf's jsx-no-new-object-as-prop is after; the React Compiler
 // memoises the result on its inputs.
-function iconStyleOf(color: ColorValue): IconStyle {
-  return { color, size: ICON_SIZE }
+function iconStyleOf(
+  color: ColorValue,
+  sizing: ResolvedTheme['sizing'],
+): IconStyle {
+  return { color, size: sizing[ICON_SIZE] }
 }
 
 // A slot's icons draw at 24dp in the slot's colour. An icon button inside it
 // hands its own icon the button's colour instead.
 function Slot({ children, color }: SlotProps) {
-  const own = stylesOf(useTheme())
+  const theme = useTheme()
+  const own = stylesOf(theme)
 
   return (
-    <IconStyleContext value={iconStyleOf(color)}>
+    <IconStyleContext value={iconStyleOf(color, theme.sizing)}>
       <View style={own.slot}>{children}</View>
     </IconStyleContext>
   )

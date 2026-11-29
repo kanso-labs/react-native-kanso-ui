@@ -18,10 +18,10 @@ import Animated, {
 } from 'react-native-reanimated'
 import { useSliderState } from 'react-stately/useSliderState'
 
-import type { IconStyle } from '../../glyphs/icon-style'
+import type { IconStep, IconStyle } from '../../glyphs/icon-style'
 import type { ResolvedTheme } from '../../theme/scope'
 
-import { IconStyleContext } from '../../glyphs/icon-style'
+import { iconSizeOf, IconStyleContext } from '../../glyphs/icon-style'
 import { useLocaleOf } from '../../i18n/provider'
 import { TARGET_SIZE } from '../../press'
 import {
@@ -140,8 +140,12 @@ type Matchable = { readonly matches: (selector: string) => boolean }
 type Metrics = {
   readonly corner: 'lg' | 'md' | 'sm' | 'xl'
   readonly handle: number
-  /** The inset icon's size, at the sizes the page draws one. */
-  readonly icon?: number
+  /**
+   * The inset icon's size, at the sizes the page draws one: the icon scale's
+   * large step at `md` and `lg`, and written out at `xl`, whose 32dp falls
+   * between the scale's 24 and 40.
+   */
+  readonly icon?: IconStep | number
   readonly track: number
 }
 
@@ -275,8 +279,8 @@ const INDICATOR_MIN_WIDTH = 48
 const VERTICAL_HEIGHT = 240
 
 const SIZES: Readonly<Record<SliderSize, Metrics>> = {
-  lg: { corner: 'lg', handle: 68, icon: 24, track: 56 },
-  md: { corner: 'md', handle: 52, icon: 24, track: 40 },
+  lg: { corner: 'lg', handle: 68, icon: 'iconLg', track: 56 },
+  md: { corner: 'md', handle: 52, icon: 'iconLg', track: 40 },
   sm: { corner: 'sm', handle: 44, track: 24 },
   xl: { corner: 'xl', handle: 108, icon: 32, track: 96 },
   xs: { corner: 'sm', handle: 44, track: 16 },
@@ -620,8 +624,8 @@ function InsetIcon({
   readonly part: Part
   readonly vertical: boolean
 }) {
-  const { colors } = useTheme()
-  const size = metrics.icon ?? 0
+  const { colors, sizing } = useTheme()
+  const size = metrics.icon === undefined ? 0 : iconSizeOf(sizing, metrics.icon)
   const slot = iconStyleOf(
     isDisabled ? colors.inverseOnSurface : colors.onPrimary,
     size,

@@ -3,7 +3,7 @@ import type { StyleProp, TextStyle, ViewProps, ViewStyle } from 'react-native'
 
 import { StyleSheet, View } from 'react-native'
 
-import type { IconStyle } from '../../glyphs/icon-style'
+import type { IconStep, IconStyle } from '../../glyphs/icon-style'
 
 import { CheckGlyph } from '../../glyphs'
 import { IconStyleContext } from '../../glyphs/icon-style'
@@ -50,12 +50,14 @@ import { Text } from '../text'
 const MEASURE = 280
 
 // The marks' sides and their glyphs', by layout: 64dp and 32dp for a screen,
-// 40dp and 20dp inline. The 64dp mark falls between steps of the sizing
-// scale and is written out.
+// 40dp and 20dp inline, and the done form's 24dp check. The inline glyph and
+// the check are the icon scale's medium and large steps. The 64dp mark falls
+// between steps of the sizing scale, and its 32dp glyph between the icon
+// scale's 24 and 40, so both are written out.
 const MARK = 64
 const MARK_GLYPH = 32
-const INLINE_GLYPH = 20
-const CHECK = 24
+const INLINE_GLYPH = 'iconMd' satisfies IconStep
+const CHECK = 'iconLg' satisfies IconStep
 
 type EmptyStateAction = {
   /** Where the button leads, through the app's router. */
@@ -245,7 +247,7 @@ function EmptyState(props: EmptyStateProps) {
   const theme = useTheme()
   const own = stylesOf(theme)
   const row = rowStylesOf(theme)
-  const { colors } = theme
+  const { colors, sizing } = theme
 
   if (kind === 'done') {
     return (
@@ -253,7 +255,7 @@ function EmptyState(props: EmptyStateProps) {
         {...rest}
         style={composeStyles<ViewStyle>(row.base, row.list, style)}
       >
-        <CheckGlyph color={colors.primary} size={CHECK} />
+        <CheckGlyph color={colors.primary} size={sizing[CHECK]} />
         <Line style={styles.rowLine}>{description}</Line>
       </View>
     )
@@ -268,7 +270,10 @@ function EmptyState(props: EmptyStateProps) {
         {icon === undefined ? null : (
           <View aria-hidden style={own.inlineMark}>
             <IconStyleContext
-              value={iconStyleOf(colors.onPrimaryContainer, INLINE_GLYPH)}
+              value={iconStyleOf(
+                colors.onPrimaryContainer,
+                sizing[INLINE_GLYPH],
+              )}
             >
               {icon}
             </IconStyleContext>
