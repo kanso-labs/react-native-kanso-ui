@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.1](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.17.0...v0.17.1) (2026-11-30)
+
+
+### Dependencies
+
+* update dependency react-native-svg to v15.16.2 ([#903](https://github.com/kanso-labs/react-native-kanso-ui/issues/903)) ([ba61945](https://github.com/kanso-labs/react-native-kanso-ui/commit/ba61945082f6b21e15dd18d7e2a5a0ffc8054a0c))
+
 ## [0.17.0](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.16.13...v0.17.0) (2026-11-29)
 
 
