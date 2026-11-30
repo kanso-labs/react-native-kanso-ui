@@ -375,9 +375,10 @@ that component's stories, and 2 once those components are open. On the emulator,
 before the patch, a switch took 15 to 25 seconds after about 200, with Expo Go
 holding 1.1GB, which cut the review of 2026-11-18 to 209 of the 450 stories.
 With it, on 2026-11-30, one Expo Go session switched through all 464 stories
-over the channel: a switch took about 10ms to the story's `storyRendered`
-throughout, the slowest 1.6 seconds, on opening a date picker, and Expo Go's
-resident memory levelled at about 1GB, so a full pass needs no restart.
+over the Storybook channel: a switch took about 10ms until the device reported
+the story rendered, throughout, the two slowest about 1.6 seconds each, into and
+out of the date picker opened with its menus, and Expo Go's resident memory
+levelled at about 1GB, so a full pass needs no restart.
 
 ## Workflows and checks
 
