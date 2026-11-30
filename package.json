@@ -1,6 +1,6 @@
 {
   "name": "@kanso-labs/react-native-kanso-ui",
-  "version": "0.17.0",
+  "version": "0.17.1",
   "description": "Kanso UI's Material Design components for React Native, themed through the same --kui-* design tokens as the web library",
   "keywords": [
     "react-native",
@@ -78,7 +78,7 @@
     "@vitest/browser-playwright": "5.1.2",
     "babel-plugin-react-compiler": "1.0.0",
     "eslint": "10.16.0",
-    "eslint-plugin-oxlint": "1.96.0",
+    "eslint-plugin-oxlint": "1.95.0",
     "eslint-plugin-perfectionist": "5.14.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "globals": "17.14.0",
@@ -87,7 +87,7 @@
     "jest-junit": "17.0.0",
     "lint-staged": "17.6.3",
     "oxfmt": "0.81.0",
-    "oxlint": "1.96.0",
+    "oxlint": "1.95.0",
     "oxlint-tsgolint": "7.0.2009",
     "playwright": "1.65.1",
     "publint": "0.3.25",
