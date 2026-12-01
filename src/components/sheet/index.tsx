@@ -719,17 +719,23 @@ function SheetWindow({
   const toggle = useCallback(() => {
     setExpanded((was) => !was)
   }, [])
+  // A bottom sheet not yet laid out cannot tell whether it has two heights, so
+  // it reads as at the height it opens at until it can. Read as whole instead,
+  // a body that opens at half would scroll and hold the drag off until then,
+  // and draw a scroll region its content runs past that takes no focus, since
+  // the body has not measured its content yet either.
+  const settled = !bottom || full !== null
   const layout = useMemo<SheetLayout>(
     () => ({
       bottom,
-      expanded: !twoHeights || expanded,
+      expanded: (settled && !twoHeights) || expanded,
       pan,
       setName,
       setTitle,
       titleId,
       toggle: twoHeights ? toggle : undefined,
     }),
-    [bottom, expanded, pan, titleId, toggle, twoHeights],
+    [bottom, expanded, pan, settled, titleId, toggle, twoHeights],
   )
   const measure = useCallback(
     (event: LayoutChangeEvent) => {

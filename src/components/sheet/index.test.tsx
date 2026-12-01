@@ -816,6 +816,12 @@ describe('Sheet', () => {
       expect(screen.getByTestId('body').props.scrollEnabled).toBe(false)
     })
 
+    it('keeps the body still before it is laid out', async () => {
+      await renderSheet({}, { defaultOpen: true })
+
+      expect(screen.getByTestId('body').props.scrollEnabled).toBe(false)
+    })
+
     it('rises whole while the keyboard is up, and back once it goes', async () => {
       jest.replaceProperty(Platform, 'OS', 'ios')
       await renderSheet({}, { defaultOpen: true })
