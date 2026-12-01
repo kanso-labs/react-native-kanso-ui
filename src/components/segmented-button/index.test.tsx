@@ -18,9 +18,11 @@ import { getAnimatedStyle } from 'react-native-reanimated'
 
 import type { SegmentedButtonProps } from '.'
 import type { Key } from '../..'
+import type { KuiTheme } from '../../tokens/defaults'
 
 import { SegmentedButton } from '.'
 import { useIconStyle } from '../../glyphs/icon-style'
+import { ThemeScope } from '../../theme-scope'
 import { withOpacity } from '../../theme/color'
 import { scopeFor } from '../../theme/scope'
 
@@ -34,6 +36,11 @@ jest.mock('react-native-reanimated', () => ({
 }))
 
 const { theme } = scopeFor('light', {})
+
+// A chosen label in a colour of its own.
+const APART: KuiTheme = {
+  '--kui-color-on-secondary-container': 'var(--kui-color-error)',
+}
 const { colors, motion, radii, sizing, spacing, stateLayerOpacity } = theme
 
 const DISABLED_CONTAINER = withOpacity(
@@ -781,18 +788,22 @@ describe('SegmentedButton', () => {
       expect(await labelColor('First item')).toBe(same(colors.onSecondary))
     })
 
+    // The defaults draw both labels in the same ink, so the chosen one takes
+    // the error role here, for the colour between the two to show.
     it('eases the label to its new colour', async () => {
-      await render(<Segments defaultSelectedKeys={FIRST} />)
+      await render(
+        <ThemeScope theme={APART}>
+          <Segments defaultSelectedKeys={FIRST} />
+        </ThemeScope>,
+      )
       await fireEvent.press(segment('Second item'), PRESS)
 
       await advance(motion.durationShort2 / 2)
       const style = getAnimatedStyle(partsOf('Second item').label)
       expect(same('color' in style ? style.color : undefined)).not.toBe(
-        same(colors.onSecondaryContainer),
+        same(colors.error),
       )
-      expect(await labelColor('Second item')).toBe(
-        same(colors.onSecondaryContainer),
-      )
+      expect(await labelColor('Second item')).toBe(same(colors.error))
     })
 
     it('draws a disabled label on surface at the disabled opacity', async () => {
