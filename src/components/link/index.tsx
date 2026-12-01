@@ -76,10 +76,11 @@ type LinkProps = Omit<NativeTextProps, 'disabled'> & {
   readonly isDisabled?: boolean
   readonly ref?: Ref<ComponentRef<typeof NativeText>>
   /**
-   * Which colour role to render in. `primary` marks the link out from the
-   * text around it; `inherit` takes the colour of the Text around it and
-   * leans on the underline alone, for a link in a place already understood
-   * to be links, such as a footer.
+   * Which colour role to render in. `primary` draws the link in the primary
+   * role, which in the library's own schemes is the ink body text is set in,
+   * so the underline is what marks it out; a theme with a coloured primary
+   * marks it by colour too. `inherit` takes the colour of the Text around it,
+   * for a link in a place already understood to be links, such as a footer.
    * @default 'primary'
    */
   readonly tone?: LinkTone

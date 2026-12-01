@@ -133,14 +133,15 @@ function fallbackOf(
  * registered it with expo-font, under the name the token gives it. Native
  * draws a weight from a file of its own rather than from a variable font, so
  * a face the app has registered as the family's name followed by the face's,
- * such as `Roboto Serif Light` for the 300 the display, headline and
- * title-large roles are set at, comes before the family's own name. Otherwise
- * it is the platform's monospaced face for a monospace list, its serif face
- * for a serif list, and the system font for any other, in its medium face on Android for a `weight` of 500 or
- * 600, the weight React Native is handed beside the family. Neither package ships a font, and React Native names
- * one family rather than falling through a list, so the rest of the list is
- * the browser's alone. Under React Native Web the whole list goes to CSS, as
- * it does on kanso-ui.
+ * at any weight, comes before the family's own name: `Roboto Serif Light` for
+ * the 300 the display, headline and title-large roles are set at, or
+ * `Roboto Flex Medium` for 500. Otherwise it is the platform's monospaced
+ * face for a monospace list, its serif face for a serif list, and the system
+ * font for any other, in its medium face on Android for a `weight` of 500 or
+ * 600, the weight React Native is handed beside the family. Neither package
+ * ships a font, and React Native names one family rather than falling
+ * through a list, so the rest of the list is the browser's alone. Under
+ * React Native Web the whole list goes to CSS, as it does on kanso-ui.
  *
  * A family registered after its text has drawn takes effect when that text
  * next renders, which is what an app gating its first screen on `useFonts()`

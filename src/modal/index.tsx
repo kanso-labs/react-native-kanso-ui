@@ -66,10 +66,10 @@ const ORIENTATIONS: ModalProps['supportedOrientations'] = [
 
 const stylesOf = themedStyles(({ colors }: ResolvedTheme) =>
   StyleSheet.create({
-    // The scrim role at full strength. Material Design lays its black scrim
-    // at 32%, but the token now carries its own opacity, 40% in light and
-    // 60% in dark, so dimming it again would leave a modal over 13% and 19%
-    // black.
+    // The scrim role at full strength. The token is a black that carries its
+    // own opacity, 40% in light and 60% in dark, so it is drawn as it is
+    // rather than dimmed to the 32% Material Design lays an opaque scrim at,
+    // which would leave a modal over 13% and 19% black.
     scrim: {
       backgroundColor: colors.scrim,
       bottom: 0,

@@ -48,6 +48,17 @@ export default function App() {
 }
 ```
 
+`product` draws everything inside in a product's colours, in whichever scheme
+the scope is in: its own `scheme`, or the one pinned around it, or the device's.
+A scheme pinned inside it keeps the product, so an app in Daily's colours wraps
+its root once:
+
+```tsx
+<ThemeScope product="daily" style={{ flex: 1 }}>
+  <Screen />
+</ThemeScope>
+```
+
 `useTheme()` reads the tokens in the values React Native styles take, with the
 keys of kanso-ui's token modules, so `var(--kui-color-primary)` on web is
 `useTheme().colors.primary` here. Lengths are in dp, durations in milliseconds,
@@ -73,22 +84,55 @@ an optional peer, so an app without it draws in those faces throughout.
 
 iOS and Android draw each weight from a file of its own, so a role set at a
 weight its family's file does not hold falls back to the nearest face that file
-has. The display, headline and title-large roles are set in Roboto Serif at 300,
-so register its light face too, under the family's name followed by the face's:
-a role first looks for that face, such as `Roboto Serif Light`, and then for the
-family itself.
+has. A role therefore first looks for the face of its weight, registered under
+the family's name followed by the face's, and then for the family itself. The
+rule holds for every weight, from `Thin` at 100 through `Light`, `Regular`,
+`Medium`, `SemiBold` and `Bold` to `Black` at 900: the display, headline and
+title-large roles, set in Roboto Serif at 300, look for `Roboto Serif Light`,
+the 500 label roles for `Roboto Flex Medium`, and the mono roles, at 500, for
+`Roboto Mono Medium`.
 
 ```tsx
 import { useFonts } from 'expo-font'
 
 const [loaded] = useFonts({
-  'Roboto Flex': require('./assets/RobotoFlex.ttf'),
+  'Roboto Flex': require('./assets/RobotoFlex-Regular.ttf'),
+  'Roboto Flex Medium': require('./assets/RobotoFlex-Medium.ttf'),
+  'Roboto Mono': require('./assets/RobotoMono-Regular.ttf'),
+  'Roboto Mono Medium': require('./assets/RobotoMono-Medium.ttf'),
   'Roboto Serif': require('./assets/RobotoSerif-Regular.ttf'),
   'Roboto Serif Light': require('./assets/RobotoSerif-Light.ttf'),
 })
 ```
 
+The `@expo-google-fonts` packages export each face under a key of their own,
+such as `RobotoSerif_300Light`, which no role looks for, so register their files
+under the names above:
+
+```tsx
+import { RobotoSerif_300Light } from '@expo-google-fonts/roboto-serif'
+
+const [loaded] = useFonts({ 'Roboto Serif Light': RobotoSerif_300Light })
+```
+
 Under React Native Web the token's whole list goes to CSS, as it does on web.
+
+### Upgrading to Kanso's tokens
+
+From 0.18.0 the library draws in Kanso's tokens, from
+`@kanso-labs/kanso-ui-core` 0.5.0: the violet primary becomes ink, the
+containers neutral greys, and the display, headline and title-large roles take
+weight 300. An app adopts it in a change of its own, since everything it draws
+looks different.
+
+- `--kui-color-scrim` carries its own opacity, 40% in light and 60% in dark, and
+  modals draw it at full strength. An app that sets an opaque scrim, such as
+  `#000000`, would sit every dialog, sheet and picker on solid black, so give it
+  an alpha, such as `rgba(0, 0, 0, 0.32)`, or drop it.
+- An app in a product's colours hands `ThemeScope` its `product` rather than a
+  colour map of its own.
+- Register the faces of the weights the roles are set at, as above, or the 300
+  roles draw in the family's regular face.
 
 ## Peer dependencies
 
