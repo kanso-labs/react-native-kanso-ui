@@ -1291,12 +1291,12 @@ describe('Dialog', () => {
       expect(bodyStyle().paddingBottom).toBe(spacing.xl)
     })
 
-    it('takes focus once its content runs past its room', async () => {
+    it('takes focus while unmeasured, and once its content runs past its room', async () => {
       await renderDialog({}, { defaultOpen: true })
 
       const body = screen.getByTestId('body')
 
-      expect(body.props.focusable).toBe(false)
+      expect(body.props.focusable).toBe(true)
 
       await fireEvent(body, 'layout', {
         nativeEvent: { layout: { height: 200, width: 320, x: 0, y: 0 } },

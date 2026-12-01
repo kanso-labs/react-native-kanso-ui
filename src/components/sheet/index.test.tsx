@@ -612,17 +612,21 @@ describe('Sheet', () => {
       })
     })
 
-    it('takes focus when its content runs past its room', async () => {
+    it('takes focus while unmeasured, and once its content runs past its room', async () => {
       await renderSheet({}, { defaultOpen: true })
       await layOut(SHORT)
 
       const body = screen.getByTestId('body')
 
-      expect(body.props.focusable).toBe(false)
+      expect(body.props.focusable).toBe(true)
 
       await fireEvent(body, 'layout', {
         nativeEvent: { layout: { height: 100, width: COMPACT, x: 0, y: 0 } },
       })
+      await fireEvent(body, 'contentSizeChange', COMPACT, 100)
+
+      expect(screen.getByTestId('body').props.focusable).toBe(false)
+
       await fireEvent(body, 'contentSizeChange', COMPACT, 400)
 
       expect(screen.getByTestId('body').props.focusable).toBe(true)

@@ -485,9 +485,9 @@ function Dialog({ children, defaultOpen, isOpen, onOpenChange }: DialogProps) {
  * variant; anything else draws itself. `style`, `ref` and `testID` land on
  * the `ScrollView`.
  *
- * A body its content runs past takes focus, as web's is a tab stop, so a
- * keyboard can scroll it when nothing inside it takes focus; a call site's
- * own `focusable` still wins.
+ * A body its content runs past, or not yet measured, takes focus, as web's is
+ * a tab stop, so a keyboard can scroll it when nothing inside it takes focus;
+ * a call site's own `focusable` still wins.
  */
 function DialogBody({
   children,
@@ -501,8 +501,8 @@ function DialogBody({
   const styles = stylesOf(theme)
   const text = useTypeRole('bodyMedium')
   const { spacing } = theme
-  const [content, setContent] = useState(0)
-  const [room, setRoom] = useState(0)
+  const [content, setContent] = useState<null | number>(null)
+  const [room, setRoom] = useState<null | number>(null)
   const measureContent = useCallback(
     (width: number, height: number) => {
       setContent(height)
@@ -517,10 +517,16 @@ function DialogBody({
     },
     [onLayout],
   )
+  // A body that has not measured both cannot tell whether its content runs
+  // past its room, so it stays a keyboard stop until it can: React Native Web
+  // draws the content before either measurement lands, and an overflowing
+  // region that takes no focus is what axe's scrollable-region-focusable
+  // fails.
+  const reachable = content === null || room === null || content > room
 
   return (
     <ScrollView
-      focusable={content > room}
+      focusable={reachable}
       onContentSizeChange={measureContent}
       onLayout={measureRoom}
       {...props}

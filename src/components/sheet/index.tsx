@@ -454,9 +454,9 @@ function Sheet({ children, defaultOpen, isOpen, onOpenChange }: SheetProps) {
  * anything else draws itself. `style`, `ref` and `testID` land on the
  * `ScrollView`.
  *
- * A body its content runs past takes focus, as web's is a tab stop, so a
- * keyboard can scroll it when nothing inside it takes focus; a call site's
- * own `focusable` still wins. A bottom sheet's body scrolls only once the
+ * A body its content runs past, or not yet measured, takes focus, as web's is
+ * a tab stop, so a keyboard can scroll it when nothing inside it takes focus;
+ * a call site's own `focusable` still wins. A bottom sheet's body scrolls only once the
  * sheet is at its whole height, and holds the sheet's drag off while it does.
  */
 function SheetBody({
@@ -470,8 +470,8 @@ function SheetBody({
   const layout = useLayout('Sheet.Body')
   const styles = stylesOf(useTheme())
   const text = useTypeRole('bodyMedium')
-  const [content, setContent] = useState(0)
-  const [room, setRoom] = useState(0)
+  const [content, setContent] = useState<null | number>(null)
+  const [room, setRoom] = useState<null | number>(null)
   const measureContent = useCallback(
     (width: number, height: number) => {
       setContent(height)
@@ -487,7 +487,8 @@ function SheetBody({
     [onLayout],
   )
   const scrolls = scrollEnabled && layout.expanded
-  const overflows = content > room
+  const measured = content !== null && room !== null
+  const overflows = measured && content > room
   // oxlint-disable-next-line react/capitalized-calls, typescript/no-deprecated -- a builder named after its gesture, not a component; see SheetLayout
   const native = Gesture.Native()
     .enabled(scrolls && overflows)
@@ -496,7 +497,9 @@ function SheetBody({
   return (
     <GestureDetector gesture={native}>
       <ScrollView
-        focusable={scrolls && overflows}
+        // A keyboard stop until it can tell whether its content runs past its
+        // room, as Dialog.Body says, and only then holding the drag off.
+        focusable={scrolls && (!measured || overflows)}
         onContentSizeChange={measureContent}
         onLayout={measureRoom}
         {...props}
