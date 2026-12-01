@@ -71,12 +71,20 @@ and otherwise in the platform's monospaced face for the mono family, which code,
 keycaps and amounts draw in, and in the system font for the rest. expo-font is
 an optional peer, so an app without it draws in those faces throughout.
 
+iOS and Android draw each weight from a file of its own, so a role set at a
+weight its family's file does not hold falls back to the nearest face that file
+has. The display, headline and title-large roles are set in Roboto Serif at 300,
+so register its light face too, under the family's name followed by the face's:
+a role first looks for that face, such as `Roboto Serif Light`, and then for the
+family itself.
+
 ```tsx
 import { useFonts } from 'expo-font'
 
 const [loaded] = useFonts({
   'Roboto Flex': require('./assets/RobotoFlex.ttf'),
-  'Roboto Serif': require('./assets/RobotoSerif.ttf'),
+  'Roboto Serif': require('./assets/RobotoSerif-Regular.ttf'),
+  'Roboto Serif Light': require('./assets/RobotoSerif-Light.ttf'),
 })
 ```
 
