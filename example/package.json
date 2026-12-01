@@ -12,6 +12,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@expo-google-fonts/roboto-flex": "0.4.2",
+    "@expo-google-fonts/roboto-mono": "0.4.2",
+    "@expo-google-fonts/roboto-serif": "0.4.3",
     "@gorhom/bottom-sheet": "5.2.14",
     "@internationalized/date": "3.12.4",
     "@internationalized/number": "3.6.9",
@@ -21,6 +24,7 @@
     "expo": "58.0.23",
     "expo-clipboard": "58.0.4",
     "expo-document-picker": "58.0.4",
+    "expo-font": "58.0.12",
     "expo-image-picker": "58.0.10",
     "react": "19.3.0",
     "react-dom": "19.3.0",

@@ -61,6 +61,13 @@ const config: StorybookConfig = {
       },
     },
   },
+  // Kanso's faces, which fonts.ts registers. An annotation of its own rather
+  // than an import in preview.tsx, which src/stories.test.tsx reads in Jest,
+  // where there is neither a font file to import nor a document to add it to.
+  previewAnnotations: (entries = []) => [
+    ...entries,
+    path.join(import.meta.dirname, 'fonts.ts'),
+  ],
   // The logo and favicons manager.ts and Storybook itself use. Relative to
   // this directory.
   staticDirs: ['./public'],

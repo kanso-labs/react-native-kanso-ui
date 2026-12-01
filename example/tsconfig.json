@@ -8,7 +8,13 @@
     // types alone, so app.json turns off Expo's reading of them in Metro.
     // React Native names its types only in its exports map, which a path
     // skips, so its entry names the declaration file itself.
+    //
+    // expo-font is the one optional peer the app imports itself, to register
+    // the faces in index.ts, so it reads the app's copy too, in place of the
+    // one-function stand-in the library declares for itself, which is left
+    // out below.
     "paths": {
+      "expo-font": ["./node_modules/expo-font"],
       "react": ["./node_modules/@types/react"],
       "react-native": [
         "./node_modules/react-native/types_generated/index.d.ts"
@@ -17,6 +23,7 @@
     },
     "strict": true
   },
+  "exclude": ["../src/typography/expo-font.d.ts"],
   "include": [
     ".rnstorybook/*.ts",
     ".rnstorybook/*.tsx",
