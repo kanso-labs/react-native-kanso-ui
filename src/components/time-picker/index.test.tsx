@@ -387,6 +387,27 @@ describe('TimePicker', () => {
       )
     })
 
+    // Kanso's primary container is a step from the unselected box's grey,
+    // and its ink the same as the unselected box's, so the fill alone says
+    // nothing: the selected box has to differ in something else.
+    it('marks the selected box by more than its fill', async () => {
+      await renderPicker()
+      await open()
+
+      const selected = { ...styleOf(boxOf('hour')), backgroundColor: undefined }
+      const unselected = {
+        ...styleOf(boxOf('minute')),
+        backgroundColor: undefined,
+      }
+
+      expect(selected).toMatchObject({
+        borderColor: colors.primary,
+        borderWidth: 2,
+      })
+      expect(unselected.borderWidth).toBeUndefined()
+      expect(selected).not.toEqual(unselected)
+    })
+
     it('opens on an empty field at the placeholder, else at midnight', async () => {
       await renderPicker({
         defaultValue: undefined,
@@ -656,7 +677,7 @@ describe('TimePicker', () => {
       expect(fieldShows()).toEqual(['9', '30', 'AM'])
     })
 
-    it('draws the chosen half on tertiary container', async () => {
+    it('draws the chosen half on tertiary container, outlined in primary', async () => {
       await renderPicker()
       await open()
 
@@ -678,6 +699,13 @@ describe('TimePicker', () => {
           within(container()).getByText('PM', { includeHiddenElements: true }),
         ).color,
       ).toBe(colors.onSurfaceVariant)
+      expect(
+        styleOf(within(container()).getByRole('radio', { name: 'AM' })),
+      ).toMatchObject({ borderColor: colors.primary, borderWidth: 2 })
+      expect(
+        styleOf(within(container()).getByRole('radio', { name: 'PM' }))
+          .borderColor,
+      ).not.toBe(colors.primary)
     })
 
     it('is not drawn on a twenty-four hour clock', async () => {
