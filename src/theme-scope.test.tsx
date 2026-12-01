@@ -10,7 +10,7 @@ import type { KuiTheme } from './tokens/defaults'
 
 import { ThemeScope } from './theme-scope'
 import { type ResolvedTheme, useTheme } from './theme/scope'
-import { dark, light } from './tokens/defaults'
+import { daily, dark, light } from './tokens/defaults'
 
 // Every map a case hands a scope is a constant, as the scope's own comment
 // asks of an app, so a case about resolving once is not undone by the map
@@ -243,6 +243,62 @@ describe('ThemeScope', () => {
 
     expect(last().colors.primary).toBe('#7d5260')
     expect(last().colors.surface).toBe(dark['--kui-color-surface'])
+  })
+
+  // Daily's primary differs from the base's in both schemes, so each case
+  // below tells a product's colours from the base's and one scheme from the
+  // other.
+  it('draws a product in the scheme it pins, whatever the device asks for', async () => {
+    await render(
+      <ThemeScope product="daily" scheme="dark">
+        <Capture />
+      </ThemeScope>,
+    )
+
+    expect(daily.dark['--kui-color-primary']).not.toBe(
+      dark['--kui-color-primary'],
+    )
+    expect(last().colors.primary).toBe(daily.dark['--kui-color-primary'])
+  })
+
+  it('keeps the product around it under a scheme pinned inside it', async () => {
+    await render(
+      <ThemeScope product="daily" scheme="light">
+        <Capture />
+        <ThemeScope scheme="dark">
+          <Capture />
+        </ThemeScope>
+      </ThemeScope>,
+    )
+    const [outer, inner] = seen
+
+    expect(outer.colors.primary).toBe(daily.light['--kui-color-primary'])
+    expect(inner.colors.primary).toBe(daily.dark['--kui-color-primary'])
+  })
+
+  it('draws an unpinned product in the scheme pinned around it, not the device’s', async () => {
+    await render(
+      <ThemeScope scheme="dark">
+        <ThemeScope product="daily">
+          <Capture />
+        </ThemeScope>
+      </ThemeScope>,
+    )
+
+    expect(last().colors.primary).toBe(daily.dark['--kui-color-primary'])
+  })
+
+  it('applies the overrides around it over the product', async () => {
+    await render(
+      <ThemeScope theme={ACCENT}>
+        <ThemeScope product="daily">
+          <Capture />
+        </ThemeScope>
+      </ThemeScope>,
+    )
+
+    expect(last().colors.primary).toBe('#7d5260')
+    expect(last().colors.onPrimary).toBe(daily.light['--kui-color-on-primary'])
   })
 
   it('paints its surface when its scheme is pinned', async () => {

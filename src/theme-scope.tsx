@@ -4,6 +4,7 @@ import type { ViewProps } from 'react-native'
 import { use } from 'react'
 import { StyleSheet, View } from 'react-native'
 
+import type { ThemeProduct } from './theme/scope'
 import type { KuiTheme } from './tokens/defaults'
 
 import { OverlayHost, OverlayHostContext } from './overlay/host'
@@ -26,6 +27,14 @@ const stylesOf = themedStyles(({ colors }) =>
 )
 
 type ThemeScopeProps = ViewProps & {
+  /**
+   * Draws everything inside in a product's colours, Daily's ai, an indigo,
+   * in place of the base's ink, in whichever scheme the scope is in: its own
+   * `scheme`, or else the one pinned around it, or else the device's. A
+   * scheme pinned inside it keeps the product. Left unset, the scope keeps
+   * the product around it, if any.
+   */
+  readonly product?: ThemeProduct | undefined
   readonly ref?: Ref<ComponentRef<typeof View>>
   /**
    * Pins the scope to the library's light or dark scheme, whatever the
@@ -76,6 +85,7 @@ type ThemeScopeProps = ViewProps & {
  */
 function ThemeScope({
   children,
+  product,
   scheme,
   style,
   theme,
@@ -86,6 +96,7 @@ function ThemeScope({
   const scope = scopeFor(
     scheme ?? parent.scheme,
     merged(parent.overrides, theme),
+    product ?? parent.product,
   )
   const styles = stylesOf(scope.theme)
 
@@ -104,6 +115,7 @@ function ThemeScope({
   )
 }
 
+export type { ThemeProduct } from './theme/scope'
 export type { KuiTheme } from './tokens/defaults'
 export type { ThemeScopeProps }
 

@@ -413,7 +413,11 @@ function ActionScope({
       value={
         theme === undefined
           ? around
-          : scopeFor(around.scheme, merged(around.overrides, theme))
+          : scopeFor(
+              around.scheme,
+              merged(around.overrides, theme),
+              around.product,
+            )
       }
     >
       {children}

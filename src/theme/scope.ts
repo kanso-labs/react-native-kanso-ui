@@ -4,7 +4,7 @@ import { useColorScheme } from 'react-native'
 import type { KuiTheme } from '../tokens/defaults'
 import type { Easing, ThemeProblem } from './resolve'
 
-import { dark, light } from '../tokens/defaults'
+import { daily, dark, light } from '../tokens/defaults'
 import { resolveTheme } from './resolve'
 
 // A property's name in camel case, as the resolver keys it:
@@ -59,11 +59,25 @@ type Scheme = 'dark' | 'light'
 type Scope = {
   /** Every override this scope and the scopes around it declare, merged. */
   readonly overrides: KuiTheme
+  /** The product this scope or one around it draws in, if any. */
+  readonly product: ThemeProduct | undefined
   readonly scheme: Scheme
   readonly theme: ResolvedTheme
 }
 
+/** A product whose colours the library draws in, as web's `ThemeProduct`. */
+type ThemeProduct = 'daily'
+
+// The base each scope resolves its overrides over: the library's defaults, or
+// a product's theme, in the scope's scheme. A product's is a whole map, every
+// property at its value in that scheme, so a product and a scheme compose.
 const DEFAULTS: Readonly<Record<Scheme, KuiTheme>> = { dark, light }
+const PRODUCTS: Readonly<Record<ThemeProduct, Record<Scheme, KuiTheme>>> = {
+  daily,
+}
+
+// The key a resolved scope is cached under for its map.
+type ScopeKey = `${'base' | ThemeProduct}:${Scheme}`
 
 // What a scope declaring no overrides of its own hands on, shared so that
 // every such scope resolves to the same theme.
@@ -71,11 +85,11 @@ const NO_OVERRIDES: KuiTheme = {}
 
 const ScopeContext = createContext<null | Scope>(null)
 
-// Each map resolves once per scheme, keyed on the map itself. A map kept as a
-// constant, or merged from constants, therefore never resolves twice, and every
-// component reading it is handed the same object, which is what lets a
-// component keep one stylesheet per theme.
-const scopes = new WeakMap<KuiTheme, Partial<Record<Scheme, Scope>>>()
+// Each map resolves once per product and scheme, keyed on the map itself. A
+// map kept as a constant, or merged from constants, therefore never resolves
+// twice, and every component reading it is handed the same object, which is
+// what lets a component keep one stylesheet per theme.
+const scopes = new WeakMap<KuiTheme, Partial<Record<ScopeKey, Scope>>>()
 
 /** The overrides of a scope: its own map over those of the scopes around it. */
 function merged(parent: KuiTheme, own: KuiTheme | undefined): KuiTheme {
@@ -103,20 +117,28 @@ function report(problems: readonly ThemeProblem[]) {
   )
 }
 
-function scopeFor(scheme: Scheme, overrides: KuiTheme): Scope {
+function scopeFor(
+  scheme: Scheme,
+  overrides: KuiTheme,
+  product?: ThemeProduct,
+): Scope {
+  const key: ScopeKey = `${product ?? 'base'}:${scheme}`
   const known = scopes.get(overrides)
-  const cached = known?.[scheme]
+  const cached = known?.[key]
 
   if (cached !== undefined) {
     return cached
   }
 
-  const { problems, theme } = resolveTheme(DEFAULTS[scheme], overrides)
+  const base =
+    product === undefined ? DEFAULTS[scheme] : PRODUCTS[product][scheme]
+  const { problems, theme } = resolveTheme(base, overrides)
 
   report(problems)
 
   const scope: Scope = {
     overrides,
+    product,
     scheme,
     // The defaults declare every property and the resolver keeps a property
     // at its default when an override fails, so every key the type names is
@@ -125,7 +147,7 @@ function scopeFor(scheme: Scheme, overrides: KuiTheme): Scope {
     theme: theme as ResolvedTheme,
   }
 
-  scopes.set(overrides, { ...known, [scheme]: scope })
+  scopes.set(overrides, { ...known, [key]: scope })
 
   return scope
 }
@@ -160,4 +182,4 @@ function useTheme(): ResolvedTheme {
 }
 
 export { merged, ScopeContext, scopeFor, useScope, useTheme }
-export type { ResolvedTheme, Scheme, Scope }
+export type { ResolvedTheme, Scheme, Scope, ThemeProduct }

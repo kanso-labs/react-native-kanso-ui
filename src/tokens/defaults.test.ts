@@ -1,9 +1,8 @@
 import { describe, expect, it } from '@jest/globals'
-import { daily } from '@kanso-labs/kanso-ui-core'
 import { readFileSync } from 'node:fs'
 
 import { resolveTheme } from '../theme/resolve'
-import { breakpoints, dark, light } from './defaults'
+import { breakpoints, daily, dark, light } from './defaults'
 
 // The declarations in one block of kanso-ui-core's tokens.css. Its formatter breaks
 // a long value over lines, so whitespace is folded back to what the value
@@ -83,6 +82,21 @@ describe('the token defaults', () => {
       expect(resolveTheme(theme).problems).toEqual([])
     },
   )
+
+  it('resolve Daily’s own colours, not the base’s, in each scheme', () => {
+    const dailyColors = declarations(dailyBlock)
+    const dailyDarkColors = declarations(dailyDarkBlock)
+
+    expect(dailyColors['--kui-color-primary']).not.toBe(
+      light['--kui-color-primary'],
+    )
+    expect(resolveTheme(daily.light).theme.colors.primary).toBe(
+      dailyColors['--kui-color-primary'],
+    )
+    expect(resolveTheme(daily.dark).theme.colors.primary).toBe(
+      dailyDarkColors['--kui-color-primary'],
+    )
+  })
 
   it('carry the breakpoints in dp, as tokens.json gives them', () => {
     const source: unknown = JSON.parse(
