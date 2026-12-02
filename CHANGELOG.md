@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.19.0](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.18.0...v0.19.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **button:** The actions family draws in Kanso's colours, type, focus ring and shadows. Fab and FabMenu default to `tone="ink"` and Fab to `variant="filled"`; pass `tone="accent"` or `variant="tonal"` for the old weight. The FAB has one size, 56dp, and Button's and IconButton's `size="xl"` and `"xxl"` draw at `lg`, 56dp: drop the FAB's `size` and use `size="lg"` on the others; the old sizes are deprecated and warn in development. A standard ButtonGroup sets its buttons 8dp apart at every size, and buttons take Kanso's padding, 16, 20 and 32dp a side. The family reads Kanso's `--kui-*` properties, so overrides of `--kui-color-primary` and `--kui-color-on-primary`, `--kui-color-primary` as the focus ring, the secondary and tertiary roles, `--kui-color-outline-variant`, `--kui-radius-*`, `--kui-spacing-*`, `--kui-sizing-control-*`, `--kui-sizing-icon-*`, `--kui-shadow-elevation*` and the label-large, title and headline type no longer reach it: override `--kui-color-ink` and `--kui-color-on-ink`, `--kui-color-accent` and `--kui-color-on-accent`, `--kui-color-container`, `--kui-color-outline`, `--kui-color-focus-ring`, `--kui-radius-kanso-*`, `--kui-spacing-kanso-*`, `--kui-sizing-kanso-control-*`, `--kui-sizing-kanso-icon-*`, `--kui-shadow-kanso-*` and the `t-label-strong` and `t-body-strong` type instead. Fab's and FabMenu's `tone="primary"`, `"secondary"` and `"tertiary"`, Button's `variant="elevated"` and Link's `underline="hover"` and `"none"` are deprecated and keep working; see the README's "Upgrading to Kanso's actions family".
+
+### Features
+
+* **button:** move the actions family to Kanso ([#927](https://github.com/kanso-labs/react-native-kanso-ui/issues/927)) ([bacc010](https://github.com/kanso-labs/react-native-kanso-ui/commit/bacc0101188bc41479ce98084aa1d85b0a5e1ca2))
+* **storybook:** name the library Kanso UI for React Native, by Kanso Labs ([#925](https://github.com/kanso-labs/react-native-kanso-ui/issues/925)) ([76320e9](https://github.com/kanso-labs/react-native-kanso-ui/commit/76320e9ddf7febf561336d53d4b88d8522eec976))
+
 ## [0.18.0](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.17.1...v0.18.0) (2026-12-02)
 
 
