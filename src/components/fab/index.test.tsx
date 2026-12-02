@@ -159,12 +159,12 @@ describe('Fab', () => {
     // its last word (#853).
     it('breaks its label greedily on Android', async () => {
       await render(
-        <Fab label="Add expense">
+        <Fab label="Add an entry">
           <PlusGlyph />
         </Fab>,
       )
 
-      expect(screen.getByText('Add expense').props.textBreakStrategy).toBe(
+      expect(screen.getByText('Add an entry').props.textBreakStrategy).toBe(
         'simple',
       )
     })
