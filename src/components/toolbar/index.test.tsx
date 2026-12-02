@@ -215,7 +215,7 @@ describe('Toolbar', () => {
 
       expect(svgOf('filled').props.color).toBe(colors.onPrimary)
       expect(svgOf('disabled').props.color).not.toBe(colors.onPrimaryContainer)
-      expect(svgOf('neutral').props.color).toBe(colors.onSurfaceVariant)
+      expect(svgOf('neutral').props.color).toBe(colors.ink)
     })
 
     it('leaves an icon button in a dialog opened from the vibrant bar its own colour', async () => {
@@ -229,7 +229,7 @@ describe('Toolbar', () => {
         </Toolbar>,
       )
 
-      expect(svgOf('button').props.color).toBe(colors.onSurfaceVariant)
+      expect(svgOf('button').props.color).toBe(colors.ink)
     })
 
     it('reads its colours from the scheme around it', async () => {

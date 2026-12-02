@@ -33,7 +33,7 @@ const SECOND = ['second']
 
 // A pill smaller than half of any button's height, as the Terminal scheme
 // squares its corners.
-const SQUARED_PILL: KuiTheme = { '--kui-radius-pill': '2px' }
+const SQUARED_PILL: KuiTheme = { '--kui-radius-kanso-pill': '2px' }
 
 // A press with no point on the page, on a control that measures nothing, so
 // the ripple waits and the press is all a case sees.
@@ -315,9 +315,14 @@ describe('the structure', () => {
     )
     const [first, second] = screen.getAllByRole('radio')
 
-    expect(styleOf(first)).toMatchObject({ backgroundColor: colors.secondary })
+    // A selected tonal button lifts to the surface inside an ink edge, and
+    // the unselected one stays on `container`.
+    expect(styleOf(first)).toMatchObject({
+      backgroundColor: colors.kansoSurface,
+      borderColor: colors.ink,
+    })
     expect(styleOf(second)).toMatchObject({
-      backgroundColor: colors.secondaryContainer,
+      backgroundColor: colors.container,
     })
   })
 
@@ -338,11 +343,12 @@ describe('the structure', () => {
       screen.getByRole('radio', { checked: true, name: 'First item' }),
     ).toBeTruthy()
     expect(styleOf(screen.getByText('First item'))).toMatchObject({
-      color: colors.primary,
+      color: colors.accent,
+      textDecorationLine: 'underline',
     })
     expect(
       cornersOf(screen.getByRole('radio', { name: 'First item' })).round,
-    ).toBe(radii.pill)
+    ).toBe(radii.kansoPill)
   })
 
   it('selects icon buttons as it does buttons', async () => {
@@ -366,7 +372,7 @@ describe('the structure', () => {
     const second = screen.getByRole('button', { name: 'Second item' })
 
     expect(styleOf(second)).toMatchObject({
-      backgroundColor: colors.secondaryContainer,
+      backgroundColor: colors.container,
     })
 
     await fireEvent.press(screen.getByRole('button', { name: 'First item' }))
@@ -377,8 +383,10 @@ describe('the structure', () => {
       name: 'First item',
       selected: true,
     })
-    expect(styleOf(first)).toMatchObject({ backgroundColor: colors.secondary })
-    expect(cornersOf(first).round).toBe(radii.sm)
+    expect(styleOf(first)).toMatchObject({
+      backgroundColor: colors.kansoSurface,
+    })
+    expect(cornersOf(first).round).toBe(radii.kansoSm)
     expect(
       screen.getByRole('button', { name: 'Second item', selected: true }),
     ).toBeTruthy()
@@ -428,7 +436,7 @@ describe('the size', () => {
     await render(<Group size="lg" />)
 
     for (const each of buttons()) {
-      expect(styleOf(each)).toMatchObject({ minHeight: sizing.controlLg })
+      expect(styleOf(each)).toMatchObject({ minHeight: sizing.kansoControlXl })
     }
   })
 
@@ -445,24 +453,32 @@ describe('the size', () => {
 
     expect(
       styleOf(screen.getByRole('button', { name: 'First item' })),
-    ).toMatchObject({ minHeight: sizing.controlXs })
+    ).toMatchObject({ minHeight: sizing.kansoControlSm })
     expect(
       styleOf(screen.getByRole('button', { name: 'Second item' })),
-    ).toMatchObject({ height: sizing.controlXs, width: sizing.controlXs })
+    ).toMatchObject({
+      height: sizing.kansoControlSm,
+      width: sizing.kansoControlSm,
+    })
     expect(
       styleOf(screen.getByRole('button', { name: 'Third item' })),
-    ).toMatchObject({ height: sizing.controlLg, width: sizing.controlLg })
+    ).toMatchObject({
+      height: sizing.kansoControlXl,
+      width: sizing.kansoControlXl,
+    })
   })
 })
 
 describe('the standard group', () => {
+  // Kanso's one gap at every size, the deprecated sizes too.
   it.each<[ControlSize, number]>([
-    ['xs', 18],
-    ['md', spacing.md],
-    ['lg', spacing.sm],
-    ['xl', spacing.sm],
-    ['xxl', spacing.sm],
+    ['xs', spacing.kansoSm],
+    ['md', spacing.kansoSm],
+    ['lg', spacing.kansoSm],
+    ['xl', spacing.kansoSm],
+    ['xxl', spacing.kansoSm],
   ])('sets %s buttons %idp apart', async (size, gap) => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {})
     await render(<Group size={size} />)
 
     expect(styleOf(group())).toMatchObject({
@@ -496,9 +512,9 @@ describe('the standard group', () => {
     await fireEvent(second, 'pressIn', PRESS)
     await advance(motion.durationShort2)
 
-    expect(paddingOf(second)).toBe(spacing.lg + 15 / 2)
-    expect(paddingOf(first)).toBe(spacing.lg - 15 / 4)
-    expect(paddingOf(third)).toBe(spacing.lg - 15 / 4)
+    expect(paddingOf(second)).toBe(spacing.kansoXl + 15 / 2)
+    expect(paddingOf(first)).toBe(spacing.kansoXl - 15 / 4)
+    expect(paddingOf(third)).toBe(spacing.kansoXl - 15 / 4)
   })
 
   // Material Design's own group widens a pressed button by 15% of its width
@@ -512,21 +528,21 @@ describe('the standard group', () => {
     await fireEvent(second, 'pressIn', PRESS)
     await advance(motion.durationShort2)
 
-    expect(paddingOf(second)).toBe(spacing.lg + 15 / 2)
-    expect(paddingOf(first)).toBe(spacing.lg - 15 / 4)
-    expect(paddingOf(third)).toBe(spacing.lg - 15 / 4)
+    expect(paddingOf(second)).toBe(spacing.kansoXl + 15 / 2)
+    expect(paddingOf(first)).toBe(spacing.kansoXl - 15 / 4)
+    expect(paddingOf(third)).toBe(spacing.kansoXl - 15 / 4)
     // Each side by name, which web applies to an animated style, rather than
     // the paddingHorizontal shorthand, which it drops there.
     expect(getAnimatedStyle(second)).toMatchObject({
-      paddingLeft: spacing.lg + 15 / 2,
-      paddingRight: spacing.lg + 15 / 2,
+      paddingLeft: spacing.kansoXl + 15 / 2,
+      paddingRight: spacing.kansoXl + 15 / 2,
     })
 
     await fireEvent(second, 'pressOut', PRESS)
     await advance(motion.durationShort2)
 
     for (const each of [first, second, third]) {
-      expect(paddingOf(each)).toBe(spacing.lg)
+      expect(paddingOf(each)).toBe(spacing.kansoXl)
     }
   })
 
@@ -540,8 +556,8 @@ describe('the standard group', () => {
     const halfway = paddingOf(second)
 
     expect(typeof halfway).toBe('number')
-    expect(halfway).toBeGreaterThan(spacing.lg)
-    expect(halfway).toBeLessThan(spacing.lg + 15 / 2)
+    expect(halfway).toBeGreaterThan(spacing.kansoXl)
+    expect(halfway).toBeLessThan(spacing.kansoXl + 15 / 2)
   })
 
   // An outlined button gives its rule back out of its padding, and the
@@ -558,13 +574,13 @@ describe('the standard group', () => {
     const [first, second, third] = buttons()
     await layOut([first, second, third])
 
-    expect(paddingOf(second)).toBe(spacing.lg - 1)
+    expect(paddingOf(second)).toBe(spacing.kansoXl - 1)
 
     await fireEvent(second, 'pressIn', PRESS)
     await advance(motion.durationShort2)
 
-    expect(paddingOf(second)).toBe(spacing.lg - 1 + 15 / 2)
-    expect(paddingOf(first)).toBe(spacing.lg - 1 - 15 / 4)
+    expect(paddingOf(second)).toBe(spacing.kansoXl - 1 + 15 / 2)
+    expect(paddingOf(first)).toBe(spacing.kansoXl - 1 - 15 / 4)
   })
 
   it('takes all the room from the one neighbour of a button at an end', async () => {
@@ -575,9 +591,9 @@ describe('the standard group', () => {
     await fireEvent(first, 'pressIn', PRESS)
     await advance(motion.durationShort2)
 
-    expect(paddingOf(first)).toBe(spacing.lg + 15 / 2)
-    expect(paddingOf(second)).toBe(spacing.lg - 15 / 2)
-    expect(paddingOf(third)).toBe(spacing.lg)
+    expect(paddingOf(first)).toBe(spacing.kansoXl + 15 / 2)
+    expect(paddingOf(second)).toBe(spacing.kansoXl - 15 / 2)
+    expect(paddingOf(third)).toBe(spacing.kansoXl)
   })
 
   it('widens a pressed icon button too', async () => {
@@ -592,13 +608,13 @@ describe('the standard group', () => {
       </ButtonGroup>,
     )
     const [first, second] = buttons()
-    await layOut([first, second], sizing.controlSm)
+    await layOut([first, second], sizing.kansoControlMd)
 
     await fireEvent(first, 'pressIn', PRESS)
     await advance(motion.durationShort2)
 
-    expect(widthOf(first)).toBeCloseTo(sizing.controlSm * 1.15)
-    expect(widthOf(second)).toBeCloseTo(sizing.controlSm * 0.85)
+    expect(widthOf(first)).toBeCloseTo(sizing.kansoControlMd * 1.15)
+    expect(widthOf(second)).toBeCloseTo(sizing.kansoControlMd * 0.85)
   })
 
   it("calls a button's own press handlers as well", async () => {
@@ -643,7 +659,7 @@ describe('the standard group', () => {
     await render(<Group />)
     const [first] = buttons()
 
-    expect(cornersOf(first).round).toBe(radii.pill)
+    expect(cornersOf(first).round).toBe(radii.kansoPill)
   })
 
   it('gives its buttons no minimum width', async () => {
@@ -655,29 +671,29 @@ describe('the standard group', () => {
 
 describe('the connected group', () => {
   it('sets its buttons 2dp apart', async () => {
-    await render(<Group size="xl" variant="connected" />)
+    await render(<Group size="lg" variant="connected" />)
 
     expect(styleOf(group())).toMatchObject({
-      gap: spacing.xxs,
+      gap: spacing.kanso2xs,
     })
   })
 
   it('squares off the inner corners and keeps the ends round', async () => {
     await render(<Group variant="connected" />)
     const [first, second, third] = buttons()
-    const round = sizing.controlSm / 2
+    const round = sizing.kansoControlMd / 2
 
     expect(cornersOf(first)).toMatchObject({
-      end: [radii.sm, radii.sm],
+      end: [radii.kansoSm, radii.kansoSm],
       start: [round, round],
     })
     expect(cornersOf(second)).toMatchObject({
-      end: [radii.sm, radii.sm],
-      start: [radii.sm, radii.sm],
+      end: [radii.kansoSm, radii.kansoSm],
+      start: [radii.kansoSm, radii.kansoSm],
     })
     expect(cornersOf(third)).toMatchObject({
       end: [round, round],
-      start: [radii.sm, radii.sm],
+      start: [radii.kansoSm, radii.kansoSm],
     })
   })
 
@@ -733,22 +749,25 @@ describe('the connected group', () => {
     jest.replaceProperty(Platform, 'OS', 'web')
     await render(<Group variant="connected" />)
     const [first] = buttons()
-    const round = sizing.controlSm / 2
+    const round = sizing.kansoControlMd / 2
 
     expect(cornersOf(first)).toMatchObject({
       end: [undefined, undefined],
       left: [round, round],
-      right: [radii.sm, radii.sm],
+      right: [radii.kansoSm, radii.kansoSm],
       start: [undefined, undefined],
     })
   })
 
+  // Kanso's radius steps, `xl` and `xxl` drawing `lg`.
   it.each<[ControlSize, number]>([
-    ['xs', radii.xs],
-    ['lg', radii.sm],
-    ['xl', radii.lg],
-    ['xxl', 20],
+    ['xs', radii.kansoXs],
+    ['md', radii.kansoSm],
+    ['lg', radii.kansoSm],
+    ['xl', radii.kansoSm],
+    ['xxl', radii.kansoSm],
   ])('gives %s buttons a %ddp inner corner', async (size, corner) => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {})
     await render(<Group size={size} variant="connected" />)
     const [first] = buttons()
 
@@ -760,19 +779,21 @@ describe('the connected group', () => {
     const [first] = buttons()
 
     expect(cornersOf(first)).toMatchObject({
-      end: [radii.sm, radii.sm],
-      start: [radii.sm, radii.sm],
+      end: [radii.kansoSm, radii.kansoSm],
+      start: [radii.kansoSm, radii.kansoSm],
     })
   })
 
   it.each<[ControlSize, number]>([
-    ['md', radii.xs],
+    ['md', radii.kansoXs],
     ['xs', 2],
-    ['xl', radii.sm],
-    ['xxl', 10],
+    ['lg', radii.kansoXs],
+    ['xl', radii.kansoXs],
+    ['xxl', radii.kansoXs],
   ])(
     "tightens a pressed %s button's inner corners to %ddp",
     async (size, corner) => {
+      jest.spyOn(console, 'warn').mockImplementation(() => {})
       await render(<Group size={size} variant="connected" />)
       const [, second] = buttons()
 
@@ -795,7 +816,7 @@ describe('the connected group', () => {
       />,
     )
     const second = screen.getByRole('radio', { name: 'Second item' })
-    const round = sizing.controlSm / 2
+    const round = sizing.kansoControlMd / 2
 
     expect(cornersOf(second)).toMatchObject({
       end: [round, round],
@@ -819,7 +840,7 @@ describe('the connected group', () => {
         </IconButton>
       </ButtonGroup>,
     )
-    const round = sizing.controlSm / 2
+    const round = sizing.kansoControlMd / 2
 
     expect(
       cornersOf(screen.getByRole('radio', { name: 'First item' })),
@@ -836,7 +857,7 @@ describe('the connected group', () => {
       </ButtonGroup>,
     )
     const second = screen.getByRole('button', { name: 'Second item' })
-    const round = sizing.controlSm / 2
+    const round = sizing.kansoControlMd / 2
 
     expect(cornersOf(second)).toMatchObject({
       start: [round, round],
@@ -856,7 +877,7 @@ describe('the connected group', () => {
     await fireEvent(second, 'pressIn', PRESS)
     await advance(motion.durationShort2)
 
-    expect(cornersOf(second).start).toEqual([radii.xs, radii.xs])
+    expect(cornersOf(second).start).toEqual([radii.kansoXs, radii.kansoXs])
   })
 
   it('leaves the widths alone while a button is pressed', async () => {
@@ -867,8 +888,8 @@ describe('the connected group', () => {
     await fireEvent(second, 'pressIn', PRESS)
     await advance(motion.durationShort2)
 
-    expect(paddingOf(first)).toBe(spacing.lg)
-    expect(paddingOf(second)).toBe(spacing.lg)
+    expect(paddingOf(first)).toBe(spacing.kansoXl)
+    expect(paddingOf(second)).toBe(spacing.kansoXl)
   })
 
   it.each(['xs', 'md'] as const)(

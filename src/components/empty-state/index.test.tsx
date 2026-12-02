@@ -280,8 +280,8 @@ describe('EmptyState', () => {
 
       const button = screen.getByRole('button', { name: 'Label' })
 
-      expect(styleOf(button).backgroundColor).not.toBe(colors.primary)
-      expect(styleOf(button).borderColor).toBe(colors.outlineVariant)
+      expect(styleOf(button).backgroundColor).not.toBe(colors.ink)
+      expect(styleOf(button).borderColor).toBe(colors.outline)
       expect(styleOf(button).borderWidth).toBeGreaterThan(0)
     })
   })

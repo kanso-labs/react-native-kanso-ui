@@ -19,6 +19,7 @@ import Animated, {
 
 import type { ResolvedTheme } from '../theme/scope'
 import type { GroupCorners } from './group'
+import type { DrawnSize } from './size'
 
 import { FormContext } from '../form'
 import { refsOf } from '../ref'
@@ -31,8 +32,8 @@ import { ButtonSlotContext, ButtonTooltipContext } from './slots'
 // toggle's state and how it is announced, what a press does after the call
 // site's own `onPress`, a submit button's included, and what the slot it
 // fills in an overlay adds to it, the corner that eases between shapes, and
-// the metrics the two components' pages give alike, since the two share
-// their five heights so that they line up in a row. What a pending button
+// the metrics the two components take alike, since the two share
+// their heights so that they line up in a row. What a pending button
 // draws and says is ./pending.tsx, and what a ButtonGroup hands the buttons
 // in it is ./group.ts.
 
@@ -122,7 +123,10 @@ type ButtonToggleForm = ButtonPending & {
   readonly type?: never
 }
 
-/** The five control heights both pages give, by the names both props take. */
+/**
+ * The control heights both buttons take, by the names both props take: the
+ * three Kanso draws, and the deprecated `xl` and `xxl`, which draw `lg`.
+ */
 type ControlSize = 'lg' | 'md' | 'xl' | 'xs' | 'xxl'
 
 /** How a toggle reports its state to a screen reader. */
@@ -149,36 +153,26 @@ type ToggleState = {
   readonly role?: undefined
 }
 
-// The control height each size reads: the page's XS, S, M, L and XL, which
-// the theme's sizing scale names one step apart from this prop.
+// The control height each drawn size reads: Kanso's 32dp, 40dp and 56dp
+// controls, the steps Material Design's expressive scale shares with them.
+// The deprecated `xl` and `xxl` draw `lg`; see ./size.ts.
 const HEIGHTS = {
-  lg: 'controlLg',
-  md: 'controlSm',
-  xl: 'controlXl',
-  xs: 'controlXs',
-  xxl: 'controlXxl',
-} as const satisfies Record<ControlSize, keyof ResolvedTheme['sizing']>
+  lg: 'kansoControlXl',
+  md: 'kansoControlMd',
+  xs: 'kansoControlSm',
+} as const satisfies Record<DrawnSize, keyof ResolvedTheme['sizing']>
 
-// The outlined rule thickens with the size, as the buttons page's size tokens
-// have it: 1dp up to M, 2dp at L, 3dp at XL. The icon buttons page keeps its
-// widths in a token set its widget will not open, so the icon button takes
-// these, which a 96dp icon button beside a 96dp outlined button needs anyway.
-const OUTLINE_WIDTHS: Readonly<Record<ControlSize, number>> = {
-  lg: 1,
-  md: 1,
-  xl: 2,
-  xs: 1,
-  xxl: 3,
-}
+// Kanso's edge, the outlined variant's rule and a toggle's, is 1dp at every
+// size.
+const OUTLINE_WIDTH = 1
 
-// The corner each size presses to, which both pages give alike.
+// The corner each size presses to, which both buttons take alike:
+// `radius-kanso-sm`, 8dp, and `radius-kanso-md`, 12dp, at `lg`.
 const PRESSED_CORNERS = {
-  lg: 'md',
-  md: 'sm',
-  xl: 'lg',
-  xs: 'sm',
-  xxl: 'lg',
-} as const satisfies Record<ControlSize, keyof ResolvedTheme['radii']>
+  lg: 'kansoMd',
+  md: 'kansoSm',
+  xs: 'kansoSm',
+} as const satisfies Record<DrawnSize, keyof ResolvedTheme['radii']>
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable)
 
@@ -443,7 +437,7 @@ export {
   AnimatedPressable,
   buttonStyles,
   HEIGHTS,
-  OUTLINE_WIDTHS,
+  OUTLINE_WIDTH,
   PRESSED_CORNERS,
   pressThen,
   toggleState,

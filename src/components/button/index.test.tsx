@@ -79,12 +79,12 @@ const { colors, motion, radii, shadows, sizing, spacing, stateLayerOpacity } =
 const { typography } = theme
 
 const DISABLED_CONTAINER = withOpacity(
-  colors.onSurface,
-  stateLayerOpacity.disabledContainer,
+  colors.ink,
+  stateLayerOpacity.kansoDisabledContainer,
 )
 const DISABLED_CONTENT = withOpacity(
-  colors.onSurface,
-  stateLayerOpacity.disabledContent,
+  colors.ink,
+  stateLayerOpacity.kansoDisabledContent,
 )
 
 const CALL_SITE = { marginTop: 4 }
@@ -99,40 +99,38 @@ const PRESS = {
   nativeEvent: {},
 }
 
-// Each variant's container and label at rest.
+// Each variant's container and label at rest, in Kanso's roles.
 const VARIANTS: readonly (readonly [ButtonVariant, Style, string])[] = [
-  ['filled', { backgroundColor: colors.primary }, colors.onPrimary],
-  [
-    'tonal',
-    { backgroundColor: colors.secondaryContainer },
-    colors.onSecondaryContainer,
-  ],
-  [
-    'outlined',
-    { borderColor: colors.outlineVariant, borderWidth: 1 },
-    colors.onSurfaceVariant,
-  ],
-  ['text', {}, colors.primary],
+  ['filled', { backgroundColor: colors.ink }, colors.onInk],
+  ['accent', { backgroundColor: colors.accent }, colors.onAccent],
+  ['tonal', { backgroundColor: colors.container }, colors.ink],
+  ['outlined', { borderColor: colors.outline, borderWidth: 1 }, colors.ink],
+  ['text', {}, colors.accent],
+  ['critical', { backgroundColor: colors.critical }, colors.onCritical],
   [
     'elevated',
-    {
-      backgroundColor: colors.surfaceContainerLow,
-      boxShadow: shadows.elevation1,
-    },
-    colors.primary,
+    { backgroundColor: colors.kansoSurface, boxShadow: shadows.kanso1 },
+    colors.ink,
   ],
 ]
 
-// Each variant's container and label once disabled.
+// Each variant's container once disabled: Kanso's one look, ink at 12%
+// behind the label, with no edge, and no container for a text button.
 const DISABLED: readonly (readonly [ButtonVariant, Style])[] = [
   ['filled', { backgroundColor: DISABLED_CONTAINER }],
+  ['accent', { backgroundColor: DISABLED_CONTAINER }],
   ['tonal', { backgroundColor: DISABLED_CONTAINER }],
+  ['critical', { backgroundColor: DISABLED_CONTAINER }],
   ['elevated', { backgroundColor: DISABLED_CONTAINER }],
-  ['outlined', { borderColor: DISABLED_CONTAINER }],
+  [
+    'outlined',
+    { backgroundColor: DISABLED_CONTAINER, borderColor: 'transparent' },
+  ],
   ['text', {}],
 ]
 
-// Each size's height, padding, gap, type role, icon and outlined rule.
+// Each size's height, padding, gap, type role and icon. `xl` and `xxl` are
+// deprecated, and draw `lg`.
 const SIZES: readonly (readonly [
   ButtonSize,
   Readonly<
@@ -141,91 +139,72 @@ const SIZES: readonly (readonly [
       number
     >
   >,
-  'headlineLarge' | 'headlineSmall' | 'labelLarge' | 'titleMedium',
+  'tBodyStrong' | 'tLabelStrong',
   number,
   number,
 ])[] = [
   [
     'xs',
     {
-      gap: spacing.sm,
-      minHeight: sizing.controlXs,
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.xs,
+      gap: spacing.kansoXs,
+      minHeight: sizing.kansoControlSm,
+      paddingHorizontal: spacing.kansoLg,
+      paddingVertical: spacing.kansoXs,
     },
-    'labelLarge',
-    20,
-    1,
+    'tLabelStrong',
+    sizing.kansoIconMd,
+    typography.tBodySmallSize,
   ],
   [
     'md',
     {
-      gap: spacing.sm,
-      minHeight: sizing.controlSm,
-      paddingHorizontal: spacing.lg,
-      paddingVertical: spacing.sm,
+      gap: spacing.kansoSm,
+      minHeight: sizing.kansoControlMd,
+      paddingHorizontal: spacing.kansoXl,
+      paddingVertical: spacing.kansoSm,
     },
-    'labelLarge',
-    20,
-    1,
+    'tLabelStrong',
+    sizing.kansoIconMd,
+    typography.tLabelStrongSize,
   ],
-  [
-    'lg',
-    {
-      gap: spacing.sm,
-      minHeight: sizing.controlLg,
-      paddingHorizontal: spacing.xl,
-      paddingVertical: spacing.md,
-    },
-    'titleMedium',
-    24,
-    1,
-  ],
-  [
-    'xl',
-    {
-      gap: spacing.md,
-      minHeight: sizing.controlXl,
-      paddingHorizontal: 48,
-      paddingVertical: spacing.xl,
-    },
-    'headlineSmall',
-    32,
-    2,
-  ],
-  [
-    'xxl',
-    {
-      gap: spacing.lg,
-      minHeight: sizing.controlXxl,
-      paddingHorizontal: 64,
-      paddingVertical: spacing.xxl,
-    },
-    'headlineLarge',
-    40,
-    3,
-  ],
+  ...(['lg', 'xl', 'xxl'] as const).map(
+    (size) =>
+      [
+        size,
+        {
+          gap: spacing.kansoSm,
+          minHeight: sizing.kansoControlXl,
+          paddingHorizontal: spacing.kanso3xl,
+          paddingVertical: spacing.kansoMd,
+        },
+        'tBodyStrong',
+        sizing.kansoIconLg,
+        typography.tBodyStrongSize,
+      ] as const,
+  ),
 ]
 
-// Each toggle's container unselected and selected.
+// Each toggle's container unselected and selected: filled rests on
+// `container` and fills ink, tonal lifts to the surface, and outlined fills
+// `container` inside its ink edge.
 const TOGGLES: readonly (readonly [
   'elevated' | 'filled' | 'outlined' | 'tonal',
   string | undefined,
   string,
 ])[] = [
-  ['filled', colors.surfaceContainer, colors.primary],
-  ['tonal', colors.secondaryContainer, colors.secondary],
-  ['elevated', colors.surfaceContainerLow, colors.primary],
-  ['outlined', undefined, colors.inverseSurface],
+  ['filled', colors.container, colors.ink],
+  ['tonal', colors.container, colors.kansoSurface],
+  ['elevated', colors.kansoSurface, colors.ink],
+  ['outlined', undefined, colors.container],
 ]
 
 // The corner each size rests at when square, and presses to.
 const CORNERS: readonly (readonly [ButtonSize, number, number])[] = [
-  ['xs', radii.md, radii.sm],
-  ['md', radii.md, radii.sm],
-  ['lg', radii.lg, radii.md],
-  ['xl', radii.xl, radii.lg],
-  ['xxl', radii.xl, radii.lg],
+  ['xs', radii.kansoMd, radii.kansoSm],
+  ['md', radii.kansoMd, radii.kansoSm],
+  ['lg', radii.kansoLg, radii.kansoMd],
+  ['xl', radii.kansoLg, radii.kansoMd],
+  ['xxl', radii.kansoLg, radii.kansoMd],
 ]
 
 async function advance(milliseconds: number) {
@@ -385,7 +364,7 @@ describe('the variants', () => {
     await render(<Button testID="button">Label</Button>)
 
     expect(styleOf(button())).toMatchObject({
-      backgroundColor: colors.primary,
+      backgroundColor: colors.ink,
     })
   })
 
@@ -408,7 +387,7 @@ describe('the variants', () => {
   })
 
   it.each(DISABLED)(
-    'draws %s disabled in on-surface at the disabled opacities',
+    "draws %s disabled in Kanso's one disabled look",
     async (variant, container) => {
       await render(
         <Button isDisabled testID="button" variant={variant}>
@@ -424,7 +403,8 @@ describe('the variants', () => {
 })
 
 describe('the shadow', () => {
-  it('lifts elevated a level under a pointer, and settles it while pressed', async () => {
+  // Kanso lifts nothing under a pointer: the layer says it is there.
+  it('keeps elevated at shadow-kanso-1 under a pointer and while pressed', async () => {
     await render(
       <Button testID="button" variant="elevated">
         Label
@@ -432,14 +412,14 @@ describe('the shadow', () => {
     )
 
     await fireEvent(button(), 'hoverIn', {})
-    expect(styleOf(button()).boxShadow).toBe(shadows.elevation2)
+    expect(styleOf(button()).boxShadow).toBe(shadows.kanso1)
 
     await fireEvent(button(), 'pressIn', PRESS)
-    expect(styleOf(button()).boxShadow).toBe(shadows.elevation1)
+    expect(styleOf(button()).boxShadow).toBe(shadows.kanso1)
   })
 
-  it.each(['filled', 'tonal'] as const)(
-    'lifts %s off the page under a pointer only',
+  it.each(['filled', 'accent', 'tonal', 'outlined', 'text'] as const)(
+    'draws none under %s, a pointer over it or not',
     async (variant) => {
       await render(
         <Button testID="button" variant={variant}>
@@ -447,23 +427,6 @@ describe('the shadow', () => {
         </Button>,
       )
       expect(styleOf(button()).boxShadow).toBeUndefined()
-
-      await fireEvent(button(), 'hoverIn', {})
-      expect(styleOf(button()).boxShadow).toBe(shadows.elevation1)
-
-      await fireEvent(button(), 'pressIn', PRESS)
-      expect(styleOf(button()).boxShadow).toBeUndefined()
-    },
-  )
-
-  it.each(['outlined', 'text'] as const)(
-    'draws none under %s',
-    async (variant) => {
-      await render(
-        <Button testID="button" variant={variant}>
-          Label
-        </Button>,
-      )
 
       await fireEvent(button(), 'hoverIn', {})
       expect(styleOf(button()).boxShadow).toBeUndefined()
@@ -474,7 +437,8 @@ describe('the shadow', () => {
 describe('the sizes', () => {
   it.each(SIZES)(
     'draws %s at its height, padding and type role, with its icon',
-    async (size, metrics, role, icon) => {
+    async (size, metrics, role, icon, fontSize) => {
+      jest.spyOn(console, 'warn').mockImplementation(() => {})
       await render(
         <Button icon={ICON} size={size} testID="button">
           Label
@@ -483,12 +447,12 @@ describe('the sizes', () => {
 
       expect(styleOf(button())).toMatchObject(metrics)
       expect(styleOf(label())).toMatchObject({
-        fontSize: typography[`${role}Size`],
+        fontSize,
         letterSpacing: typography[`${role}Tracking`],
         lineHeight: typography[`${role}LineHeight`],
       })
       expect(screen.getByTestId('icon')).toHaveTextContent(
-        `${colors.onPrimary} ${String(icon)}`,
+        `${colors.onInk} ${String(icon)}`,
       )
     },
   )
@@ -496,8 +460,9 @@ describe('the sizes', () => {
   // Inside the padding on every side, so an outlined button whose label
   // wraps is as tall as a filled one, as well as as wide.
   it.each(SIZES)(
-    'draws an outlined %s rule inside the padding',
-    async (size, metrics, _role, _icon, width) => {
+    'draws an outlined %s edge, 1dp, inside the padding',
+    async (size, metrics) => {
+      jest.spyOn(console, 'warn').mockImplementation(() => {})
       await render(
         <Button size={size} testID="button" variant="outlined">
           Label
@@ -505,9 +470,9 @@ describe('the sizes', () => {
       )
 
       expect(styleOf(button())).toMatchObject({
-        borderWidth: width,
-        paddingHorizontal: metrics.paddingHorizontal - width,
-        paddingVertical: metrics.paddingVertical - width,
+        borderWidth: 1,
+        paddingHorizontal: metrics.paddingHorizontal - 1,
+        paddingVertical: metrics.paddingVertical - 1,
       })
     },
   )
@@ -515,7 +480,9 @@ describe('the sizes', () => {
   it('draws md by default', async () => {
     await render(<Button testID="button">Label</Button>)
 
-    expect(styleOf(button())).toMatchObject({ minHeight: sizing.controlSm })
+    expect(styleOf(button())).toMatchObject({
+      minHeight: sizing.kansoControlMd,
+    })
   })
 
   it('brings xs and md up to a 48dp target, and leaves lg as it is', async () => {
@@ -557,12 +524,13 @@ describe('the shape', () => {
   it('rests as the pill', async () => {
     await render(<Button testID="button">Label</Button>)
 
-    expect(cornerOf(button())).toBe(radii.pill)
+    expect(cornerOf(button())).toBe(radii.kansoPill)
   })
 
   it.each(CORNERS)(
     'rests %s square at its corner, and presses to a tighter one',
     async (size, square, pressed) => {
+      jest.spyOn(console, 'warn').mockImplementation(() => {})
       await render(
         <Button shape="square" size={size} testID="button">
           Label
@@ -582,11 +550,11 @@ describe('the shape', () => {
 
     await fireEvent(button(), 'pressIn', PRESS)
     await advance(motion.durationShort2 * 2)
-    expect(cornerOf(button())).toBe(radii.sm)
+    expect(cornerOf(button())).toBe(radii.kansoSm)
 
     await fireEvent(button(), 'pressOut', {})
     await advance(motion.durationShort2 * 2)
-    expect(cornerOf(button())).toBe(radii.pill)
+    expect(cornerOf(button())).toBe(radii.kansoPill)
   })
 
   it('runs the pill from half its measured height', async () => {
@@ -612,8 +580,8 @@ describe('the shape', () => {
     const midway = cornerOf(button())
 
     expect(typeof midway).toBe('number')
-    expect(midway).toBeGreaterThan(radii.sm)
-    expect(midway).toBeLessThan(radii.md)
+    expect(midway).toBeGreaterThan(radii.kansoSm)
+    expect(midway).toBeLessThan(radii.kansoMd)
   })
 
   it('moves the corner at once under reduced motion', async () => {
@@ -627,7 +595,7 @@ describe('the shape', () => {
     await fireEvent(button(), 'pressIn', PRESS)
     await advance(20)
 
-    expect(cornerOf(button())).toBe(radii.sm)
+    expect(cornerOf(button())).toBe(radii.kansoSm)
   })
 
   it('clips the press feedback to the same corner', async () => {
@@ -637,7 +605,7 @@ describe('the shape', () => {
       </Button>,
     )
 
-    expect(cornerOf(clip())).toBe(radii.md)
+    expect(cornerOf(clip())).toBe(radii.kansoMd)
     expect(styleOf(clip())).toMatchObject({ overflow: 'hidden' })
   })
 })
@@ -715,7 +683,7 @@ describe('the toggle', () => {
     },
   )
 
-  it('keeps a selected outlined toggle its width, with the rule drawn transparent', async () => {
+  it('turns a selected outlined toggle its edge ink, at the same width', async () => {
     await render(
       <Button defaultSelected testID="button" variant="outlined">
         Label
@@ -723,10 +691,49 @@ describe('the toggle', () => {
     )
 
     expect(styleOf(button())).toMatchObject({
+      borderColor: colors.ink,
+      borderWidth: 1,
+    })
+    expect(styleOf(label())).toMatchObject({ color: colors.ink })
+  })
+
+  // The second cue beside its container: a selected toggle's label turns
+  // bold, so its state is told by more than colour.
+  it('turns a selected toggle its label bold', async () => {
+    await render(
+      <>
+        <Button defaultSelected={false}>Label</Button>
+        <Button defaultSelected>Selected</Button>
+      </>,
+    )
+
+    expect(styleOf(label())).toMatchObject({ fontWeight: 600 })
+    expect(styleOf(screen.getByText('Selected'))).toMatchObject({
+      fontWeight: 700,
+    })
+  })
+
+  it('keeps a tonal toggle its edge transparent until it is selected', async () => {
+    await render(
+      <>
+        <Button defaultSelected={false} testID="button" variant="tonal">
+          Label
+        </Button>
+        <Button defaultSelected testID="selected" variant="tonal">
+          Selected
+        </Button>
+      </>,
+    )
+
+    expect(styleOf(button())).toMatchObject({
       borderColor: 'transparent',
       borderWidth: 1,
     })
-    expect(styleOf(label())).toMatchObject({ color: colors.inverseOnSurface })
+    expect(styleOf(screen.getByTestId('selected'))).toMatchObject({
+      borderColor: colors.ink,
+      borderWidth: 1,
+      boxShadow: shadows.kanso1,
+    })
   })
 
   it('trades its shape for the other once selected', async () => {
@@ -741,8 +748,8 @@ describe('the toggle', () => {
       </>,
     )
 
-    expect(cornerOf(button())).toBe(radii.md)
-    expect(cornerOf(screen.getByTestId('square'))).toBe(radii.pill)
+    expect(cornerOf(button())).toBe(radii.kansoMd)
+    expect(cornerOf(screen.getByTestId('square'))).toBe(radii.kansoPill)
   })
 
   it('stays a plain button under text', async () => {
@@ -796,8 +803,8 @@ describe('the press feedback', () => {
     await fireEvent(button(), 'hoverIn', {})
 
     expect(styleOf(layer())).toMatchObject({
-      backgroundColor: colors.onSecondaryContainer,
-      opacity: stateLayerOpacity.hover,
+      backgroundColor: colors.ink,
+      opacity: stateLayerOpacity.kansoHover,
     })
   })
 
@@ -807,7 +814,8 @@ describe('the press feedback', () => {
     await fireEvent(button(), 'focus', {})
 
     expect(styleOf(button())).toMatchObject({
-      outlineColor: colors.primary,
+      outlineColor: colors.focusRing,
+      outlineOffset: 2,
       outlineWidth: 2,
     })
   })
@@ -999,17 +1007,15 @@ describe('the pending state', () => {
   // reports a font scale of 2.
   it.each(SIZES)(
     'draws its ring at the label’s type size at %s',
-    async (size, _metrics, role) => {
+    async (size, _metrics, _role, _icon, fontSize) => {
+      jest.spyOn(console, 'warn').mockImplementation(() => {})
       await render(
         <Button isPending size={size}>
           Label
         </Button>,
       )
 
-      expect(ringDrawing().size).toEqual([
-        typography[`${role}Size`] * 2,
-        typography[`${role}Size`] * 2,
-      ])
+      expect(ringDrawing().size).toEqual([fontSize * 2, fontSize * 2])
     },
   )
 
@@ -1024,19 +1030,19 @@ describe('the pending state', () => {
     await fireEvent(button(), 'pressIn', PRESS)
 
     expect(styleOf(layer()).opacity).toBe(0)
-    expect(cornerOf(button())).toBe(radii.pill)
+    expect(cornerOf(button())).toBe(radii.kansoPill)
 
     await fireEvent(button(), 'pressOut', PRESS)
     await fireEvent(button(), 'focus', {})
 
     expect(styleOf(button())).toMatchObject({
-      outlineColor: colors.primary,
+      outlineColor: colors.focusRing,
       outlineWidth: 2,
     })
-    expect(styleOf(layer()).opacity).toBe(stateLayerOpacity.focus)
+    expect(styleOf(layer()).opacity).toBe(stateLayerOpacity.kansoFocus)
   })
 
-  it('takes no hover shadow while pending', async () => {
+  it('keeps its shadow as it was while pending', async () => {
     await render(
       <Button isPending testID="button" variant="elevated">
         Label
@@ -1045,7 +1051,7 @@ describe('the pending state', () => {
 
     await fireEvent(button(), 'hoverIn', {})
 
-    expect(styleOf(button()).boxShadow).toBe(shadows.elevation1)
+    expect(styleOf(button()).boxShadow).toBe(shadows.kanso1)
   })
 
   describe('the announcement', () => {

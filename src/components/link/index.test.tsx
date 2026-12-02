@@ -30,14 +30,14 @@ const { theme } = scopeFor('light', {})
 const { colors, radii, stateLayerOpacity, typography } = theme
 
 const DISABLED_CONTENT = withOpacity(
-  colors.onSurface,
-  stateLayerOpacity.disabledContent,
+  colors.ink,
+  stateLayerOpacity.kansoDisabledContent,
 )
 
-// The ring web draws under `:focus-visible`, which the press feedback's own
-// stylesheet holds.
+// Kanso's ring, which web draws under `:focus-visible`, and which the press
+// feedback's own stylesheet holds.
 const RING = {
-  outlineColor: colors.primary,
+  outlineColor: colors.focusRing,
   outlineOffset: 2,
   outlineStyle: 'solid',
   outlineWidth: 2,
@@ -45,20 +45,15 @@ const RING = {
 
 const CALL_SITE = { marginTop: 4 }
 
-// Each tone's text and rule at rest. `inherit` sets no colour, so the Text
-// around it lends its own.
+// Each tone's text at rest. `inherit` sets no colour, so the Text around it
+// lends its own, and neither sets a colour for the rule, which every platform
+// then draws in the text's.
 const TONES: readonly (readonly [
   LinkTone,
   Readonly<Record<string, string>>,
 ])[] = [
-  [
-    'primary',
-    {
-      color: colors.primary,
-      textDecorationColor: withOpacity(colors.primary, 0.7),
-    },
-  ],
-  ['inherit', { textDecorationColor: colors.outline }],
+  ['primary', { color: colors.accent }],
+  ['inherit', {}],
 ]
 
 const UNDERLINES: readonly (readonly [LinkUnderline, string])[] = [
@@ -159,7 +154,7 @@ describe('Link', () => {
     await render(<Link testID="link">Label</Link>)
 
     expect(styleOf(screen.getByTestId('link'))).toMatchObject({
-      borderRadius: radii.xs,
+      borderRadius: radii.kansoXs,
     })
   })
 
@@ -274,8 +269,10 @@ describe('Link', () => {
 
         expect(styleOf(screen.getByTestId('link'))).toMatchObject({
           color: DISABLED_CONTENT,
-          textDecorationColor: DISABLED_CONTENT,
         })
+        expect(styleOf(screen.getByTestId('link'))).not.toHaveProperty(
+          'textDecorationColor',
+        )
       },
     )
   })
@@ -291,6 +288,24 @@ describe('Link', () => {
       expect(styleOf(screen.getByTestId('link'))).toMatchObject(expected)
     })
 
+    it.each(TONES)(
+      'draws a %s link’s rule in its own text colour',
+      async (tone) => {
+        await render(
+          <Link href="/first" testID="link" tone={tone}>
+            Label
+          </Link>,
+        )
+
+        expect(styleOf(screen.getByTestId('link'))).toMatchObject({
+          textDecorationLine: 'underline',
+        })
+        expect(styleOf(screen.getByTestId('link'))).not.toHaveProperty(
+          'textDecorationColor',
+        )
+      },
+    )
+
     it('is primary unless told otherwise', async () => {
       await render(
         <Link href="/first" testID="link">
@@ -299,7 +314,7 @@ describe('Link', () => {
       )
 
       expect(styleOf(screen.getByTestId('link'))).toMatchObject({
-        color: colors.primary,
+        color: colors.accent,
       })
     })
 
@@ -327,7 +342,6 @@ describe('Link', () => {
 
       expect(styleOf(screen.getByTestId('link'))).toMatchObject({
         color: colors.onSurfaceVariant,
-        textDecorationColor: colors.outline,
       })
     })
   })
@@ -370,7 +384,6 @@ describe('Link', () => {
         color: colors.onSurfaceVariant,
         fontSize: typography.bodyMediumSize,
         lineHeight: typography.bodyMediumLineHeight,
-        textDecorationColor: colors.outline,
       })
       expect(screen.queryByTestId('sentence')).toBeNull()
     })
@@ -527,7 +540,7 @@ describe('Link', () => {
 
   describe('on the web', () => {
     describe('hover', () => {
-      it('lights the link and draws its rule under a mouse', async () => {
+      it('draws the rule `hover` holds back under a mouse, in the colour it had', async () => {
         const link = await renderOnWeb(
           <Link href="/first" testID="link" tone="inherit" underline="hover">
             Label
@@ -539,10 +552,9 @@ describe('Link', () => {
         })
 
         expect(styleOf(link)).toMatchObject({
-          color: colors.primary,
-          textDecorationColor: colors.primary,
           textDecorationLine: 'underline',
         })
+        expect(styleOf(link)).not.toHaveProperty('color')
 
         await fireEvent(link, 'pointerLeave')
 
@@ -550,7 +562,7 @@ describe('Link', () => {
         expect(styleOf(link)).not.toHaveProperty('color')
       })
 
-      it('keeps an always rule drawn, and lights it', async () => {
+      it('keeps an always rule drawn, in the accent it rests in', async () => {
         const link = await renderOnWeb(
           <Link href="/first" testID="link">
             Label
@@ -562,7 +574,7 @@ describe('Link', () => {
         })
 
         expect(styleOf(link)).toMatchObject({
-          textDecorationColor: colors.primary,
+          color: colors.accent,
           textDecorationLine: 'underline',
         })
       })

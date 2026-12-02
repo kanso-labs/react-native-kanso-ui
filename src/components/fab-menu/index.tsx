@@ -30,14 +30,16 @@ import { useMenuTriggerState } from 'react-stately/useMenuTriggerState'
 import { useTreeState } from 'react-stately/useTreeState'
 
 import type { FabSize, FabTone } from '../../fab'
-import type { IconStep, IconStyle } from '../../glyphs/icon-style'
+import type { IconStyle } from '../../glyphs/icon-style'
 import type { KuiTheme } from '../../tokens/defaults'
 
 import { AnimatedPressable, buttonStyles } from '../../button'
 import {
   fabColorsOf,
   fabCornersOf,
+  fabDrawnSize,
   fabIconSizeOf,
+  fabLabelOf,
   fabPalettesOf,
   fabShadowOf,
   fabSizesOf,
@@ -63,29 +65,34 @@ import {
 import { composeStyles, themedStyles } from '../../theme/styles'
 import { useTypeRole } from '../../typography/roles'
 
-// kanso-ui's FabMenu: the FAB menu page's menu, a FAB that opens two to six
-// related actions floating above it, in place of a speed dial. Open, the FAB
-// becomes the menu's close button, the page's 56dp circle in the tone itself
-// with a 20dp close mark, and the actions stand in a column 8dp above it,
-// lined up on its trailing edge: each a 56dp pill on the tone's container
-// pair with 24dp at either end, a 24dp icon 8dp before a title-medium label,
-// 4dp apart and raised on the level 3 shadow, lifted to level 4 under a
-// hovering pointer as Fab is. The three tones are the page's three colour
-// sets: the close button takes the tone and the actions its container, so
-// the two contrast as the page draws them.
+// kanso-ui's FabMenu: a FAB that opens two to six related actions floating
+// above it, in place of a speed dial. Kanso draws no FAB menu, so its metrics
+// are Kanso's Fab and its menus', as on web: closed, the FAB is Fab, Kanso's
+// 56dp FAB in `ink` or `accent`; open, it becomes the menu's close button, a
+// 56dp circle in the same fill with a 20dp close mark, and the actions stand
+// in a column 8dp above it, lined up on its trailing edge, `spacing-kanso-sm`
+// apart. Each action is a 56dp pill with a 24dp icon 8dp before a label in
+// `t-label-strong` at 16dp, 20dp in from either end, on the floating level
+// Kanso gives menus: `kanso-surface` at `shadow-kanso-2` with an `ink`
+// label, or `accent-soft` with `on-accent-soft` for an accent menu. Nothing
+// lifts on hover. The layers, the ripple and the focus ring are Kanso's, as
+// Fab's are, and the ripple and the flat pressed layer never stack.
 //
-// An action can take a tone of its own, or a theme of its own, which the page
-// does not draw: a menu whose actions each open a different part of the app
-// can draw each in that part's colour. Either changes that action's pill
-// alone, its container pair read from its own tone under its own theme, and
-// the close button keeps the menu's. An action with neither draws in the
-// menu's tone, as the page does.
+// An action can take a tone of its own, or a theme of its own: a menu whose
+// actions each open a different part of the app can draw each in that
+// part's colour. Either changes that action's pill alone, its pair read from
+// its own tone under its own theme, and the close button keeps the menu's.
+// An action with neither draws in the menu's tone. The deprecated tones draw
+// as Fab's do: `primary` accent, `secondary` and `tertiary` ink. So do the
+// deprecated sizes, `lg` and `xl`, which draw Kanso's one 56dp FAB with a
+// warning in development.
 //
 // The FAB is the menu's own rather than a child the call site places, as on
 // web, because what it draws depends on whether the menu is open. Closed, it
-// is Fab at any of its sizes, from src/fab's metrics and colours. As the menu
-// opens, its width, height, corner and container ease to the close button's
-// over the medium1 duration on the emphasised curve, and back as it closes.
+// is Fab, from src/fab's metrics and colours, and a press tightens its
+// corner as Fab's does. As the menu opens, its corner rounds into the close
+// button's circle over the medium1 duration on the emphasised curve, Material
+// Design's FAB menu kept in Kanso's colours, and back as it closes.
 // The icon is swapped for the close mark at once, in the colour drawn on the
 // container it is easing to. Under reduced motion the change is made at once.
 //
@@ -96,11 +103,9 @@ import { useTypeRole } from '../../typography/roles'
 // the short3 duration on the emphasised decelerating curve, at once under
 // reduced motion. As on web, they leave at once.
 //
-// They are placed against the close button rather than against the FAB that
-// opens them. A FAB opening a menu sits in its screen's bottom trailing
-// corner, so the 80 and 96dp sizes shrink into that corner, and the actions
-// stand 8dp above the 56dp circle they shrink to rather than above where the
-// larger FAB was.
+// They are placed against the close button, a square of its 56dp edge in
+// the FAB's bottom trailing corner, which is the FAB itself now that it has
+// one size.
 //
 // A press outside the actions lands on the dismiss layer under them and
 // closes the menu, as does a press on the close button, which that layer
@@ -111,9 +116,6 @@ import { useTypeRole } from '../../typography/roles'
 // expanded. Web's arrow keys between the actions need a hardware keyboard,
 // which this pass leaves out, as Menu does. Web's forced-colours rules have
 // no counterpart on iOS or Android and are not drawn.
-
-// The close mark at the page's 20dp, the icon scale's medium step.
-const CLOSE_SIZE = 'iconMd' satisfies IconStep
 
 // How far below its place the column starts as it arrives, web's keyframes'.
 const RISE_FROM = 8
@@ -135,7 +137,7 @@ type FabMenuItemProps = Omit<
   /** The action's name, drawn as its label. */
   readonly children: ReactNode
   /**
-   * An icon before the label, which takes the label's colour at the page's
+   * An icon before the label, which takes the label's colour at Kanso's
    * 24dp through `useIconStyle()`.
    */
   readonly icon?: ReactNode
@@ -165,14 +167,13 @@ type FabMenuItemProps = Omit<
   /**
    * `--kui-*` overrides for this action's pill alone, over those of the
    * scope around the menu, as `ThemeScope`'s `theme` takes them. The pill
-   * reads its tone's container pair from them, and its icon and label follow.
+   * reads its tone's pair from them, and its icon and label follow.
    * Keep the map a constant, as for `ThemeScope`.
    */
   readonly theme?: KuiTheme
   /**
-   * The colour set this action's pill draws in, the container pair of the
-   * page's three tones, in place of the menu's. The close button keeps the
-   * menu's.
+   * The tone this action's pill draws in, in place of the menu's. The close
+   * button keeps the menu's.
    * @default the menu's `tone`
    */
   readonly tone?: FabTone
@@ -204,17 +205,20 @@ type FabMenuProps = {
   readonly onOpenChange?: (isOpen: boolean) => void
   readonly ref?: Ref<ComponentRef<typeof View>>
   /**
-   * The FAB's size while the menu is closed, as Fab's: `md` 56dp, `lg` 80dp
-   * or `xl` 96dp. Open, it is the close button's 56dp whatever it was.
+   * The FAB's size, as Fab's: Kanso's one, `md`, 56dp. `lg` and `xl` are
+   * deprecated and draw it too, with a warning in development.
    * @default 'md'
    */
   readonly size?: FabSize
   readonly style?: StyleProp<ViewStyle>
   readonly testID?: string
   /**
-   * The page's three colour sets: the close button takes the tone and the
-   * actions its container pair.
-   * @default 'primary'
+   * The menu's colour, as Fab's: `ink`, or `accent` for a screen whose one
+   * highlighted action it is. The FAB and the close button fill the tone;
+   * the actions draw Kanso's floating surface for ink and `accent-soft` for
+   * accent. `primary`, `secondary` and `tertiary` are deprecated, as Fab's
+   * are.
+   * @default 'ink'
    */
   readonly tone?: FabTone
 }
@@ -239,23 +243,23 @@ const styles = StyleSheet.create({
 const stylesOf = themedStyles(({ radii, sizing, spacing }) =>
   StyleSheet.create({
     // An action: a pill as tall as the close button, its icon 8dp before the
-    // label, 24dp in from either end. Its height is a floor, so a label the
+    // label, 20dp in from either end. Its height is a floor, so a label the
     // device's text size enlarges grows the pill rather than spilling out.
     action: {
       alignItems: 'center',
-      columnGap: spacing.sm,
+      columnGap: spacing.kansoSm,
       flexDirection: 'row',
-      minHeight: sizing.controlLg,
-      minWidth: sizing.controlLg,
-      paddingHorizontal: spacing.xl,
+      minHeight: sizing.kansoControlXl,
+      minWidth: sizing.kansoControlXl,
+      paddingHorizontal: spacing.kansoXl,
     },
     corner: {
-      borderRadius: radii.pill,
+      borderRadius: radii.kansoPill,
     },
-    // The actions in a column on the FAB's trailing edge, 4dp apart.
+    // The actions in a column on the FAB's trailing edge, 8dp apart.
     menu: {
       alignItems: 'flex-end',
-      rowGap: spacing.xs,
+      rowGap: spacing.kansoSm,
     },
   }),
 )
@@ -290,16 +294,17 @@ function FabMenu({
   size = 'md',
   style,
   testID,
-  tone = 'primary',
+  tone = 'ink',
 }: FabMenuProps) {
   const theme = useTheme()
+  fabDrawnSize(size, 'FabMenu')
   const state = useMenuTriggerState({ defaultOpen, isOpen, onOpenChange })
   const open = state.isOpen
   const fab = useRef<HostInstance>(null)
-  const anchor = useCloseButtonAnchor(fab, theme.sizing.controlLg)
-  const { content } = fabColorsOf(theme)[open ? 'filled' : 'tonal'][tone]
-  const feedback = usePressFeedback({ color: content })
-  const morph = useCloseMorph(open, size, tone)
+  const anchor = useCloseButtonAnchor(fab, theme.sizing.kansoControlXl)
+  const { content } = fabColorsOf(theme).filled[tone]
+  const feedback = usePressFeedback({ color: content, kanso: true })
+  const morph = useCloseMorph(open, feedback.pressed, tone)
   const toggle = useCallback(() => {
     state.toggle()
   }, [state])
@@ -323,7 +328,7 @@ function FabMenu({
         style={composeStyles<AnimatedStyle<ViewStyle>>(
           styles.base,
           morph.container,
-          fabShadowOf(feedback, false, theme),
+          fabShadowOf(false, theme),
           feedback.ring,
           style,
         )}
@@ -340,7 +345,7 @@ function FabMenu({
           <IconStyleContext
             value={iconStyleOf(
               content,
-              open ? theme.sizing[CLOSE_SIZE] : fabIconSizeOf(theme, size),
+              open ? theme.sizing.kansoIconMd : fabIconSizeOf(theme),
             )}
           >
             {open ? CLOSE : icon}
@@ -442,7 +447,7 @@ function FabMenuAction({
 }) {
   const theme = useTheme()
   const own = stylesOf(theme)
-  const role = useTypeRole('titleMedium')
+  const role = useTypeRole('tLabelStrong')
   // oxlint-disable-next-line typescript/no-unsafe-assignment -- a node carries the props its action was written with, which React Stately types as `any`
   const {
     children,
@@ -467,11 +472,12 @@ function FabMenuAction({
   const palettes = fabPalettesOf(theme)
   const colors = isDisabled
     ? palettes.disabled
-    : palettes.tonal[ownTone ?? tone]
+    : palettes.action[ownTone ?? tone]
   const feedback = usePressFeedback({
     color: colors.content,
     corners: own.corner,
     disabled: isDisabled,
+    kanso: true,
     onBlur,
     onFocus,
     onHoverIn,
@@ -492,7 +498,7 @@ function FabMenuAction({
         own.action,
         own.corner,
         colors.container,
-        fabShadowOf(feedback, isDisabled, theme),
+        fabShadowOf(isDisabled, theme),
         feedback.ring,
         style,
       )}
@@ -501,7 +507,7 @@ function FabMenuAction({
       {icon === undefined ? null : (
         <View style={styles.icon}>
           <IconStyleContext
-            value={iconStyleOf(colors.content, fabIconSizeOf(theme, 'md'))}
+            value={iconStyleOf(colors.content, fabIconSizeOf(theme))}
           >
             {icon}
           </IconStyleContext>
@@ -509,7 +515,12 @@ function FabMenuAction({
       )}
       <NativeText
         numberOfLines={1}
-        style={composeStyles<TextStyle>(role, styles.label, colors.label)}
+        style={composeStyles<TextStyle>(
+          role,
+          fabLabelOf(theme).label,
+          styles.label,
+          colors.label,
+        )}
       >
         {children}
       </NativeText>
@@ -549,7 +560,7 @@ function FabMenuPanel({
     align: 'end',
     anchor,
     side: 'top',
-    sideOffset: theme.spacing.sm,
+    sideOffset: theme.spacing.kansoSm,
   })
   const rise = useRiseIn(placement.placed)
   const [focusTarget, setFocusTarget] = useState<HostInstance | null>(null)
@@ -678,20 +689,24 @@ function useCloseButtonAnchor(
 }
 
 /**
- * The FAB's change into the close button and back: its width, height,
- * corner and container eased to the state's over medium1 on the emphasised
+ * The FAB's change into the close button and back: its corner, tightened
+ * while the closed FAB is pressed, rounded into the circle as the menu opens,
+ * and its container, eased to the state's over medium1 on the emphasised
  * curve, at once under reduced motion. The corner is returned twice, for the
  * container and for the clip its press feedback is drawn in.
  */
-function useCloseMorph(isOpen: boolean, size: FabSize, tone: FabTone) {
+function useCloseMorph(isOpen: boolean, isPressed: boolean, tone: FabTone) {
   const theme = useTheme()
   const reduceMotion = useReducedMotion()
   const { motion, sizing } = theme
-  const edge = isOpen ? sizing.controlLg : fabSizesOf(theme)[size].width
+  const edge = fabSizesOf(theme).md.width
+  const corners = fabCornersOf(theme)
   const corner = isOpen
-    ? sizing.controlLg / 2
-    : fabCornersOf(theme)[size].borderRadius
-  const fill = fabColorsOf(theme)[isOpen ? 'filled' : 'tonal'][tone].container
+    ? sizing.kansoControlXl / 2
+    : isPressed
+      ? corners.pressed
+      : corners.rest
+  const fill = fabColorsOf(theme).filled[tone].container
   const timing = {
     duration: motion.durationMedium1,
     easing: Easing.bezier(...motion.easingEmphasized),
@@ -702,8 +717,8 @@ function useCloseMorph(isOpen: boolean, size: FabSize, tone: FabTone) {
     return {
       backgroundColor: reduceMotion ? fill : withTiming(fill, timing),
       borderRadius: reduceMotion ? corner : withTiming(corner, timing),
-      height: reduceMotion ? edge : withTiming(edge, timing),
-      width: reduceMotion ? edge : withTiming(edge, timing),
+      height: edge,
+      width: edge,
     }
   })
   const clip = useAnimatedStyle(() => {

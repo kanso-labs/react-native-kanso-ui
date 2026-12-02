@@ -369,9 +369,9 @@ describe('NavigationRail', () => {
       expect(screen.getByRole('button', { name: 'Label' })).toBe(fabOf())
       expect(screen.queryByText('Label')).toBeNull()
       expect(styleOf(fabOf())).toMatchObject({
-        boxShadow: theme.shadows.elevation3,
-        height: theme.sizing.controlLg,
-        width: theme.sizing.controlLg,
+        boxShadow: theme.shadows.kanso2,
+        height: theme.sizing.kansoControlXl,
+        width: theme.sizing.kansoControlXl,
       })
     })
 
@@ -383,7 +383,7 @@ describe('NavigationRail', () => {
       expect(screen.getByRole('button', { name: /Label$/u })).toBe(fabOf())
       expect(screen.getByText('Label')).toBeTruthy()
       expect(styleOf(fabOf()).width).toBeUndefined()
-      expect(styleOf(fabOf()).boxShadow).toBe(theme.shadows.elevation3)
+      expect(styleOf(fabOf()).boxShadow).toBe(theme.shadows.kanso2)
     })
 
     it('changes form as the rail does', async () => {

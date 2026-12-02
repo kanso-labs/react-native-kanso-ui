@@ -662,7 +662,7 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="Every variant reads its container off a colour role and its corner off the radius scale, a square button's and a selected toggle's among them, so a scheme moves all of them at once — the elevated button off its shadow scale as well."
+        description="Every variant reads its container off one of Kanso's roles, ink for the filled button and the accent for the accent and text ones, so a scheme that sets those moves all of them at once. The pill, a square button's corner and a selected toggle's traded shape are Kanso's radius steps, and the lifted surface Kanso's shadow, which a scheme reaches through the --kui-radius-kanso-* and --kui-shadow-kanso-* properties rather than the Material Design scales."
         title="Button"
       >
         <View style={styles.row}>
@@ -671,7 +671,15 @@ function Showcase({ name }: ShowcaseProps) {
           <Button variant="elevated">Label</Button>
           <Button variant="outlined">Label</Button>
           <Button variant="text">Label</Button>
+          <Button variant="accent">Label</Button>
+          <Button variant="critical">Label</Button>
           <Button shape="square" variant="tonal">
+            Label
+          </Button>
+          <Button defaultSelected variant="filled">
+            Label
+          </Button>
+          <Button defaultSelected variant="tonal">
             Label
           </Button>
           <Button defaultSelected variant="outlined">
@@ -683,7 +691,7 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="A group draws nothing of its own: what a scheme reaches is the buttons' containers and their corners, which a connected group squares off where its buttons meet."
+        description="A group draws nothing of its own: what a scheme reaches is the space between its buttons off Kanso's spacing steps, and the buttons' containers and corners, Kanso's radius steps, which a connected group tightens where its buttons meet."
         title="ButtonGroup"
       >
         <View style={styles.row}>
@@ -745,7 +753,7 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="Every item is cut to the extra-large corner, the spacing scale sets the gaps between items and the padding at either end, and previous and next are standard icon buttons on the on-surface-variant role."
+        description="Every item is cut to the extra-large corner, the spacing scale sets the gaps between items and the padding at either end, and previous and next are standard icon buttons, in ink."
         title="Carousel"
       >
         <Carousel itemSize={200} label="Label">
@@ -1091,22 +1099,22 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="Each tone reads its container off a colour role, its corner off the radius scale and its lift off the shadow scale, the extended form's label off the type scale as well."
+        description="Each tone reads its container off one of Kanso's roles, ink or the product's accent, and its corner, its lift and the extended form's label off Kanso's radius, shadow and type steps, the --kui-radius-kanso-*, --kui-shadow-kanso-* and t-* properties."
         title="Fab"
       >
         <View style={styles.row}>
           <Fab aria-label="Label">{PLUS}</Fab>
-          <Fab aria-label="Label" tone="secondary" variant="filled">
+          <Fab aria-label="Label" tone="accent">
             {PLUS}
           </Fab>
-          <Fab label="Label" tone="tertiary">
+          <Fab label="Label" variant="tonal">
             {PLUS}
           </Fab>
         </View>
       </Section>
 
       <Section
-        description="Closed, the menu is a FAB on the tone's container a scheme sets; open, its close button takes the tone and its actions the container."
+        description="Closed, the menu is a FAB in the tone a scheme sets; open, its close button keeps the tone and its actions float on the surface, or on the accent's soft fill."
         title="FabMenu"
       >
         <View style={styles.row}>
@@ -1114,7 +1122,7 @@ function Showcase({ name }: ShowcaseProps) {
             <FabMenu.Item id="first">First item</FabMenu.Item>
             <FabMenu.Item id="second">Second item</FabMenu.Item>
           </FabMenu>
-          <FabMenu aria-label="Label" icon={PLUS} tone="tertiary">
+          <FabMenu aria-label="Label" icon={PLUS} tone="accent">
             <FabMenu.Item id="first">First item</FabMenu.Item>
             <FabMenu.Item id="second">Second item</FabMenu.Item>
           </FabMenu>
@@ -1149,7 +1157,7 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="The button's variants again at the icon's own size. A chosen toggle takes a second pair of roles and rests at the squarer corner."
+        description="The button's variants again at the icon's own size, then toggles off and on. A toggle that is on keeps its variant: it fills ink, turns its ring ink, lifts to the surface inside an ink edge, or turns its muted icon ink, and rests at a corner off Kanso's radius steps."
         title="IconButton"
       >
         <View style={styles.row}>
@@ -1169,6 +1177,12 @@ function Showcase({ name }: ShowcaseProps) {
           <IconButton aria-label="Add" defaultSelected variant="tonal">
             {PLUS}
           </IconButton>
+          <IconButton aria-label="Add" defaultSelected variant="filled">
+            {PLUS}
+          </IconButton>
+          <IconButton aria-label="Add" defaultSelected>
+            {PLUS}
+          </IconButton>
         </View>
       </Section>
 
@@ -1182,7 +1196,7 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="The primary role in running text, so a scheme that moves primary moves every link on the page with it."
+        description="The accent role in running text, underlined in its own colour, so a scheme that moves the product's colour moves every link on the page with it."
         title="Link"
       >
         <Text variant="bodyLarge">
@@ -1623,7 +1637,7 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="Both halves read their containers off the variant's colour roles, and the corner where they meet off the radius scale."
+        description="Both halves read their containers off the variant's Kanso roles, and the tight corner where they meet off Kanso's radius steps."
         title="SplitButton"
       >
         <View style={styles.row}>

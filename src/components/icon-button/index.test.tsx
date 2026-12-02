@@ -68,12 +68,12 @@ const { theme } = scopeFor('light', {})
 const { colors, motion, radii, sizing, stateLayerOpacity } = theme
 
 const DISABLED_CONTAINER = withOpacity(
-  colors.onSurface,
-  stateLayerOpacity.disabledContainer,
+  colors.ink,
+  stateLayerOpacity.kansoDisabledContainer,
 )
 const DISABLED_CONTENT = withOpacity(
-  colors.onSurface,
-  stateLayerOpacity.disabledContent,
+  colors.ink,
+  stateLayerOpacity.kansoDisabledContent,
 )
 
 const CALL_SITE = { marginTop: 4 }
@@ -88,31 +88,27 @@ const PRESS = {
   nativeEvent: {},
 }
 
-// Each variant's container and icon at rest.
+// Each variant's container and icon at rest, in Kanso's roles.
 const VARIANTS: readonly (readonly [IconButtonVariant, Style, string])[] = [
-  ['standard', {}, colors.onSurfaceVariant],
-  ['filled', { backgroundColor: colors.primary }, colors.onPrimary],
-  [
-    'tonal',
-    { backgroundColor: colors.secondaryContainer },
-    colors.onSecondaryContainer,
-  ],
-  [
-    'outlined',
-    { borderColor: colors.outlineVariant, borderWidth: 1 },
-    colors.onSurfaceVariant,
-  ],
+  ['standard', {}, colors.ink],
+  ['filled', { backgroundColor: colors.ink }, colors.onInk],
+  ['tonal', { backgroundColor: colors.container }, colors.ink],
+  ['outlined', { borderColor: colors.outline, borderWidth: 1 }, colors.ink],
 ]
 
-// Each variant's container once disabled.
+// Each variant's container once disabled: Kanso's icon over nothing, and an
+// outlined button's edge at 12%.
 const DISABLED: readonly (readonly [IconButtonVariant, Style])[] = [
-  ['standard', {}],
-  ['filled', { backgroundColor: DISABLED_CONTAINER }],
-  ['tonal', { backgroundColor: DISABLED_CONTAINER }],
+  ['standard', { borderColor: 'transparent' }],
+  ['filled', { borderColor: 'transparent' }],
+  ['tonal', { borderColor: 'transparent' }],
   ['outlined', { borderColor: DISABLED_CONTAINER }],
 ]
 
-// Each toggle's container and icon, unselected and then selected.
+// Each toggle's container and icon, unselected and then selected. A selected
+// toggle keeps its variant: filled fills ink, outlined turns its edge ink,
+// tonal lifts to the surface inside an ink edge, and standard turns its muted
+// icon ink.
 const TOGGLES: readonly (readonly [
   IconButtonVariant,
   Style,
@@ -122,33 +118,38 @@ const TOGGLES: readonly (readonly [
 ])[] = [
   [
     'filled',
-    { backgroundColor: colors.surfaceContainer },
-    colors.onSurfaceVariant,
-    { backgroundColor: colors.primary },
-    colors.onPrimary,
+    { backgroundColor: colors.container },
+    colors.ink,
+    { backgroundColor: colors.ink },
+    colors.onInk,
   ],
   [
     'tonal',
-    { backgroundColor: colors.secondaryContainer },
-    colors.onSecondaryContainer,
-    { backgroundColor: colors.secondary },
-    colors.onSecondary,
-  ],
-  ['standard', {}, colors.onSurfaceVariant, {}, colors.primary],
-  [
-    'outlined',
-    { borderColor: colors.outlineVariant },
-    colors.onSurfaceVariant,
+    { backgroundColor: colors.container, borderColor: 'transparent' },
+    colors.ink,
     {
-      backgroundColor: colors.inverseSurface,
-      borderColor: 'transparent',
+      backgroundColor: colors.kansoSurface,
+      borderColor: colors.ink,
       borderWidth: 1,
     },
-    colors.inverseOnSurface,
+    colors.ink,
+  ],
+  ['standard', {}, colors.inkMuted, {}, colors.ink],
+  [
+    'outlined',
+    { borderColor: colors.outline },
+    colors.ink,
+    {
+      backgroundColor: colors.container,
+      borderColor: colors.ink,
+      borderWidth: 1,
+    },
+    colors.ink,
   ],
 ]
 
-// Each size's edge, icon, outlined rule and the corner it presses to.
+// Each size's edge, icon, outlined edge and the corner it presses to. `xl`
+// and `xxl` are deprecated, and draw `lg`.
 const SIZES: readonly (readonly [
   IconButtonSize,
   number,
@@ -156,11 +157,11 @@ const SIZES: readonly (readonly [
   number,
   number,
 ])[] = [
-  ['xs', sizing.controlXs, 20, 1, radii.sm],
-  ['md', sizing.controlSm, 24, 1, radii.sm],
-  ['lg', sizing.controlLg, 24, 1, radii.md],
-  ['xl', sizing.controlXl, 32, 2, radii.lg],
-  ['xxl', sizing.controlXxl, 40, 3, radii.lg],
+  ['xs', sizing.kansoControlSm, sizing.kansoIconMd, 1, radii.kansoSm],
+  ['md', sizing.kansoControlMd, sizing.kansoIconLg, 1, radii.kansoSm],
+  ['lg', sizing.kansoControlXl, sizing.kansoIconLg, 1, radii.kansoMd],
+  ['xl', sizing.kansoControlXl, sizing.kansoIconLg, 1, radii.kansoMd],
+  ['xxl', sizing.kansoControlXl, sizing.kansoIconLg, 1, radii.kansoMd],
 ]
 
 async function advance(milliseconds: number) {
@@ -344,11 +345,11 @@ describe('the variants', () => {
 
     expect(styleOf(button()).backgroundColor).toBeUndefined()
     expect(styleOf(button()).borderWidth).toBeUndefined()
-    expect(icon()).toHaveTextContent(`${colors.onSurfaceVariant} 24`)
+    expect(icon()).toHaveTextContent(`${colors.ink} 24`)
   })
 
   it.each(DISABLED)(
-    'draws %s disabled in on-surface at the disabled opacities',
+    "draws %s disabled in Kanso's ink at 38%%, over nothing",
     async (variant, container) => {
       await render(
         <IconButton
@@ -362,6 +363,7 @@ describe('the variants', () => {
       )
 
       expect(styleOf(button())).toMatchObject(container)
+      expect(styleOf(button()).backgroundColor).toBeUndefined()
       expect(icon()).toHaveTextContent(`${DISABLED_CONTENT} 24`)
     },
   )
@@ -378,9 +380,7 @@ describe('the sizes', () => {
       )
 
       expect(styleOf(button())).toMatchObject({ height: edge, width: edge })
-      expect(icon()).toHaveTextContent(
-        `${colors.onSurfaceVariant} ${String(iconSize)}`,
-      )
+      expect(icon()).toHaveTextContent(`${colors.ink} ${String(iconSize)}`)
     },
   )
 
@@ -410,8 +410,8 @@ describe('the sizes', () => {
     )
 
     expect(styleOf(button())).toMatchObject({
-      height: sizing.controlSm,
-      width: sizing.controlSm,
+      height: sizing.kansoControlMd,
+      width: sizing.kansoControlMd,
     })
   })
 
@@ -458,7 +458,7 @@ describe('the shape', () => {
       </IconButton>,
     )
 
-    expect(cornerOf(button())).toBe(radii.pill)
+    expect(cornerOf(button())).toBe(radii.kansoPill)
   })
 
   it.each(SIZES)(
@@ -476,7 +476,7 @@ describe('the shape', () => {
 
       await fireEvent(button(), 'pressOut', {})
       await advance(motion.durationShort2 * 2)
-      expect(cornerOf(button())).toBe(radii.pill)
+      expect(cornerOf(button())).toBe(radii.kansoPill)
     },
   )
 
@@ -502,7 +502,7 @@ describe('the shape', () => {
       </IconButton>,
     )
 
-    expect(cornerOf(clip())).toBe(radii.sm)
+    expect(cornerOf(clip())).toBe(radii.kansoSm)
     expect(styleOf(clip())).toMatchObject({ overflow: 'hidden' })
   })
 })
@@ -624,7 +624,7 @@ describe('the toggle', () => {
       </IconButton>,
     )
 
-    expect(cornerOf(button())).toBe(radii.sm)
+    expect(cornerOf(button())).toBe(radii.kansoSm)
     expect(styleOf(button())).toMatchObject({
       backgroundColor: DISABLED_CONTAINER,
     })
@@ -676,12 +676,12 @@ describe('the press feedback', () => {
     await fireEvent(button(), 'hoverIn', {})
 
     expect(styleOf(layer())).toMatchObject({
-      backgroundColor: colors.onSecondaryContainer,
-      opacity: stateLayerOpacity.hover,
+      backgroundColor: colors.ink,
+      opacity: stateLayerOpacity.kansoHover,
     })
   })
 
-  it("draws a selected standard toggle's layer in primary", async () => {
+  it("draws a selected standard toggle's layer in ink", async () => {
     await render(
       <IconButton aria-label="Label" defaultSelected testID="button">
         <IconProbe />
@@ -690,7 +690,7 @@ describe('the press feedback', () => {
 
     await fireEvent(button(), 'hoverIn', {})
 
-    expect(styleOf(layer())).toMatchObject({ backgroundColor: colors.primary })
+    expect(styleOf(layer())).toMatchObject({ backgroundColor: colors.ink })
   })
 
   it('shows the focus ring when focus arrives from a key', async () => {
@@ -703,7 +703,8 @@ describe('the press feedback', () => {
     await fireEvent(button(), 'focus', {})
 
     expect(styleOf(button())).toMatchObject({
-      outlineColor: colors.primary,
+      outlineColor: colors.focusRing,
+      outlineOffset: 2,
       outlineWidth: 2,
     })
   })
@@ -855,16 +856,16 @@ describe('the pending state', () => {
     await fireEvent(button(), 'pressIn', PRESS)
 
     expect(styleOf(layer()).opacity).toBe(0)
-    expect(cornerOf(button())).toBe(radii.pill)
+    expect(cornerOf(button())).toBe(radii.kansoPill)
 
     await fireEvent(button(), 'pressOut', PRESS)
     await fireEvent(button(), 'focus', {})
 
     expect(styleOf(button())).toMatchObject({
-      outlineColor: colors.primary,
+      outlineColor: colors.focusRing,
       outlineWidth: 2,
     })
-    expect(styleOf(layer()).opacity).toBe(stateLayerOpacity.focus)
+    expect(styleOf(layer()).opacity).toBe(stateLayerOpacity.kansoFocus)
   })
 
   it.each(['ios', 'android'] as const)('says the change on %s', async (os) => {

@@ -4,9 +4,19 @@ import { themedStyles } from '../theme/styles'
 
 // The ring is web's `focus.ring`: 2dp wide, 2dp outside the control, in
 // primary. An outline rather than a border, so showing it moves nothing, and
-// rather than a shadow, which a high-contrast mode drops.
+// rather than a shadow, which a high-contrast mode drops. `kansoRing` is
+// web's `focus.kansoRing`, the same ring in Kanso's `focus-ring` role, which
+// a product theme draws in its own colour. The families that have
+// moved to Kanso's look draw it, and every other control keeps `ring` until
+// its own family moves.
 const stylesOf = themedStyles(({ colors }) =>
   StyleSheet.create({
+    kansoRing: {
+      outlineColor: colors.focusRing,
+      outlineOffset: 2,
+      outlineStyle: 'solid',
+      outlineWidth: 2,
+    },
     ring: {
       outlineColor: colors.primary,
       outlineOffset: 2,

@@ -3,7 +3,6 @@ import type {
   PressableProps,
   StyleProp,
   TextStyle,
-  View,
   ViewStyle,
 } from 'react-native'
 import type { AnimatedStyle } from 'react-native-reanimated'
@@ -13,6 +12,7 @@ import {
   Text as NativeText,
   StyleSheet,
   useWindowDimensions,
+  View,
 } from 'react-native'
 import Animated, { useSharedValue } from 'react-native-reanimated'
 
@@ -22,7 +22,8 @@ import type {
   ButtonToggleForm,
 } from '../../button'
 import type { PaletteName } from '../../button/palettes'
-import type { IconStep, IconStyle } from '../../glyphs/icon-style'
+import type { DrawnSize } from '../../button/size'
+import type { IconStyle } from '../../glyphs/icon-style'
 import type { ResolvedTheme } from '../../theme/scope'
 import type { TypeRole } from '../../typography/roles'
 
@@ -30,7 +31,7 @@ import {
   AnimatedPressable,
   buttonStyles,
   HEIGHTS,
-  OUTLINE_WIDTHS,
+  OUTLINE_WIDTH,
   PRESSED_CORNERS,
   pressThen,
   toggleState,
@@ -56,44 +57,70 @@ import {
   pendingStyles,
   usePending,
 } from '../../button/pending'
-import { iconSizeOf, IconStyleContext } from '../../glyphs/icon-style'
+import { drawnSize } from '../../button/size'
+import { IconStyleContext } from '../../glyphs/icon-style'
 import { hitSlop, usePressFeedback } from '../../press'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
-import { useTypeRole } from '../../typography/roles'
+import { nativeWeight, useTypeRole } from '../../typography/roles'
 
-// The buttons spec page's five colour styles, five sizes and two shapes, as
-// kanso-ui's Button draws them. The variant carries colour and the size
-// carries geometry, so the two never argue: the padding belongs to the size
-// alone, and a text button is as wide as a filled one at the same size.
+// Kanso's button, from its Button page and the `k-btn` classes beside it, as
+// kanso-ui's Button draws it: a pill, 40dp tall by default, with a 20dp icon
+// before a label in `t-label-strong`. The variants are Kanso's, under the
+// names this library already gave them where one exists:
 //
-// The colour pairs are the page's: filled on primary, tonal on secondary
-// container, outlined with an outline-variant rule and an on-surface-variant
-// label, text on primary, and elevated on surface container low with a
-// primary label. Elevated is the one variant whose shadow is part of it: it
-// rests at elevation 1, rises to 2 under a pointer and settles back while
-// pressed, where filled and tonal rest flat and lift to 1 under a pointer
-// only. The shadow is the theme's `boxShadow` value, which React Native draws
-// on iOS and Android as React Native Web draws it in a browser.
+// - `filled` is Kanso's ink button, the strong action: `on-ink` on `ink`.
+// - `accent` is the one highlighted action a screen exists for, in the
+//   product's colour: `on-accent` on `accent`. A scope with no product draws
+//   it in ink, as Kanso's product page says.
+// - `tonal` is `ink` on `container`.
+// - `outlined` is `ink` inside a 1dp `outline` edge, the role Kanso gives
+//   every control boundary: 3.3:1 on paper in light and 5.6:1 in dark, where
+//   the `outline-variant` it used to draw in measured 1.23:1.
+// - `text` is an `accent` label with no container.
+// - `critical` is for destructive actions only: `on-critical` on `critical`.
+// - `elevated` is deprecated, since Kanso draws no raised button. It keeps
+//   working as Kanso's raised layer, an `ink` label on `kanso-surface` at
+//   `shadow-kanso-1`, the shadow Kanso gives what is raised.
 //
-// The state layers, the ripple and the focus ring are src/press's, drawn in
-// the label's colour over the container, as on web.
+// The colours are src/button/palettes.ts's, shared with IconButton.
 //
-// **Disabled is the page's colour at an opacity, translucent.** A container
-// is on-surface at the `disabledContainer` opacity, and the label on-surface
-// at `disabledContent`, over whatever the button sits on rather than mixed
-// over the surface role as web's are; src/button/palettes.ts gives the
-// reason. Disabled drops the shadow, since a shadow says a control is there
-// to press.
+// **The scale, the shapes and the motion are Material Design's expressive
+// button's**, drawn in Kanso's colours and type: Kanso keeps that system's
+// expressive form and gives it calm colour. Where Kanso's own page draws a
+// static pill that shrinks to 98% under a press, this one keeps the morph,
+// and Kanso's scale stops at its largest control, 56dp, so `xl` and `xxl` are
+// deprecated and draw `lg`, with a warning in development; see
+// src/button/size.ts.
 //
-// **A toggle is the same button reporting a state.** Given `isSelected`,
-// `defaultSelected` or `onChange` it takes the page's second pair of colour
-// roles for its variant: a filled toggle rests on surface container with an
-// on-surface-variant label and takes primary once selected, a tonal one moves
-// from the secondary container pair to secondary, an elevated one keeps its
-// low surface until it takes primary, and an outlined one swaps its rule for
-// the inverse surface pair. The page gives text no pair, so a text button
-// given those props stays a plain one.
+// **The metrics are Kanso's own**, from its `k-btn--sm`, `--md` and `--xl`
+// classes: `xs` 32dp, `md` 40dp and `lg` 56dp tall, from the
+// `sizing-kanso-control-*` tokens, padded `spacing-kanso-lg`, `-xl` and
+// `-3xl`, 16, 20 and 32dp a side. The label is `t-label-strong`, 15dp at
+// weight 600, at `md`, the same at 14dp, `t-body-small`'s size, at `xs`, and
+// `t-body-strong`, 16dp, at `lg`, where Kanso's largest button sets its label
+// at 16dp. The owner's decision to keep Material Design's expressive form
+// covers its shape and its motion, and not its metrics, so nothing here
+// departs from Kanso's page. The icon is Kanso's 20dp, and 24dp at `lg`, with
+// 8dp before the label, 4dp at `xs`. The height is a floor, so a label that
+// wraps, or that the device's text size enlarges, grows the button rather
+// than running out of it.
+//
+// **A press is one layer and a morph.** Hover, keyboard focus and a press lay
+// the label colour over the container at Kanso's `state-hover`,
+// `state-focus` and `state-pressed`, 8%, 10% and 12%. A pointer's press is
+// the ripple alone, which reaches the same 12%, and the flat pressed layer
+// is drawn only in its place, with `disableRipple`, under reduced motion or
+// while a key holds the button down, so the two never stack; src/press sets
+// it out. Nothing lifts on hover: Kanso changes only the layer.
+//
+// **Focus is Kanso's ring**, 2dp in the `focus-ring` role, 2dp outside, so a
+// product theme rings its buttons in its own colour.
+//
+// **Disabled is one look for every variant**, as Kanso's is: `ink` at 12%
+// behind a label at 38%, with no edge, layer or shadow, translucent over
+// whatever the button sits on. Kanso asks for the reason beside a disabled
+// button, which is the call site's to write.
 //
 // **A pending button keeps its place.** Given `isPending` the label and the
 // icon are hidden where they stand, so the button keeps its width, and an
@@ -105,11 +132,45 @@ import { useTypeRole } from '../../typography/roles'
 // src/button's pending.tsx says the change out loud.
 //
 // **The corner is a shape the button morphs between.** `round` rests as the
-// pill and `square` at the size's square corner: 12dp up to the page's S,
-// 16dp at M and 28dp above. A press tightens either to the size's pressed
-// corner, 8dp, 12dp or 16dp, and a toggle trades its shape for the other
-// once selected. The corner eases through Reanimated, as src/button's
-// `useCorner` sets out.
+// pill, `radius-kanso-pill`, and `square` at `radius-kanso-md`, 12dp, or
+// `radius-kanso-lg`, 16dp, at `lg`. A press tightens either to the size's
+// pressed corner, `radius-kanso-sm`, 8dp, or `radius-kanso-md` at `lg`, and a
+// toggle trades its shape for the other once selected. The corner eases on
+// the emphasised curve through Reanimated, as src/button's `useCorner` sets
+// out, and at once under reduced motion.
+//
+// **A toggle is the same button reporting a state.** Given `isSelected`,
+// `defaultSelected` or `onChange` it reports its state to a screen reader.
+// Kanso's states guide shows a selection in at least two ways, so it
+// survives grayscale, and each variant keeps its own identity once selected,
+// so a filled and an outlined toggle side by side still read as the two
+// variants they are. A selected toggle changes three things: its container,
+// its label, which turns bold as the guide asks, and its corner, which it
+// trades for the other shape.
+//
+// - `filled` rests on `container` and fills `ink` once selected, the chip's
+//   selected state.
+// - `outlined` is the edge: its 1dp `outline` edge turns `ink` once
+//   selected, around a `container` fill, so it is still an edged button
+//   rather than a filled one.
+// - `tonal` rests on `container` and lifts to `kanso-surface` once selected,
+//   inside a 1dp `ink` edge at `shadow-kanso-1`, the selected segment's
+//   state. The edge is drawn transparent at rest, so the toggle does not
+//   change size as it is selected.
+// - `elevated`, deprecated, keeps its raised surface at rest and fills `ink`.
+//
+// The fill, or the ink edge, is what clears 3:1 against the ground; the bold
+// label and the corner are the cues a reader who cannot tell the colours
+// apart still sees. **A button that can be selected holds its label at the
+// bold width whether or not it is**, so turning bold moves nothing: neither
+// the toggle nor its neighbours in a ButtonGroup shift as it is selected. A
+// hidden copy of the label in bold, of no height and out of what a screen
+// reader reads, sits under the label in a column, which takes the wider of
+// the two. `accent`, `critical` and `text` take no toggle of their own: in a
+// selecting `ButtonGroup` they toggle for the group's sake, and draw their
+// selection by the group's corner and the bold label, and a `text` button,
+// whose corner has no container to show it, by an underline in the label's
+// colour beside the bold, as a selected tab is marked.
 //
 // **A ButtonGroup around it hands it what the group decides**, through
 // src/button's group.ts: its size, unless the button names its own, whether
@@ -118,9 +179,7 @@ import { useTypeRole } from '../../typography/roles'
 // button takes as inline padding. In a group that selects, the group keeps
 // the selection by the buttons' `id`s, and a button there is a toggle of the
 // group's whatever its own props say: a radio in a group that chooses one,
-// and a button reporting its state in one that chooses several. A `text`
-// button keeps its plain colours there, and draws its selection by nothing
-// but a connected group's corners, as on web.
+// and a button reporting its state in one that chooses several.
 //
 // The forms, the toggle's state, what a press does and the corner's ease are
 // src/button's, shared with IconButton.
@@ -130,10 +189,10 @@ type ButtonForm =
   | ButtonPressForm
   | (ButtonToggleForm & {
       /**
-       * A toggle takes any variant but `text`, which the page gives no
-       * selected colours.
+       * A toggle takes `filled`, `tonal`, `outlined` or the deprecated
+       * `elevated`, the variants Kanso gives a selected state.
        */
-      readonly variant?: Exclude<ButtonVariant, 'text'>
+      readonly variant?: ToggleVariant
     })
 
 type ButtonProps = ButtonForm &
@@ -141,14 +200,16 @@ type ButtonProps = ButtonForm &
     /** The label. */
     readonly children?: ReactNode
     /**
-     * Draws no press ripple. The state layer is unaffected.
+     * Draws no press ripple. A press then draws its layer flat instead, at
+     * Kanso's pressed opacity, 12%, which is the opacity the ripple reaches
+     * too, so the button reads the same either way. The hover and focus
+     * layers are unaffected.
      * @default false
      */
     readonly disableRipple?: boolean
     /**
-     * An icon before the label, at the page's icon size for the button's
-     * size: 20dp at `xs` and `md`, 24dp at `lg`, 32dp at `xl` and 40dp at
-     * `xxl`. The slot hands it the label's colour and that size through
+     * An icon before the label: Kanso's 20dp at `xs` and `md`, 24dp at `lg`.
+     * The slot hands it the label's colour and that size through
      * `useIconStyle()`.
      */
     readonly icon?: ReactNode
@@ -161,28 +222,31 @@ type ButtonProps = ButtonForm &
     readonly isDisabled?: boolean
     readonly ref?: Ref<ComponentRef<typeof View>>
     /**
-     * The corner the button rests at: `round` is the pill, `square` the
-     * page's rounded rectangle, 12dp up to `md`, 16dp at `lg` and 28dp above.
-     * Either tightens while pressed, and a toggle trades one for the other
-     * once selected.
+     * The corner the button rests at: `round` is the pill, `square` a
+     * rounded rectangle, 12dp up to `md` and 16dp at `lg`. Either tightens
+     * while pressed, and a toggle trades one for the other once selected.
      * @default 'round'
      */
     readonly shape?: ButtonShape
     /**
-     * Control height: `xs` 32dp, `md` 40dp, `lg` 56dp, `xl` 96dp, `xxl` 136dp,
-     * the buttons spec page's XS, S, M, L and XL, each with its own padding
-     * and type role. `md` is the page's default. The height is a floor, so a
-     * label that wraps, or that the device's text size enlarges, grows the
-     * button rather than running out of it.
+     * Control height: `xs` 32dp, `md` 40dp, `lg` 56dp, each with its own
+     * padding and type. `md` is the default, as Kanso's own is. `xl` and
+     * `xxl` are deprecated and render at `lg`, Kanso's largest, with a
+     * warning in development; use `lg`. The height is a floor, so a label
+     * that wraps, or that the device's text size enlarges, grows the button
+     * rather than running out of it.
      * @default the size of the ButtonGroup around it, else 'md'
      */
     readonly size?: ButtonSize
     readonly style?: StyleProp<ViewStyle>
     /**
-     * How much weight the button pulls. `filled` and `tonal` carry a container
-     * of their own; `outlined` and `text` sit on the page; `elevated` sits on
-     * a low surface and lifts off it with a shadow, for a button that has to
-     * separate from a busy background rather than from the page.
+     * How much weight the button pulls. `filled` is the ink button, the
+     * strong action; `accent` the one highlighted action a screen exists
+     * for, in the product's colour; `tonal` sits on a container; `outlined`
+     * inside an edge; `text` is a label alone; `critical` is for destructive
+     * actions only. `elevated` is deprecated, since Kanso draws no raised
+     * button: it draws a raised surface, and `tonal` or `outlined` replace
+     * it.
      * @default 'filled'
      */
     readonly variant?: ButtonVariant
@@ -190,70 +254,64 @@ type ButtonProps = ButtonForm &
 
 type ButtonShape = 'round' | 'square'
 
+// Spelled out rather than named from src/button, so the public type reads as
+// its steps; `xl` and `xxl` are deprecated, see `size`.
 type ButtonSize = 'lg' | 'md' | 'xl' | 'xs' | 'xxl'
 
-type ButtonVariant = 'elevated' | 'filled' | 'outlined' | 'text' | 'tonal'
+type ButtonVariant =
+  | 'accent'
+  | 'critical'
+  | 'elevated'
+  | 'filled'
+  | 'outlined'
+  | 'text'
+  | 'tonal'
 
-type ToggleVariant = Exclude<ButtonVariant, 'text'>
+// The four variants Kanso gives a selected state; see the header.
+type ToggleVariant = Exclude<ButtonVariant, 'accent' | 'critical' | 'text'>
 
-// The disabled container each variant draws. Filled, tonal and elevated share
-// one, which is the page's single disabled container for all three.
-const DISABLED: Readonly<Record<ButtonVariant, PaletteName>> = {
-  elevated: 'filledDisabled',
-  filled: 'filledDisabled',
-  outlined: 'outlinedDisabled',
-  text: 'textDisabled',
-  tonal: 'filledDisabled',
-}
+// The icon each size draws: Kanso's 20dp, and 24dp at `lg`.
+const ICON_SIZES = {
+  lg: 'kansoIconLg',
+  md: 'kansoIconMd',
+  xs: 'kansoIconMd',
+} as const satisfies Record<DrawnSize, keyof ResolvedTheme['sizing']>
 
-// The icon each size draws, from the page's size token sets, as a step of the
-// icon scale. `xl`'s 32dp falls between the scale's 24 and 40, so it is
-// written out.
-const ICON_SIZES: Readonly<Record<ButtonSize, IconStep | number>> = {
-  lg: 'iconLg',
-  md: 'iconMd',
-  xl: 32,
-  xs: 'iconMd',
-  xxl: 'iconXl',
-}
-
-// The type role each size sets its label in, taken whole: label-large for the
-// two small sizes, then title-medium, headline-small and headline-large.
-const ROLES: Readonly<Record<ButtonSize, TypeRole>> = {
-  lg: 'titleMedium',
-  md: 'labelLarge',
-  xl: 'headlineSmall',
-  xs: 'labelLarge',
-  xxl: 'headlineLarge',
+// The type each size sets its label in: `t-label-strong`, at `t-body-small`'s
+// 14dp at `xs`, and `t-body-strong` at `lg`.
+const ROLES: Readonly<Record<DrawnSize, TypeRole>> = {
+  lg: 'tBodyStrong',
+  md: 'tLabelStrong',
+  xs: 'tLabelStrong',
 }
 
 // The square corner each size rests at, and a round toggle takes once
 // selected.
 const SQUARE_CORNERS = {
-  lg: 'lg',
-  md: 'md',
-  xl: 'xl',
-  xs: 'md',
-  xxl: 'xl',
-} as const satisfies Record<ButtonSize, keyof ResolvedTheme['radii']>
+  lg: 'kansoLg',
+  md: 'kansoMd',
+  xs: 'kansoMd',
+} as const satisfies Record<DrawnSize, keyof ResolvedTheme['radii']>
 
-// Which container a toggle draws, selected and not.
+// Which container a toggle draws, selected and not. Two of the four rest as
+// the plain button does: an unselected outlined or elevated toggle is the
+// outlined or elevated button.
 const TOGGLE_PALETTES: Readonly<
   Record<
     ToggleVariant,
     Readonly<Record<'selected' | 'unselected', PaletteName>>
   >
 > = {
-  elevated: { selected: 'elevatedToggleSelected', unselected: 'elevated' },
-  filled: { selected: 'filledToggleSelected', unselected: 'filledToggle' },
-  outlined: { selected: 'outlinedToggleSelected', unselected: 'outlined' },
-  tonal: { selected: 'tonalToggleSelected', unselected: 'tonal' },
+  elevated: { selected: 'selectedInk', unselected: 'elevated' },
+  filled: { selected: 'selectedInk', unselected: 'filledToggle' },
+  outlined: { selected: 'selectedEdged', unselected: 'outlined' },
+  tonal: { selected: 'selectedLifted', unselected: 'tonalToggle' },
 }
 
 const styles = StyleSheet.create({
   // The label sits in the middle of a button wider than it, one stretched by
-  // a column or given a width, as the page draws every button, and a button
-  // is never wider than what holds it.
+  // a column or given a width, and a button is never wider than what holds
+  // it.
   base: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -271,44 +329,60 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     textAlign: 'center',
   },
+  // The label of a button that can be selected, over a copy of it in bold:
+  // a column takes the wider of the two, so the label's weight changes as
+  // the button is selected and its width does not. The copy has no height,
+  // so the label alone sets the button's.
+  reserved: {
+    alignItems: 'center',
+    flexShrink: 1,
+  },
+  reservedCopy: {
+    height: 0,
+    opacity: 0,
+    overflow: 'hidden',
+  },
+  // A selected text button in a selecting group, which has no container for
+  // a corner or a fill to show on: an underline in the label's colour, as a
+  // selected tab is marked.
+  selectedText: {
+    textDecorationLine: 'underline',
+  },
 })
 
 // Each size's block padding, which keeps a wrapped label off the pill's
-// edge; see `sizesOf`.
+// edge: a step short of a single line's own inset, so a label on one line
+// still draws exactly the size's height.
 function blockPaddings({
   spacing,
-}: ResolvedTheme): Readonly<Record<ButtonSize, number>> {
-  return {
-    lg: spacing.md,
-    md: spacing.sm,
-    xl: spacing.xl,
-    xs: spacing.xs,
-    xxl: spacing.xxl,
-  }
+}: ResolvedTheme): Readonly<Record<DrawnSize, number>> {
+  return { lg: spacing.kansoMd, md: spacing.kansoSm, xs: spacing.kansoXs }
 }
 
-// Each size's inline padding. The two largest are literals: 48 and 64 are not
-// steps of the spacing scale, and the scale should not grow to fit one
-// component. `xs` pads 12 a side, the extra-small token set's leading and
-// trailing space.
+// Each size's inline padding, Kanso's own; see the header.
 function inlinePaddings({
   spacing,
-}: ResolvedTheme): Readonly<Record<ButtonSize, number>> {
-  return { lg: spacing.xl, md: spacing.lg, xl: 48, xs: spacing.md, xxl: 64 }
+}: ResolvedTheme): Readonly<Record<DrawnSize, number>> {
+  return { lg: spacing.kanso3xl, md: spacing.kansoXl, xs: spacing.kansoLg }
 }
 
 const shadowsOf = themedStyles(({ shadows }) =>
   StyleSheet.create({
-    elevation1: { boxShadow: shadows.elevation1 },
-    elevation2: { boxShadow: shadows.elevation2 },
+    raised: { boxShadow: shadows.kanso1 },
   }),
 )
 
-// The five sizes, from the page's size token sets: the container height, the
-// padding, and the gap before an icon. The height is a floor rather than a
-// fixed size, and the block padding is what keeps a wrapped label off the
-// pill's edge: a step short of a single line's own inset, so a label on one
-// line still draws exactly the page's height.
+// The bold a selected label turns, Kanso's second cue for a selection.
+const boldOf = themedStyles(({ typography }) =>
+  StyleSheet.create({
+    bold: { fontWeight: nativeWeight(typography.weightBold) },
+    // `xs` sets the strong label at `t-body-small`'s size.
+    xs: { fontSize: typography.tBodySmallSize },
+  }),
+)
+
+// The three sizes: the container height, the padding, and the gap before an
+// icon. The height is a floor rather than a fixed size.
 const sizesOf = themedStyles((theme) => {
   const { sizing, spacing } = theme
   const block = blockPaddings(theme)
@@ -316,69 +390,58 @@ const sizesOf = themedStyles((theme) => {
 
   return StyleSheet.create({
     lg: {
-      gap: spacing.sm,
-      minHeight: sizing.controlLg,
+      gap: spacing.kansoSm,
+      minHeight: sizing[HEIGHTS.lg],
       paddingHorizontal: inline.lg,
       paddingVertical: block.lg,
     },
     md: {
-      gap: spacing.sm,
-      minHeight: sizing.controlSm,
+      gap: spacing.kansoSm,
+      minHeight: sizing[HEIGHTS.md],
       paddingHorizontal: inline.md,
       paddingVertical: block.md,
     },
-    xl: {
-      gap: spacing.md,
-      minHeight: sizing.controlXl,
-      paddingHorizontal: inline.xl,
-      paddingVertical: block.xl,
-    },
     xs: {
-      gap: spacing.sm,
-      minHeight: sizing.controlXs,
+      gap: spacing.kansoXs,
+      minHeight: sizing[HEIGHTS.xs],
       paddingHorizontal: inline.xs,
       paddingVertical: block.xs,
-    },
-    xxl: {
-      gap: spacing.lg,
-      minHeight: sizing.controlXxl,
-      paddingHorizontal: inline.xxl,
-      paddingVertical: block.xxl,
     },
   })
 })
 
-// The outlined button draws its rule inside the size the other variants
-// take, as the page's buttons do: the padding gives up what the rule takes,
-// on every side, so an outlined and a filled button with one label are one
-// width, and one height too once the label wraps past the height's floor.
-const outlinedSizesOf = themedStyles((theme) => {
+// An edged button, outlined or a tonal toggle, draws its 1dp edge inside the
+// size the other variants take: the padding gives up what the edge takes, on
+// every side, so an outlined and a filled button with one label are one
+// width, and a group mixing them lines up.
+const edgedSizesOf = themedStyles((theme) => {
   const block = blockPaddings(theme)
   const inline = inlinePaddings(theme)
 
-  function outlined(size: ButtonSize): ViewStyle {
+  function edged(size: DrawnSize): ViewStyle {
     return {
-      borderWidth: OUTLINE_WIDTHS[size],
-      paddingHorizontal: inline[size] - OUTLINE_WIDTHS[size],
-      paddingVertical: block[size] - OUTLINE_WIDTHS[size],
+      borderWidth: OUTLINE_WIDTH,
+      paddingHorizontal: inline[size] - OUTLINE_WIDTH,
+      paddingVertical: block[size] - OUTLINE_WIDTH,
     }
   }
 
   return StyleSheet.create({
-    lg: outlined('lg'),
-    md: outlined('md'),
-    xl: outlined('xl'),
-    xs: outlined('xs'),
-    xxl: outlined('xxl'),
+    lg: edged('lg'),
+    md: edged('md'),
+    xs: edged('xs'),
   })
 })
 
 /**
- * The design's button, at five emphasis levels and five control heights,
- * round or square, with web's props and values. Given `href` it is a link with
- * the same appearance, and given `isSelected`, `defaultSelected` or
- * `onChange` it is a toggle, which reports its state to a screen reader and
- * draws the page's second pair of colour roles for its variant.
+ * Kanso's button, at six emphasis levels and three control heights, round or
+ * square, with web's props and values. Given `href` it is a link with the
+ * same appearance, and given `isSelected`, `defaultSelected` or `onChange` it
+ * is a toggle, which reports its state to a screen reader and, once
+ * selected, changes its container, its label's weight and its corner. The
+ * three forms are exclusive, so a toggle given `href` does not compile, and
+ * nor does an `accent`, `critical` or `text` toggle, which Kanso gives no
+ * selected state.
  *
  * ```tsx
  * <Button defaultSelected variant="tonal">
@@ -431,7 +494,7 @@ function Button({
   // A ButtonGroup around the button hands it a size, which one named here
   // still beats, and its part in the group; src/button's group.ts sets it out.
   const group = use(ButtonGroupItemContext)
-  const size = ownSize ?? group?.size ?? 'md'
+  const size = drawnSize(ownSize ?? group?.size ?? 'md', 'Button')
   const isDisabled = ownDisabled || group?.isDisabled === true
   const membership = groupSelectionOf(group, id)
   const role = useTypeRole(ROLES[size])
@@ -441,12 +504,13 @@ function Button({
   const ringLabel = usePending(pending, pendingLabel)
 
   // The three props that make this a toggle, read as web reads them. The
-  // types keep them off a `text` button; the check here keeps a call site
-  // that slipped past them a plain button. A group that selects keeps the
-  // selection itself, so they mean nothing there.
+  // types keep them off an `accent`, `critical` or `text` button; the check
+  // here keeps a call site that slipped past them a plain button. A group
+  // that selects keeps the selection itself, so they mean nothing there.
+  const toggleVariant = isToggleVariant(variant) ? variant : null
   const isToggle =
     membership === undefined &&
-    variant !== 'text' &&
+    toggleVariant !== null &&
     (defaultSelected !== undefined ||
       isSelected !== undefined ||
       onChange !== undefined)
@@ -479,18 +543,12 @@ function Button({
     ref,
     slot,
   })
-  // A text button in a selecting group takes part in its selection but
-  // draws none of it, since the page gives text no selected colours.
-  const toggles = variant !== 'text' && (isToggle || membership !== undefined)
-  const selected = toggles && (membership?.selected ?? action.selected)
-  const colors =
-    palettesOf(theme)[
-      isDisabled
-        ? DISABLED[variant]
-        : variant !== 'text' && toggles
-          ? TOGGLE_PALETTES[variant][selected ? 'selected' : 'unselected']
-          : variant
-    ]
+  // Whether the button can be selected at all, which holds its label at the
+  // bold width, and whether it is.
+  const selectable = isToggle || membership !== undefined
+  const selected = membership?.selected ?? action.selected
+  const paletteName = paletteOf(variant, isDisabled, selectable, selected)
+  const colors = palettesOf(theme)[paletteName]
 
   // The width a standard group widens the button from, recorded as it is
   // laid out, before the press feedback that tells the group of a press.
@@ -499,6 +557,7 @@ function Button({
     color: colors.content,
     disabled: isDisabled,
     disableRipple,
+    kanso: true,
     onBlur,
     onFocus,
     onHoverIn: hoverIn,
@@ -508,18 +567,35 @@ function Button({
   })
 
   const { radii } = theme
+  // Only a variant with a selected state of its own trades its shape; the
+  // others show a group's selection by the group's corners.
+  const traded = toggleVariant !== null && selected
   const resting =
-    (shape === 'square') !== selected ? radii[SQUARE_CORNERS[size]] : radii.pill
+    (shape === 'square') !== traded
+      ? radii[SQUARE_CORNERS[size]]
+      : radii.kansoPill
   const shaped = useCorner(
-    groupCornersOf(group, feedback, membership?.selected ?? action.selected) ??
+    groupCornersOf(group, feedback, selected) ??
       (feedback.pressed ? radii[PRESSED_CORNERS[size]] : resting),
     groupWidthThen(group, width, onLayout),
   )
-  const border = variant === 'outlined' ? OUTLINE_WIDTHS[size] : 0
+  // An edged button draws its 1dp edge: outlined, and a tonal toggle, whose
+  // edge is transparent until it is selected.
+  const edged = variant === 'outlined' || (variant === 'tonal' && selectable)
+  const border = edged ? OUTLINE_WIDTH : 0
   const shift = useGroupShift(
     group,
     inlinePaddings(theme)[size] - border,
     'padding',
+  )
+  const labelStyle = composeStyles<TextStyle>(
+    role,
+    size === 'xs' ? boldOf(theme).xs : undefined,
+    styles.label,
+    colors.label,
+    selectable && selected ? boldOf(theme).bold : undefined,
+    selected && variant === 'text' ? styles.selectedText : undefined,
+    pending ? pendingStyles.hidden : undefined,
   )
 
   return (
@@ -528,6 +604,7 @@ function Button({
       role={href === undefined ? 'button' : 'link'}
       {...(isToggle ? toggleState(action.selected) : undefined)}
       {...membership?.accessibility}
+      {...(selectable ? nameOf(children) : undefined)}
       {...(pending ? busyAs(ringLabel) : undefined)}
       {...props}
       {...triggerProps}
@@ -546,10 +623,10 @@ function Button({
       style={composeStyles<AnimatedStyle<ViewStyle>>(
         styles.base,
         sizesOf(theme)[size],
-        variant === 'outlined' ? outlinedSizesOf(theme)[size] : undefined,
+        edged ? edgedSizesOf(theme)[size] : undefined,
         group?.style,
         colors.container,
-        shadowOf(variant, feedback, isDisabled, theme),
+        shadowOf(paletteName, theme),
         shaped.corner,
         shift,
         group?.keepsTarget === true ? groupStyles.target : undefined,
@@ -574,30 +651,33 @@ function Button({
           </IconStyleContext>
         </PendingContent>
       )}
-      {children === undefined ? null : (
-        <NativeText
-          {...(pending ? CONCEALED : undefined)}
-          // React Native sizes the label by its width on one line, and
-          // Android's default high-quality line breaking, which weighs the
-          // whole paragraph, can push its last word onto a line of its own
-          // at that width: a label as wide as its button lost it to a line it
-          // had no room for (#853). Greedy breaking keeps a line that fits
-          // the width, and a label too long for the row still wraps.
-          style={composeStyles<TextStyle>(
-            role,
-            styles.label,
-            colors.label,
-            pending ? pendingStyles.hidden : undefined,
-          )}
-          textBreakStrategy="simple"
-        >
+      {children === undefined ? null : selectable ? (
+        <View style={styles.reserved}>
+          <ButtonLabel concealed={pending} style={labelStyle}>
+            {children}
+          </ButtonLabel>
+          <View {...HIDDEN_COPY} style={styles.reservedCopy}>
+            <ButtonLabel
+              concealed={false}
+              style={composeStyles<TextStyle>(labelStyle, boldOf(theme).bold)}
+            >
+              {children}
+            </ButtonLabel>
+          </View>
+        </View>
+      ) : (
+        <ButtonLabel concealed={pending} style={labelStyle}>
           {children}
-        </NativeText>
+        </ButtonLabel>
       )}
       {pending ? (
         <PendingRing
           color={colors.content}
-          diameter={theme.typography[`${ROLES[size]}Size`] * fontScale}
+          diameter={
+            (size === 'xs'
+              ? theme.typography.tBodySmallSize
+              : theme.typography[`${ROLES[size]}Size`]) * fontScale
+          }
           label={ringLabel}
         />
       ) : null}
@@ -605,38 +685,90 @@ function Button({
   )
 }
 
+// What takes the bold copy of a selectable button's label out of what a
+// screen reader reads, on every platform, so the name is read once.
+const HIDDEN_COPY = {
+  accessibilityElementsHidden: true,
+  'aria-hidden': true,
+  importantForAccessibility: 'no-hide-descendants',
+} as const
+
+/**
+ * A button's label. React Native sizes it by its width on one line, and
+ * Android's default high-quality line breaking, which weighs the whole
+ * paragraph, can push its last word onto a line of its own at that width: a
+ * label as wide as its button lost it to a line it had no room for (#853).
+ * Greedy breaking keeps a line that fits the width, and a label too long for
+ * the row still wraps.
+ */
+function ButtonLabel({
+  children,
+  concealed,
+  style,
+}: {
+  readonly children: ReactNode
+  readonly concealed: boolean
+  readonly style: StyleProp<TextStyle>
+}) {
+  return (
+    <NativeText
+      {...(concealed ? CONCEALED : undefined)}
+      style={style}
+      textBreakStrategy="simple"
+    >
+      {children}
+    </NativeText>
+  )
+}
+
 function iconStyleOf(
   color: string,
   sizing: ResolvedTheme['sizing'],
-  size: ButtonSize,
+  size: DrawnSize,
 ): IconStyle {
-  return { color, size: iconSizeOf(sizing, ICON_SIZES[size]) }
+  return { color, size: sizing[ICON_SIZES[size]] }
 }
 
-// The shadow a variant draws in its state: elevated rests at 1 and rises to 2
-// under a pointer, filled and tonal rest flat and rise to 1, and a press
-// brings each back to where it rests.
-function shadowOf(
+// Whether a variant is one Kanso gives a selected state; see the header.
+function isToggleVariant(variant: ButtonVariant): variant is ToggleVariant {
+  return Object.hasOwn(TOGGLE_PALETTES, variant)
+}
+
+// A selectable button's name, where its label is plain text: the label,
+// named outright, so the bold copy under it never reaches a platform that
+// reads a button's name off every text inside it. A call site's own
+// `aria-label`, spread after, still wins.
+function nameOf(children: ReactNode) {
+  return typeof children === 'string' ? { 'aria-label': children } : undefined
+}
+
+// The container a button draws: the one disabled look, a toggle's for its
+// state, or the variant's own. A button that is selectable only for a
+// group's sake, an `accent`, `critical` or `text` one, keeps its variant's.
+function paletteOf(
   variant: ButtonVariant,
-  {
-    hovered,
-    pressed,
-  }: { readonly hovered: boolean; readonly pressed: boolean },
   isDisabled: boolean,
+  selectable: boolean,
+  selected: boolean,
+): PaletteName {
+  if (isDisabled) {
+    return variant === 'text' ? 'disabledText' : 'disabled'
+  }
+  if (selectable && isToggleVariant(variant)) {
+    return TOGGLE_PALETTES[variant][selected ? 'selected' : 'unselected']
+  }
+  return variant
+}
+
+// The shadow a container draws: Kanso's raised level, `shadow-kanso-1`, for
+// the deprecated elevated button and a selected tonal toggle, and none for
+// the rest, since nothing lifts on hover.
+function shadowOf(
+  paletteName: PaletteName,
   theme: ResolvedTheme,
 ): undefined | ViewStyle {
-  const lifted = hovered && !pressed
-
-  if (isDisabled) {
-    return undefined
-  }
-
-  if (variant === 'elevated') {
-    return shadowsOf(theme)[lifted ? 'elevation2' : 'elevation1']
-  }
-
-  return (variant === 'filled' || variant === 'tonal') && lifted
-    ? shadowsOf(theme).elevation1
+  return paletteName === 'elevated' || paletteName === 'selectedLifted'
+    ? shadowsOf(theme).raised
     : undefined
 }
 

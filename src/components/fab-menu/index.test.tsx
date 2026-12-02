@@ -87,49 +87,51 @@ const PRESS = {
   nativeEvent: {},
 }
 
-// Each size's edge and corner, and the icon it hands its icon.
-const SIZES: readonly (readonly [FabSize, number, number, number])[] = [
-  ['md', sizing.controlLg, radii.lg, 24],
-  ['lg', 80, 20, 28],
-  ['xl', sizing.controlXl, radii.xl, 36],
-]
+// Kanso's one FAB size, which the deprecated `lg` and `xl` draw too.
+const SIZES: readonly FabSize[] = ['md', 'lg', 'xl']
 
-// A theme of one action's own, as a module's colours would be.
+// The close button's corner, half its 56dp edge.
+const ROUND = sizing.kansoControlXl / 2
+
+// A theme of one action's own, as a module's colours would be: the ink
+// action's surface and label.
 const OWN_ACTION: KuiTheme = {
-  '--kui-color-on-primary-container': '#31111d',
-  '--kui-color-primary-container': '#ffd8e4',
+  '--kui-color-ink': '#31111d',
+  '--kui-color-kanso-surface': '#ffd8e4',
 }
 
-// A theme pointing the secondary container pair at the error container pair,
-// which differs in each scheme.
-const OWN_SECONDARY: KuiTheme = {
-  '--kui-color-on-secondary-container': 'var(--kui-color-on-error-container)',
-  '--kui-color-secondary-container': 'var(--kui-color-error-container)',
+// A theme pointing the accent's soft pair at the critical soft pair, which
+// differs in each scheme.
+const OWN_ACCENT: KuiTheme = {
+  '--kui-color-accent-soft': 'var(--kui-color-critical-soft)',
+  '--kui-color-on-accent-soft': 'var(--kui-color-on-critical-soft)',
 }
 
-// Each tone: its container pair, which the FAB and the actions draw closed,
-// and the tone itself, which the close button draws.
+// Each tone: the pair its actions float on, and the tone itself, which the
+// FAB draws closed and its close button open. The deprecated tones draw the
+// Kanso tone nearest what they meant.
 const TONES: readonly (readonly [
   FabTone,
   readonly [string, string],
   readonly [string, string],
 ])[] = [
+  ['ink', [colors.kansoSurface, colors.ink], [colors.ink, colors.onInk]],
+  [
+    'accent',
+    [colors.accentSoft, colors.onAccentSoft],
+    [colors.accent, colors.onAccent],
+  ],
   [
     'primary',
-    [colors.primaryContainer, colors.onPrimaryContainer],
-    [colors.primary, colors.onPrimary],
+    [colors.accentSoft, colors.onAccentSoft],
+    [colors.accent, colors.onAccent],
   ],
-  [
-    'secondary',
-    [colors.secondaryContainer, colors.onSecondaryContainer],
-    [colors.secondary, colors.onSecondary],
-  ],
-  [
-    'tertiary',
-    [colors.tertiaryContainer, colors.onTertiaryContainer],
-    [colors.tertiary, colors.onTertiary],
-  ],
+  ['secondary', [colors.kansoSurface, colors.ink], [colors.ink, colors.onInk]],
+  ['tertiary', [colors.kansoSurface, colors.ink], [colors.ink, colors.onInk]],
 ]
+
+// The two tones Kanso has.
+const KANSO_TONES = TONES.slice(0, 2)
 
 // An icon of the app's own, which writes the colour and size its slot hands
 // it, as `colour size`.
@@ -505,102 +507,110 @@ describe('FabMenu', () => {
   })
 
   describe('the FAB', () => {
-    it.each(SIZES)(
-      'is Fab at %s while closed',
-      async (size, edge, corner, icon) => {
-        await renderMenu({ size })
+    it.each(SIZES)('is Fab at %s while closed', async (size) => {
+      jest.spyOn(console, 'warn').mockImplementation(() => {})
+      await renderMenu({ size })
 
-        expect(fabMorph()).toEqual({
-          backgroundColor: same(colors.primaryContainer),
-          borderRadius: corner,
-          height: edge,
-          width: edge,
-        })
-        expect(screen.getByTestId('icon')).toHaveTextContent(
-          `${colors.onPrimaryContainer} ${String(icon)}`,
-        )
-        expect(styleOf(fab()).boxShadow).toBe(shadows.elevation3)
-      },
-    )
+      expect(fabMorph()).toEqual({
+        backgroundColor: same(colors.ink),
+        borderRadius: radii.kansoLg,
+        height: sizing.kansoControlXl,
+        width: sizing.kansoControlXl,
+      })
+      expect(screen.getByTestId('icon')).toHaveTextContent(
+        `${colors.onInk} ${String(sizing.kansoIconLg)}`,
+      )
+      expect(styleOf(fab()).boxShadow).toBe(shadows.kanso2)
+    })
 
     it.each(SIZES)(
       'becomes the 56dp close button in the tone itself from %s',
       async (size) => {
+        jest.spyOn(console, 'warn').mockImplementation(() => {})
         await renderMenu({ size })
 
         await fireEvent.press(fab())
         await advance(motion.durationMedium1)
 
         expect(fabMorph()).toEqual({
-          backgroundColor: same(colors.primary),
-          borderRadius: sizing.controlLg / 2,
-          height: sizing.controlLg,
-          width: sizing.controlLg,
+          backgroundColor: same(colors.ink),
+          borderRadius: ROUND,
+          height: sizing.kansoControlXl,
+          width: sizing.kansoControlXl,
         })
         expect(screen.queryByTestId('icon')).toBe(null)
         expect(closeMark()?.props).toMatchObject({
-          color: colors.onPrimary,
-          height: 20,
-          width: 20,
+          color: colors.onInk,
+          height: sizing.kansoIconMd,
+          width: sizing.kansoIconMd,
         })
       },
     )
 
-    it('eases the change over medium1, and back as it closes', async () => {
-      await renderMenu({ size: 'xl' })
+    it('eases the corner over medium1, and back as it closes', async () => {
+      await renderMenu()
 
       await fireEvent.press(fab())
       await advance(motion.durationMedium1 / 2)
 
-      const { width } = fabMorph()
+      const { borderRadius } = fabMorph()
 
-      expect(width).toBeGreaterThan(sizing.controlLg)
-      expect(width).toBeLessThan(sizing.controlXl)
+      expect(borderRadius).toBeGreaterThan(radii.kansoLg)
+      expect(borderRadius).toBeLessThan(ROUND)
 
       await advance(motion.durationMedium1 / 2)
       await fireEvent.press(fab())
       await advance(motion.durationMedium1)
 
       expect(fabMorph()).toMatchObject({
-        borderRadius: radii.xl,
-        width: sizing.controlXl,
+        borderRadius: radii.kansoLg,
+        width: sizing.kansoControlXl,
       })
       expect(closeMark()).toBe(null)
     })
 
     it('makes the change at once under reduced motion', async () => {
       mockReducedMotion = true
-      await renderMenu({ size: 'xl' })
+      await renderMenu()
 
       await fireEvent.press(fab())
       await advance(0)
 
       expect(fabMorph()).toMatchObject({
-        borderRadius: sizing.controlLg / 2,
-        width: sizing.controlLg,
+        borderRadius: ROUND,
+        width: sizing.kansoControlXl,
       })
     })
 
+    it('tightens its corner to radius-kanso-md while pressed', async () => {
+      await renderMenu()
+
+      await fireEvent(fab(), 'pressIn', PRESS)
+      await advance(motion.durationMedium1)
+
+      expect(fabMorph().borderRadius).toBe(radii.kansoMd)
+    })
+
     it('clips its press feedback to the corner as it changes', async () => {
-      await renderMenu({ size: 'lg' })
+      await renderMenu()
 
       const clip = childOf(fab(), 'expected the feedback to sit in a view')
 
-      expect(getAnimatedStyle(clip).borderRadius).toBe(20)
+      expect(getAnimatedStyle(clip).borderRadius).toBe(radii.kansoLg)
       expect(styleOf(clip).overflow).toBe('hidden')
 
       await fireEvent.press(fab())
       await advance(motion.durationMedium1)
 
-      expect(getAnimatedStyle(clip).borderRadius).toBe(sizing.controlLg / 2)
+      expect(getAnimatedStyle(clip).borderRadius).toBe(ROUND)
     })
 
     it.each(TONES)(
-      'draws %s on its container closed and on the tone open',
-      async (tone, [container], [fill, content]) => {
+      'draws %s on the tone, closed and open',
+      async (tone, _action, [fill, content]) => {
         await renderMenu({ tone })
 
-        expect(fabMorph().backgroundColor).toBe(same(container))
+        expect(fabMorph().backgroundColor).toBe(same(fill))
 
         await fireEvent.press(fab())
         await advance(motion.durationMedium1)
@@ -610,50 +620,50 @@ describe('FabMenu', () => {
       },
     )
 
-    it('lifts to level 4 under a hovering pointer', async () => {
+    it('floats at shadow-kanso-2, lifting nothing under a pointer', async () => {
       await renderMenu()
 
       await fireEvent(fab(), 'hoverIn', {})
 
-      expect(styleOf(fab()).boxShadow).toBe(shadows.elevation4)
+      expect(styleOf(fab()).boxShadow).toBe(shadows.kanso2)
     })
   })
 
   describe('the actions', () => {
-    it("draws each as the page's 56dp pill, 24dp in, its icon 8dp before the label", async () => {
+    it("draws each as Kanso's 56dp floating pill, 20dp in, its icon 8dp before the label", async () => {
       await renderMenu({ defaultOpen: true })
 
       expect(styleOf(first())).toMatchObject({
         alignItems: 'center',
-        backgroundColor: colors.primaryContainer,
-        borderRadius: radii.pill,
-        boxShadow: shadows.elevation3,
-        columnGap: spacing.sm,
+        backgroundColor: colors.kansoSurface,
+        borderRadius: radii.kansoPill,
+        boxShadow: shadows.kanso2,
+        columnGap: spacing.kansoSm,
         flexDirection: 'row',
-        minHeight: sizing.controlLg,
-        minWidth: sizing.controlLg,
-        paddingHorizontal: spacing.xl,
+        minHeight: sizing.kansoControlXl,
+        minWidth: sizing.kansoControlXl,
+        paddingHorizontal: spacing.kansoXl,
       })
       expect(screen.getByTestId('first-icon')).toHaveTextContent(
-        `${colors.onPrimaryContainer} 24`,
+        `${colors.ink} 24`,
       )
     })
 
-    it('sets each label in title medium, on one line', async () => {
+    it("sets each label in Kanso's strong label at 16dp, on one line", async () => {
       await renderMenu({ defaultOpen: true })
 
       const label = screen.getByText('First item')
 
       expect(label.props.numberOfLines).toBe(1)
       expect(styleOf(label)).toMatchObject({
-        color: colors.onPrimaryContainer,
-        fontSize: typography.titleMediumSize,
-        lineHeight: typography.titleMediumLineHeight,
+        color: colors.ink,
+        fontSize: typography.tBodyStrongSize,
+        lineHeight: typography.tLabelStrongLineHeight,
       })
     })
 
     it.each(TONES)(
-      "draws %s's actions on its container pair",
+      "draws %s's actions on its pair",
       async (tone, [container, content]) => {
         await renderMenu({ defaultOpen: true, tone })
 
@@ -662,9 +672,11 @@ describe('FabMenu', () => {
       },
     )
 
-    it.each(TONES)(
-      'draws an action given %s on that container pair, whatever the menu draws',
+    it.each(KANSO_TONES)(
+      'draws an action given %s on that pair, whatever the menu draws',
       async (tone, [container, content]) => {
+        const other = tone === 'ink' ? 'accent' : 'ink'
+
         await render(
           withScope(
             <FabMenu
@@ -672,7 +684,7 @@ describe('FabMenu', () => {
               defaultOpen
               icon={ICON}
               testID="fab"
-              tone={tone === 'primary' ? 'tertiary' : 'primary'}
+              tone={other}
             >
               <FabMenu.Item icon={FIRST_ICON} testID="first" tone={tone}>
                 First item
@@ -688,9 +700,7 @@ describe('FabMenu', () => {
           `${content} 24`,
         )
         expect(styleOf(screen.getByTestId('second')).backgroundColor).toBe(
-          tone === 'primary'
-            ? colors.tertiaryContainer
-            : colors.primaryContainer,
+          other === 'ink' ? colors.kansoSurface : colors.accentSoft,
         )
       },
     )
@@ -699,8 +709,8 @@ describe('FabMenu', () => {
       await render(
         withScope(
           <FabMenu aria-label="Label" icon={ICON} testID="fab">
-            <FabMenu.Item tone="tertiary">First item</FabMenu.Item>
-            <FabMenu.Item tone="secondary">Second item</FabMenu.Item>
+            <FabMenu.Item tone="accent">First item</FabMenu.Item>
+            <FabMenu.Item tone="accent">Second item</FabMenu.Item>
           </FabMenu>,
         ),
       )
@@ -708,8 +718,8 @@ describe('FabMenu', () => {
       await fireEvent.press(fab())
       await advance(motion.durationMedium1)
 
-      expect(fabMorph().backgroundColor).toBe(same(colors.primary))
-      expect(closeMark()?.props.color).toBe(colors.onPrimary)
+      expect(fabMorph().backgroundColor).toBe(same(colors.ink))
+      expect(closeMark()?.props.color).toBe(colors.onInk)
     })
 
     it('draws an action given a theme of its own in that theme', async () => {
@@ -726,17 +736,15 @@ describe('FabMenu', () => {
 
       const own = scopeFor('light', OWN_ACTION).theme.colors
 
-      expect(styleOf(first()).backgroundColor).toBe(own.primaryContainer)
-      expect(styleOf(screen.getByText('First item')).color).toBe(
-        own.onPrimaryContainer,
-      )
+      expect(styleOf(first()).backgroundColor).toBe(own.kansoSurface)
+      expect(styleOf(screen.getByText('First item')).color).toBe(own.ink)
       expect(screen.getByTestId('first-icon')).toHaveTextContent(
-        `${own.onPrimaryContainer} 24`,
+        `${own.ink} 24`,
       )
       expect(styleOf(screen.getByTestId('second')).backgroundColor).toBe(
-        colors.primaryContainer,
+        colors.kansoSurface,
       )
-      expect(own.primaryContainer).not.toBe(colors.primaryContainer)
+      expect(own.kansoSurface).not.toBe(colors.kansoSurface)
     })
 
     it.each(['light', 'dark'] as const)(
@@ -745,11 +753,7 @@ describe('FabMenu', () => {
         await render(
           <ThemeScope scheme={scheme}>
             <FabMenu aria-label="Label" defaultOpen icon={ICON} testID="fab">
-              <FabMenu.Item
-                testID="first"
-                theme={OWN_SECONDARY}
-                tone="secondary"
-              >
+              <FabMenu.Item testID="first" theme={OWN_ACCENT} tone="accent">
                 First item
               </FabMenu.Item>
               <FabMenu.Item testID="second">Second item</FabMenu.Item>
@@ -757,14 +761,14 @@ describe('FabMenu', () => {
           </ThemeScope>,
         )
 
-        const own = scopeFor(scheme, OWN_SECONDARY).theme.colors
+        const own = scopeFor(scheme, OWN_ACCENT).theme.colors
 
-        expect(styleOf(first()).backgroundColor).toBe(own.secondaryContainer)
+        expect(styleOf(first()).backgroundColor).toBe(own.accentSoft)
         expect(styleOf(screen.getByText('First item')).color).toBe(
-          own.onSecondaryContainer,
+          own.onAccentSoft,
         )
-        expect(own.secondaryContainer).toBe(
-          scopeFor(scheme, {}).theme.colors.errorContainer,
+        expect(own.accentSoft).toBe(
+          scopeFor(scheme, {}).theme.colors.criticalSoft,
         )
       },
     )
@@ -777,7 +781,7 @@ describe('FabMenu', () => {
               isDisabled
               testID="first"
               theme={OWN_ACTION}
-              tone="tertiary"
+              tone="accent"
             >
               First item
             </FabMenu.Item>
@@ -787,23 +791,27 @@ describe('FabMenu', () => {
       )
 
       const { backgroundColor, boxShadow } = styleOf(first())
+      const own = scopeFor('light', OWN_ACTION).theme
 
       expect(backgroundColor).toBe(
-        withOpacity(colors.onSurface, stateLayerOpacity.disabledContainer),
+        withOpacity(
+          own.colors.ink,
+          own.stateLayerOpacity.kansoDisabledContainer,
+        ),
       )
       expect(boxShadow).toBeUndefined()
     })
 
-    it('lifts an action to level 4 under a hovering pointer, and back while pressed', async () => {
+    it('lifts no action under a hovering pointer, nor while pressed', async () => {
       await renderMenu({ defaultOpen: true })
 
       await fireEvent(first(), 'hoverIn', {})
 
-      expect(styleOf(first()).boxShadow).toBe(shadows.elevation4)
+      expect(styleOf(first()).boxShadow).toBe(shadows.kanso2)
 
       await fireEvent(first(), 'pressIn', PRESS)
 
-      expect(styleOf(first()).boxShadow).toBe(shadows.elevation3)
+      expect(styleOf(first()).boxShadow).toBe(shadows.kanso2)
     })
 
     it('clips the state layer to the pill', async () => {
@@ -812,12 +820,12 @@ describe('FabMenu', () => {
       const surface = childOf(first(), 'expected the feedback')
 
       expect(styleOf(surface)).toMatchObject({
-        borderRadius: radii.pill,
+        borderRadius: radii.kansoPill,
         overflow: 'hidden',
       })
     })
 
-    it('draws a disabled action at the disabled opacities, without its shadow', async () => {
+    it("draws a disabled action at Kanso's disabled opacities, without its shadow", async () => {
       await render(
         withScope(
           <FabMenu aria-label="Label" defaultOpen icon={ICON}>
@@ -834,20 +842,20 @@ describe('FabMenu', () => {
       })
 
       expect(styleOf(disabled).backgroundColor).toBe(
-        withOpacity(colors.onSurface, stateLayerOpacity.disabledContainer),
+        withOpacity(colors.ink, stateLayerOpacity.kansoDisabledContainer),
       )
       expect(styleOf(disabled).boxShadow).toBeUndefined()
       expect(styleOf(screen.getByText('First item')).color).toBe(
-        withOpacity(colors.onSurface, stateLayerOpacity.disabledContent),
+        withOpacity(colors.ink, stateLayerOpacity.kansoDisabledContent),
       )
     })
 
-    it('stands them in a column 4dp apart, lined up on its end', async () => {
+    it('stands them in a column 8dp apart, lined up on its end', async () => {
       await renderMenu({ defaultOpen: true })
 
       expect(styleOf(menu())).toMatchObject({
         alignItems: 'flex-end',
-        rowGap: spacing.xs,
+        rowGap: spacing.kansoSm,
       })
     })
 
@@ -864,18 +872,18 @@ describe('FabMenu', () => {
       expect(styleOf(menu())).toMatchObject({
         left: 328 + 56 - 200,
         position: 'absolute',
-        top: 728 - spacing.sm - 120,
+        top: 728 - spacing.kansoSm - 120,
       })
     })
 
-    it('sits above the close button a larger FAB shrinks into', async () => {
+    it('sits above the close button, measured where the FAB is', async () => {
       fabFrame = [288, 688, 96, 96]
-      await renderMenu({ defaultOpen: true, size: 'xl' })
+      await renderMenu({ defaultOpen: true })
       await laidOut(200, 120)
 
       expect(styleOf(menu())).toMatchObject({
         left: 288 + 96 - 200,
-        top: 688 + 96 - sizing.controlLg - spacing.sm - 120,
+        top: 688 + 96 - sizing.kansoControlXl - spacing.kansoSm - 120,
       })
     })
 
@@ -883,12 +891,12 @@ describe('FabMenu', () => {
       jest.replaceProperty(I18nManager, 'isRTL', true)
       jest.replaceProperty(I18nManager, 'doLeftAndRightSwapInRTL', false)
       fabFrame = [16, 688, 96, 96]
-      await renderMenu({ defaultOpen: true, size: 'xl' })
+      await renderMenu({ defaultOpen: true })
       await laidOut(200, 120)
 
       expect(styleOf(menu())).toMatchObject({
         left: 16,
-        top: 688 + 96 - sizing.controlLg - spacing.sm - 120,
+        top: 688 + 96 - sizing.kansoControlXl - spacing.kansoSm - 120,
       })
     })
 

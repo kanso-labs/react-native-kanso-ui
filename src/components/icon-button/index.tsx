@@ -12,14 +12,15 @@ import type {
   ButtonToggleForm,
 } from '../../button'
 import type { PaletteName } from '../../button/palettes'
-import type { IconStep, IconStyle } from '../../glyphs/icon-style'
+import type { DrawnSize } from '../../button/size'
+import type { IconStyle } from '../../glyphs/icon-style'
 import type { ResolvedTheme } from '../../theme/scope'
 
 import {
   AnimatedPressable,
   buttonStyles,
   HEIGHTS,
-  OUTLINE_WIDTHS,
+  OUTLINE_WIDTH,
   PRESSED_CORNERS,
   pressThen,
   toggleState,
@@ -43,34 +44,84 @@ import {
   PendingRing,
   usePending,
 } from '../../button/pending'
+import { drawnSize } from '../../button/size'
 import { StandardIconColorContext } from '../../button/standard'
-import { iconSizeOf, IconStyleContext } from '../../glyphs/icon-style'
+import { IconStyleContext } from '../../glyphs/icon-style'
 import { hitSlop, TARGET_SIZE, usePressFeedback } from '../../press'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 
-// The icon buttons spec page's four styles at its five sizes, as kanso-ui's
-// IconButton draws them: Button's chrome around a single icon. The pairs are
-// the page's: filled on primary, tonal on secondary container, outlined with
-// an outline-variant rule and an on-surface-variant icon, and standard,
-// transparent, with the same icon over whatever it sits on. Disabled is
-// Button's, on-surface at the two disabled opacities, and a standard button
-// takes the text button's colour since neither has a container.
+// Kanso's icon button, from its IconButton page and the `k-iconbtn` classes,
+// as kanso-ui's IconButton draws it: a circle holding an icon, under the
+// variant names this library already gave them.
 //
-// The sizes are the page's XS to XL at Button's five heights, so the two line
-// up in a row: a square of 32, 40, 56, 96 or 136dp holding an icon of 20, 24,
-// 24, 32 or 40dp. The two middle sizes share one icon, and the container
-// alone grows between them. The two smallest take presses over a 48dp target
-// through `hitSlop`, which is the page's floor for them.
+// - `standard` is Kanso's plain icon button: an `ink` icon over nothing, for
+//   app bars, rows and toolbars. A surface that gives its icon buttons a
+//   colour of its own, as a vibrant Toolbar does, names it through
+//   src/button's standard.ts.
+// - `tonal` is the `ink` icon on `container`.
+// - `filled` is Kanso's ink icon button: `on-ink` on `ink`.
+// - `outlined` is the `ink` icon inside a 1dp `outline` ring, the role Kanso
+//   gives every control boundary: 3.3:1 on paper in light and 5.6:1 in dark.
+//
+// The colours are src/button/palettes.ts's, shared with Button.
+//
+// **The sizes and the shapes are Material Design's expressive icon
+// button's**, drawn in Kanso's colours, as Button's are: `xs` 32dp, `md`
+// 40dp and `lg` 56dp, the same heights Button uses, so the two line up
+// beside each other in a row. The icon is Kanso's 20dp at `xs` and its 24dp
+// standing-alone size above. The scale stops at Kanso's largest control,
+// 56dp, so `xl` and `xxl` are deprecated and draw `lg`, with a warning in
+// development; see src/button/size.ts. The two smallest take presses over a
+// 48dp target through `hitSlop`.
+//
+// **The layers are the icon's colour over the container** at Kanso's 8%,
+// 10% and 12% for hover, keyboard focus and a press. A pointer's press is
+// the ripple alone, at the same 12%, and the flat pressed layer is drawn
+// only in its place, so the two never stack, as Button's are; src/press sets
+// it out. Focus is Kanso's ring, 2dp in the `focus-ring` role, 2dp outside.
+//
+// **The corner morphs.** It softens from the circle to a rounded square
+// while pressed, `radius-kanso-sm`, 8dp, at the two small sizes and
+// `radius-kanso-md`, 12dp, at `lg`, which is Material Design's expressive
+// shape morph, kept where Kanso's own page has the button stay a circle. It
+// eases as Button's does.
 //
 // **A toggle is the same button reporting a state.** Given `isSelected`,
-// `defaultSelected` or `onChange` it takes the page's second pair of colour
-// roles for its variant: a filled toggle rests on surface container with an
-// on-surface-variant icon and takes primary once selected, a tonal one moves
-// from the secondary container pair to secondary, a standard one stays
-// transparent while its icon moves to primary, and an outlined one swaps its
-// rule for the inverse surface pair. So a selected filled toggle looks like a
-// plain filled button, and an unselected one does not.
+// `defaultSelected` or `onChange` it reports its state to a screen reader. A
+// selected toggle rests at the size's pressed corner rather than the circle,
+// Material Design's round-to-square toggle, so it differs from an unselected
+// one in its container, or for a standard one its icon's colour, and its
+// shape: two cues, and the shape is not told by colour.
+//
+// - `filled` fills `ink` once selected, Kanso's toggle. It rests on
+//   `container`, since at rest in `ink` it would already look selected.
+// - `standard` keeps no container once selected, Material Design's standard
+//   toggle: its icon rests in `ink-muted` while unselected and turns `ink`
+//   once selected, and the button takes the tighter corner, which shows in
+//   its hover and press layers. So a selection shows at rest, without a
+//   hover or a press, in the icon's colour as well as the corner. Filling it
+//   `ink` as well would make it the same square as a selected filled
+//   toggle. Where a surface names the standard colour, both states take it,
+//   so its contrast holds on the surface's own container, and the corner
+//   tells them apart there.
+// - `outlined` stays the edged button once selected, as Button's outlined
+//   toggle does: its ring turns `ink` around a `container` fill, so an
+//   outlined and a filled toggle side by side still read as the two
+//   variants they are.
+// - `tonal` lifts to `kanso-surface` once selected, inside a 1dp `ink` edge
+//   at `shadow-kanso-1`, the selected segment's state, as Button's tonal
+//   toggle does; the edge is drawn transparent at rest so the toggle keeps
+//   its size.
+//
+// Give a toggle a filled glyph for its selected state where the icon has
+// one: it is a further cue beside the corner, and the icon is the call
+// site's, so the library cannot fill it.
+//
+// **Disabled is Kanso's**: an `ink` icon at 38% over nothing, and an
+// outlined button's ring at 12%. Kanso would rather the button were left out
+// than disabled. A disabled toggle that is selected keeps a container, `ink`
+// at 12%, so its tighter corner still shows which state it is in.
 //
 // **A pending button keeps its place**, as Button's does: the icon is hidden
 // where it stands and an indeterminate ring is drawn over it, in the icon's
@@ -78,11 +129,6 @@ import { composeStyles, themedStyles } from '../../theme/styles'
 // button keeps its focus and its ring, reports itself busy and takes no
 // press until it clears, and src/button's pending.tsx says the change out
 // loud.
-//
-// **The corner morphs from a circle to a rounded square.** A press tightens
-// it to the size's pressed corner, 8dp for the two small sizes, 12dp at
-// `lg` and 16dp at the two large, and a selected toggle rests there, which is
-// the page's round-to-square morph. It eases as Button's does.
 //
 // **A ButtonGroup around it hands it what the group decides**, as it does a
 // Button, through src/button's group.ts: its size, whether it is disabled, a
@@ -107,7 +153,9 @@ type IconButtonProps = (ButtonLinkForm | ButtonPressForm | ButtonToggleForm) &
      */
     readonly children?: ReactNode
     /**
-     * Draws no press ripple. The state layer is unaffected.
+     * Draws no press ripple. A press then draws its layer flat instead, at
+     * the 12% the ripple reaches too. The hover and focus layers are
+     * unaffected.
      * @default false
      */
     readonly disableRipple?: boolean
@@ -120,18 +168,18 @@ type IconButtonProps = (ButtonLinkForm | ButtonPressForm | ButtonToggleForm) &
     readonly isDisabled?: boolean
     readonly ref?: Ref<ComponentRef<typeof View>>
     /**
-     * Control size: `xs` 32dp, `md` 40dp, `lg` 56dp, `xl` 96dp, `xxl` 136dp,
-     * the icon buttons spec page's XS to XL, and the same heights `Button`
-     * uses, so the two line up beside each other in a row. The icon is 20dp,
-     * 24dp, 24dp, 32dp and 40dp in turn.
+     * Control size: `xs` 32dp, `md` 40dp, `lg` 56dp, the same heights
+     * `Button` uses, so the two line up beside each other in a row. The icon
+     * is 20dp, 24dp and 24dp in turn. `xl` and `xxl` are deprecated and
+     * render at `lg`, Kanso's largest, with a warning in development; use
+     * `lg`.
      * @default the size of the ButtonGroup around it, else 'md'
      */
     readonly size?: IconButtonSize
     readonly style?: StyleProp<ViewStyle>
     /**
-     * `standard` is transparent and tints what it sits on; `outlined` is
-     * transparent with a rule around it; `filled` and `tonal` carry a
-     * container of their own.
+     * `standard` is an ink icon over nothing; `outlined` sits inside an
+     * edge; `tonal` on a container; `filled` is the ink icon button.
      * @default 'standard'
      */
     readonly variant?: IconButtonVariant
@@ -141,39 +189,24 @@ type IconButtonSize = 'lg' | 'md' | 'xl' | 'xs' | 'xxl'
 
 type IconButtonVariant = 'filled' | 'outlined' | 'standard' | 'tonal'
 
-// The disabled container each variant draws. Filled and tonal share the
-// page's one disabled container, and standard draws the text button's
-// colour, which is the icon alone.
-const DISABLED: Readonly<Record<IconButtonVariant, PaletteName>> = {
-  filled: 'filledDisabled',
-  outlined: 'outlinedDisabled',
-  standard: 'textDisabled',
-  tonal: 'filledDisabled',
-}
+// The icon each size holds: Kanso's 20dp at `xs` and 24dp above.
+const ICON_SIZES = {
+  lg: 'kansoIconLg',
+  md: 'kansoIconLg',
+  xs: 'kansoIconMd',
+} as const satisfies Record<DrawnSize, keyof ResolvedTheme['sizing']>
 
-// The icon each size holds, from the page's size token sets, as a step of the
-// icon scale. `xl`'s 32dp falls between the scale's 24 and 40, so it is
-// written out.
-const ICON_SIZES: Readonly<Record<IconButtonSize, IconStep | number>> = {
-  lg: 'iconLg',
-  md: 'iconLg',
-  xl: 32,
-  xs: 'iconMd',
-  xxl: 'iconXl',
-}
-
-// Which container a toggle draws, selected and not. An unselected outlined,
-// standard or tonal toggle is the plain button of that variant.
+// Which container a toggle draws, selected and not; see the header.
 const TOGGLE_PALETTES: Readonly<
   Record<
     IconButtonVariant,
     Readonly<Record<'selected' | 'unselected', PaletteName>>
   >
 > = {
-  filled: { selected: 'filledToggleSelected', unselected: 'filledToggle' },
-  outlined: { selected: 'outlinedToggleSelected', unselected: 'outlined' },
-  standard: { selected: 'standardToggleSelected', unselected: 'standard' },
-  tonal: { selected: 'tonalToggleSelected', unselected: 'tonal' },
+  filled: { selected: 'selectedInk', unselected: 'filledToggle' },
+  outlined: { selected: 'selectedEdged', unselected: 'outlined' },
+  standard: { selected: 'standard', unselected: 'standardToggle' },
+  tonal: { selected: 'selectedLifted', unselected: 'tonalToggle' },
 }
 
 const styles = StyleSheet.create({
@@ -183,20 +216,15 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     justifyContent: 'center',
   },
-})
-
-// The outlined rule's width at each size, Button's.
-const outlineWidths = StyleSheet.create({
-  lg: { borderWidth: OUTLINE_WIDTHS.lg },
-  md: { borderWidth: OUTLINE_WIDTHS.md },
-  xl: { borderWidth: OUTLINE_WIDTHS.xl },
-  xs: { borderWidth: OUTLINE_WIDTHS.xs },
-  xxl: { borderWidth: OUTLINE_WIDTHS.xxl },
+  // Kanso's 1dp edge, an outlined button's ring and a tonal toggle's.
+  edged: {
+    borderWidth: OUTLINE_WIDTH,
+  },
 })
 
 // Square, so one control height sets both edges.
 const sizesOf = themedStyles(({ sizing }) => {
-  function square(size: IconButtonSize): ViewStyle {
+  function square(size: DrawnSize): ViewStyle {
     const edge = sizing[HEIGHTS[size]]
 
     return { height: edge, width: edge }
@@ -205,18 +233,22 @@ const sizesOf = themedStyles(({ sizing }) => {
   return StyleSheet.create({
     lg: square('lg'),
     md: square('md'),
-    xl: square('xl'),
     xs: square('xs'),
-    xxl: square('xxl'),
   })
 })
 
+const shadowsOf = themedStyles(({ shadows }) =>
+  StyleSheet.create({
+    raised: { boxShadow: shadows.kanso1 },
+  }),
+)
+
 /**
- * A button that is an icon, at five control heights, with web's props and
+ * Kanso's icon button, at three control heights, with web's props and
  * values. Given `href` it is a link with the same appearance, and given
  * `isSelected`, `defaultSelected` or `onChange` it is a toggle, which reports
- * its state to a screen reader and draws the page's second pair of colour
- * roles for its variant. The three forms are exclusive, so a toggle given
+ * its state to a screen reader and, once selected, keeps its variant and
+ * takes a tighter corner. The three forms are exclusive, so a toggle given
  * `href` does not compile.
  *
  * ```tsx
@@ -264,7 +296,7 @@ function IconButton({
   // A ButtonGroup around the button hands it a size, which one named here
   // still beats, and its part in the group; src/button's group.ts sets it out.
   const group = use(ButtonGroupItemContext)
-  const size = ownSize ?? group?.size ?? 'md'
+  const size = drawnSize(ownSize ?? group?.size ?? 'md', 'IconButton')
   const isDisabled = ownDisabled || group?.isDisabled === true
   const membership = groupSelectionOf(group, id)
   // A link is never pending, as on web, where its props have no such state.
@@ -308,17 +340,15 @@ function IconButton({
     slot,
   })
   const toggles = isToggle || membership !== undefined
-  const selected = membership?.selected ?? action.selected
+  const selected = toggles && (membership?.selected ?? action.selected)
   const surfaceColor = use(StandardIconColorContext)
-  const paletteName = isDisabled
-    ? DISABLED[variant]
-    : toggles
-      ? TOGGLE_PALETTES[variant][selected ? 'selected' : 'unselected']
-      : variant
-  // A surface that gives its standard icon buttons a role of its own, as a
-  // vibrant Toolbar does, draws the icon and its state layer in it.
+  const paletteName = paletteOf(variant, isDisabled, toggles, selected)
+  // A surface that gives its standard icon buttons a colour of its own, as a
+  // vibrant Toolbar does, draws the icon and its state layer in it, in
+  // either state of a standard toggle.
   const colors =
-    paletteName === 'standard' && surfaceColor !== null
+    surfaceColor !== null &&
+    (paletteName === 'standard' || paletteName === 'standardToggle')
       ? palette(surfaceColor)
       : palettesOf(theme)[paletteName]
   const iconStyle = iconStyleOf(colors.content, theme.sizing, size)
@@ -330,6 +360,7 @@ function IconButton({
     color: colors.content,
     disabled: isDisabled,
     disableRipple,
+    kanso: true,
     onBlur,
     onFocus,
     onHoverIn: hoverIn,
@@ -344,10 +375,13 @@ function IconButton({
     groupCornersOf(group, feedback, selected) ??
       (feedback.pressed || selected
         ? radii[PRESSED_CORNERS[size]]
-        : radii.pill),
+        : radii.kansoPill),
     groupWidthThen(group, width, onLayout),
   )
   const shift = useGroupShift(group, edge, 'width')
+  // Outlined draws its ring, and a tonal toggle its edge, transparent until
+  // it is selected.
+  const edged = variant === 'outlined' || (variant === 'tonal' && toggles)
   // A connected group's two smallest sizes are 48dp wide, which leaves the
   // target nothing to add across.
   const keepsTarget = group?.keepsTarget === true
@@ -379,8 +413,9 @@ function IconButton({
       style={composeStyles<AnimatedStyle<ViewStyle>>(
         styles.base,
         sizesOf(theme)[size],
-        variant === 'outlined' ? outlineWidths[size] : undefined,
+        edged ? styles.edged : undefined,
         colors.container,
+        paletteName === 'selectedLifted' ? shadowsOf(theme).raised : undefined,
         shaped.corner,
         shift,
         keepsTarget ? groupStyles.target : undefined,
@@ -413,9 +448,29 @@ function IconButton({
 function iconStyleOf(
   color: string,
   sizing: ResolvedTheme['sizing'],
-  size: IconButtonSize,
+  size: DrawnSize,
 ): IconStyle {
-  return { color, size: iconSizeOf(sizing, ICON_SIZES[size]) }
+  return { color, size: sizing[ICON_SIZES[size]] }
+}
+
+// The container an icon button draws: Kanso's disabled look, a toggle's for
+// its state, or the variant's own; see the header.
+function paletteOf(
+  variant: IconButtonVariant,
+  isDisabled: boolean,
+  toggles: boolean,
+  selected: boolean,
+): PaletteName {
+  if (isDisabled) {
+    return selected
+      ? 'disabled'
+      : variant === 'outlined'
+        ? 'disabledEdged'
+        : 'disabledText'
+  }
+  return toggles
+    ? TOGGLE_PALETTES[variant][selected ? 'selected' : 'unselected']
+    : variant
 }
 
 export { IconButton }

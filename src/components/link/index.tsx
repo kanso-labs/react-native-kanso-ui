@@ -23,13 +23,24 @@ import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 import { useTextLine } from '../../typography/size'
 
-// No Material Design page draws an inline link, so this takes web's reading:
-// the text button's label, the primary role on no container, with the
-// disabled treatment every page gives content, and a rule under it to say it
-// can be followed. That rule is 70% of the primary role, or the outline role
-// under `inherit`, and turns fully primary under a pointer. 70% is web's
-// figure, the least that keeps the rule at 3:1 against the surface in every
-// scheme the library is shown in.
+// Kanso's link, from its Link page and the `k-link` classes, as kanso-ui's
+// Link draws it: underlined text that takes people to another place, inside
+// a sentence or in supporting text.
+//
+// - `primary` is Kanso's link, in `accent`, the product's colour. A scope
+//   with no product draws its accent in ink, as Kanso's product page says,
+//   so there the underline is what tells the link from its sentence.
+// - `inherit` is Kanso's quiet link, in the colour of the text around it,
+//   for supporting lines and captions where the accent would compete with
+//   the screen's one highlighted action.
+//
+// The underline is in the link's own colour, and it is there in every
+// state, so colour is never the only cue that text is a link, which is what
+// meets WCAG 1.4.1 without the accent. A visited link does not change, and
+// nothing about it moves. Focus is Kanso's ring, 2dp in the `focus-ring`
+// role, 2dp outside, with its corners at `radius-kanso-xs`.
+// `underline="hover"` and `underline="none"` are deprecated, since Kanso
+// keeps the underline in every state; they keep working as they did.
 //
 // It is a nested Text, so it sets no type of its own and takes the size and
 // face of the sentence around it, as web's takes them from its paragraph. A
@@ -37,16 +48,16 @@ import { useTextLine } from '../../typography/size'
 //
 // Where it departs from web, the platform is the reason:
 //
-// - The disabled colour is on-surface at the `disabledContent` opacity,
-//   translucent over whatever the sentence sits on. Web mixes the two over
-//   the surface role, and React Native has no `color-mix()`.
-// - Android draws the rule in the text's own colour, since it has no
-//   `textDecorationColor`, and every platform draws it at its own thickness
-//   and offset, which React Native has no properties for.
+// - The disabled colour is `ink` at the `kanso-disabled-content` opacity,
+//   38%, translucent over whatever the sentence sits on, as web mixes it
+//   over `transparent`.
+// - Every platform draws the rule at its own thickness and offset, which
+//   React Native has no properties for, where web's is 1px, 3px below the
+//   text, and thickens to 2px under a pointer. So hover changes nothing here
+//   but showing a rule `hover` held back.
 // - Hover, the focus ring and the Enter key are the web's alone: a phone has
 //   no pointer to hover with and focuses no span inside a sentence, so on
-//   native `hover` draws no rule at all. The colour changes at once rather
-//   than over a transition.
+//   native `hover` draws no rule at all.
 // - iOS's own pressed highlight is off, since web's link draws no pressed
 //   state; `suppressHighlighting={false}` turns it back on.
 //
@@ -76,20 +87,20 @@ type LinkProps = Omit<NativeTextProps, 'disabled'> & {
   readonly isDisabled?: boolean
   readonly ref?: Ref<ComponentRef<typeof NativeText>>
   /**
-   * Which colour role to render in. `primary` draws the link in the primary
-   * role, which in the library's own schemes is the ink body text is set in,
-   * so the underline is what marks it out; a theme with a coloured primary
-   * marks it by colour too. `inherit` takes the colour of the Text around it,
-   * for a link in a place already understood to be links, such as a footer.
+   * Which colour to render in. `primary` is Kanso's link, in the product's
+   * accent, which a scope with no product draws in ink, so the underline is
+   * what marks it out there. `inherit` is its quiet link, in the colour of
+   * the Text around it, for supporting lines and captions where the accent
+   * would compete with the screen's one highlighted action.
    * @default 'primary'
    */
   readonly tone?: LinkTone
   /**
-   * When to draw the rule. Leave it at `always` in prose: without it, colour
-   * is the only thing separating the link from the sentence, which some
-   * readers cannot see. `hover` and `none` are for links whose position
-   * already announces them, such as a row of footer links. A phone has no
-   * pointer, so `hover` draws no rule there.
+   * When to draw the rule. `always` is Kanso's link, underlined in every
+   * state, so colour is never the only thing separating it from the
+   * sentence. `hover` and `none` are deprecated, since Kanso never drops
+   * the underline; for a calmer line, use `tone="inherit"` instead. A phone
+   * has no pointer, so `hover` draws no rule there.
    * @default 'always'
    */
   readonly underline?: LinkUnderline
@@ -138,34 +149,27 @@ const own = StyleSheet.create({
   },
 })
 
+// The rule takes no colour of its own, so every platform draws it in the
+// text's, as web's `currentColor` does.
 const stylesOf = themedStyles(({ colors, radii, stateLayerOpacity }) => {
   const disabledContent = withOpacity(
-    colors.onSurface,
-    stateLayerOpacity.disabledContent,
+    colors.ink,
+    stateLayerOpacity.kansoDisabledContent,
   )
 
   return StyleSheet.create({
     // The ring's corner on web, where an outline follows it. A nested Text
     // draws no frame on native, so there it draws nothing.
     base: {
-      borderRadius: radii.xs,
+      borderRadius: radii.kansoXs,
     },
     disabled: {
       color: disabledContent,
-      textDecorationColor: disabledContent,
-    },
-    // Under a pointer, either tone turns its text and its rule fully primary.
-    hovered: {
-      color: colors.primary,
-      textDecorationColor: colors.primary,
     },
     // No colour, so the Text around it lends its own.
-    inherit: {
-      textDecorationColor: colors.outline,
-    },
+    inherit: {},
     primary: {
-      color: colors.primary,
-      textDecorationColor: withOpacity(colors.primary, 0.7),
+      color: colors.accent,
     },
   })
 })
@@ -306,10 +310,9 @@ function useLink(
         styles.base,
         styles[tone],
         underlines[underline],
-        hovered && styles.hovered,
         hovered && underline === 'hover' && underlines.always,
         isDisabled && styles.disabled,
-        !isDisabled && ringShown && ringStylesOf(theme).ring,
+        !isDisabled && ringShown && ringStylesOf(theme).kansoRing,
         style,
       ),
       suppressHighlighting,

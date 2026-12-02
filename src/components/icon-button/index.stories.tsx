@@ -7,7 +7,7 @@ import { PlusGlyph } from '../../glyphs'
 import { Button } from '../button'
 import { Stack } from '../stack'
 
-const SIZES = ['xs', 'md', 'lg', 'xl', 'xxl'] as const
+const SIZES = ['xs', 'md', 'lg'] as const
 
 const VARIANTS = ['standard', 'outlined', 'tonal', 'filled'] as const
 
@@ -54,13 +54,13 @@ const Pending: Story = {
   args: { isPending: true },
 }
 
-// A filled toggle, unselected: surface container with the muted icon, rather
-// than the plain filled button's primary.
+// A filled toggle, unselected: the ink icon on `container`, rather than the
+// plain filled button's ink, which would already look selected.
 const Toggle: Story = {
   args: { defaultSelected: false, variant: 'filled' },
 }
 
-// The same toggle selected, on primary and at the squarer corner.
+// The same toggle selected, filled ink and at the squarer corner.
 const ToggleSelected: Story = {
   args: { defaultSelected: true, variant: 'filled' },
 }
@@ -71,13 +71,28 @@ const TogglePending: Story = {
   args: { defaultSelected: true, isPending: true, variant: 'filled' },
 }
 
-// The four variants, then each as a toggle selected, then each disabled.
+// The four variants, then each as a toggle unselected and then selected,
+// then each disabled. A selected toggle keeps its variant: filled fills ink,
+// outlined turns its ring ink, tonal lifts inside an ink edge, and standard
+// turns its muted icon ink, each at the squarer corner.
 const Variants: Story = {
   render: () => (
     <Stack gap="lg">
       <Stack direction="row" gap="md" wrap>
         {VARIANTS.map((variant) => (
           <IconButton aria-label="Add" key={variant} variant={variant}>
+            {PLUS}
+          </IconButton>
+        ))}
+      </Stack>
+      <Stack direction="row" gap="md" wrap>
+        {VARIANTS.map((variant) => (
+          <IconButton
+            aria-label="Add"
+            defaultSelected={false}
+            key={variant}
+            variant={variant}
+          >
             {PLUS}
           </IconButton>
         ))}

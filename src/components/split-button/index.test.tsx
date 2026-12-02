@@ -69,17 +69,27 @@ const SIZES: readonly (readonly [
   ['xs', [12, 10], [12, 14], 13, 22],
   ['md', [16, 12], [12, 14], 13, 22],
   ['lg', [24, 24], [13, 17], 15, 26],
-  ['xl', [48, 48], [26, 32], 29, 38],
-  ['xxl', [64, 64], [37, 49], 43, 50],
+  // Deprecated, and drawn at `lg`, Kanso's largest.
+  ['xl', [24, 24], [13, 17], 15, 26],
+  ['xxl', [24, 24], [13, 17], 15, 26],
 ]
+
+// The height each size draws at, the deprecated ones at `lg`'s.
+const DRAWN: Readonly<Record<ControlSize, keyof typeof HEIGHTS>> = {
+  lg: 'lg',
+  md: 'md',
+  xl: 'lg',
+  xs: 'xs',
+  xxl: 'lg',
+}
 
 // Each size's inner corner at rest and while a half is active.
 const CORNERS: readonly (readonly [ControlSize, number, number])[] = [
-  ['xs', radii.xs, radii.sm],
-  ['md', radii.xs, radii.md],
-  ['lg', radii.xs, radii.md],
-  ['xl', radii.sm, 20],
-  ['xxl', radii.md, 20],
+  ['xs', radii.kansoXs, radii.kansoSm],
+  ['md', radii.kansoXs, radii.kansoMd],
+  ['lg', radii.kansoXs, radii.kansoMd],
+  ['xl', radii.kansoXs, radii.kansoMd],
+  ['xxl', radii.kansoXs, radii.kansoMd],
 ]
 
 // Each variant's container, which both halves draw.
@@ -87,10 +97,10 @@ const VARIANTS: readonly (readonly [
   NonNullable<SplitButtonProps['variant']>,
   ViewStyle,
 ])[] = [
-  ['filled', { backgroundColor: colors.primary }],
-  ['tonal', { backgroundColor: colors.secondaryContainer }],
-  ['elevated', { backgroundColor: colors.surfaceContainerLow }],
-  ['outlined', { borderColor: colors.outlineVariant, borderWidth: 1 }],
+  ['filled', { backgroundColor: colors.ink }],
+  ['tonal', { backgroundColor: colors.container }],
+  ['elevated', { backgroundColor: colors.kansoSurface }],
+  ['outlined', { borderColor: colors.outline, borderWidth: 1 }],
 ]
 
 function action() {
@@ -285,14 +295,17 @@ describe('the structure', () => {
     expect(styleOf(group())).toMatchObject({
       alignSelf: 'flex-start',
       flexDirection: 'row',
-      gap: spacing.xxs,
+      gap: spacing.kanso2xs,
     })
   })
 
   it('lays its own style over the group', async () => {
     await renderSplit({ style: OWN.group })
 
-    expect(styleOf(group())).toMatchObject({ gap: spacing.xxs, marginTop: 3 })
+    expect(styleOf(group())).toMatchObject({
+      gap: spacing.kanso2xs,
+      marginTop: 3,
+    })
   })
 
   it("calls the action's onPress", async () => {
@@ -398,8 +411,8 @@ describe('the size', () => {
   it('hands its size to both halves, as heights', async () => {
     await renderSplit({ size: 'lg' })
 
-    expect(styleOf(action()).minHeight).toBe(sizing.controlLg)
-    expect(styleOf(trigger()).minHeight).toBe(sizing.controlLg)
+    expect(styleOf(action()).minHeight).toBe(sizing.kansoControlXl)
+    expect(styleOf(trigger()).minHeight).toBe(sizing.kansoControlXl)
   })
 })
 
@@ -408,7 +421,7 @@ describe('the corners', () => {
     'rounds the ends of %s halves and gives the edges between them %ddp',
     async (size, inner) => {
       await renderSplit({ size })
-      const round = sizing[HEIGHTS[size]] / 2
+      const round = sizing[HEIGHTS[DRAWN[size]]] / 2
 
       expect(cornersOf(action())).toMatchObject({
         end: [inner, inner],
@@ -447,12 +460,12 @@ describe('the corners', () => {
     await fireEvent(action(), 'focus', {})
     await advance(motion.durationShort2)
 
-    expect(cornersOf(action()).end).toEqual([radii.md, radii.md])
+    expect(cornersOf(action()).end).toEqual([radii.kansoMd, radii.kansoMd])
 
     await fireEvent(action(), 'blur', {})
     await advance(motion.durationShort2)
 
-    expect(cornersOf(action()).end).toEqual([radii.xs, radii.xs])
+    expect(cornersOf(action()).end).toEqual([radii.kansoXs, radii.kansoXs])
   })
 
   it('opens a half out while it is pressed, rather than tightening it', async () => {
@@ -462,14 +475,14 @@ describe('the corners', () => {
     await advance(motion.durationShort2)
 
     expect(cornersOf(action())).toMatchObject({
-      end: [radii.md, radii.md],
-      start: [sizing.controlSm / 2, sizing.controlSm / 2],
+      end: [radii.kansoMd, radii.kansoMd],
+      start: [sizing.kansoControlMd / 2, sizing.kansoControlMd / 2],
     })
   })
 
   it("rounds off the trigger's inner corner while the menu is open", async () => {
     await renderSplit()
-    const round = sizing.controlSm / 2
+    const round = sizing.kansoControlMd / 2
 
     await fireEvent.press(trigger(), PRESS)
     await advance(motion.durationShort2)
@@ -478,7 +491,7 @@ describe('the corners', () => {
       end: [round, round],
       start: [round, round],
     })
-    expect(cornersOf(action()).end).toEqual([radii.xs, radii.xs])
+    expect(cornersOf(action()).end).toEqual([radii.kansoXs, radii.kansoXs])
   })
 
   // Start and end rather than left and right, which is what turns the round
@@ -512,16 +525,16 @@ describe('the corners', () => {
   it('sets the physical corners on web, the action on the left', async () => {
     jest.replaceProperty(Platform, 'OS', 'web')
     await renderSplit()
-    const round = sizing.controlSm / 2
+    const round = sizing.kansoControlMd / 2
 
     expect(cornersOf(action())).toMatchObject({
       end: [undefined, undefined],
       left: [round, round],
-      right: [radii.xs, radii.xs],
+      right: [radii.kansoXs, radii.kansoXs],
       start: [undefined, undefined],
     })
     expect(cornersOf(trigger())).toMatchObject({
-      left: [radii.xs, radii.xs],
+      left: [radii.kansoXs, radii.kansoXs],
       right: [round, round],
     })
   })
@@ -553,7 +566,9 @@ describe('the colours', () => {
 
     await fireEvent(trigger(), 'hoverIn', {})
 
-    expect(styleOf(layerOf(trigger())).opacity).toBe(stateLayerOpacity.hover)
+    expect(styleOf(layerOf(trigger())).opacity).toBe(
+      stateLayerOpacity.kansoHover,
+    )
   })
 })
 
