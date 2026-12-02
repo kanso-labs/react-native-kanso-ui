@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.20.0](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.19.0...v0.20.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **theming:** `ThemeScope`'s `product` prop and the `ThemeProduct` type are removed, with kanso-ui-core 0.6.0's removal of the product token group. Build a product's theme once with `defineProductTheme(palette)`, now exported from `@kanso-labs/react-native-kanso-ui` with `productRoles`, `ProductThemeError` and the `ProductTheme`, `ProductPalette`, `ProductColors`, `ProductRole`, `ContrastFailure` and `Scheme` types, then replace `<ThemeScope product="daily">` with `<ThemeScope productTheme={theme}>`. The scope draws the theme's light or dark map in its scheme. A product scope inside another replaces it in every colour that follows a product role, and `theme` overrides, the scope's own and those around it, still apply over the product.
+
+### Features
+
+* **theming:** take a product's colours as a ProductTheme ([#928](https://github.com/kanso-labs/react-native-kanso-ui/issues/928)) ([2e89f63](https://github.com/kanso-labs/react-native-kanso-ui/commit/2e89f63bf4bff353a670eb17a3d570203878e4b5))
+
 ## [0.19.0](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.18.0...v0.19.0) (2026-12-02)
 
 
