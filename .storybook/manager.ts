@@ -1,12 +1,13 @@
 import { addons } from 'storybook/manager-api'
 import { create } from 'storybook/theming'
 
-// The library's name in words, with its maker under it, as kanso-labs/brand's
-// guidelines sign a product: "Kanso UI for React Native", then "by Kanso
-// Labs". No logo image, since the Kanso Labs logo would hide the name, and the leaf goes beside no
-// name but the company's. Storybook renders `brandTitle` as HTML when
-// `brandImage` is null. The manager follows the visitor's scheme as
-// Storybook's default theme does, read once as it loads.
+// The library's name in words, with its maker under it, as the Kanso Labs
+// brand guidelines, at https://design.kansolabs.org/brand, sign a product:
+// "Kanso UI for React Native", then "by Kanso Labs". No logo image, since the
+// Kanso Labs logo would hide the name, and the leaf goes beside no name but
+// the company's. Storybook renders `brandTitle` as HTML when `brandImage` is
+// null. The manager follows the visitor's scheme as Storybook's default theme
+// does, read once as it loads.
 const NAME = 'Kanso UI for React Native'
 const dark = window.matchMedia('(prefers-color-scheme: dark)').matches
 

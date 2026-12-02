@@ -9,8 +9,10 @@ import { StyleSheet, useColorScheme, View } from 'react-native'
 import type { KuiTheme } from './tokens/defaults'
 
 import { ThemeScope } from './theme-scope'
+import { resolveTheme } from './theme/resolve'
 import { type ResolvedTheme, useTheme } from './theme/scope'
-import { daily, dark, light } from './tokens/defaults'
+import { demoProductThemes } from './theming/themes'
+import { dark, defineProductTheme, light } from './tokens/defaults'
 
 // Every map a case hands a scope is a constant, as the scope's own comment
 // asks of an app, so a case about resolving once is not undone by the map
@@ -33,6 +35,14 @@ const VALUES: KuiTheme = {
 }
 // What a call site styles a scope with, drawn over the surface it paints.
 const CALL_SITE = { backgroundColor: 'red', flex: 1 }
+// The sample product theme, and a second product that differs from it only
+// in a role the sample leaves at the base's value, so a scope drawing the
+// sample inside it tells replacing that product from layering over it.
+const VIOLET = demoProductThemes.violet.productTheme
+const OTHER = defineProductTheme({
+  dark: VIOLET.palette.dark,
+  light: { ...VIOLET.palette.light, spotlightButton: '#f3ecfb' },
+})
 const UNEVALUABLE: KuiTheme = {
   '--kui-color-primary': 'color-mix(in srgb, red, blue)',
   '--kui-spacing-md': 'calc(4px * 3)',
@@ -245,25 +255,42 @@ describe('ThemeScope', () => {
     expect(last().colors.surface).toBe(dark['--kui-color-surface'])
   })
 
-  // Daily's primary differs from the base's in both schemes, so each case
-  // below tells a product's colours from the base's and one scheme from the
-  // other.
+  // The sample's primary differs from the base's in both schemes, so each
+  // case below tells a product's colours from the base's and one scheme from
+  // the other.
   it('draws a product in the scheme it pins, whatever the device asks for', async () => {
     await render(
-      <ThemeScope product="daily" scheme="dark">
+      <ThemeScope productTheme={VIOLET} scheme="dark">
         <Capture />
       </ThemeScope>,
     )
 
-    expect(daily.dark['--kui-color-primary']).not.toBe(
+    expect(VIOLET.dark['--kui-color-primary']).not.toBe(
       dark['--kui-color-primary'],
     )
-    expect(last().colors.primary).toBe(daily.dark['--kui-color-primary'])
+    expect(last().colors.primary).toBe(VIOLET.dark['--kui-color-primary'])
   })
+
+  it.each(['light', 'dark'] as const)(
+    'draws an unpinned product in the device’s %s scheme',
+    async (scheme) => {
+      const map = VIOLET[scheme]
+
+      jest.mocked(useColorScheme).mockReturnValue(scheme)
+      await render(
+        <ThemeScope productTheme={VIOLET}>
+          <Capture />
+        </ThemeScope>,
+      )
+
+      expect(last().colors.primary).toBe(map['--kui-color-primary'])
+      expect(last().colors.surface).toBe(map['--kui-color-surface'])
+    },
+  )
 
   it('keeps the product around it under a scheme pinned inside it', async () => {
     await render(
-      <ThemeScope product="daily" scheme="light">
+      <ThemeScope productTheme={VIOLET} scheme="light">
         <Capture />
         <ThemeScope scheme="dark">
           <Capture />
@@ -272,33 +299,97 @@ describe('ThemeScope', () => {
     )
     const [outer, inner] = seen
 
-    expect(outer.colors.primary).toBe(daily.light['--kui-color-primary'])
-    expect(inner.colors.primary).toBe(daily.dark['--kui-color-primary'])
+    expect(outer.colors.primary).toBe(VIOLET.light['--kui-color-primary'])
+    expect(inner.colors.primary).toBe(VIOLET.dark['--kui-color-primary'])
   })
 
   it('draws an unpinned product in the scheme pinned around it, not the device’s', async () => {
     await render(
       <ThemeScope scheme="dark">
-        <ThemeScope product="daily">
+        <ThemeScope productTheme={VIOLET}>
           <Capture />
         </ThemeScope>
       </ThemeScope>,
     )
 
-    expect(last().colors.primary).toBe(daily.dark['--kui-color-primary'])
+    expect(last().colors.primary).toBe(VIOLET.dark['--kui-color-primary'])
+  })
+
+  // The colours a product moves are those that follow its roles; every other
+  // property, the rest of the colours included, is the base's.
+  it.each(['light', 'dark'] as const)(
+    'changes nothing outside the product’s colours in %s',
+    async (scheme) => {
+      const base = { dark, light }[scheme]
+      const map = VIOLET[scheme]
+
+      await render(
+        <ThemeScope productTheme={VIOLET} scheme={scheme}>
+          <Capture />
+        </ThemeScope>,
+      )
+      const moved = Object.keys(VIOLET.changes[scheme])
+
+      const unmoved = (theme: KuiTheme) =>
+        Object.entries(theme).filter(([key]) => !moved.includes(key))
+
+      expect(moved.filter((key) => !key.startsWith('--kui-color-'))).toEqual([])
+      expect(unmoved(map)).toEqual(unmoved(base))
+      expect(last()).toEqual(resolveTheme(map).theme)
+    },
+  )
+
+  // OTHER's spotlight button is its own; the sample's is the base's. A scope
+  // that only layered the sample's moved colours over OTHER would keep
+  // OTHER's button inside it.
+  it('replaces the product around it with its own, in every product colour', async () => {
+    await render(
+      <ThemeScope productTheme={OTHER} scheme="light">
+        <Capture />
+        <ThemeScope productTheme={VIOLET}>
+          <Capture />
+        </ThemeScope>
+      </ThemeScope>,
+    )
+    const [outer, inner] = seen
+
+    expect(OTHER.light['--kui-color-spotlight-button']).not.toBe(
+      VIOLET.light['--kui-color-spotlight-button'],
+    )
+    expect(outer.colors.spotlightButton).toBe('#f3ecfb')
+    expect(inner.colors.spotlightButton).toBe(
+      VIOLET.light['--kui-color-spotlight-button'],
+    )
+    expect(inner).toEqual(resolveTheme(VIOLET.light).theme)
   })
 
   it('applies the overrides around it over the product', async () => {
     await render(
       <ThemeScope theme={ACCENT}>
-        <ThemeScope product="daily">
+        <ThemeScope productTheme={VIOLET}>
           <Capture />
         </ThemeScope>
       </ThemeScope>,
     )
 
     expect(last().colors.primary).toBe('#7d5260')
-    expect(last().colors.onPrimary).toBe(daily.light['--kui-color-on-primary'])
+    expect(last().colors.onPrimary).toBe(VIOLET.light['--kui-color-on-primary'])
+  })
+
+  it('resolves a product theme once for each scheme and map of overrides', async () => {
+    await render(
+      <>
+        <ThemeScope productTheme={VIOLET} scheme="dark">
+          <Capture />
+        </ThemeScope>
+        <ThemeScope productTheme={VIOLET} scheme="dark">
+          <Capture />
+        </ThemeScope>
+      </>,
+    )
+    const [first, second] = seen
+
+    expect(first).toBe(second)
   })
 
   it('paints its surface when its scheme is pinned', async () => {

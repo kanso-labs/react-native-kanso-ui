@@ -141,8 +141,11 @@ type SectionProps = {
 }
 
 type ShowcaseProps = {
-  /** The scheme the page names in its header: a demo scheme, or the library's dark. */
-  readonly name: 'dark' | DemoThemeName
+  /**
+   * The scheme the page names in its header: a demo scheme, the library's
+   * dark, or the sample product colour over either of the library's schemes.
+   */
+  readonly name: 'dark' | 'violet-dark' | 'violet-light' | DemoThemeName
 }
 
 const AVATAR_TONES = [
@@ -191,10 +194,24 @@ const TOKENS = new TokenFieldValue([
   { text: 'Second item', type: 'token' },
 ])
 
-const LIBRARY_DARK = {
-  description:
-    "The library's own dark theme: the default tokens' dark half, with nothing overridden.",
-  label: 'Dark',
+// What the page says about the library's own themes, which are no demo
+// schemes and so have no entry beside them.
+const LIBRARY_THEMES = {
+  dark: {
+    description:
+      "The library's own dark theme: the default tokens' dark half, with nothing overridden.",
+    label: 'Dark',
+  },
+  'violet-dark': {
+    description:
+      "A sample product colour over the library's dark scheme: a violet, built with defineProductTheme, takes the accent and every role that follows it, with nothing overridden.",
+    label: 'Violet dark',
+  },
+  'violet-light': {
+    description:
+      "A sample product colour over the library's light scheme: a violet, built with defineProductTheme, takes the accent and every role that follows it, with nothing overridden.",
+    label: 'Violet light',
+  },
 }
 
 // The badges' icon buttons' icons, the library's own person glyph under the
@@ -577,7 +594,9 @@ function Section({ children, description, title }: SectionProps) {
 function Showcase({ name }: ShowcaseProps) {
   const styles = stylesOf(useTheme())
   const { description, label } =
-    name === 'dark' ? LIBRARY_DARK : demoThemes[name]
+    name === 'dark' || name === 'violet-dark' || name === 'violet-light'
+      ? LIBRARY_THEMES[name]
+      : demoThemes[name]
 
   return (
     <Page>

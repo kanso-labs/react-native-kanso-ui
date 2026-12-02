@@ -2,7 +2,8 @@ import { describe, expect, it } from '@jest/globals'
 import { readFileSync } from 'node:fs'
 
 import { resolveTheme } from '../theme/resolve'
-import { breakpoints, daily, dark, light } from './defaults'
+import { demoProductThemes } from '../theming/themes'
+import { breakpoints, dark, light } from './defaults'
 
 // The declarations in one block of kanso-ui-core's tokens.css. Its formatter breaks
 // a long value over lines, so whitespace is folded back to what the value
@@ -39,10 +40,10 @@ function blocksOf(selector: string): string[] {
   )
 }
 
-// `:root` holds the defaults; the Daily class that follows it holds the
-// colours Daily's theme changes, each in the same two schemes.
+// `:root` holds the defaults, in the light scheme and under the dark one.
 const [rootBlock = '', darkBlock = ''] = blocksOf(':root')
-const [dailyBlock = '', dailyDarkBlock = ''] = blocksOf('.kui-theme-daily')
+// The sample product theme kanso-ui-core ships for tests and stories.
+const violet = demoProductThemes.violet.productTheme
 const root = declarations(rootBlock)
 const darkColors = declarations(darkBlock)
 
@@ -61,21 +62,11 @@ describe('the token defaults', () => {
     expect(blocksOf(':root')).toHaveLength(2)
   })
 
-  it('take Daily’s colours over each scheme, as the Daily class declares them', () => {
-    const dailyColors = declarations(dailyBlock)
-    const dailyDarkColors = declarations(dailyDarkBlock)
-
-    expect(Object.keys(dailyColors).length).toBeGreaterThan(0)
-    expect(Object.keys(dailyDarkColors).length).toBeGreaterThan(0)
-    expect(daily.light).toEqual({ ...light, ...dailyColors })
-    expect(daily.dark).toEqual({ ...dark, ...dailyDarkColors })
-  })
-
   it.each([
     ['light', light],
     ['dark', dark],
-    ['daily.light', daily.light],
-    ['daily.dark', daily.dark],
+    ['a product’s light', violet.light],
+    ['a product’s dark', violet.dark],
   ])(
     'hold values the theme resolver reads without a problem in %s',
     (_, theme) => {
@@ -83,18 +74,18 @@ describe('the token defaults', () => {
     },
   )
 
-  it('resolve Daily’s own colours, not the base’s, in each scheme', () => {
-    const dailyColors = declarations(dailyBlock)
-    const dailyDarkColors = declarations(dailyDarkBlock)
-
-    expect(dailyColors['--kui-color-primary']).not.toBe(
+  it('resolve a product’s own colours, not the base’s, in each scheme', () => {
+    expect(violet.light['--kui-color-primary']).not.toBe(
       light['--kui-color-primary'],
     )
-    expect(resolveTheme(daily.light).theme.colors.primary).toBe(
-      dailyColors['--kui-color-primary'],
+    expect(violet.dark['--kui-color-primary']).not.toBe(
+      dark['--kui-color-primary'],
     )
-    expect(resolveTheme(daily.dark).theme.colors.primary).toBe(
-      dailyDarkColors['--kui-color-primary'],
+    expect(resolveTheme(violet.light).theme.colors.primary).toBe(
+      violet.light['--kui-color-primary'],
+    )
+    expect(resolveTheme(violet.dark).theme.colors.primary).toBe(
+      violet.dark['--kui-color-primary'],
     )
   })
 

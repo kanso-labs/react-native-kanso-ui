@@ -17,6 +17,44 @@
 // Every pair a component renders clears WCAG AA, 4.5:1 for text and 3:1 for
 // the outline rule, the bar the library's own tokens hold to. The a11y check
 // fails the Theming stories otherwise.
+//
+// `demoProductThemes.violet` is kanso-ui-core's sample product theme, a
+// neutral colour named for what it is, which the tests and stories hand
+// `ThemeScope`'s `productTheme` to show a product bringing its own colour.
+// The toolbar offers it over each of the library's schemes, as kanso-ui's
+// does, under the names `libraryThemes` keys.
 
-export type { DemoTheme, DemoThemeName } from '@kanso-labs/kanso-ui-core/themes'
-export { demoThemes } from '@kanso-labs/kanso-ui-core/themes'
+import { demoProductThemes } from '@kanso-labs/kanso-ui-core/themes'
+
+import type { ProductTheme, Scheme } from '../tokens/defaults'
+
+export type {
+  DemoProductTheme,
+  DemoTheme,
+  DemoThemeName,
+} from '@kanso-labs/kanso-ui-core/themes'
+export { demoProductThemes, demoThemes } from '@kanso-labs/kanso-ui-core/themes'
+
+/** A theme the library draws in itself: a scheme, and a product's colours. */
+type LibraryTheme = {
+  readonly productTheme?: ProductTheme
+  readonly scheme: Scheme
+}
+
+const { productTheme: violet } = demoProductThemes.violet
+
+/**
+ * The library's own themes, as the `theme` global names them: its two
+ * schemes, and the sample product colour over each.
+ */
+const libraryThemes = {
+  dark: { scheme: 'dark' },
+  light: { scheme: 'light' },
+  'violet-dark': { productTheme: violet, scheme: 'dark' },
+  'violet-light': { productTheme: violet, scheme: 'light' },
+} as const satisfies Record<string, LibraryTheme>
+
+type LibraryThemeName = keyof typeof libraryThemes
+
+export { libraryThemes }
+export type { LibraryTheme, LibraryThemeName }

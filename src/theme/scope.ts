@@ -1,10 +1,10 @@
 import { createContext, use } from 'react'
 import { useColorScheme } from 'react-native'
 
-import type { KuiTheme } from '../tokens/defaults'
+import type { KuiTheme, ProductTheme, Scheme } from '../tokens/defaults'
 import type { Easing, ThemeProblem } from './resolve'
 
-import { daily, dark, light } from '../tokens/defaults'
+import { dark, light } from '../tokens/defaults'
 import { resolveTheme } from './resolve'
 
 // A property's name in camel case, as the resolver keys it:
@@ -53,31 +53,23 @@ type ResolvedTheme = {
   }
 }
 
-type Scheme = 'dark' | 'light'
-
 /** What a scope hands everything inside it. */
 type Scope = {
   /** Every override this scope and the scopes around it declare, merged. */
   readonly overrides: KuiTheme
-  /** The product this scope or one around it draws in, if any. */
-  readonly product: ThemeProduct | undefined
+  /** The product theme this scope or one around it draws in, if any. */
+  readonly productTheme: ProductTheme | undefined
   readonly scheme: Scheme
   readonly theme: ResolvedTheme
 }
 
-/** A product whose colours the library draws in, as web's `ThemeProduct`. */
-type ThemeProduct = 'daily'
-
 // The base each scope resolves its overrides over: the library's defaults, or
-// a product's theme, in the scope's scheme. A product's is a whole map, every
-// property at its value in that scheme, so a product and a scheme compose.
+// a product theme's map, in the scope's scheme. A product theme's map is
+// whole, every property at its value in that scheme with the product's
+// colours in, so a product and a scheme compose, and a product theme set
+// inside another replaces it in every colour, those it leaves at the default
+// included.
 const DEFAULTS: Readonly<Record<Scheme, KuiTheme>> = { dark, light }
-const PRODUCTS: Readonly<Record<ThemeProduct, Record<Scheme, KuiTheme>>> = {
-  daily,
-}
-
-// The key a resolved scope is cached under for its map.
-type ScopeKey = `${'base' | ThemeProduct}:${Scheme}`
 
 // What a scope declaring no overrides of its own hands on, shared so that
 // every such scope resolves to the same theme.
@@ -85,11 +77,13 @@ const NO_OVERRIDES: KuiTheme = {}
 
 const ScopeContext = createContext<null | Scope>(null)
 
-// Each map resolves once per product and scheme, keyed on the map itself. A
-// map kept as a constant, or merged from constants, therefore never resolves
+// Each map of overrides resolves once over each base, keyed on both objects:
+// the base is the defaults' or a product theme's map in one scheme, so the
+// key is a product and a scheme together. A map kept as a constant, or merged
+// from constants, over a product theme kept as one, therefore never resolves
 // twice, and every component reading it is handed the same object, which is
 // what lets a component keep one stylesheet per theme.
-const scopes = new WeakMap<KuiTheme, Partial<Record<ScopeKey, Scope>>>()
+const scopes = new WeakMap<KuiTheme, WeakMap<KuiTheme, Scope>>()
 
 /** The overrides of a scope: its own map over those of the scopes around it. */
 function merged(parent: KuiTheme, own: KuiTheme | undefined): KuiTheme {
@@ -120,25 +114,24 @@ function report(problems: readonly ThemeProblem[]) {
 function scopeFor(
   scheme: Scheme,
   overrides: KuiTheme,
-  product?: ThemeProduct,
+  productTheme?: ProductTheme,
 ): Scope {
-  const key: ScopeKey = `${product ?? 'base'}:${scheme}`
-  const known = scopes.get(overrides)
-  const cached = known?.[key]
+  const base =
+    productTheme === undefined ? DEFAULTS[scheme] : productTheme[scheme]
+  let known = scopes.get(base)
+  const cached = known?.get(overrides)
 
   if (cached !== undefined) {
     return cached
   }
 
-  const base =
-    product === undefined ? DEFAULTS[scheme] : PRODUCTS[product][scheme]
   const { problems, theme } = resolveTheme(base, overrides)
 
   report(problems)
 
   const scope: Scope = {
     overrides,
-    product,
+    productTheme,
     scheme,
     // The defaults declare every property and the resolver keeps a property
     // at its default when an override fails, so every key the type names is
@@ -147,7 +140,12 @@ function scopeFor(
     theme: theme as ResolvedTheme,
   }
 
-  scopes.set(overrides, { ...known, [key]: scope })
+  if (known === undefined) {
+    known = new WeakMap()
+    scopes.set(base, known)
+  }
+
+  known.set(overrides, scope)
 
   return scope
 }
@@ -182,4 +180,4 @@ function useTheme(): ResolvedTheme {
 }
 
 export { merged, ScopeContext, scopeFor, useScope, useTheme }
-export type { ResolvedTheme, Scheme, Scope, ThemeProduct }
+export type { ResolvedTheme, Scope }

@@ -13,7 +13,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { StyleSheet, Text } from 'react-native'
 import { getAnimatedStyle } from 'react-native-reanimated'
 
-import type { Scheme, ThemeProduct } from '../theme/scope'
+import type { ProductTheme, Scheme } from '../tokens/defaults'
 
 import { Button } from '../components/button'
 import { ButtonGroup } from '../components/button-group'
@@ -24,6 +24,7 @@ import { fabColorsOf } from '../fab'
 import { useIconStyle } from '../glyphs/icon-style'
 import { ThemeScope } from '../theme-scope'
 import { scopeFor } from '../theme/scope'
+import { demoProductThemes } from '../theming/themes'
 import { drawnSize } from './size'
 
 // The actions family's move to Kanso, across the family: the colour pairs it
@@ -31,15 +32,14 @@ import { drawnSize } from './size'
 // product theme, the press layer, a selectable button's width, and the
 // deprecated sizes. Each component's own suite pins the rest.
 
-// The library's own light and dark, and a product theme's colours over each.
-// The product is the one the library ships until its product colour API is
-// made generic.
-const PRODUCT: ThemeProduct = 'daily'
+// The library's own light and dark, and a product theme's colours over each,
+// in kanso-ui-core's sample product theme.
+const PRODUCT = demoProductThemes.violet.productTheme
 
 const SCHEMES: readonly (readonly [
   string,
   Scheme,
-  ThemeProduct | undefined,
+  ProductTheme | undefined,
 ])[] = [
   ['light', 'light', undefined],
   ['dark', 'dark', undefined],
@@ -96,11 +96,11 @@ function copies() {
 // colour its content is drawn in, read off its label or the icon it holds.
 async function drawn(
   scheme: Scheme,
-  product: ThemeProduct | undefined,
+  product: ProductTheme | undefined,
   element: ReactElement,
 ) {
   await render(
-    <ThemeScope product={product} scheme={scheme}>
+    <ThemeScope productTheme={product} scheme={scheme}>
       {element}
     </ThemeScope>,
   )
@@ -409,7 +409,7 @@ describe.each(SCHEMES)('the actions family in %s', (_name, scheme, product) => {
 
     it('draws a Link', async () => {
       await render(
-        <ThemeScope product={product} scheme={scheme}>
+        <ThemeScope productTheme={product} scheme={scheme}>
           <Link href="/first">Label</Link>
         </ThemeScope>,
       )
@@ -486,7 +486,7 @@ describe.each(SCHEMES)('the actions family in %s', (_name, scheme, product) => {
 
     it("draws Kanso's focus ring", async () => {
       await render(
-        <ThemeScope product={product} scheme={scheme}>
+        <ThemeScope productTheme={product} scheme={scheme}>
           <Button testID="subject">Label</Button>
         </ThemeScope>,
       )
@@ -508,88 +508,111 @@ describe.each(SCHEMES)('the actions family in %s', (_name, scheme, product) => {
 // Under a product theme the accent is the product's colour and ink stays
 // ink: `filled` is the strong action in ink, and `accent` the separate
 // variant in the product's colour.
-describe('the accent rule under a product theme', () => {
-  const { colors } = scopeFor('light', {}, PRODUCT).theme
+describe.each(['light', 'dark'] as const)(
+  'the accent rule under a product theme in %s',
+  (scheme) => {
+    const { colors } = scopeFor(scheme, {}, PRODUCT).theme
 
-  async function drawnUnderProduct(element: ReactElement) {
-    return drawn('light', PRODUCT, element)
-  }
+    async function drawnUnderProduct(element: ReactElement) {
+      return drawn(scheme, PRODUCT, element)
+    }
 
-  it('has an accent apart from ink, which the rest of this suite relies on', () => {
-    expect(colors.accent).not.toBe(colors.ink)
-  })
+    it('has an accent apart from ink, which the rest of this suite relies on', () => {
+      expect(colors.accent).not.toBe(colors.ink)
+    })
 
-  it('keeps a filled Button ink', async () => {
-    const { container } = await drawnUnderProduct(
-      <Button testID="subject">Label</Button>,
-    )
+    it('keeps a filled Button ink', async () => {
+      const { container } = await drawnUnderProduct(
+        <Button testID="subject">Label</Button>,
+      )
 
-    expect(container.backgroundColor).toBe(colors.ink)
-  })
+      expect(container.backgroundColor).toBe(colors.ink)
+    })
 
-  it("draws an accent Button in the product's accent", async () => {
-    const { container, content } = await drawnUnderProduct(
-      <Button testID="subject" variant="accent">
-        Label
-      </Button>,
-    )
+    it("draws an accent Button in the product's accent", async () => {
+      const { container, content } = await drawnUnderProduct(
+        <Button testID="subject" variant="accent">
+          Label
+        </Button>,
+      )
 
-    expect(container.backgroundColor).toBe(colors.accent)
-    expect(content).toBe(colors.onAccent)
-  })
+      expect(container.backgroundColor).toBe(colors.accent)
+      expect(content).toBe(colors.onAccent)
+    })
 
-  it("draws a text Button's label in the accent", async () => {
-    const { content } = await drawnUnderProduct(
-      <Button testID="subject" variant="text">
-        Label
-      </Button>,
-    )
+    it("draws a text Button's label in the accent", async () => {
+      const { content } = await drawnUnderProduct(
+        <Button testID="subject" variant="text">
+          Label
+        </Button>,
+      )
 
-    expect(content).toBe(colors.accent)
-  })
+      expect(content).toBe(colors.accent)
+    })
 
-  it('draws a Link in the accent', async () => {
-    await render(
-      <ThemeScope product={PRODUCT} scheme="light">
-        <Link href="/first">Label</Link>
-      </ThemeScope>,
-    )
+    it('draws a Link in the accent', async () => {
+      await render(
+        <ThemeScope productTheme={PRODUCT} scheme={scheme}>
+          <Link href="/first">Label</Link>
+        </ThemeScope>,
+      )
 
-    expect(styleOf(screen.getByText('Label')).color).toBe(colors.accent)
-  })
+      expect(styleOf(screen.getByText('Label')).color).toBe(colors.accent)
+    })
 
-  it('keeps the FAB ink by default', async () => {
-    const ink = await drawnUnderProduct(
-      <Fab aria-label="Add" testID="subject">
-        {ICON}
-      </Fab>,
-    )
+    it('keeps the FAB ink by default', async () => {
+      const ink = await drawnUnderProduct(
+        <Fab aria-label="Add" testID="subject">
+          {ICON}
+        </Fab>,
+      )
 
-    expect(ink.container.backgroundColor).toBe(colors.ink)
-  })
+      expect(ink.container.backgroundColor).toBe(colors.ink)
+    })
 
-  it("draws the FAB in the product's accent when asked", async () => {
-    const accent = await drawnUnderProduct(
-      <Fab aria-label="Add" testID="subject" tone="accent">
-        {ICON}
-      </Fab>,
-    )
+    it("draws the FAB in the product's accent when asked", async () => {
+      const accent = await drawnUnderProduct(
+        <Fab aria-label="Add" testID="subject" tone="accent">
+          {ICON}
+        </Fab>,
+      )
 
-    expect(accent.container.backgroundColor).toBe(colors.accent)
-  })
+      expect(accent.container.backgroundColor).toBe(colors.accent)
+    })
 
-  it('rings the family in the focus-ring role', async () => {
-    await render(
-      <ThemeScope product={PRODUCT} scheme="light" theme={OWN_RING}>
-        <Button testID="subject">Label</Button>
-      </ThemeScope>,
-    )
+    it('rings the family in the focus-ring role', async () => {
+      await render(
+        <ThemeScope productTheme={PRODUCT} scheme={scheme} theme={OWN_RING}>
+          <Button testID="subject">Label</Button>
+        </ThemeScope>,
+      )
 
-    await fireEvent(screen.getByTestId('subject'), 'focus', {})
+      await fireEvent(screen.getByTestId('subject'), 'focus', {})
 
-    expect(styleOf(screen.getByTestId('subject')).outlineColor).toBe('#a14000')
-  })
-})
+      expect(styleOf(screen.getByTestId('subject')).outlineColor).toBe(
+        '#a14000',
+      )
+    })
+
+    // Under the base the ring and ink are one colour, so only a product's
+    // ring, which follows its accent, tells the ring's role from ink's.
+    it("rings the family in the product's accent", async () => {
+      await render(
+        <ThemeScope productTheme={PRODUCT} scheme={scheme}>
+          <Button testID="subject">Label</Button>
+        </ThemeScope>,
+      )
+
+      await fireEvent(screen.getByTestId('subject'), 'focus', {})
+
+      expect(colors.focusRing).toBe(colors.accent)
+      expect(colors.focusRing).not.toBe(colors.ink)
+      expect(styleOf(screen.getByTestId('subject')).outlineColor).toBe(
+        colors.accent,
+      )
+    })
+  },
+)
 
 // Pressed is Kanso's 12%, drawn once: a pointer's press is the ripple alone,
 // and the flat layer is drawn only where no ripple is.

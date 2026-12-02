@@ -421,7 +421,7 @@ function ActionScope({
           : scopeFor(
               around.scheme,
               merged(around.overrides, theme),
-              around.product,
+              around.productTheme,
             )
       }
     >

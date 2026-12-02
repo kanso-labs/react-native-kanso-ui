@@ -4,8 +4,7 @@ import type { ViewProps } from 'react-native'
 import { use } from 'react'
 import { StyleSheet, View } from 'react-native'
 
-import type { ThemeProduct } from './theme/scope'
-import type { KuiTheme } from './tokens/defaults'
+import type { KuiTheme, ProductTheme, Scheme } from './tokens/defaults'
 
 import { OverlayHost, OverlayHostContext } from './overlay/host'
 import { merged, ScopeContext, scopeFor, useScope } from './theme/scope'
@@ -28,13 +27,23 @@ const stylesOf = themedStyles(({ colors }) =>
 
 type ThemeScopeProps = ViewProps & {
   /**
-   * Draws everything inside in a product's colours, Daily's ai, an indigo,
-   * in place of the base's ink, in whichever scheme the scope is in: its own
-   * `scheme`, or else the one pinned around it, or else the device's. A
-   * scheme pinned inside it keeps the product. Left unset, the scope keeps
-   * the product around it, if any.
+   * Draws everything inside in a product's colours in place of the base's
+   * ink: a `ProductTheme`, as `defineProductTheme` builds it from the
+   * product's palette. The scope draws the theme's light or dark map,
+   * whichever scheme it is in: its own `scheme`, or else the one pinned
+   * around it, or else the device's. A scheme pinned inside it keeps the
+   * product.
+   *
+   * Left unset, the scope keeps the product theme around it, if any. A scope
+   * inside can set another, which replaces it in every colour that follows a
+   * product role, those it leaves at the default included. Nothing outside
+   * the product roles and the colours that follow them changes, and `theme`
+   * overrides, this scope's and those around it, apply over the product.
+   *
+   * Build the theme once, as a constant: the scope resolves each theme object
+   * once for each scheme and map of overrides it is used with.
    */
-  readonly product?: ThemeProduct | undefined
+  readonly productTheme?: ProductTheme | undefined
   readonly ref?: Ref<ComponentRef<typeof View>>
   /**
    * Pins the scope to the library's light or dark scheme, whatever the
@@ -42,7 +51,7 @@ type ThemeScopeProps = ViewProps & {
    * Left unset, the scope paints nothing and keeps the scheme around it: the
    * one an enclosing scope pins, or the device's.
    */
-  readonly scheme?: 'dark' | 'light' | undefined
+  readonly scheme?: Scheme | undefined
   /**
    * `--kui-*` overrides for everything inside, as a map of the custom
    * properties kanso-ui's `tokens.css` lists to CSS values, the same map
@@ -85,7 +94,7 @@ type ThemeScopeProps = ViewProps & {
  */
 function ThemeScope({
   children,
-  product,
+  productTheme,
   scheme,
   style,
   theme,
@@ -96,7 +105,7 @@ function ThemeScope({
   const scope = scopeFor(
     scheme ?? parent.scheme,
     merged(parent.overrides, theme),
-    product ?? parent.product,
+    productTheme ?? parent.productTheme,
   )
   const styles = stylesOf(scope.theme)
 
@@ -115,7 +124,6 @@ function ThemeScope({
   )
 }
 
-export type { ThemeProduct } from './theme/scope'
 export type { KuiTheme } from './tokens/defaults'
 export type { ThemeScopeProps }
 
