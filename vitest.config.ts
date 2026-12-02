@@ -25,9 +25,22 @@ import { defineConfig } from 'vitest/config'
 // loaded run read as low contrast however its tokens pair. Reanimated reads
 // `prefers-reduced-motion` on web, which is what the components' own
 // reduced-motion branches follow; the motion itself is pinned in Jest.
+// The tests that need a browser's layout, `src/**/*.browser.test.tsx`, run in
+// the same project, under the same Vite configuration the stories do, React
+// Native Web and the React Compiler included. The Storybook plugin sets the
+// project's `include` to the stories alone, and drops one of the config's own,
+// so the files are added to the list it sets, in a plugin that runs after it.
+const browserTests = {
+  config: (config: { test?: { include?: string[] } }) => {
+    config.test?.include?.push('src/**/*.browser.test.tsx')
+  },
+  name: 'browser-tests',
+}
+
 export default defineConfig({
   plugins: [
     storybookTest({ configDir: path.join(import.meta.dirname, '.storybook') }),
+    browserTests,
   ],
   test: {
     browser: {

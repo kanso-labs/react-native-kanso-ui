@@ -32,6 +32,9 @@ export default {
   setupFiles: ['react-native-gesture-handler/jestSetup.js'],
   setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],
   testMatch: ['<rootDir>/src/**/*.test.{ts,tsx}'],
+  // A browser test measures a layout Jest has none of; it runs in Chromium,
+  // through `npm run test:storybook`.
+  testPathIgnorePatterns: ['/node_modules/', '\\.browser\\.test\\.tsx$'],
   // The preset's own pattern, with Gesture Handler, Reanimated, worklets,
   // kanso-ui-core and Storybook's packages added: all of them ship ES modules,
   // which Jest runs only once Babel has transformed them, as Metro does in an

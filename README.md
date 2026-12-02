@@ -134,6 +134,90 @@ looks different.
 - Register the faces of the weights the roles are set at, as above, or the 300
   roles draw in the family's regular face.
 
+### Upgrading to Kanso's actions family
+
+Button, ButtonGroup, IconButton, SplitButton, Fab, FabMenu and Link take Kanso's
+look: its colours, type, focus ring, boundaries and shadows, over Material
+Design's expressive shapes, sizes, springs and button groups. Every name and
+prop still compiles, but these defaults and sizes change what a call site draws:
+
+- **`Fab` and `FabMenu` default to ink.** `tone` defaults to `ink`, where it was
+  `primary`, and Fab's `variant` to `filled`, where it was `tonal`, as Kanso's
+  FAB is an ink button. Pass `tone="accent"` for the product's colour, or
+  `variant="tonal"` for the quieter container.
+- **The FAB has one size, 56dp.** `size="lg"` (80dp) and `size="xl"` (96dp)
+  render at `md` and warn in development; drop the prop.
+- **Button and IconButton stop at 56dp.** `size="xl"` (96dp) and `size="xxl"`
+  (136dp) render at `lg` and warn in development, on ButtonGroup and SplitButton
+  too; use `lg`.
+- **A standard ButtonGroup sets its buttons 8dp apart at every size**, and a
+  connected one 2dp.
+- **Buttons take Kanso's padding**, 16, 20 and 32dp a side at `xs`, `md` and
+  `lg`, so a button with the same label is wider than before; `xs` sets its
+  label at 14dp.
+- **A selectable button holds its bold width.** A toggle, or a button in a
+  selecting group, turns its label bold once selected, and is as wide unselected
+  as selected, so selecting it moves nothing beside it.
+
+**`--kui-*` overrides aimed at the family need Kanso's names.** The family reads
+Kanso's roles and steps now, so an override of a Material Design property in a
+`ThemeScope`'s `theme` no longer reaches it, with no error to say so: a
+`--kui-color-primary` still recolours every family that has not moved, and
+leaves Button, Fab, FabMenu and Link as they were. Override the property on the
+right for the family, and keep the one on the left for the rest of the library
+until its family moves:
+
+| No longer reaches the family                                                                                                                                                                                            | Override instead                                                                                                                              |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--kui-color-primary`, `--kui-color-on-primary`, `--kui-color-inverse-surface`, `--kui-color-inverse-on-surface`                                                                                                        | `--kui-color-ink`, `--kui-color-on-ink`                                                                                                       |
+| `--kui-color-secondary`, `--kui-color-secondary-container`, `--kui-color-tertiary`, `--kui-color-tertiary-container` and their `on-` roles, for a FAB's `tone="secondary"` and `"tertiary"` and a selected tonal toggle | `--kui-color-ink`, `--kui-color-on-ink`, and `--kui-color-container` for the tonal form                                                       |
+| `--kui-color-primary`, `--kui-color-primary-container` and their `on-` roles, for a text button, a link and an accent or primary FAB                                                                                    | `--kui-color-accent`, `--kui-color-on-accent`, `--kui-color-accent-soft`, `--kui-color-on-accent-soft`                                        |
+| `--kui-color-secondary-container`, `--kui-color-surface`, `--kui-color-surface-container*`, `--kui-color-on-surface*`                                                                                                   | `--kui-color-container`, `--kui-color-kanso-surface`, `--kui-color-ink`, `--kui-color-ink-muted`                                              |
+| `--kui-color-error`, `--kui-color-on-error`, for a critical button                                                                                                                                                      | `--kui-color-critical`, `--kui-color-on-critical`                                                                                             |
+| `--kui-color-outline-variant`                                                                                                                                                                                           | `--kui-color-outline`                                                                                                                         |
+| `--kui-color-primary`, as the focus ring                                                                                                                                                                                | `--kui-color-focus-ring`                                                                                                                      |
+| `--kui-radius-*`                                                                                                                                                                                                        | `--kui-radius-kanso-*`                                                                                                                        |
+| `--kui-spacing-*`                                                                                                                                                                                                       | `--kui-spacing-kanso-*`                                                                                                                       |
+| `--kui-sizing-control-*`, `--kui-sizing-icon-*`                                                                                                                                                                         | `--kui-sizing-kanso-control-*`, `--kui-sizing-kanso-icon-*`                                                                                   |
+| `--kui-shadow-elevation1` to `--kui-shadow-elevation4`                                                                                                                                                                  | `--kui-shadow-kanso-1`, `--kui-shadow-kanso-2`                                                                                                |
+| `--kui-typography-label-large-*`, `-title-medium-*`, `-title-large-*`, `-headline-*`                                                                                                                                    | `--kui-typography-t-label-strong-*`, `--kui-typography-t-body-strong-*`, `--kui-typography-t-body-small-size`, `--kui-typography-weight-bold` |
+| `--kui-state-layer-opacity-*`                                                                                                                                                                                           | `--kui-state-layer-opacity-kanso-*`                                                                                                           |
+
+What a reader sees changes too, with nothing to edit: a filled button is ink, a
+text button and a link take the product's accent, an outlined control's edge is
+the `outline` role, and a selected toggle keeps its variant — filled fills ink,
+outlined turns its edge ink, tonal lifts to the surface inside an ink edge, and
+a standard icon toggle turns its muted icon ink — with its label bold. A press
+is Kanso's 12%, the ripple or the flat layer and never both, nothing lifts under
+a pointer, the FAB's corner tightens as it is pressed, and the family's focus
+ring is 2dp in the `focus-ring` role. Under a product theme, `filled` stays ink
+and `accent` is the variant in the product's colour.
+
+A `Link` draws in the accent, and keeps its underline in every state, so it is
+marked by more than its colour, as WCAG 1.4.1 asks. Under the base the accent is
+ink, the colour of the text around it, and the underline alone tells the link
+apart; a product's colour adds the accent as a second cue. Kanso UI on the web
+thickens that underline from 1px to 2px under a pointer; React Native has no
+property for an underline's thickness, so here the rule stays as the platform
+draws it, on React Native Web too.
+
+A standard IconButton toggle has no container, so at rest its selection shows
+only in its icon's colour, `ink-muted` unselected and `ink` selected, a pair
+below 3:1. Give it a second cue: a different glyph once selected, such as a
+filled icon for the selected state and an outlined one for the unselected, as
+Material Design's standard toggle does.
+
+**Deprecated, and kept working until a later breaking release:**
+
+| Deprecated                                           | What it draws now                      | Use instead                                                |
+| ---------------------------------------------------- | -------------------------------------- | ---------------------------------------------------------- |
+| Button's and IconButton's `size="xl"`, `"xxl"`       | `lg`, 56dp, with a development warning | `size="lg"`                                                |
+| Fab's and FabMenu's `size="lg"`, `"xl"`              | `md`, 56dp, with a development warning | No `size`                                                  |
+| Fab's and FabMenu's `tone="primary"`                 | `accent`                               | `tone="accent"`                                            |
+| Fab's and FabMenu's `tone="secondary"`, `"tertiary"` | `ink`                                  | `tone="ink"`, the default                                  |
+| Button's `variant="elevated"`                        | Kanso's raised surface                 | `variant="tonal"` or `variant="outlined"`                  |
+| Link's `underline="hover"`, `"none"`                 | As before                              | The default underline; `tone="inherit"` for a quieter link |
+
 ## Peer dependencies
 
 Beside `react` and `react-native`, the package needs `react-native-reanimated`,

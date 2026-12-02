@@ -12,6 +12,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated'
 
+import type { ResolvedTheme } from '../theme/scope'
+
 import { useTheme } from '../theme/scope'
 import { composeStyles } from '../theme/styles'
 import { styles, stylesOf } from './styles'
@@ -87,6 +89,15 @@ type PressFeedbackOptions = Handlers & {
    * the press point across the control.
    */
   readonly disc?: number | undefined
+  /**
+   * Draws Kanso's state layers and focus ring, for a control whose family
+   * has moved to Kanso's look: the layer at `kanso-hover`, `kanso-focus`
+   * and `kanso-pressed`, 8%, 10% and 12%, with the ripple reaching the same
+   * 12%, and the ring 2dp in the `focus-ring` role, 2dp outside. Left out,
+   * the control keeps Material Design's opacities and its primary ring
+   * until its own family moves.
+   */
+  readonly kanso?: boolean | undefined
   /**
    * Takes no press or hover while true, with no layer and no ripple for
    * either, and keeps the focus and its ring, as a pending button does.
@@ -192,6 +203,31 @@ function matchesSelectors(
 }
 
 /**
+ * The opacities a control's layers are drawn at: Kanso's, for a family that
+ * has moved to its look, or Material Design's.
+ */
+function opacitiesOf(
+  { stateLayerOpacity }: ResolvedTheme,
+  kanso: boolean,
+): {
+  readonly focus: number
+  readonly hover: number
+  readonly pressed: number
+} {
+  return kanso
+    ? {
+        focus: stateLayerOpacity.kansoFocus,
+        hover: stateLayerOpacity.kansoHover,
+        pressed: stateLayerOpacity.kansoPressed,
+      }
+    : {
+        focus: stateLayerOpacity.focus,
+        hover: stateLayerOpacity.hover,
+        pressed: stateLayerOpacity.pressed,
+      }
+}
+
+/**
  * The press feedback every interactive control draws: the state layer, the
  * ripple and the focus ring, as Material Design's state layers page sets them
  * out.
@@ -245,6 +281,7 @@ function usePressFeedback({
   disabled,
   disableRipple = false,
   disc,
+  kanso = false,
   onBlur,
   onFocus,
   onHoverIn,
@@ -274,7 +311,8 @@ function usePressFeedback({
   const grow = useSharedValue(0)
   const fade = useSharedValue(0)
 
-  const { motion, spacing, stateLayerOpacity } = theme
+  const { motion, spacing } = theme
+  const opacity = opacitiesOf(theme, kanso)
   const active = disabled !== true
   const interactive = active && pending !== true
   const rippled = interactive && !disableRipple && !reduceMotion
@@ -326,7 +364,7 @@ function usePressFeedback({
       }),
     )
     fade.set(
-      withTiming(stateLayerOpacity.pressed, {
+      withTiming(opacity.pressed, {
         duration: FADE_IN,
         easing: Easing.linear,
       }),
@@ -455,13 +493,13 @@ function usePressFeedback({
   const layerOpacity = !active
     ? 0
     : pressedLayer
-      ? stateLayerOpacity.pressed
+      ? opacity.pressed
       : interactive && pressed
         ? 0
         : ringShown
-          ? stateLayerOpacity.focus
+          ? opacity.focus
           : interactive && hovered
-            ? stateLayerOpacity.hover
+            ? opacity.hover
             : 0
   const surface = composeStyles<ViewStyle>(styles.surface, corners)
   const state = composeStyles<ViewStyle>(styles.layer, {
@@ -483,7 +521,10 @@ function usePressFeedback({
       </View>
     ),
     pressed: interactive && pressed,
-    ring: active && ringShown ? stylesOf(theme).ring : undefined,
+    ring:
+      active && ringShown
+        ? stylesOf(theme)[kanso ? 'kansoRing' : 'ring']
+        : undefined,
   }
 }
 

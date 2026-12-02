@@ -3,12 +3,10 @@ import type { ViewStyle } from 'react-native'
 import { StyleSheet } from 'react-native'
 
 import type { Palette } from '../button/palettes'
-import type { IconStep } from '../glyphs/icon-style'
 import type { ResolvedTheme } from '../theme/scope'
-import type { TypeRole } from '../typography/roles'
 
 import { palettesOf } from '../button/palettes'
-import { iconSizeOf } from '../glyphs/icon-style'
+import { warnDeprecatedSize } from '../button/size'
 import { themedStyles } from '../theme/styles'
 
 // The FAB's metrics and colours, shared by Fab and by the FAB that opens
@@ -17,135 +15,139 @@ import { themedStyles } from '../theme/styles'
 // `src/components`, which holds the public components alone. Fab's header
 // gives the values and where they come from.
 
-/**
- * The pages' three sizes: `md` the FAB at 56dp, `lg` the medium FAB at 80dp
- * and `xl` the large FAB at 96dp.
- */
-type FabSize = 'lg' | 'md' | 'xl'
-
-/** The colour role a FAB is drawn in. */
-type FabTone = 'primary' | 'secondary' | 'tertiary'
-
-/**
- * `tonal` draws the tone's container pair, the pages' default; `filled`
- * draws the tone itself.
- */
-type FabVariant = 'filled' | 'tonal'
-
-// The medium FAB's container and corner, between the steps of the control
-// and radius scales, so written out as web writes them.
-const MEDIUM_SIZE = 80
-const MEDIUM_CORNER = 20
-
-// The icon each size draws, from the pages' size token sets, as a step of the
-// icon scale. The medium and large FABs' 28 and 36dp fall between the scale's
-// 24 and 40, so they are written out.
-const FAB_ICON_SIZES: Readonly<Record<FabSize, IconStep | number>> = {
-  lg: 28,
-  md: 'iconLg',
-  xl: 36,
-}
-
-/** The type role the extended form sets its label in at each size. */
-const EXTENDED_FAB_ROLES: Readonly<Record<FabSize, TypeRole>> = {
-  lg: 'titleLarge',
-  md: 'titleMedium',
-  xl: 'headlineSmall',
-}
-
-/**
- * Each size's corner, apart from its size so the press feedback can clip to
- * the same one.
- */
-const fabCornersOf = themedStyles(({ radii }) =>
-  StyleSheet.create({
-    lg: { borderRadius: MEDIUM_CORNER },
-    md: { borderRadius: radii.lg },
-    xl: { borderRadius: radii.xl },
-  }),
-)
-
-/** The FAB on its own: a square of the size's edge. */
-const fabSizesOf = themedStyles(({ sizing }) =>
-  StyleSheet.create({
-    lg: { height: MEDIUM_SIZE, width: MEDIUM_SIZE },
-    md: { height: sizing.controlLg, width: sizing.controlLg },
-    xl: { height: sizing.controlXl, width: sizing.controlXl },
-  }),
-)
-
-/**
- * The extended form: the size's height, with its padding at either end and
- * the gap before the label. The 26dp and 28dp paddings fall between steps of
- * the spacing scale and are written out, as on web.
- *
- * The height is a floor rather than a fixed size, so a label the device's
- * text size enlarges grows the button rather than spilling out of it, which
- * web's fixed height has no need to allow for.
- */
-const extendedFabSizesOf = themedStyles(({ sizing, spacing }) =>
-  StyleSheet.create({
-    lg: {
-      columnGap: spacing.md,
-      minHeight: MEDIUM_SIZE,
-      paddingHorizontal: 26,
-    },
-    md: {
-      columnGap: spacing.sm,
-      minHeight: sizing.controlLg,
-      paddingHorizontal: spacing.lg,
-    },
-    xl: {
-      columnGap: spacing.lg,
-      minHeight: sizing.controlXl,
-      paddingHorizontal: 28,
-    },
-  }),
-)
-
 /** A FAB's container colour and the colour drawn on it. */
 type FabColors = { readonly container: string; readonly content: string }
 
 /**
- * The six colour pairs, by variant and tone: each tone's container pair, and
- * the tone itself. Plain colours, for FabMenu's FAB, which eases from one
- * pair to another as its menu opens.
+ * Kanso's one FAB size, `md`, 56dp. `lg` and `xl`, the medium and large FABs
+ * at 80dp and 96dp once, are deprecated and draw it too.
  */
-const fabColorsOf = themedStyles(
-  ({
-    colors,
-  }): Readonly<Record<FabVariant, Readonly<Record<FabTone, FabColors>>>> => ({
-    filled: {
-      primary: { container: colors.primary, content: colors.onPrimary },
-      secondary: { container: colors.secondary, content: colors.onSecondary },
-      tertiary: { container: colors.tertiary, content: colors.onTertiary },
-    },
-    tonal: {
-      primary: {
-        container: colors.primaryContainer,
-        content: colors.onPrimaryContainer,
-      },
-      secondary: {
-        container: colors.secondaryContainer,
-        content: colors.onSecondaryContainer,
-      },
-      tertiary: {
-        container: colors.tertiaryContainer,
-        content: colors.onTertiaryContainer,
-      },
+type FabSize = 'lg' | 'md' | 'xl'
+
+/**
+ * The colour a FAB is drawn in: `ink`, Kanso's FAB, or `accent`, the
+ * product's colour. `primary`, `secondary` and `tertiary` are deprecated:
+ * `primary` draws `accent`, and the other two `ink`.
+ */
+type FabTone = 'accent' | 'ink' | 'primary' | 'secondary' | 'tertiary'
+
+/**
+ * `filled` draws the tone itself, Kanso's FAB; `tonal` its quieter pair,
+ * `container` for ink and `accent-soft` for accent.
+ */
+type FabVariant = 'filled' | 'tonal'
+
+// The Kanso tone each tone draws: itself, or the nearest to what a
+// deprecated one meant.
+const KANSO_TONES: Readonly<Record<FabTone, 'accent' | 'ink'>> = {
+  accent: 'accent',
+  ink: 'ink',
+  primary: 'accent',
+  secondary: 'ink',
+  tertiary: 'ink',
+}
+
+/**
+ * The FAB's corner at rest, `radius-kanso-lg`, and the one a press tightens
+ * it to, `radius-kanso-md`: Kanso's Fab page's change of shape as well as
+ * tone.
+ */
+function fabCornersOf({ radii }: ResolvedTheme) {
+  return { pressed: radii.kansoMd, rest: radii.kansoLg }
+}
+
+/**
+ * The size a FAB draws for the one it was given, which is always Kanso's
+ * one, warning in development about a deprecated `lg` or `xl`.
+ */
+function fabDrawnSize(size: FabSize, component: string): 'md' {
+  if (size !== 'md') {
+    warnDeprecatedSize(component, size, 'md')
+  }
+  return 'md'
+}
+
+/** The FAB on its own: Kanso's 56dp square. */
+const fabSizesOf = themedStyles(({ sizing }) =>
+  StyleSheet.create({
+    md: { height: sizing.kansoControlXl, width: sizing.kansoControlXl },
+  }),
+)
+
+/**
+ * The extended form: Kanso's 56dp tall, 16dp in from the start and 20dp from
+ * the end, with 8dp before the label. The height is a floor rather than a
+ * fixed size, so a label the device's text size enlarges grows the button
+ * rather than spilling out of it, which web's fixed height has no need to
+ * allow for.
+ */
+const extendedFabSizesOf = themedStyles(({ sizing, spacing }) =>
+  StyleSheet.create({
+    md: {
+      columnGap: spacing.kansoSm,
+      minHeight: sizing.kansoControlXl,
+      paddingEnd: spacing.kansoXl,
+      paddingStart: spacing.kansoLg,
     },
   }),
 )
 
 /**
- * The six colour pairs as the palettes a button draws, and the one disabled
- * container every button shares: on-surface at the two disabled opacities,
- * as src/button/palettes.ts draws it.
+ * The extended label's type: `t-label-strong` at the size `t-body-strong`
+ * carries, 16dp, as Kanso's `k-fab` sets it.
+ */
+const fabLabelOf = themedStyles(({ typography }) =>
+  StyleSheet.create({
+    label: { fontSize: typography.tBodyStrongSize },
+  }),
+)
+
+/**
+ * The colour pairs, by variant and tone: Kanso's FAB is `ink`, or `accent`
+ * where it is the screen's one highlighted action, and `tonal` draws the
+ * tone's quieter pair. `action` is what a FabMenu's actions draw: Kanso's
+ * floating surface for ink, and the accent's soft pair for accent. Plain
+ * colours, for FabMenu's FAB, which eases from one pair to another as its
+ * menu opens.
+ */
+const fabColorsOf = themedStyles(
+  ({
+    colors,
+  }): Readonly<
+    Record<'action' | FabVariant, Readonly<Record<FabTone, FabColors>>>
+  > => {
+    const pairs = {
+      action: {
+        accent: { container: colors.accentSoft, content: colors.onAccentSoft },
+        ink: { container: colors.kansoSurface, content: colors.ink },
+      },
+      filled: {
+        accent: { container: colors.accent, content: colors.onAccent },
+        ink: { container: colors.ink, content: colors.onInk },
+      },
+      tonal: {
+        accent: { container: colors.accentSoft, content: colors.onAccentSoft },
+        ink: { container: colors.container, content: colors.ink },
+      },
+    }
+
+    return {
+      action: byTone(pairs.action),
+      filled: byTone(pairs.filled),
+      tonal: byTone(pairs.tonal),
+    }
+  },
+)
+
+/**
+ * The colour pairs as the palettes a button draws, and Kanso's one disabled
+ * look every button shares, as src/button/palettes.ts draws it.
  */
 const fabPalettesOf = themedStyles(
   (
     theme,
   ): {
+    readonly action: Readonly<Record<FabTone, Palette>>
     readonly disabled: Palette
     readonly filled: Readonly<Record<FabTone, Palette>>
     readonly tonal: Readonly<Record<FabTone, Palette>>
@@ -153,7 +155,8 @@ const fabPalettesOf = themedStyles(
     const pairs = fabColorsOf(theme)
 
     return {
-      disabled: palettesOf(theme).filledDisabled,
+      action: palettesFor(pairs.action),
+      disabled: palettesOf(theme).disabled,
       filled: palettesFor(pairs.filled),
       tonal: palettesFor(pairs.tonal),
     }
@@ -162,34 +165,38 @@ const fabPalettesOf = themedStyles(
 
 const fabShadowsOf = themedStyles(({ shadows }) =>
   StyleSheet.create({
-    elevation3: { boxShadow: shadows.elevation3 },
-    elevation4: { boxShadow: shadows.elevation4 },
+    floating: { boxShadow: shadows.kanso2 },
   }),
 )
 
-/** The side of the icon a FAB of `size` draws, in dp. */
-function fabIconSizeOf({ sizing }: ResolvedTheme, size: FabSize): number {
-  return iconSizeOf(sizing, FAB_ICON_SIZES[size])
+// Every tone, the deprecated ones drawing the Kanso tone they map to.
+function byTone(
+  pairs: Readonly<Record<'accent' | 'ink', FabColors>>,
+): Readonly<Record<FabTone, FabColors>> {
+  return {
+    accent: pairs[KANSO_TONES.accent],
+    ink: pairs[KANSO_TONES.ink],
+    primary: pairs[KANSO_TONES.primary],
+    secondary: pairs[KANSO_TONES.secondary],
+    tertiary: pairs[KANSO_TONES.tertiary],
+  }
+}
+
+/** The side of the icon a FAB draws: Kanso's 24dp. */
+function fabIconSizeOf({ sizing }: ResolvedTheme): number {
+  return sizing.kansoIconLg
 }
 
 /**
- * The shadow a FAB draws in its state: level 3 at rest and while pressed,
- * level 4 under a hovering pointer, and none while disabled, since a shadow
- * says a control is there to press.
+ * The shadow a FAB draws: Kanso's floating level, `shadow-kanso-2`, in every
+ * state, since nothing lifts on hover, and none while disabled, since a
+ * shadow says a control is there to press.
  */
 function fabShadowOf(
-  {
-    hovered,
-    pressed,
-  }: { readonly hovered: boolean; readonly pressed: boolean },
   isDisabled: boolean,
   theme: ResolvedTheme,
 ): undefined | ViewStyle {
-  if (isDisabled) {
-    return undefined
-  }
-
-  return fabShadowsOf(theme)[hovered && !pressed ? 'elevation4' : 'elevation3']
+  return isDisabled ? undefined : fabShadowsOf(theme).floating
 }
 
 function palette({ container, content }: FabColors): Palette {
@@ -204,6 +211,8 @@ function palettesFor(
   pairs: Readonly<Record<FabTone, FabColors>>,
 ): Readonly<Record<FabTone, Palette>> {
   return {
+    accent: palette(pairs.accent),
+    ink: palette(pairs.ink),
     primary: palette(pairs.primary),
     secondary: palette(pairs.secondary),
     tertiary: palette(pairs.tertiary),
@@ -211,11 +220,12 @@ function palettesFor(
 }
 
 export {
-  EXTENDED_FAB_ROLES,
   extendedFabSizesOf,
   fabColorsOf,
   fabCornersOf,
+  fabDrawnSize,
   fabIconSizeOf,
+  fabLabelOf,
   fabPalettesOf,
   fabShadowOf,
   fabSizesOf,

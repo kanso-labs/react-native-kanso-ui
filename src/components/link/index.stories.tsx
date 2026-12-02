@@ -53,16 +53,16 @@ const InProse: Story = {
   ),
 }
 
-// Its own story because a row of links needs no colour to be read as links,
-// so this pairs the inherit tone with a rule that waits for the pointer, and
-// on a phone, which has none, draws none. Each link stands in a muted Text of
-// its own, which is what the inherit tone takes its colour and face from.
+// Its own story because a row of links needs no accent to be read as links:
+// Kanso's quiet link, the inherit tone, still underlined. Each link stands in
+// a muted Text of its own, which is what the inherit tone takes its colour
+// and face from.
 const InFooter: Story = {
   render: () => (
     <Stack direction="row" gap="xl" role="navigation" wrap>
       {FOOTER_LINKS.map((label) => (
         <Text key={label} tone="muted" variant="bodyMedium">
-          <Link href="/first" tone="inherit" underline="hover">
+          <Link href="/first" tone="inherit">
             {label}
           </Link>
         </Text>

@@ -6,9 +6,9 @@ import { Fab } from '.'
 import { PlusGlyph } from '../../glyphs'
 import { Stack } from '../stack'
 
-const SIZES = ['md', 'lg', 'xl'] as const
-
-const TONES = ['primary', 'secondary', 'tertiary'] as const
+// Kanso's two tones: its ink FAB, and the product's accent for a screen
+// whose one highlighted action it is.
+const TONES = ['ink', 'accent'] as const
 
 const styles = StyleSheet.create({
   // Holds each story's FABs at their own size rather than stretched across
@@ -52,29 +52,18 @@ const Extended: Story = {
   },
 }
 
-// The pages' FAB, medium FAB and large FAB, each alone and extended.
+// Kanso's one size, 56dp, alone and extended. The deprecated `lg` and `xl`
+// draw it too, with a warning in development.
 const Sizes: Story = {
   render: () => (
-    <Stack gap="lg">
-      <Stack align="center" direction="row" gap="md" wrap>
-        {SIZES.map((size) => (
-          <Fab aria-label="Label" key={size} size={size}>
-            {PLUS}
-          </Fab>
-        ))}
-      </Stack>
-      <Stack align="center" direction="row" gap="md" wrap>
-        {SIZES.map((size) => (
-          <Fab key={size} label="Label" size={size}>
-            {PLUS}
-          </Fab>
-        ))}
-      </Stack>
+    <Stack align="center" direction="row" gap="md" wrap>
+      <Fab aria-label="Label">{PLUS}</Fab>
+      <Fab label="Label">{PLUS}</Fab>
     </Stack>
   ),
 }
 
-// Each tone on its container pair, then on the tone itself.
+// Each tone filled, Kanso's FAB, then on its quieter pair.
 const Tones: Story = {
   render: () => (
     <Stack gap="lg">
@@ -87,7 +76,7 @@ const Tones: Story = {
       </Stack>
       <Stack direction="row" gap="md" wrap>
         {TONES.map((tone) => (
-          <Fab aria-label="Label" key={tone} tone={tone} variant="filled">
+          <Fab aria-label="Label" key={tone} tone={tone} variant="tonal">
             {PLUS}
           </Fab>
         ))}
@@ -96,7 +85,7 @@ const Tones: Story = {
   ),
 }
 
-// The container every disabled button takes, with no shadow.
+// The look every disabled Kanso button takes, with no shadow.
 const Disabled: Story = {
   args: { isDisabled: true },
 }

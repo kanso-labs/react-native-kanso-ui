@@ -571,11 +571,11 @@ describe('CopyField', () => {
       await renderField()
 
       expect(flatStyleOf(button())).toMatchObject({
-        minHeight: theme.sizing.controlXs,
-        paddingHorizontal: spacing.md,
+        minHeight: theme.sizing.kansoControlSm,
+        paddingHorizontal: spacing.kansoLg,
       })
       expect(flatStyleOf(screen.getByText('Copy'))).toMatchObject({
-        color: colors.primary,
+        color: colors.accent,
       })
     })
 

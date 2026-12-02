@@ -10,6 +10,7 @@ import {
   jest,
 } from '@jest/globals'
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -17,6 +18,7 @@ import {
 } from '@testing-library/react-native'
 import { createRef } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
+import { getAnimatedStyle } from 'react-native-reanimated'
 
 import type { FabSize, FabTone, FabVariant } from '.'
 
@@ -43,40 +45,30 @@ const PRESS = {
   nativeEvent: {},
 }
 
-// Each size's edge, corner and icon.
-const SIZES: readonly (readonly [FabSize, number, number, number])[] = [
-  ['md', sizing.controlLg, radii.lg, 24],
-  ['lg', 80, 20, 28],
-  ['xl', sizing.controlXl, radii.xl, 36],
-]
+// Kanso's one FAB, 56dp at `radius-kanso-lg` with a 24dp icon, which the
+// deprecated `lg` and `xl` draw too.
+const SIZES: readonly FabSize[] = ['md', 'lg', 'xl']
 
-// Each size's extended form: its height, padding, gap and type role.
-const EXTENDED: readonly (readonly [
-  FabSize,
-  number,
-  number,
-  number,
-  'headlineSmall' | 'titleLarge' | 'titleMedium',
-])[] = [
-  ['md', sizing.controlLg, spacing.lg, spacing.sm, 'titleMedium'],
-  ['lg', 80, 26, spacing.md, 'titleLarge'],
-  ['xl', sizing.controlXl, 28, spacing.lg, 'headlineSmall'],
-]
-
-// Each pair: its container and its content.
+// Each pair: its container and its content. The deprecated tones draw the
+// Kanso tone nearest what they meant: `primary` the accent, and `secondary`
+// and `tertiary` ink.
 const PAIRS: readonly (readonly [FabVariant, FabTone, string, string])[] = [
-  ['tonal', 'primary', colors.primaryContainer, colors.onPrimaryContainer],
-  [
-    'tonal',
-    'secondary',
-    colors.secondaryContainer,
-    colors.onSecondaryContainer,
-  ],
-  ['tonal', 'tertiary', colors.tertiaryContainer, colors.onTertiaryContainer],
-  ['filled', 'primary', colors.primary, colors.onPrimary],
-  ['filled', 'secondary', colors.secondary, colors.onSecondary],
-  ['filled', 'tertiary', colors.tertiary, colors.onTertiary],
+  ['filled', 'ink', colors.ink, colors.onInk],
+  ['filled', 'accent', colors.accent, colors.onAccent],
+  ['tonal', 'ink', colors.container, colors.ink],
+  ['tonal', 'accent', colors.accentSoft, colors.onAccentSoft],
+  ['filled', 'primary', colors.accent, colors.onAccent],
+  ['filled', 'secondary', colors.ink, colors.onInk],
+  ['filled', 'tertiary', colors.ink, colors.onInk],
+  ['tonal', 'primary', colors.accentSoft, colors.onAccentSoft],
+  ['tonal', 'tertiary', colors.container, colors.ink],
 ]
+
+async function advance(milliseconds: number) {
+  await act(() => {
+    jest.advanceTimersByTime(milliseconds)
+  })
+}
 
 function childOf(
   element: ReturnType<typeof fab>,
@@ -134,6 +126,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  jest.restoreAllMocks()
   jest.useRealTimers()
 })
 
@@ -278,9 +271,31 @@ describe('Fab', () => {
   })
 
   describe('sizes', () => {
+    // First in the file, since a size warns once in a session.
+    it('warns in development about a deprecated size, and not about md', async () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+
+      await render(
+        <Fab aria-label="Label" testID="fab">
+          {ICON}
+        </Fab>,
+      )
+      expect(warn).not.toHaveBeenCalled()
+
+      await screen.rerender(
+        <Fab aria-label="Label" size="xl" testID="fab">
+          {ICON}
+        </Fab>,
+      )
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('Fab\'s size="xl" is deprecated'),
+      )
+    })
+
     it.each(SIZES)(
-      'draws %s as a square of its edge, at its corner, with its icon',
-      async (size, edge, corner, icon) => {
+      'draws %s as Kanso’s 56dp square, at its corner, with its icon',
+      async (size) => {
+        jest.spyOn(console, 'warn').mockImplementation(() => {})
         await render(
           <Fab aria-label="Label" size={size} testID="fab">
             {ICON}
@@ -288,19 +303,20 @@ describe('Fab', () => {
         )
 
         expect(styleOf(fab())).toMatchObject({
-          borderRadius: corner,
-          height: edge,
-          width: edge,
+          borderRadius: radii.kansoLg,
+          height: sizing.kansoControlXl,
+          width: sizing.kansoControlXl,
         })
         expect(screen.getByTestId('icon')).toHaveTextContent(
-          `${colors.onPrimaryContainer} ${String(icon)}`,
+          `${colors.onInk} ${String(sizing.kansoIconLg)}`,
         )
       },
     )
 
-    it.each(EXTENDED)(
-      'draws an extended %s at its height, padding, gap and type role',
-      async (size, height, padding, gap, role) => {
+    it.each(SIZES)(
+      'draws an extended %s at Kanso’s height, padding, gap and type',
+      async (size) => {
+        jest.spyOn(console, 'warn').mockImplementation(() => {})
         await render(
           <Fab label="Label" size={size} testID="fab">
             {ICON}
@@ -308,45 +324,21 @@ describe('Fab', () => {
         )
 
         expect(styleOf(fab())).toMatchObject({
-          columnGap: gap,
-          minHeight: height,
-          paddingHorizontal: padding,
+          borderRadius: radii.kansoLg,
+          columnGap: spacing.kansoSm,
+          minHeight: sizing.kansoControlXl,
+          paddingEnd: spacing.kansoXl,
+          paddingStart: spacing.kansoLg,
         })
         expect(styleOf(fab())).not.toHaveProperty('width')
         expect(styleOf(label())).toMatchObject({
-          color: colors.onPrimaryContainer,
-          fontSize: typography[`${role}Size`],
-          letterSpacing: typography[`${role}Tracking`],
-          lineHeight: typography[`${role}LineHeight`],
+          color: colors.onInk,
+          fontSize: typography.tBodyStrongSize,
+          letterSpacing: typography.tLabelStrongTracking,
+          lineHeight: typography.tLabelStrongLineHeight,
         })
       },
     )
-
-    it.each(SIZES)(
-      'keeps the corner of %s in the extended form',
-      async (size, _edge, corner) => {
-        await render(
-          <Fab label="Label" size={size} testID="fab">
-            {ICON}
-          </Fab>,
-        )
-
-        expect(styleOf(fab()).borderRadius).toBe(corner)
-      },
-    )
-
-    it('draws md by default', async () => {
-      await render(
-        <Fab aria-label="Label" testID="fab">
-          {ICON}
-        </Fab>,
-      )
-
-      expect(styleOf(fab())).toMatchObject({
-        height: sizing.controlLg,
-        width: sizing.controlLg,
-      })
-    })
 
     it('draws a label alone when given no icon', async () => {
       await render(<Fab label="Label" testID="fab" />)
@@ -355,20 +347,28 @@ describe('Fab', () => {
       expect(screen.queryByTestId('icon')).toBeNull()
     })
 
+    // Only at rest: the FAB hands one animated style to both the Pressable
+    // and the clip, and Reanimated's Jest mock keeps the test values of the
+    // last view to attach it, the Pressable, so the clip's pressed corner
+    // never reaches it here. On a device and on the web every view the style
+    // is attached to follows it; the web Storybook shows the clip at 12px
+    // under a held press.
     it('clips the press feedback to the same corner', async () => {
       await render(
-        <Fab aria-label="Label" size="lg" testID="fab">
+        <Fab aria-label="Label" testID="fab">
           {ICON}
         </Fab>,
       )
 
       expect(styleOf(clip())).toMatchObject({
-        borderRadius: 20,
+        borderRadius: radii.kansoLg,
         overflow: 'hidden',
       })
     })
 
-    it('keeps its corner while pressed', async () => {
+    // Kanso's Fab page changes the FAB's shape as well as its tone while it
+    // is pressed, so a press is seen under a finger as well as beside it.
+    it('tightens its corner to radius-kanso-md while pressed, and eases back', async () => {
       await render(
         <Fab aria-label="Label" testID="fab">
           {ICON}
@@ -376,8 +376,12 @@ describe('Fab', () => {
       )
 
       await fireEvent(fab(), 'pressIn', PRESS)
+      await advance(1000)
+      expect(getAnimatedStyle(fab()).borderRadius).toBe(radii.kansoMd)
 
-      expect(styleOf(fab()).borderRadius).toBe(radii.lg)
+      await fireEvent(fab(), 'pressOut', PRESS)
+      await advance(1000)
+      expect(getAnimatedStyle(fab()).borderRadius).toBe(radii.kansoLg)
     })
   })
 
@@ -396,19 +400,19 @@ describe('Fab', () => {
       },
     )
 
-    it('rests on primary container by default', async () => {
+    it('is Kanso’s ink FAB by default, filled', async () => {
       await render(
         <Fab aria-label="Label" testID="fab">
           {ICON}
         </Fab>,
       )
 
-      expect(styleOf(fab()).backgroundColor).toBe(colors.primaryContainer)
+      expect(styleOf(fab()).backgroundColor).toBe(colors.ink)
     })
 
-    it('draws its layer in the content colour', async () => {
+    it('draws its layer in the content colour, at Kanso’s hover opacity', async () => {
       await render(
-        <Fab aria-label="Label" testID="fab" tone="tertiary" variant="filled">
+        <Fab aria-label="Label" testID="fab" tone="accent">
           {ICON}
         </Fab>,
       )
@@ -416,14 +420,14 @@ describe('Fab', () => {
       await fireEvent(fab(), 'hoverIn', {})
 
       expect(styleOf(layer())).toMatchObject({
-        backgroundColor: colors.onTertiary,
-        opacity: stateLayerOpacity.hover,
+        backgroundColor: colors.onAccent,
+        opacity: stateLayerOpacity.kansoHover,
       })
     })
 
     it('reads its colours from the scheme around it', async () => {
       await render(
-        <ThemeScope theme={RED_CONTAINER}>
+        <ThemeScope theme={RED_INK}>
           <Fab aria-label="Label" testID="fab">
             {ICON}
           </Fab>
@@ -435,26 +439,26 @@ describe('Fab', () => {
   })
 
   describe('elevation and layers', () => {
-    it('rests on the level 3 shadow and lifts to level 4 under a pointer', async () => {
+    it('floats at shadow-kanso-2 in every state, lifting nothing under a pointer', async () => {
       await render(
         <Fab aria-label="Label" testID="fab">
           {ICON}
         </Fab>,
       )
-      expect(styleOf(fab()).boxShadow).toBe(shadows.elevation3)
+      expect(styleOf(fab()).boxShadow).toBe(shadows.kanso2)
 
       await fireEvent(fab(), 'hoverIn', {})
-      expect(styleOf(fab()).boxShadow).toBe(shadows.elevation4)
+      expect(styleOf(fab()).boxShadow).toBe(shadows.kanso2)
 
       await fireEvent(fab(), 'pressIn', PRESS)
-      expect(styleOf(fab()).boxShadow).toBe(shadows.elevation3)
+      expect(styleOf(fab()).boxShadow).toBe(shadows.kanso2)
 
       await fireEvent(fab(), 'pressOut', PRESS)
       await fireEvent(fab(), 'hoverOut', {})
-      expect(styleOf(fab()).boxShadow).toBe(shadows.elevation3)
+      expect(styleOf(fab()).boxShadow).toBe(shadows.kanso2)
     })
 
-    it('shows the focus ring when focus arrives from a key', async () => {
+    it('shows Kanso’s focus ring when focus arrives from a key', async () => {
       await render(
         <Fab aria-label="Label" testID="fab">
           {ICON}
@@ -464,22 +468,17 @@ describe('Fab', () => {
       await fireEvent(fab(), 'focus', {})
 
       expect(styleOf(fab())).toMatchObject({
-        outlineColor: colors.primary,
+        outlineColor: colors.focusRing,
+        outlineOffset: 2,
         outlineWidth: 2,
       })
-      expect(styleOf(layer()).opacity).toBe(stateLayerOpacity.focus)
+      expect(styleOf(layer()).opacity).toBe(stateLayerOpacity.kansoFocus)
     })
 
-    it('draws the disabled container, with no shadow and no press', async () => {
+    it('draws Kanso’s disabled look, with no shadow and no press', async () => {
       const onPress = jest.fn()
       await render(
-        <Fab
-          aria-label="Label"
-          isDisabled
-          onPress={onPress}
-          testID="fab"
-          variant="filled"
-        >
+        <Fab aria-label="Label" isDisabled onPress={onPress} testID="fab">
           {ICON}
         </Fab>,
       )
@@ -489,13 +488,13 @@ describe('Fab', () => {
 
       expect(styleOf(fab())).toMatchObject({
         backgroundColor: withOpacity(
-          colors.onSurface,
-          stateLayerOpacity.disabledContainer,
+          colors.ink,
+          stateLayerOpacity.kansoDisabledContainer,
         ),
       })
       expect(styleOf(fab())).not.toHaveProperty('boxShadow')
       expect(screen.getByTestId('icon')).toHaveTextContent(
-        `${withOpacity(colors.onSurface, stateLayerOpacity.disabledContent)} 24`,
+        `${withOpacity(colors.ink, stateLayerOpacity.kansoDisabledContent)} 24`,
       )
       expect(styleOf(layer()).opacity).toBe(0)
       expect(onPress).not.toHaveBeenCalled()
@@ -506,4 +505,4 @@ describe('Fab', () => {
   })
 })
 
-const RED_CONTAINER = { '--kui-color-primary-container': '#ff0000' }
+const RED_INK = { '--kui-color-ink': '#ff0000' }

@@ -3,7 +3,14 @@ import type { StyleProp, ViewStyle } from 'react-native'
 import type { TestInstance } from 'test-renderer'
 
 import { CalendarDate } from '@internationalized/date'
-import { beforeEach, describe, expect, it, jest } from '@jest/globals'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals'
 import {
   arrowDropDownPath,
   arrowUpwardPath,
@@ -62,7 +69,8 @@ import {
 import { useIconStyle } from './icon-style'
 
 // Every slot that draws or sizes an icon, read under a scope restating the
-// five steps of kanso-ui-core's icon scale at sizes none of the defaults use.
+// five steps of kanso-ui-core's icon scale, and the Kanso icon steps the
+// actions family reads, at sizes none of the defaults use.
 // Each slot has to land on the restated value of the step its spec page names,
 // which pins both which step it reads and that a theme restating that step
 // reaches it. A size the page gives that no step holds stays where it is.
@@ -73,9 +81,14 @@ const RESTATED: KuiTheme = {
   '--kui-sizing-icon-sm': '13px',
   '--kui-sizing-icon-xl': '19px',
   '--kui-sizing-icon-xs': '11px',
+  '--kui-sizing-kanso-icon-lg': '23px',
+  '--kui-sizing-kanso-icon-md': '21px',
 }
 
 const STEP = { lg: 17, md: 15, sm: 13, xl: 19, xs: 11 }
+
+// Kanso's icon steps, which the actions family reads.
+const KANSO_STEP = { lg: 23, md: 21 }
 
 // An icon of the app's own, which writes the size its slot hands it.
 function IconProbe({ testID = 'icon' }: { readonly testID?: string }) {
@@ -163,6 +176,10 @@ beforeEach(() => {
   jest.useFakeTimers()
 })
 
+afterEach(() => {
+  jest.restoreAllMocks()
+})
+
 describe('outside a slot', () => {
   it('draws a glyph and hands an icon the large step', async () => {
     await renderRestated(
@@ -178,13 +195,15 @@ describe('outside a slot', () => {
 })
 
 describe('buttons', () => {
+  // The deprecated sizes draw `lg`, Kanso's largest.
   it.each<[NonNullable<ButtonProps['size']>, number]>([
-    ['xs', STEP.md],
-    ['md', STEP.md],
-    ['lg', STEP.lg],
-    ['xl', 32],
-    ['xxl', STEP.xl],
+    ['xs', KANSO_STEP.md],
+    ['md', KANSO_STEP.md],
+    ['lg', KANSO_STEP.lg],
+    ['xl', KANSO_STEP.lg],
+    ['xxl', KANSO_STEP.lg],
   ])('sizes a %s button’s icon at %i', async (size, expected) => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {})
     await renderRestated(
       <Button icon={ICON} size={size}>
         Label
@@ -195,12 +214,13 @@ describe('buttons', () => {
   })
 
   it.each<[NonNullable<IconButtonProps['size']>, number]>([
-    ['xs', STEP.md],
-    ['md', STEP.lg],
-    ['lg', STEP.lg],
-    ['xl', 32],
-    ['xxl', STEP.xl],
+    ['xs', KANSO_STEP.md],
+    ['md', KANSO_STEP.lg],
+    ['lg', KANSO_STEP.lg],
+    ['xl', KANSO_STEP.lg],
+    ['xxl', KANSO_STEP.lg],
   ])('sizes a %s icon button’s icon at %i', async (size, expected) => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {})
     await renderRestated(
       <IconButton aria-label="Label" size={size}>
         {ICON}
@@ -212,11 +232,13 @@ describe('buttons', () => {
 })
 
 describe('the FAB', () => {
+  // Kanso's FAB has one size, which the deprecated ones draw too.
   it.each<[FabSize, number]>([
-    ['md', STEP.lg],
-    ['lg', 28],
-    ['xl', 36],
+    ['md', KANSO_STEP.lg],
+    ['lg', KANSO_STEP.lg],
+    ['xl', KANSO_STEP.lg],
   ])('sizes a %s FAB’s icon at %i', async (size, expected) => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {})
     await renderRestated(
       <Fab aria-label="Label" size={size}>
         {ICON}
@@ -226,7 +248,7 @@ describe('the FAB', () => {
     expect(probed()).toEqual([String(expected)])
   })
 
-  it('draws the menu’s close mark at the medium step and its actions at the large', async () => {
+  it('draws the menu’s close mark at Kanso’s medium step and its actions at the large', async () => {
     await renderRestated(
       <FabMenu aria-label="Label" icon={ICON} testID="fab">
         <FabMenuItem icon={ACTION_ICON} id="first">
@@ -235,13 +257,13 @@ describe('the FAB', () => {
       </FabMenu>,
     )
 
-    expect(probed()).toEqual([String(STEP.lg)])
+    expect(probed()).toEqual([String(KANSO_STEP.lg)])
 
     await fireEvent.press(screen.getByTestId('fab'))
     await advance()
 
-    expect(glyphSides(closePath)).toEqual([STEP.md])
-    expect(probed('action')).toEqual([String(STEP.lg)])
+    expect(glyphSides(closePath)).toEqual([KANSO_STEP.md])
+    expect(probed('action')).toEqual([String(KANSO_STEP.lg)])
   })
 })
 

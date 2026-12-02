@@ -19,11 +19,13 @@ import Animated, {
 
 import type { ControlSize } from '../../button'
 import type { ButtonGroupItem, GroupButtonState } from '../../button/group'
+import type { DrawnSize } from '../../button/size'
 import type { ResolvedTheme } from '../../theme/scope'
 import type { ButtonProps } from '../button'
 
 import { HEIGHTS } from '../../button'
 import { ButtonGroupItemContext } from '../../button/group'
+import { drawnSize } from '../../button/size'
 import { ChevronDownGlyph } from '../../glyphs'
 import { GROUP } from '../../group'
 import { useTheme } from '../../theme/scope'
@@ -31,26 +33,34 @@ import { composeStyles, themedStyles } from '../../theme/styles'
 import { Button } from '../button'
 import { Menu } from '../menu'
 
-// The split button page's split button, as kanso-ui's SplitButton draws it:
-// an action and the menu of alternatives beside it, drawn as two Buttons 2dp
-// apart, which the page calls a special connected button group. The outer
-// ends keep the button's round, and the two edges that meet take the inner
-// corner the size gives them, 4dp up to the page's M, 8dp at L and 12dp at
-// XL, opening out to 8dp, 12dp and 20dp while either half is hovered, shows
-// its focus ring or is pressed. The corners ease as a button's own do, and
-// follow the layout's direction. The values are the page's size token sets,
-// read from Material Design's own split button tokens; the 20dp corner, and
-// the paddings that are not steps of the spacing scale, are written out.
+// Material Design's expressive split button in Kanso's colours and type, as
+// kanso-ui's SplitButton draws it: an action and the menu of alternatives
+// beside it, drawn as two Buttons `spacing-kanso-2xs`, 2dp, apart, which the
+// page calls a special connected button group. The outer ends keep the
+// button's round, and the two edges that meet take Kanso's
+// `radius-kanso-xs`, 4dp, opening out to 8dp at `xs` and 12dp above while
+// either half is hovered, shows its focus ring or is pressed. The corners
+// ease as a button's own do, and follow the layout's direction. Kanso has no
+// split button of its own, so the shapes follow Material Design's split
+// button tokens, and the colours, type, focus ring and edges are Kanso's
+// Button's. **The paddings depart from Kanso's Button**: the halves take
+// Material Design's split button paddings, tighter than Kanso's Button's 16,
+// 20 and 32dp. With no Kanso split button to follow, the nearest
+// counterpart's metrics are the ones a component takes, and that page sizes
+// each half for a pair 2dp apart: Kanso's wider padding would draw two lone
+// buttons side by side rather than one control. The paddings that are not
+// steps of the spacing scale are written out. The deprecated `xl` and `xxl`
+// draw `lg`, as Button's do.
 //
 // **The leading half is a Button**, with an icon, a label or both, and the
-// page's own padding either side of what it holds: 12dp and 10dp at XS, for
-// instance, where a lone Button takes 16dp on both.
+// page's own padding either side of what it holds: 12dp and 10dp at `xs`,
+// for instance, where a lone Button takes 16dp on both.
 //
 // **The trailing half is the menu's trigger**: a Button holding the down
-// chevron at the size's icon size, 22dp up to 50dp, with the menu below its
-// end edge. The chevron sits a dp or more toward the start while the menu is
-// closed, the page's optical centring, 1dp to 6dp by size, and centres once
-// it opens, when the inner corners round off entirely.
+// chevron at the size's icon size, 22dp, and 26dp at `lg`, with the menu
+// below its end edge. The chevron sits a dp or two toward the start while
+// the menu is closed, the page's optical centring, and centres once it
+// opens, when the inner corners round off entirely.
 //
 // **The trailing half is selected while its menu is open**, as the page
 // draws it: the inner corners round off and the chevron turns 180° to point
@@ -112,7 +122,8 @@ type SplitButtonProps = Omit<ViewProps, 'children' | 'role' | 'style'> & {
   readonly children: ReactNode
   readonly ref?: Ref<ComponentRef<typeof View>>
   /**
-   * The size both halves take, as Button's: `xs` to `xxl`.
+   * The size both halves take, as Button's: `xs`, `md` or `lg`. `xl` and
+   * `xxl` are deprecated and render at `lg`, with a warning in development.
    * @default 'md'
    */
   readonly size?: ControlSize
@@ -128,17 +139,15 @@ type SplitButtonVariant = 'elevated' | 'filled' | 'outlined' | 'tonal'
 
 // The trailing half's padding either side of the chevron, and how far the
 // chevron sits toward the start while the menu is closed.
-const TRAILING_PADDING = { lg: 15, md: 13, xl: 29, xs: 13, xxl: 43 }
-const CLOSED_OFFSET = { lg: 2, md: 1, xl: 3, xs: 1, xxl: 6 }
+const TRAILING_PADDING = { lg: 15, md: 13, xs: 13 }
+const CLOSED_OFFSET = { lg: 2, md: 1, xs: 1 }
 
 // The side of the chevron the trailing half holds, at each size's icon size.
 // No step of the icon scale holds these, so they are written out.
-const CHEVRON_SIZES: Readonly<Record<ControlSize, number>> = {
+const CHEVRON_SIZES: Readonly<Record<DrawnSize, number>> = {
   lg: 26,
   md: 22,
-  xl: 38,
   xs: 22,
-  xxl: 50,
 }
 
 // How far the chevron turns while the menu is open: half a turn, to point up.
@@ -147,7 +156,7 @@ const OPEN_TURN = 180
 // What the root hands its two halves, as `contextOf` builds it.
 const SplitButtonContext = createContext<{
   readonly height: number | undefined
-  readonly size: ControlSize
+  readonly size: DrawnSize
   readonly variant: SplitButtonVariant
 }>({ height: undefined, size: 'md', variant: 'filled' })
 
@@ -158,7 +167,7 @@ const groupOf = themedStyles(({ spacing }) =>
       alignItems: 'stretch',
       alignSelf: 'flex-start',
       flexDirection: 'row',
-      gap: spacing.xxs,
+      gap: spacing.kanso2xs,
     },
   }),
 )
@@ -166,11 +175,9 @@ const groupOf = themedStyles(({ spacing }) =>
 // The leading half's padding either side of what it holds.
 const leadingPaddingsOf = themedStyles(({ spacing }) =>
   StyleSheet.create({
-    lg: { paddingEnd: spacing.xl, paddingStart: spacing.xl },
-    md: { paddingEnd: spacing.md, paddingStart: spacing.lg },
-    xl: { paddingEnd: 48, paddingStart: 48 },
-    xs: { paddingEnd: 10, paddingStart: spacing.md },
-    xxl: { paddingEnd: 64, paddingStart: 64 },
+    lg: { paddingEnd: spacing.kanso2xl, paddingStart: spacing.kanso2xl },
+    md: { paddingEnd: spacing.kansoMd, paddingStart: spacing.kansoLg },
+    xs: { paddingEnd: 10, paddingStart: spacing.kansoMd },
   }),
 )
 
@@ -178,22 +185,16 @@ const leadingPaddingsOf = themedStyles(({ spacing }) =>
 // toward the start by the page's offset while it is closed.
 const trailingPaddings = {
   closed: StyleSheet.create(paddingsBy(CLOSED_OFFSET)),
-  open: StyleSheet.create(paddingsBy({ lg: 0, md: 0, xl: 0, xs: 0, xxl: 0 })),
+  open: StyleSheet.create(paddingsBy({ lg: 0, md: 0, xs: 0 })),
 }
 
 // The two corners at each size where the halves meet, at rest and while a
 // half is active.
 const cornersOf = themedStyles(({ radii }: ResolvedTheme) => {
   return {
-    active: { lg: radii.md, md: radii.md, xl: 20, xs: radii.sm, xxl: 20 },
-    inner: {
-      lg: radii.xs,
-      md: radii.xs,
-      xl: radii.sm,
-      xs: radii.xs,
-      xxl: radii.md,
-    },
-  } satisfies Record<string, Readonly<Record<ControlSize, number>>>
+    active: { lg: radii.kansoMd, md: radii.kansoMd, xs: radii.kansoSm },
+    inner: { lg: radii.kansoXs, md: radii.kansoXs, xs: radii.kansoXs },
+  } satisfies Record<string, Readonly<Record<DrawnSize, number>>>
 })
 
 // The leading half's place in the pair: the round end at the start, and the
@@ -203,7 +204,7 @@ const cornersOf = themedStyles(({ radii }: ResolvedTheme) => {
 // on its inputs.
 function actionItemOf(
   theme: ResolvedTheme,
-  size: ControlSize,
+  size: DrawnSize,
   height: number | undefined,
 ): ButtonGroupItem {
   const corners = cornersOf(theme)
@@ -236,14 +237,14 @@ function changeThen(
 
 // The trailing half's chevron, built by a call rather than written at the
 // prop, which is what react-perf's jsx-no-jsx-as-prop is after.
-function chevronOf(open: boolean, size: ControlSize) {
+function chevronOf(open: boolean, size: DrawnSize) {
   return <SplitButtonChevron open={open} size={size} />
 }
 
 // What the root hands its two halves.
 function contextOf(
   height: number | undefined,
-  size: ControlSize,
+  size: DrawnSize,
   variant: SplitButtonVariant,
 ) {
   return { height, size, variant }
@@ -266,7 +267,7 @@ function heightThen(
 // rounding off while the menu is open.
 function menuItemOf(
   theme: ResolvedTheme,
-  size: ControlSize,
+  size: DrawnSize,
   open: boolean,
   height: number | undefined,
 ): ButtonGroupItem {
@@ -288,8 +289,8 @@ function menuItemOf(
 
 // The trailing half's padding at each size, moved toward the start by
 // `offset`.
-function paddingsBy(offset: Readonly<Record<ControlSize, number>>) {
-  const by = (size: ControlSize) => ({
+function paddingsBy(offset: Readonly<Record<DrawnSize, number>>) {
+  const by = (size: DrawnSize) => ({
     paddingEnd: TRAILING_PADDING[size] + offset[size],
     paddingStart: TRAILING_PADDING[size] - offset[size],
   })
@@ -297,9 +298,7 @@ function paddingsBy(offset: Readonly<Record<ControlSize, number>>) {
   return {
     lg: by('lg'),
     md: by('md'),
-    xl: by('xl'),
     xs: by('xs'),
-    xxl: by('xxl'),
   }
 }
 
@@ -309,7 +308,7 @@ function paddingsBy(offset: Readonly<Record<ControlSize, number>>) {
 // corner would shrink the inner one.
 function roundOf(
   { sizing }: ResolvedTheme,
-  size: ControlSize,
+  size: DrawnSize,
   height: number | undefined,
 ) {
   return Math.max(sizing[HEIGHTS[size]], height ?? 0) / 2
@@ -339,7 +338,7 @@ function SplitButton({
 }: SplitButtonProps) {
   const theme = useTheme()
   const [height, setHeight] = useState<number>()
-  const context = contextOf(height, size, variant)
+  const context = contextOf(height, drawnSize(size, 'SplitButton'), variant)
 
   return (
     <SplitButtonContext value={context}>
@@ -379,7 +378,7 @@ function SplitButtonChevron({
   size,
 }: {
   readonly open: boolean
-  readonly size: ControlSize
+  readonly size: DrawnSize
 }) {
   const { motion } = useTheme()
   const reduceMotion = useReducedMotion()

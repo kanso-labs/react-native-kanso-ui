@@ -49,23 +49,23 @@ const ACTIONS = [
 ]
 
 // A theme of one action's own, as a part of an app with a colour of its own
-// would hand it: the primary container pair, here pointed at the library's
-// error container pair so it reads in either scheme.
+// would hand it: the ink action's surface and label, here pointed at the
+// library's critical soft pair so it reads in either scheme.
 const OWN_THEME: KuiTheme = {
-  '--kui-color-on-primary-container': 'var(--kui-color-on-error-container)',
-  '--kui-color-primary-container': 'var(--kui-color-error-container)',
+  '--kui-color-ink': 'var(--kui-color-on-critical-soft)',
+  '--kui-color-kanso-surface': 'var(--kui-color-critical-soft)',
 }
 
-// Four actions, each in a colour of its own: the three tones, and one in a
-// theme of its own.
+// Four actions, each in a colour of its own: the two tones, the menu's own
+// left to the third, and one in a theme of its own.
 const OWN_TONES = [
-  <FabMenu.Item icon={PERSON} id="first" key="first" tone="primary">
+  <FabMenu.Item icon={PERSON} id="first" key="first" tone="ink">
     First item
   </FabMenu.Item>,
-  <FabMenu.Item icon={SEARCH} id="second" key="second" tone="secondary">
+  <FabMenu.Item icon={SEARCH} id="second" key="second" tone="accent">
     Second item
   </FabMenu.Item>,
-  <FabMenu.Item icon={KEYBOARD} id="third" key="third" tone="tertiary">
+  <FabMenu.Item icon={KEYBOARD} id="third" key="third">
     Third item
   </FabMenu.Item>,
   <FabMenu.Item icon={PLUS} id="fourth" key="fourth" theme={OWN_THEME}>

@@ -8,6 +8,7 @@ import type {
 import type { AnimatedStyle } from 'react-native-reanimated'
 
 import { Text as NativeText, StyleSheet, View } from 'react-native'
+import Animated from 'react-native-reanimated'
 
 import type { ButtonLinkForm, ButtonPressForm } from '../../button'
 import type { FabSize, FabTone, FabVariant } from '../../fab'
@@ -17,13 +18,15 @@ import {
   AnimatedPressable,
   buttonStyles,
   useButtonAction,
+  useCorner,
   useSlotTrigger,
 } from '../../button'
 import {
-  EXTENDED_FAB_ROLES,
   extendedFabSizesOf,
   fabCornersOf,
+  fabDrawnSize,
   fabIconSizeOf,
+  fabLabelOf,
   fabPalettesOf,
   fabShadowOf,
   fabSizesOf,
@@ -34,34 +37,33 @@ import { useTheme } from '../../theme/scope'
 import { composeStyles } from '../../theme/styles'
 import { useTypeRole } from '../../typography/roles'
 
-// kanso-ui's Fab: the FAB page's floating action button, and the extended
-// FAB page's form of it with a label. A screen's primary action, raised over
-// the content on the pages' level 3 shadow and lifted to level 4 under a
-// hovering pointer, which is an iPad's or an Android mouse's, since a finger
-// never hovers.
+// Kanso's floating action button, from its Fab page and the `k-fab` classes,
+// as kanso-ui's Fab draws it: the one action people take most on a phone
+// screen, raised over the content on `shadow-kanso-2`, the level Kanso gives
+// what floats. It is 56dp tall with a `radius-kanso-lg` corner and a 24dp
+// icon; given a label it is the extended FAB, the label in `t-label-strong`
+// at 16dp after the icon, 16dp in from the start and 20dp from the end, 8dp
+// between them. Kanso has one size, so `lg` and `xl` are deprecated and draw
+// it too, with a warning in development.
 //
-// Three sizes, the pages' FAB, medium FAB and large FAB: `md` is 56dp with a
-// 24dp icon and a 16dp corner, `lg` 80dp with 28dp and 20dp, and `xl` 96dp
-// with 36dp and 28dp. The extended form keeps the size's height and corner
-// and sets a label after the icon in the size's type role, title medium,
-// title large and headline small, with 16dp, 26dp and 28dp of padding and
-// 8dp, 12dp and 16dp before the label. The 80dp size, the 20dp corner and
-// the 26dp and 28dp paddings fall between steps of their scales and are
-// written out. The pages' small FAB is gone from the newer set, so there is
-// no `xs`.
+// The colours, by `tone` and `variant`: `filled` draws the tone itself,
+// Kanso's `ink` FAB by default or its `accent` one, and `tonal` the tone's
+// quieter pair, `container` or `accent-soft`. The accent FAB is for a screen
+// whose one highlighted action it is, with no accent button beside it.
+// `primary`, `secondary` and `tertiary` are deprecated: `primary` draws
+// `accent`, and the other two `ink`.
 //
-// Six colour pairs, by `tone` and `variant`: `tonal` draws the tone's
-// container pair, primary container being the pages' default, and `filled`
-// the tone itself, as Button's two variants of those names do.
-//
-// The hover, focus and pressed layers and the ripple are src/press's, in the
-// icon's colour over the container, as Button's are. The pages give no
-// disabled FAB; a disabled one takes the container every disabled button
-// takes, on-surface at the two disabled opacities, and drops its shadow.
-//
-// Unlike Button, the corner does not morph: the pages draw the FAB at one
-// shape in every state, as web does. Web's forced-colours rule has no
-// counterpart on iOS or Android and is not drawn.
+// The hover, focus and pressed layers are the label colour at Kanso's 8%,
+// 10% and 12%, and a pointer's press is the ripple alone, at the same 12%,
+// with the flat layer only in its place, so the two never stack; src/press
+// sets it out. Nothing lifts on hover. **A press tightens the corner** from
+// `radius-kanso-lg` to `radius-kanso-md`, Kanso's Fab page's change of shape
+// as well as tone, easing on the emphasised curve as Button's corner does,
+// and at once under reduced motion. Kanso's 96% shrink is not drawn: the
+// family keeps Material Design's morph in its place, as Button does. Focus
+// is Kanso's ring, 2dp in the `focus-ring` role, 2dp outside. Kanso gives no
+// disabled FAB; a disabled one takes the disabled look every Kanso button
+// takes, `ink` at 12% behind a label at 38%, and drops its shadow.
 //
 // It is placed as any view is. A column stretches the extended form as it
 // does a Button, so a FAB floating over a screen takes its place from the
@@ -106,7 +108,8 @@ type FabProps = (ButtonLinkForm | FabPressForm) &
      */
     readonly children?: ReactNode
     /**
-     * Draws no press ripple. The state layers are unaffected.
+     * Draws no press ripple, and draws the flat pressed layer in its place.
+     * The hover and focus layers are unaffected.
      * @default false
      */
     readonly disableRipple?: boolean
@@ -117,21 +120,24 @@ type FabProps = (ButtonLinkForm | FabPressForm) &
     readonly isDisabled?: boolean
     readonly ref?: Ref<ComponentRef<typeof View>>
     /**
-     * The pages' three sizes: `md` the FAB at 56dp, `lg` the medium FAB at
-     * 80dp and `xl` the large FAB at 96dp.
+     * Kanso's one size, `md`, 56dp. `lg` and `xl` are deprecated and draw it
+     * too, with a warning in development.
      * @default 'md'
      */
     readonly size?: FabSize
     readonly style?: StyleProp<ViewStyle>
     /**
-     * The colour role the FAB is drawn in.
-     * @default 'primary'
+     * The colour the FAB is drawn in: `ink`, Kanso's FAB, or `accent`, the
+     * product's colour, for a screen whose one highlighted action it is.
+     * `primary` is deprecated and draws `accent`; `secondary` and `tertiary`
+     * are deprecated and draw `ink`.
+     * @default 'ink'
      */
     readonly tone?: FabTone
     /**
-     * `tonal` draws the tone's container pair, the pages' default; `filled`
-     * draws the tone itself.
-     * @default 'tonal'
+     * `filled` draws the tone itself, Kanso's FAB; `tonal` draws its quieter
+     * pair, `container` for ink and `accent-soft` for accent.
+     * @default 'filled'
      */
     readonly variant?: FabVariant
   }
@@ -182,6 +188,7 @@ function Fab({
   onFocus,
   onHoverIn,
   onHoverOut,
+  onLayout,
   onLongPress,
   onPress,
   onPressIn,
@@ -190,13 +197,14 @@ function Fab({
   size = 'md',
   slot,
   style,
-  tone = 'primary',
+  tone = 'ink',
   type,
-  variant = 'tonal',
+  variant = 'filled',
   ...props
 }: FabProps) {
   const theme = useTheme()
-  const role = useTypeRole(EXTENDED_FAB_ROLES[size])
+  const drawn = fabDrawnSize(size, 'Fab')
+  const role = useTypeRole('tLabelStrong')
   const action = useButtonAction({
     defaultSelected: undefined,
     href,
@@ -232,6 +240,7 @@ function Fab({
     color: colors.content,
     disabled: isDisabled,
     disableRipple,
+    kanso: true,
     onBlur,
     onFocus,
     onHoverIn: hoverIn,
@@ -239,7 +248,11 @@ function Fab({
     onPressIn: pressIn,
     onPressOut: pressOut,
   })
-  const corner = fabCornersOf(theme)[size]
+  const corners = fabCornersOf(theme)
+  const shaped = useCorner(
+    feedback.pressed ? corners.pressed : corners.rest,
+    onLayout,
+  )
   const isExtended = label !== undefined
 
   return (
@@ -249,25 +262,33 @@ function Fab({
       {...triggerProps}
       {...feedback.handlers}
       disabled={isDisabled}
+      onLayout={shaped.onLayout}
       onLongPress={longPress}
       onPress={action.onPress}
       style={composeStyles<AnimatedStyle<ViewStyle>>(
         styles.base,
-        isExtended ? extendedFabSizesOf(theme)[size] : fabSizesOf(theme)[size],
-        corner,
+        isExtended
+          ? extendedFabSizesOf(theme)[drawn]
+          : fabSizesOf(theme)[drawn],
         colors.container,
-        fabShadowOf(feedback, isDisabled, theme),
+        fabShadowOf(isDisabled, theme),
+        shaped.corner,
         feedback.ring,
         style,
       )}
     >
-      <View style={composeStyles<ViewStyle>(buttonStyles.clip, corner)}>
+      <Animated.View
+        style={composeStyles<AnimatedStyle<ViewStyle>>(
+          buttonStyles.clip,
+          shaped.corner,
+        )}
+      >
         {feedback.layer}
-      </View>
+      </Animated.View>
       {children === undefined ? null : (
         <View style={styles.icon}>
           <IconStyleContext
-            value={iconStyleOf(colors.content, fabIconSizeOf(theme, size))}
+            value={iconStyleOf(colors.content, fabIconSizeOf(theme))}
           >
             {children}
           </IconStyleContext>
@@ -275,7 +296,12 @@ function Fab({
       )}
       {isExtended ? (
         <NativeText
-          style={composeStyles<TextStyle>(role, styles.label, colors.label)}
+          style={composeStyles<TextStyle>(
+            role,
+            fabLabelOf(theme).label,
+            styles.label,
+            colors.label,
+          )}
           // Greedy line breaking on Android, as a button's label has, so a
           // label as wide as the FAB keeps its last word (#853).
           textBreakStrategy="simple"

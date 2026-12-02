@@ -6,10 +6,24 @@ import { StyleSheet, View } from 'react-native'
 import { Button } from '.'
 import { PlusGlyph } from '../../glyphs'
 import { Stack } from '../stack'
+import { Text } from '../text'
 
-const SIZES = ['xs', 'md', 'lg', 'xl', 'xxl'] as const
+const SIZES = ['xs', 'md', 'lg'] as const
 
-const VARIANTS = ['filled', 'tonal', 'elevated', 'outlined', 'text'] as const
+// The default first, then Kanso's highlight, then by how much weight each
+// pulls, with the destructive one last. `elevated` is deprecated, and has a
+// story of its own.
+const VARIANTS = [
+  'filled',
+  'accent',
+  'tonal',
+  'outlined',
+  'text',
+  'critical',
+] as const
+
+// The variants a toggle takes, each shown off and on.
+const TOGGLE_VARIANTS = ['filled', 'tonal', 'outlined'] as const
 
 const styles = StyleSheet.create({
   // Holds each story's buttons at their own width rather than stretching
@@ -59,6 +73,8 @@ type Story = StoryObj<typeof meta>
 
 const Default: Story = {}
 
+// Deprecated: Kanso draws no raised button, so this is its raised layer, an
+// ink label on the surface at Kanso's first shadow.
 const Elevated: Story = {
   args: { variant: 'elevated' },
 }
@@ -81,15 +97,33 @@ const Square: Story = {
   args: { shape: 'square' },
 }
 
-// A toggle, selected: the tonal pair moved to secondary, and the pill traded
-// for the square corner.
+// Each toggle off and then on. Selecting one changes its container, turns
+// its label bold at a width it holds either way, and trades the pill for the
+// square corner: filled fills ink, outlined turns its edge ink, and tonal
+// lifts to the surface inside an ink edge.
 const Toggle: Story = {
-  args: { defaultSelected: true, variant: 'tonal' },
+  render: () => (
+    <Stack direction="row" gap="lg" wrap>
+      {TOGGLE_VARIANTS.map((variant) => (
+        <Stack direction="row" gap="sm" key={variant}>
+          <Button defaultSelected={false} variant={variant}>
+            Label
+          </Button>
+          <Button defaultSelected variant={variant}>
+            Label
+          </Button>
+        </Stack>
+      ))}
+    </Stack>
+  ),
 }
 
-// The five variants side by side, each drawn disabled beneath: on-surface at
-// the page's two disabled opacities, over whatever the button sits on, and
-// without the elevated button's shadow.
+// Every variant at rest, then disabled with the reason beside them: Kanso's
+// Button page asks for one, since a disabled button that does not say why
+// leaves a reader nothing to do. Disabled is Kanso's one look for every
+// variant, ink at 12% behind a label at 38%, over whatever the button sits
+// on. The selected toggle keeps the corner it takes once selected, which is
+// how its state still reads.
 const Variants: Story = {
   render: () => (
     <Stack gap="lg">
@@ -100,19 +134,35 @@ const Variants: Story = {
           </Button>
         ))}
       </Stack>
-      <Stack direction="row" gap="md" wrap>
-        {VARIANTS.map((variant) => (
-          <Button isDisabled key={variant} variant={variant}>
-            Label
+      <Stack gap="sm">
+        <Stack direction="row" gap="md" wrap>
+          {VARIANTS.map((variant) => (
+            <Button
+              accessibilityHint="Add a title to save"
+              isDisabled
+              key={variant}
+              variant={variant}
+            >
+              Save
+            </Button>
+          ))}
+          <Button
+            accessibilityHint="Add a title to save"
+            defaultSelected
+            isDisabled
+            variant="tonal"
+          >
+            Save
           </Button>
-        ))}
+        </Stack>
+        <Text tone="muted">Add a title to save</Text>
       </Stack>
     </Stack>
   ),
 }
 
 // A filled button over an outlined one with the same label at each size,
-// which come out one width: the outlined rule is drawn inside the padding
+// which come out one width: the outlined edge is drawn inside the padding
 // rather than beside it, so a row mixing the two lines up.
 const OutlinedBesideFilled: Story = {
   render: () => (
@@ -131,8 +181,8 @@ const OutlinedBesideFilled: Story = {
   ),
 }
 
-// An icon before the label at each of the five sizes, where it takes the
-// page's icon size for that size and the gap the size sets before the label.
+// An icon before the label at each of the three sizes: Kanso's 20dp, and
+// 24dp at `lg`, with the size's gap before the label.
 const WithIcon: Story = {
   render: (args) => (
     <Stack align="end" direction="row" gap="lg" wrap>
