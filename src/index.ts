@@ -436,9 +436,22 @@ export type { I18nProviderProps, Locale } from './i18n/provider'
 export { RouterProvider } from './router'
 export type { RouterProviderProps } from './router'
 export { ThemeScope } from './theme-scope'
-export type { KuiTheme, ThemeProduct, ThemeScopeProps } from './theme-scope'
+export type { KuiTheme, ThemeScopeProps } from './theme-scope'
 export type { ResolvedTheme } from './theme/scope'
 export { useTheme } from './theme/scope'
+export {
+  defineProductTheme,
+  productRoles,
+  ProductThemeError,
+} from './tokens/defaults'
+export type {
+  ContrastFailure,
+  ProductColors,
+  ProductPalette,
+  ProductRole,
+  ProductTheme,
+  Scheme,
+} from './tokens/defaults'
 export type { TypeRole } from './typography/roles'
 export { getColorChannels, parseColor, TokenFieldValue } from 'react-stately'
 export type {

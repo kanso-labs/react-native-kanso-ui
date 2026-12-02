@@ -2,11 +2,11 @@ import type { ReactNode } from 'react'
 
 import { ScrollView, StyleSheet, useColorScheme, View } from 'react-native'
 
-import type { DemoTheme } from '../../src/theming/themes'
+import type { DemoTheme, LibraryTheme } from '../../src/theming/themes'
 
 import { ThemeScope, useTheme } from '../../src'
 import { themedStyles } from '../../src/theme/styles'
-import { demoThemes } from '../../src/theming/themes'
+import { demoThemes, libraryThemes } from '../../src/theming/themes'
 
 const styles = StyleSheet.create({
   fill: {
@@ -37,20 +37,25 @@ type CanvasProps = {
 
 // Keyed by plain string, so the global can be looked up as it arrives.
 const DEMO_THEMES: Readonly<Partial<Record<string, DemoTheme>>> = demoThemes
+const LIBRARY_THEMES: Readonly<Partial<Record<string, LibraryTheme>>> =
+  libraryThemes
 
 // The device's counterpart of the web Storybook's canvas. A device has no
 // toolbar, so a story is drawn in the scheme the device's appearance asks for,
 // and switching the device to dark is how it is read in dark. A story that
 // pins a theme through `globals`, as the Theming pages do, is drawn in that
-// one instead. The scope is pinned either way, which is what paints its
+// one instead: a demo scheme, or one of the library's own, a scheme and the
+// sample product colour over it. The scope is pinned either way, which is what paints its
 // surface behind the story.
 function Canvas({ children, name, scrolls }: CanvasProps) {
   const appearance = useColorScheme() === 'dark' ? 'dark' : 'light'
   const demo = typeof name === 'string' ? DEMO_THEMES[name] : undefined
+  const library = typeof name === 'string' ? LIBRARY_THEMES[name] : undefined
 
   return (
     <ThemeScope
-      scheme={schemeOf(name, demo, appearance)}
+      productTheme={library?.productTheme}
+      scheme={schemeOf(library, demo, appearance)}
       style={styles.fill}
       theme={demo?.theme}
     >
@@ -88,7 +93,7 @@ function Gutter({
 // nothing a story draws, and light is pinned under it only to paint the
 // surface.
 function schemeOf(
-  name: unknown,
+  library: LibraryTheme | undefined,
   demo: DemoTheme | undefined,
   appearance: 'dark' | 'light',
 ): 'dark' | 'light' {
@@ -96,7 +101,7 @@ function schemeOf(
     return 'light'
   }
 
-  return name === 'dark' || name === 'light' ? name : appearance
+  return library?.scheme ?? appearance
 }
 
 export default Canvas

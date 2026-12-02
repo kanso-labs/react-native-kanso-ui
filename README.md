@@ -48,16 +48,40 @@ export default function App() {
 }
 ```
 
-`product` draws everything inside in a product's colours, in whichever scheme
-the scope is in: its own `scheme`, or the one pinned around it, or the device's.
-A scheme pinned inside it keeps the product, so an app in Daily's colours wraps
-its root once:
+`productTheme` draws everything inside in a product's colours. Kanso's brand is
+ink and paper, and a product brings one colour of its own: it keeps its palette
+as data, the twelve product roles in light and in dark, and builds its theme
+once with `defineProductTheme`, the same function kanso-ui takes it through. The
+function holds the palette to Kanso's contrast targets in both schemes and
+throws a `ProductThemeError` naming every pair that misses one.
 
 ```tsx
-<ThemeScope product="daily" style={{ flex: 1 }}>
-  <Screen />
-</ThemeScope>
+import {
+  defineProductTheme,
+  ThemeScope,
+} from '@kanso-labs/react-native-kanso-ui'
+
+// The product's own colours, kept in its own package.
+import { palette } from './palette'
+
+// Once, at module scope: the scope resolves each theme object once.
+const productTheme = defineProductTheme(palette)
+
+export default function App() {
+  return (
+    <ThemeScope productTheme={productTheme} style={{ flex: 1 }}>
+      <Screen />
+    </ThemeScope>
+  )
+}
 ```
+
+The scope draws the theme's light or dark map in whichever scheme it is in: its
+own `scheme`, or the one pinned around it, or the device's. A scheme pinned
+inside it keeps the product. A scope inside can set another `productTheme`,
+which replaces it in every colour that follows a product role, and nothing
+outside those colours changes. `theme` overrides, a scope's own and those around
+it, apply over the product.
 
 `useTheme()` reads the tokens in the values React Native styles take, with the
 keys of kanso-ui's token modules, so `var(--kui-color-primary)` on web is
@@ -129,8 +153,9 @@ looks different.
   modals draw it at full strength. An app that sets an opaque scrim, such as
   `#000000`, would sit every dialog, sheet and picker on solid black, so give it
   an alpha, such as `rgba(0, 0, 0, 0.32)`, or drop it.
-- An app in a product's colours hands `ThemeScope` its `product` rather than a
-  colour map of its own.
+- An app in a product's colours hands `ThemeScope` its product theme rather than
+  a colour map of its own, as under
+  [Upgrading to a product's own colour](#upgrading-to-a-products-own-colour).
 - Register the faces of the weights the roles are set at, as above, or the 300
   roles draw in the family's regular face.
 
@@ -217,6 +242,44 @@ Material Design's standard toggle does.
 | Fab's and FabMenu's `tone="secondary"`, `"tertiary"` | `ink`                                  | `tone="ink"`, the default                                  |
 | Button's `variant="elevated"`                        | Kanso's raised surface                 | `variant="tonal"` or `variant="outlined"`                  |
 | Link's `underline="hover"`, `"none"`                 | As before                              | The default underline; `tone="inherit"` for a quieter link |
+
+### Upgrading to a product's own colour
+
+From 0.19.0 the library carries no product's colours. `ThemeScope`'s `product`
+prop and the `ThemeProduct` type are gone, with the product theme
+`@kanso-labs/kanso-ui-core` 0.6.0 took out of its tokens. A product brings its
+colour through `productTheme` instead, as kanso-ui does:
+
+1. Keep the product's palette as data in the product's own code: a
+   `ProductPalette`, each of the twelve roles in `productRoles` at a `#rrggbb`
+   or `rgba()` value in light and in dark.
+2. Build its theme once, at module scope, with `defineProductTheme(palette)`,
+   which throws a `ProductThemeError` listing each pair below its contrast
+   target.
+3. Replace `<ThemeScope product="daily">`, the one product the prop took, with
+   `<ThemeScope productTheme={productTheme}>`. Those colours now live with the
+   product that owns them, so its app builds the theme from its own palette.
+
+The scope's scheme picks the theme's light or dark map, whether the scheme is
+pinned on the scope, pinned around it, or the device's. Precedence, nearest
+first:
+
+- a `theme` override, on the product's scope or a scope inside it, then one on a
+  scope around it, over
+- the nearest scope's `productTheme`, which replaces any product around it in
+  every colour that follows a product role, over
+- the library's defaults in the scope's scheme.
+
+This differs from kanso-ui, where a product's colours are declarations on the
+scope's element, so an override declared around a product scope no longer
+reaches inside it. Here an override in a `theme` around the product scope still
+applies inside it. To keep one theme map working on both, pass the override as
+the product scope's own `theme`.
+
+The theme's derived colours, such as `primary` and `focus-ring`, are values of
+their own rather than references to `accent`, so a `theme` that overrides
+`--kui-color-accent` on a product scope moves the accent and leaves those as the
+product set them. Override them too, or put the colour in the palette.
 
 ## Peer dependencies
 

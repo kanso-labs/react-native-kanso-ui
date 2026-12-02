@@ -5,11 +5,11 @@ import type { Metrics } from 'react-native-safe-area-context'
 import { Dimensions, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 
-import type { DemoTheme } from '../../src/theming/themes'
+import type { DemoTheme, LibraryTheme } from '../../src/theming/themes'
 
 import { ThemeScope, useTheme } from '../../src'
 import { themedStyles } from '../../src/theme/styles'
-import { demoThemes } from '../../src/theming/themes'
+import { demoThemes, libraryThemes } from '../../src/theming/themes'
 
 const stylesOf = themedStyles(({ spacing }) =>
   StyleSheet.create({
@@ -30,7 +30,10 @@ type CanvasProps = {
    * on the page a screen of its own.
    */
   readonly fill: boolean
-  /** 'light', 'dark', or a key of `demoThemes`: whatever the `theme` global says. */
+  /**
+   * A key of `libraryThemes`, such as 'light' or 'violet-dark', or of
+   * `demoThemes`: whatever the `theme` global says.
+   */
   readonly name: string
 }
 
@@ -50,6 +53,8 @@ const METRICS: Metrics = {
 // global, an arbitrary string as far as this file knows, can be looked up
 // without an assertion narrowing it back down.
 const DEMO_THEMES: Readonly<Partial<Record<string, DemoTheme>>> = demoThemes
+const LIBRARY_THEMES: Readonly<Partial<Record<string, LibraryTheme>>> =
+  libraryThemes
 
 // Every story renders inside a ThemeScope pinned to the toolbar's choice,
 // which paints the scope's surface, so a dark story is drawn on a dark canvas
@@ -59,15 +64,19 @@ const DEMO_THEMES: Readonly<Partial<Record<string, DemoTheme>>> = demoThemes
 //
 // A demo scheme states every colour, so the library scheme under it decides
 // nothing a story draws, and light is pinned under it only to paint the
-// surface.
+// surface. The library's own themes are a scheme and a product theme instead,
+// as an app would pin them.
 //
 // The safe area's provider is there for the web: its `SafeAreaView`, which
 // ListDetail's panes are, reads the insets from one and throws without it,
 // where the native view measures its own.
 function Canvas({ children, fill, name }: CanvasProps) {
+  const library = LIBRARY_THEMES[name]
+
   return (
     <ThemeScope
-      scheme={name === 'dark' ? 'dark' : 'light'}
+      productTheme={library?.productTheme}
+      scheme={library?.scheme ?? 'light'}
       style={useFill(fill)}
       theme={DEMO_THEMES[name]?.theme}
     >

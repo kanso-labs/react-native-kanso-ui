@@ -246,10 +246,11 @@ function reads a DOM the device has none of, so behaviour belongs in a
 
 The web Storybook's toolbar sets the `theme` global, which the canvas in
 `.storybook/components/Canvas.tsx` hands to a `ThemeScope`: light or dark as its
-scheme, and one of the demo schemes below as its `theme`. It defaults to light
-rather than following the machine, and `&globals=theme:dark` on a story's URL
-opens it dark. The device has no toolbar, so its canvas pins the scheme the
-device's appearance asks for, unless the story pins a theme of its own.
+scheme, the sample product colour as its `productTheme`, and one of the demo
+schemes below as its `theme`. It defaults to light rather than following the
+machine, and `&globals=theme:dark` on a story's URL opens it dark. The device
+has no toolbar, so its canvas pins the scheme the device's appearance asks for,
+unless the story pins a theme of its own.
 
 **Every story is checked twice.** `src/stories.test.tsx` renders each one in
 `npm test`, in both schemes, or in the one it pins, through Storybook's portable
@@ -303,6 +304,12 @@ them, and coverage leaves them out.
   check. It is hidden from the sidebar with `!dev`, since every other story
   renders in the light scheme the toolbar opens on, and without it nothing
   checks a dark pair.
+- **The sample product colour is a page of its own.** `Violet light` and
+  `Violet dark` in the toolbar draw kanso-ui-core's `demoProductThemes.violet`
+  through `ThemeScope`'s `productTheme`, over each of the library's schemes, as
+  kanso-ui's toolbar does, under the names `libraryThemes` in
+  `src/theming/themes.ts` keys. `Theming/Violet` renders the page in each, so
+  the a11y check holds the product's pairs to AA in both schemes.
 - **Each scheme is a story file of its own**, titled `Theming/<Name>`, holding
   one story named after the entry: Storybook folds a component whose single
   story has its name into one sidebar leaf. Each pins its scheme with `globals`,

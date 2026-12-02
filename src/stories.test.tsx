@@ -8,15 +8,17 @@ import { readdirSync } from 'node:fs'
 import path from 'node:path'
 import { Linking, StyleSheet } from 'react-native'
 
-import type { DemoTheme } from './theming/themes'
+import type { DemoTheme, LibraryTheme } from './theming/themes'
 
 import preview from '../.storybook/preview'
-import { demoThemes } from './theming/themes'
+import { demoThemes, libraryThemes } from './theming/themes'
 import { dark, light } from './tokens/defaults'
 
 type StoryModule = Record<string, StoryFn> & { default: Meta }
 
 const DEMO_THEMES: Readonly<Partial<Record<string, DemoTheme>>> = demoThemes
+const LIBRARY_THEMES: Readonly<Partial<Record<string, LibraryTheme>>> =
+  libraryThemes
 const SCHEMES = { dark, light }
 
 // Every story file under src, found on disk rather than listed, so a new one
@@ -35,13 +37,15 @@ function storiesIn(file: string, theme: keyof typeof SCHEMES) {
 }
 
 // The surface the canvas paints for a `theme` global: a demo scheme's own, or
-// the library's in the scheme it names.
+// the library's in the scheme it names, under the product theme it names.
 function surfaceOf(theme: unknown): string | undefined {
   const demo = typeof theme === 'string' ? DEMO_THEMES[theme] : undefined
+  const library = typeof theme === 'string' ? LIBRARY_THEMES[theme] : undefined
+  const scheme = library?.scheme ?? 'light'
 
   return (
     demo?.theme['--kui-color-surface'] ??
-    SCHEMES[theme === 'dark' ? 'dark' : 'light']['--kui-color-surface']
+    (library?.productTheme?.[scheme] ?? SCHEMES[scheme])['--kui-color-surface']
   )
 }
 
