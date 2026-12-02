@@ -4,12 +4,13 @@ Guidance for coding agents working in this repository.
 
 ## What this is
 
-react-native-kanso-ui is [kanso-ui](https://github.com/kanso-labs/kanso-ui) for
-React Native: the same component names, props, token roles and Material Design
-readings, drawn with React Native's core components. React Aria and StyleX,
-which the web library is built on, do not run on native, so the components here
-are written against `View`, `Text`, `Pressable` and their kin, with `StyleSheet`
-styles built from the theme.
+Kanso UI for React Native, `react-native-kanso-ui`, is
+[Kanso UI](https://github.com/kanso-labs/kanso-ui) for React Native: the same
+component names, props, token roles and Material Design readings, drawn with
+React Native's core components. React Aria and StyleX, which the web library is
+built on, do not run on native, so the components here are written against
+`View`, `Text`, `Pressable` and their kin, with `StyleSheet` styles built from
+the theme.
 
 **The theming contract is the web library's, unchanged.** A theme is a set of
 `--kui-*` custom properties with values in CSS syntax, exactly as kanso-ui's
@@ -23,8 +24,8 @@ cannot evaluate, such as `calc()` or `color-mix()`, keeps the property at its
 default and is listed by name among the resolver's problems rather than dropped.
 
 **No token value is written by hand here.** The
-[Kanso UI design system artifact](https://claude.ai/artifact/TJSpYMBeBEMx1agnDVuZdv)
-is the design system's source of truth, and
+[Kanso UI artifact](https://claude.ai/artifact/TJSpYMBeBEMx1agnDVuZdv) is the
+libraries' source of truth, and
 [`@kanso-labs/kanso-ui-core`](https://github.com/kanso-labs/kanso-ui-core) holds
 the copy of the tokens both libraries build from. That package is the only place
 this repository takes a token value from, so a token change starts in the

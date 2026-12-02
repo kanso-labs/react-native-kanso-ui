@@ -1,4 +1,4 @@
-# react-native-kanso-ui
+# Kanso UI for React Native
 
 [![npm version][npm-version-shield]][npm]
 [![npm downloads][npm-downloads-shield]][npm]
