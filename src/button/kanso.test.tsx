@@ -704,26 +704,43 @@ describe('a selectable button', () => {
         </ButtonGroup>
       ),
     ],
-  ])('draws %s at the bold width, selected or not', async (_case, element) => {
-    await render(element(false))
+  ])(
+    'holds the bold copy of %s at the bold weight, selected or not',
+    async (_case, element) => {
+      await render(element(false))
 
-    // Unselected: the label at its own weight, over the bold copy.
-    expect(copies()).toEqual([600, 700])
-    expect(screen.getAllByText('Label')).toHaveLength(1)
+      // Unselected: the label at its own weight, over the bold copy.
+      expect(copies()).toEqual([600, 700])
+      expect(screen.getAllByText('Label')).toHaveLength(1)
 
-    await screen.rerender(element(true))
+      await screen.rerender(element(true))
 
-    // Selected: the label turns bold, and the copy holding the width is the
-    // same one, so the width the column takes has not changed.
-    expect(copies()).toEqual([700, 700])
-    expect(typography.weightBold).toBe(700)
-  })
+      // Selected: the label turns bold, and the copy holding the width is the
+      // same one, so the width the column takes has not changed.
+      expect(copies()).toEqual([700, 700])
+      expect(typography.weightBold).toBe(700)
+    },
+  )
 
   it('keeps the bold copy out of what a screen reader reads', async () => {
     await render(<Button defaultSelected={false}>Label</Button>)
 
     expect(screen.getByRole('button', { name: 'Label' })).toBeTruthy()
     expect(screen.getAllByText('Label')).toHaveLength(1)
+  })
+
+  // The bold copy is out of the name on every platform, so the button names
+  // itself no differently, and a name the call site gives it is the one read.
+  it("keeps the call site's own accessibilityLabel", async () => {
+    await render(
+      <Button accessibilityLabel="Bold text" isSelected>
+        B
+      </Button>,
+    )
+
+    expect(
+      screen.getByRole('button', { name: 'Bold text', selected: true }),
+    ).toBeTruthy()
   })
 
   it('leaves a plain button its own width', async () => {

@@ -260,6 +260,14 @@ suite; it finds the files on disk, so a new one needs no entry.
 contrast or labelling violation in what React Native Web draws. `Test` runs
 both.
 
+**A check that needs real layout is a `*.browser.test.tsx`**, beside the module
+it tests. Jest lays nothing out, so a width or a position is measured in
+Chromium instead: `vitest.config.ts` adds those files to the Storybook project,
+under the same Vite configuration as the stories, and Jest's
+`testPathIgnorePatterns` leaves them out. One renders a story through
+`composeStories` with React DOM and reads `getBoundingClientRect()`, as
+`src/button/width.browser.test.tsx` does.
+
 **That run is in Vite's `development` mode, not Vitest's `test`**, through
 `--mode development` in the script. React Native Web's Vite plugin sets
 `__DEV__` from the mode, so under `test` every check a library makes only in

@@ -100,9 +100,11 @@ import { composeStyles, themedStyles } from '../../theme/styles'
 //   toggle: its icon rests in `ink-muted` while unselected and turns `ink`
 //   once selected, and the button takes the tighter corner, which shows in
 //   its hover and press layers. So a selection shows at rest, without a
-//   hover or a press, in the icon's colour as well as the corner. Filling it
-//   `ink` as well would make it the same square as a selected filled
-//   toggle. Where a surface names the standard colour, both states take it,
+//   hover or a press, in the icon's colour alone, a pair under 3:1, and the
+//   second cue Kanso asks for is the call site's: a different glyph once
+//   selected, such as a filled icon, as Material Design's standard toggle
+//   has. Filling it `ink` as well would make it the same square as a
+//   selected filled toggle. Where a surface names the standard colour, both states take it,
 //   so its contrast holds on the surface's own container, and the corner
 //   tells them apart there.
 // - `outlined` stays the edged button once selected, as Button's outlined
@@ -180,6 +182,12 @@ type IconButtonProps = (ButtonLinkForm | ButtonPressForm | ButtonToggleForm) &
     /**
      * `standard` is an ink icon over nothing; `outlined` sits inside an
      * edge; `tonal` on a container; `filled` is the ink icon button.
+     *
+     * A `standard` toggle has no container, so at rest its selection shows
+     * only in its icon's colour, `ink-muted` unselected and `ink` selected,
+     * which is under 3:1. Give it a different glyph once selected, such as
+     * a filled icon, as Material Design's standard toggle does, so the
+     * state is not told by colour alone.
      * @default 'standard'
      */
     readonly variant?: IconButtonVariant

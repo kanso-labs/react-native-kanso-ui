@@ -197,7 +197,13 @@ type ButtonForm =
 
 type ButtonProps = ButtonForm &
   Omit<PressableProps, 'children' | 'disabled' | 'style'> & {
-    /** The label. */
+    /**
+     * The label. A button that can be selected, a toggle or a button in a
+     * selecting ButtonGroup, renders it twice: once as the label, and once
+     * in bold, hidden and out of what a screen reader reads, to hold the
+     * bold width. Text nested in it turns bold with the label, so an element
+     * here is rendered twice as well, with its effects, refs and `nativeID`.
+     */
     readonly children?: ReactNode
     /**
      * Draws no press ripple. A press then draws its layer flat instead, at
@@ -604,7 +610,7 @@ function Button({
       role={href === undefined ? 'button' : 'link'}
       {...(isToggle ? toggleState(action.selected) : undefined)}
       {...membership?.accessibility}
-      {...(selectable ? nameOf(children) : undefined)}
+      {...(selectable ? nameOf(children, props) : undefined)}
       {...(pending ? busyAs(ringLabel) : undefined)}
       {...props}
       {...triggerProps}
@@ -734,12 +740,36 @@ function isToggleVariant(variant: ButtonVariant): variant is ToggleVariant {
   return Object.hasOwn(TOGGLE_PALETTES, variant)
 }
 
-// A selectable button's name, where its label is plain text: the label,
-// named outright, so the bold copy under it never reaches a platform that
-// reads a button's name off every text inside it. A call site's own
-// `aria-label`, spread after, still wins.
-function nameOf(children: ReactNode) {
-  return typeof children === 'string' ? { 'aria-label': children } : undefined
+// A selectable button's name, where its label is plain text and the call
+// site names it no other way: the label, named outright. iOS, Android and the
+// web already leave the hidden bold copy out of the name, but Testing Library
+// reads every text inside a button, hidden or not, so without this a test
+// would read the label twice. A call site's `aria-label` is spread after and
+// wins; an `accessibilityLabel` or a labelling element turns this off, since
+// Pressable reads `aria-label` ahead of `accessibilityLabel`.
+function nameOf(
+  children: ReactNode,
+  {
+    accessibilityLabel,
+    accessibilityLabelledBy,
+    'aria-label': ariaLabel,
+    'aria-labelledby': ariaLabelledBy,
+  }: Pick<
+    PressableProps,
+    | 'accessibilityLabel'
+    | 'accessibilityLabelledBy'
+    | 'aria-label'
+    | 'aria-labelledby'
+  >,
+) {
+  const named =
+    accessibilityLabel !== undefined ||
+    accessibilityLabelledBy !== undefined ||
+    ariaLabel !== undefined ||
+    ariaLabelledBy !== undefined
+  return typeof children === 'string' && !named
+    ? { 'aria-label': children }
+    : undefined
 }
 
 // The container a button draws: the one disabled look, a toggle's for its

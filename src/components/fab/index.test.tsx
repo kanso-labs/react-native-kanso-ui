@@ -347,6 +347,12 @@ describe('Fab', () => {
       expect(screen.queryByTestId('icon')).toBeNull()
     })
 
+    // Only at rest: the FAB hands one animated style to both the Pressable
+    // and the clip, and Reanimated's Jest mock keeps the test values of the
+    // last view to attach it, the Pressable, so the clip's pressed corner
+    // never reaches it here. On a device and on the web every view the style
+    // is attached to follows it; the web Storybook shows the clip at 12px
+    // under a held press.
     it('clips the press feedback to the same corner', async () => {
       await render(
         <Fab aria-label="Label" testID="fab">
