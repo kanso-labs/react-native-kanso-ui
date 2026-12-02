@@ -153,6 +153,9 @@ const PERIOD_WIDTH = 52
 const DIAL_GAP = 36
 const HEADLINE_GAP = 20
 
+// The outline marking the selected box and the chosen half.
+const SELECTED_BORDER = 2
+
 // The dot centring the hand, and the one on the handle between two of the
 // minute labels.
 const CENTRE_DOT = 4
@@ -193,13 +196,16 @@ const stylesOf = themedStyles(
       boxInput: {
         height: sizing.rowMd,
       },
-      // The focused text field's outline, drawn inside the box.
-      boxInputFocused: {
-        borderColor: colors.primary,
-        borderWidth: 2,
-      },
+      // The selected box: primary container, outlined inside the box in
+      // primary, 2dp wide, which in the input variant is the focused text
+      // field's outline. Material Design outlines only the box being typed
+      // into, and marks the dial's selected box by its fill alone. Kanso's
+      // primary container is a grey a step from the unselected box's
+      // (1.07:1), so the outline marks it in both variants.
       boxSelected: {
         backgroundColor: colors.primaryContainer,
+        borderColor: colors.primary,
+        borderWidth: SELECTED_BORDER,
       },
       boxText: {
         color: colors.onSurface,
@@ -284,6 +290,11 @@ const stylesOf = themedStyles(
       insetRing: {
         outlineOffset: -2,
       },
+      // The ring a focused chosen half takes: inside its outline, with the
+      // fill showing between the two, so focus is not read as the outline.
+      insetRingSelected: {
+        outlineOffset: -(SELECTED_BORDER * 3),
+      },
       // The container's room: centred in the window, clear of every edge
       // inside the safe area. It takes no touches itself, so a press around
       // the container reaches the scrim under it.
@@ -323,8 +334,16 @@ const stylesOf = themedStyles(
       periodInput: {
         height: sizing.rowMd,
       },
+      // The chosen half: tertiary container, outlined in primary as the
+      // selected box is and for the same reason, the fill being a step
+      // from the selector's (1.21:1). The top edge is set on its own, since
+      // the divider's would otherwise win over the outline's.
       periodSelected: {
         backgroundColor: colors.tertiaryContainer,
+        borderColor: colors.primary,
+        borderTopColor: colors.primary,
+        borderTopWidth: SELECTED_BORDER,
+        borderWidth: SELECTED_BORDER,
       },
       periodText: {
         color: colors.onSurfaceVariant,
@@ -598,8 +617,9 @@ function dialLabel(
 }
 
 // How the boxes are drawn: the page's boxes in place of a field's line, the
-// one selected on primary container, which on the dial is the part the dial
-// sets and in the input variant the box being typed into, outlined besides.
+// one selected on primary container and outlined in primary, which on the
+// dial is the part the dial sets and in the input variant the box being typed
+// into.
 function drawingOf(
   styles: ReturnType<typeof stylesOf>,
   role: StyleProp<TextStyle>,
@@ -615,7 +635,6 @@ function drawingOf(
         styles.box,
         isDial ? undefined : styles.boxInput,
         selected(type, isActive) ? styles.boxSelected : undefined,
-        !isDial && isActive ? styles.boxInputFocused : undefined,
       ),
     literal: composeStyles<TextStyle>(role, styles.colon),
     parts: BOX_PARTS,
@@ -1010,7 +1029,11 @@ function PeriodHalf({
         isAfternoon ? styles.periodDivider : undefined,
         isSelected ? styles.periodSelected : undefined,
         feedback.ring,
-        feedback.ring === undefined ? undefined : styles.insetRing,
+        feedback.ring === undefined
+          ? undefined
+          : isSelected
+            ? styles.insetRingSelected
+            : styles.insetRing,
       )}
     >
       {feedback.layer}

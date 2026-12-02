@@ -42,7 +42,6 @@ import type { DialogContentProps } from '.'
 import { Dialog } from '.'
 import { CloseGlyph } from '../../glyphs'
 import { Overlay } from '../../overlay'
-import { withOpacity } from '../../theme/color'
 import { scopeFor } from '../../theme/scope'
 import { Button } from '../button'
 import { IconButton } from '../icon-button'
@@ -792,12 +791,11 @@ describe('Dialog', () => {
       ).toBe(spacing.xl)
     })
 
-    it('draws the scrim in the scrim role at 32%', async () => {
+    // The role carries its own opacity, so the scrim draws it as it is.
+    it('draws the scrim in the scrim role at full strength', async () => {
       await renderDialog({}, { defaultOpen: true })
 
-      expect(styleOf(scrim()).backgroundColor).toBe(
-        withOpacity(colors.scrim, 0.32),
-      )
+      expect(styleOf(scrim()).backgroundColor).toBe(colors.scrim)
     })
 
     it('draws its title in headline small on on-surface', async () => {

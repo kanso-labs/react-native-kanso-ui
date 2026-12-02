@@ -36,7 +36,6 @@ import { StandardIconColorContext } from '../button/standard'
 import { OverlayHost } from '../overlay'
 import { textOf } from '../plain-text'
 import { SeparatorOrientationContext } from '../separator'
-import { withOpacity } from '../theme/color'
 import { useTheme } from '../theme/scope'
 import { composeStyles, themedStyles } from '../theme/styles'
 
@@ -65,14 +64,14 @@ const ORIENTATIONS: ModalProps['supportedOrientations'] = [
   'landscape-right',
 ]
 
-// The scrim is the scrim role at 32%, the opacity Material Design gives a
-// modal's scrim and web mixes in.
-const SCRIM_OPACITY = 0.32
-
 const stylesOf = themedStyles(({ colors }: ResolvedTheme) =>
   StyleSheet.create({
+    // The scrim role at full strength. The token is a black that carries its
+    // own opacity, 40% in light and 60% in dark, so it is drawn as it is
+    // rather than dimmed to the 32% Material Design lays an opaque scrim at,
+    // which would leave a modal over 13% and 19% black.
     scrim: {
-      backgroundColor: withOpacity(colors.scrim, SCRIM_OPACITY),
+      backgroundColor: colors.scrim,
       bottom: 0,
       left: 0,
       position: 'absolute',

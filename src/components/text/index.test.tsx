@@ -154,6 +154,24 @@ describe('Text', () => {
     })
   })
 
+  // Native picks the file by weight, and the display role is set at 300.
+  it('draws a role in the face registered for its weight', async () => {
+    mockLoaded.add('Roboto Serif')
+    mockLoaded.add('Roboto Serif Light')
+    await render(
+      <Text testID="text" variant="displayLarge">
+        Label
+      </Text>,
+    )
+
+    await waitFor(() => {
+      expect(styleOf(screen.getByTestId('text'))).toMatchObject({
+        fontFamily: 'Roboto Serif Light',
+        fontWeight: 300,
+      })
+    })
+  })
+
   it('draws in the system font while the family is not registered', async () => {
     await render(<Text testID="text">Label</Text>)
 
