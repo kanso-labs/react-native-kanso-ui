@@ -245,7 +245,7 @@ Material Design's standard toggle does.
 
 ### Upgrading to a product's own colour
 
-From 0.19.0 the library carries no product's colours. `ThemeScope`'s `product`
+From 0.20.0 the library carries no product's colours. `ThemeScope`'s `product`
 prop and the `ThemeProduct` type are gone, with the product theme
 `@kanso-labs/kanso-ui-core` 0.6.0 took out of its tokens. A product brings its
 colour through `productTheme` instead, as kanso-ui does:
@@ -256,9 +256,9 @@ colour through `productTheme` instead, as kanso-ui does:
 2. Build its theme once, at module scope, with `defineProductTheme(palette)`,
    which throws a `ProductThemeError` listing each pair below its contrast
    target.
-3. Replace `<ThemeScope product="daily">`, the one product the prop took, with
-   `<ThemeScope productTheme={productTheme}>`. Those colours now live with the
-   product that owns them, so its app builds the theme from its own palette.
+3. Replace `ThemeScope`'s `product` prop with `productTheme={productTheme}`.
+   Those colours now live with the product that owns them, so its app builds the
+   theme from its own palette.
 
 The scope's scheme picks the theme's light or dark map, whether the scheme is
 pinned on the scope, pinned around it, or the device's. Precedence, nearest
