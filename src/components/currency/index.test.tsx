@@ -146,12 +146,13 @@ const CASES: readonly Case[] = ['EUR', 'JPY', 'USD'].flatMap((currency) =>
   ),
 )
 
-// The amounts that print as zero, which carry no sign and read as settled.
+// The amounts that print as zero, which carry no sign and take the neutral
+// role.
 const SHOWN_AS_ZERO = [
   { name: 'negative zero', value: -0 },
-  { name: 'a debt under half a cent', value: -0.004 },
-  { name: 'a credit under half a cent', value: 0.004 },
-  { name: 'a vanishingly small debt', value: -1e-7 },
+  { name: 'a negative under half a cent', value: -0.004 },
+  { name: 'a positive under half a cent', value: 0.004 },
+  { name: 'a vanishingly small negative', value: -1e-7 },
   { name: 'float residue', value: 0.1 + 0.2 - 0.3 },
 ] as const
 
@@ -388,7 +389,7 @@ describe('Currency', () => {
       },
     )
 
-    it('signs by default only what is owed', async () => {
+    it('signs by default only a negative', async () => {
       await setup({ value: 42.5 })
       expect(currencyText()).toBe('$42.50')
 
@@ -447,7 +448,7 @@ describe('Currency', () => {
       { expected: colors.negative, tone: 'negative' },
       { expected: colors.onSurface, tone: 'neutral' },
     ] as const)(
-      'draws a debt in the $tone role when told to',
+      'draws a negative in the $tone role when told to',
       async ({ expected, tone }) => {
         const currency = await setup({ tone, value: -12.5 })
 
@@ -469,7 +470,7 @@ describe('Currency', () => {
   })
 
   // The text and the tone both come from the amount as printed, so a value
-  // too small to reach a printed digit reads as settled in both: no sign, and
+  // too small to reach a printed digit reads as zero in both: no sign, and
   // the neutral role. Float residue is the everyday source of one.
   describe('an amount shown as zero', () => {
     it.each(SHOWN_AS_ZERO)('prints $name without a sign', async ({ value }) => {
@@ -488,7 +489,7 @@ describe('Currency', () => {
     )
 
     // `always` signs every amount it prints except a zero, which is neither
-    // a credit nor a debt.
+    // positive nor negative.
     it.each([
       { expected: '$0.00', value: -0.004 },
       { expected: '$0.00', value: 0.004 },
@@ -540,9 +541,9 @@ describe('Currency', () => {
     )
 
     // Zero is read off the printed amount whatever digits it is printed in,
-    // so a debt rounded away in Arabic-Indic digits is as settled as one in
-    // Latin digits.
-    it('reads an amount shown as zero in Arabic-Indic digits as settled', async () => {
+    // so a negative rounded away in Arabic-Indic digits is as much zero as
+    // one in Latin digits.
+    it('reads an amount shown as zero in Arabic-Indic digits as neutral', async () => {
       const currency = await setup({
         currency: 'EGP',
         locale: 'ar-EG',
