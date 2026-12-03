@@ -31,6 +31,7 @@ import {
 } from '../../control'
 import { controlStylesOf } from '../../control/styles'
 import { warnDeprecated } from '../../deprecation'
+import { FieldMessageText } from '../../field'
 import { GROUP } from '../../group'
 import { hitSlop, TARGET_SIZE, usePressFeedback } from '../../press'
 import { withOpacity } from '../../theme/color'
@@ -65,10 +66,10 @@ import { useTypeRole } from '../../typography/roles'
 // The group is a column: its label, the buttons, and the line under them,
 // 4dp apart, with the line a further 4dp down, as web's field chrome sets
 // them out. The label is Kanso's legend (`k-group__legend`), `t-label` in
-// `ink-muted`; error while the group has one and on surface at the disabled
-// opacity while disabled, Material Design's colours, as web's are, since
-// they are the field chrome's and move with the fields, as the line under
-// the group does.
+// `ink-muted`; `critical` while the group has one and `ink` at Kanso's 38%
+// while disabled, the field chrome's colours, as web's are, and the line
+// under the group is the field chrome's message, the error after Kanso's
+// `error` icon.
 //
 // Kanso stacks its radios, so long labels wrap, and has no row of them:
 // `orientation="horizontal"` still lays the buttons along a line, and warns
@@ -212,16 +213,10 @@ const groupStylesOf = themedStyles(
         color: colors.inkMuted,
       },
       labelDisabled: {
-        color: withOpacity(colors.onSurface, stateLayerOpacity.disabledContent),
+        color: withOpacity(colors.ink, stateLayerOpacity.kansoDisabledContent),
       },
       labelError: {
-        color: colors.error,
-      },
-      message: {
-        color: colors.onSurfaceVariant,
-      },
-      messageError: {
-        color: colors.error,
+        color: colors.critical,
       },
       messageLine: {
         marginTop: spacing.xs,
@@ -371,7 +366,11 @@ function Radio({
           {children}
         </ControlLabel>
       </Pressable>
-      <ControlMessage description={description} id={messageId} />
+      <ControlMessage
+        description={description}
+        id={messageId}
+        isDisabled={isDisabled}
+      />
     </View>
   )
 }
@@ -421,7 +420,6 @@ function RadioGroup({
   const labelId = useId()
   const messageId = useId()
   const labelRole = useTypeRole('tLabel')
-  const messageRole = useTypeRole('bodySmall')
 
   const own = groupStylesOf(theme)
   const horizontal = orientation === 'horizontal'
@@ -467,16 +465,13 @@ function RadioGroup({
       </View>
       {message === undefined ? null : (
         <View style={own.messageLine}>
-          <NativeText
+          <FieldMessageText
             id={messageId}
-            style={composeStyles<TextStyle>(
-              messageRole,
-              own.message,
-              invalid ? own.messageError : undefined,
-            )}
+            isDisabled={isDisabled}
+            isError={invalid}
           >
             {message}
-          </NativeText>
+          </FieldMessageText>
         </View>
       )}
     </View>

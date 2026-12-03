@@ -53,12 +53,6 @@ const Empty: Story = {
   },
 }
 
-const Outlined: Story = {
-  args: {
-    variant: 'outlined',
-  },
-}
-
 // Its own story because the open calendar is the half a closed picker cannot
 // show. Docked under the field from the medium window size up, and centred
 // over a scrim below it, which the device Storybook shows on a phone.
@@ -97,14 +91,6 @@ const WithMinValue: Story = {
   parameters: FRAMED,
 }
 
-export {
-  Default,
-  Empty,
-  Open,
-  OpenWithMenus,
-  Outlined,
-  WithError,
-  WithMinValue,
-}
+export { Default, Empty, Open, OpenWithMenus, WithError, WithMinValue }
 
 export default meta

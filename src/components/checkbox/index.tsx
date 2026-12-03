@@ -230,7 +230,12 @@ function Checkbox({
           {children}
         </ControlLabel>
       </Pressable>
-      <ControlMessage description={description} error={error} id={messageId} />
+      <ControlMessage
+        description={description}
+        error={error}
+        id={messageId}
+        isDisabled={isDisabled}
+      />
     </View>
   )
 }

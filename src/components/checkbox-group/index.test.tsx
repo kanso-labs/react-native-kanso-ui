@@ -280,7 +280,10 @@ describe('CheckboxGroup', () => {
       )
 
       expect(line().children.at(0)).toBe(region)
-      expect(screen.getByText('Choose at least one.').parent).toBe(region)
+      // Inside the region, after the error's icon in its row.
+      expect(screen.getByText('Choose at least one.').parent?.parent).toBe(
+        region,
+      )
     })
 
     it('announces an error as it arrives on iOS, and not one it opens with', async () => {

@@ -71,6 +71,21 @@ const WithDescriptions: Story = {
   ),
 }
 
+// The legend and the line under the group fade with the controls.
+const Disabled: Story = {
+  args: {
+    description: 'Supporting line',
+    isDisabled: true,
+  },
+  render: (args) => (
+    <View style={styles.sample}>
+      <RadioGroup {...args}>
+        <Options />
+      </RadioGroup>
+    </View>
+  ),
+}
+
 const WithError: Story = {
   args: {
     defaultValue: undefined,
@@ -108,6 +123,6 @@ const LongLabel: Story = {
   ),
 }
 
-export { Default, LongLabel, WithDescriptions, WithError }
+export { Default, Disabled, LongLabel, WithDescriptions, WithError }
 
 export default meta

@@ -9,6 +9,7 @@ import type {
 import { useId, useImperativeHandle, useRef, useState } from 'react'
 import { View } from 'react-native'
 
+// oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop names the deprecated type
 import type { FieldVariant } from '../../field'
 import type { ValidationResult } from '../../form'
 
@@ -19,14 +20,16 @@ import {
   FieldMessage,
   ScopedFieldInput,
   useFieldFocus,
+  warnFieldDeprecations,
 } from '../../field'
 import { useFieldValidation } from '../../form'
 import { useLocaleOf } from '../../i18n/provider'
 
-// kanso-ui's TextField, drawn through the field chrome in src/field: the box
-// with its label and icons, the control on the value's line with its prefix
-// and suffix, and the supporting line under it with the count. What the
-// chrome draws, and how it draws it, is written there.
+// kanso-ui's TextField, Kanso's text field, drawn through the field chrome in
+// src/field: the label above the box, the box with its icons, the control on
+// the value's line with its prefix and suffix, and the supporting line under
+// it with the count. What the chrome draws, and how it draws it, is written
+// there.
 //
 // The value is the field's own or the call site's. Given `value` it shows
 // that and reports edits through `onChange`; given `defaultValue`, or
@@ -53,7 +56,6 @@ type TextFieldProps = Omit<
   | 'numberOfLines'
   | 'onChange'
   | 'onChangeText'
-  | 'placeholder'
   | 'placeholderTextColor'
   | 'readOnly'
   | 'selectionColor'
@@ -63,9 +65,8 @@ type TextFieldProps = Omit<
 > & {
   /**
    * Counts the characters the field holds at the end of the supporting line,
-   * against `maxLength` where there is one, as the text fields page's
-   * character counter does. The count is written in the digits of the
-   * `I18nProvider`'s locale, or the device's outside one.
+   * against `maxLength` where there is one. The count is written in the
+   * digits of the `I18nProvider`'s locale, or the device's outside one.
    * @default false
    */
   readonly characterCount?: boolean
@@ -87,19 +88,22 @@ type TextFieldProps = Omit<
    */
   readonly description?: string
   /**
-   * The problem with the current value, in words. Its presence is what puts
-   * the field in its error state: the message, the error colours, and the
-   * invalid state a screen reader reads all follow from it. The line under
-   * the field arrives with the message, so the field grows when this does,
-   * unless it is inside a `Form`, which keeps the line drawn. It wins over
-   * what `validate` and the form say, and holds a `native` form back.
+   * The problem with the current value, in words, written as the fix:
+   * "Enter a number, like 12.50". Its presence is what puts the field in its
+   * error state: the 2dp `critical` border, the message after its `error`
+   * icon, and the invalid state a screen reader reads all follow from it.
+   * The line under the field arrives with the message, so the field grows
+   * when this does, unless it is inside a `Form`, which keeps the line
+   * drawn. It wins over what `validate` and the form say, and holds a
+   * `native` form back.
    */
   readonly error?: string
   /**
-   * Whether the label sits in the empty box and floats to the top once the
-   * field is focused or holds a value, as the text fields page draws it.
-   * `false` keeps it small at the top in every state.
-   * @default true
+   * Whether the label floated in Material Design's text field. Kanso's label
+   * sits above the box in every state, so this changes nothing and warns in
+   * development.
+   * @deprecated Kanso's label sits above the field in every state; leave the
+   * prop out.
    */
   readonly floatingLabel?: boolean
   /**
@@ -113,26 +117,29 @@ type TextFieldProps = Omit<
    */
   readonly isDisabled?: boolean
   /**
-   * Shows the value and takes focus, but takes no input.
+   * Shows the value and takes focus, but takes no input, on the
+   * `surface-sunken` box.
    * @default false
    */
   readonly isReadOnly?: boolean
   /**
-   * Marks the label with an asterisk, as the text fields page marks a field
-   * that must be filled, and says so to a screen reader: on the web from
+   * Ends the label in an asterisk, as Kanso's field marks one that must be
+   * filled, and says so to a screen reader: on the web from
    * `aria-required`, and on iOS and Android as a word after the field's name.
    * @default false
    */
   readonly isRequired?: boolean
   /**
-   * What the field is for, and the name a screen reader reads for it.
-   * Required, since a text field with no label is a box nobody can name.
+   * What the field is for, drawn above the box and always visible, and the
+   * name a screen reader reads for it. Required, since a text field with no
+   * label is a box nobody can name, and a placeholder is no substitute: it
+   * vanishes at the first keystroke.
    */
   readonly label: string
   /**
-   * An icon at the start of the box, before the label and the value: the
-   * page's 24dp leading icon, in the muted role. The slot hands it that
-   * colour and size through `useIconStyle()`.
+   * An icon at the start of the box, before the value: Kanso's 20dp icon, in
+   * `ink-muted`. The slot hands it that colour and size through
+   * `useIconStyle()`.
    */
   readonly leadingIcon?: ReactNode
   /**
@@ -149,22 +156,29 @@ type TextFieldProps = Omit<
   /** Called with the new value as it is edited. */
   readonly onChange?: (value: string) => void
   /**
-   * Text before the value on its line, in the muted role, shown while the
-   * field is focused or holds a value.
+   * An example value, shown in `ink-muted` while the field is empty, as
+   * Kanso's page draws it: "Ada Lovelace", say. It never stands in for the
+   * label, which stays above the box: it vanishes at the first keystroke and
+   * translation tools often skip it. Rules and instructions belong in
+   * `description`.
    */
+  readonly placeholder?: string
+  /** Text before the value on its line, in `ink-muted`. */
   readonly prefix?: ReactNode
   readonly ref?: Ref<ComponentRef<typeof View>>
   /** Positions and sizes the field as a whole. */
   readonly style?: StyleProp<ViewStyle>
-  /**
-   * Text after the value on its line, in the muted role, shown while the
-   * field is focused or holds a value.
-   */
+  /** Text after the value on its line, in `ink-muted`. */
   readonly suffix?: ReactNode
   /**
-   * An icon at the end of the box, after the value: the page's 24dp trailing
-   * icon, in the muted role and the error role while the field has an
-   * error. The slot hands it that colour and size through `useIconStyle()`.
+   * An icon at the end of the box, after the value: Kanso's 20dp icon, in
+   * `ink`. The slot hands it that colour and size through `useIconStyle()`.
+   *
+   * It may be a control rather than a picture, such as an `IconButton` that
+   * clears the field. A press on it is the button's own, where a press
+   * anywhere else in the box focuses the input. The slot is one line of the
+   * value tall and centres what it holds, so a 32dp `xs` button reaches into
+   * the box's padding rather than growing it.
    */
   readonly trailingIcon?: ReactNode
   /**
@@ -178,11 +192,12 @@ type TextFieldProps = Omit<
   /** The value, when the call site keeps it. */
   readonly value?: string
   /**
-   * The filled box, or the outlined one: no fill, an outline that thickens
-   * and takes the primary role while focused, and the label cutting it once
-   * it floats, the text fields page's two fields.
-   * @default 'filled'
+   * Which of Material Design's two text fields to draw. Kanso has one, a
+   * bordered box, which both values draw, so this changes nothing and warns
+   * in development.
+   * @deprecated Kanso has one field, a bordered box; leave the prop out.
    */
+  // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop names the deprecated type
   readonly variant?: FieldVariant
 }
 
@@ -213,16 +228,17 @@ function editInto(
 }
 
 /**
- * A labelled single-line input, the text fields page's filled or outlined
- * field. Pass `value` with `onChange` to control it, or `defaultValue` to let
- * it keep its own; `onChange` is handed the string.
+ * A labelled single-line input, Kanso's text field: the label above a 48dp
+ * box with a 1dp `outline` border, the value in `ink`, and a hint or an error
+ * under it. Pass `value` with `onChange` to control it, or `defaultValue` to
+ * let it keep its own; `onChange` is handed the string.
  *
- * The page's configurations are props: `leadingIcon` and `trailingIcon` at
- * the box's ends, `prefix` and `suffix` on the value's line, and
- * `characterCount` opposite the supporting text, counting against
- * `maxLength`. React Native's own `TextInput` props, the keyboard and the
- * return key among them, reach the control; `style` and `ref` are the field
- * as a whole, and `inputRef` the control.
+ * The field's parts are props: `leadingIcon` and `trailingIcon` at the box's
+ * ends, `prefix` and `suffix` on the value's line, `placeholder` for an
+ * example value, and `characterCount` opposite the supporting text, counting
+ * against `maxLength`. React Native's own `TextInput` props, the keyboard
+ * and the return key among them, reach the control; `style` and `ref` are
+ * the field as a whole, and `inputRef` the control.
  *
  * ```tsx
  * <TextField label="Label" description="Supporting line" />
@@ -234,7 +250,8 @@ function TextField({
   defaultValue = '',
   description,
   error,
-  floatingLabel = true,
+  // oxlint-disable-next-line typescript/no-deprecated -- read to warn
+  floatingLabel,
   inputRef,
   isDisabled = false,
   isReadOnly = false,
@@ -253,7 +270,8 @@ function TextField({
   trailingIcon,
   validate,
   value,
-  variant = 'filled',
+  // oxlint-disable-next-line typescript/no-deprecated -- read to warn
+  variant,
   ...props
 }: TextFieldProps) {
   const id = useId()
@@ -278,6 +296,8 @@ function TextField({
   })
   const shownError = validation.error
   const locale = useLocaleOf(undefined)
+
+  warnFieldDeprecations('TextField', floatingLabel, variant)
 
   useImperativeHandle<
     ComponentRef<typeof TextInput> | null,
@@ -307,16 +327,14 @@ function TextField({
       >
         <FieldBox
           control={control}
-          floatingLabel={floatingLabel}
           isDisabled={isDisabled}
           isFocused={focus.focused}
           isInvalid={shownError !== undefined}
-          isPopulated={current !== ''}
+          isReadOnly={isReadOnly}
           isRequired={isRequired}
           label={label}
           leading={leadingIcon}
           trailing={trailingIcon}
-          variant={variant}
         >
           <ScopedFieldInput />
         </FieldBox>
@@ -327,6 +345,7 @@ function TextField({
         description={description}
         error={shownError}
         id={id}
+        isDisabled={isDisabled}
         length={characterCount ? current.length : undefined}
         maxLength={props.maxLength}
       />

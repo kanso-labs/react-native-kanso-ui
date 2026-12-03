@@ -4,78 +4,159 @@ import { withOpacity } from '../theme/color'
 import { themedStyles } from '../theme/styles'
 
 // The chrome's styles, apart from ./index.tsx so that file holds components
-// alone. What follows the device's text size, the box's height and the
-// label's places, is worked out where it renders, since a stylesheet is built
-// once per theme and the text size can change under it.
+// alone. What follows the device's text size, the box's least height, is
+// worked out where it renders, since a stylesheet is built once per theme and
+// the text size can change under it.
 //
-// The box is a row: an icon slot at either end, if the field has one, with the
-// label and the control in a column between them. The page gives the icons
-// 24dp, 12dp from the box's edge and 16dp from the text, centred in the box's
-// height, which the slot is with the box's padding the same above and below.
+// The anatomy is Kanso's TextField page, `k-field`, as web's src/field draws
+// it: the label above the box in `t-label` and `ink-muted`, always visible;
+// the box, a `radius-md` container on `kanso-surface` with a 1dp `outline`
+// border, 48dp tall; the value in `t-body` and `ink`, the placeholder in
+// `ink-muted`; and the line under it in `t-caption`, the hint in `ink-muted`
+// or the error in `critical` after the `error` icon.
+//
+// Two of its metrics are not on the spacing scale, so each is worked out
+// from the steps it sits between, as web's are: the 6dp between the label,
+// the box and the line under it, and the 14dp of padding inside the box.
+
+/** The box's border at rest, and with an error. */
+const BORDER = 1
+const BORDER_ERROR = 2
 
 /**
- * How far an outline piece's own box reaches past the piece that clips it, so
- * the borders and corners on that side fall outside it. A corner's radius and
- * the thickest border are enough; this is that, with room to spare.
+ * How far the focus ring is drawn outside the box: Kanso's 1dp, and the
+ * ring's own 2dp past that, which is the room a scrolling container keeps
+ * for it.
  */
-const OUTLINE_REACH = 8
+const RING_OFFSET = 1
+const RING_WIDTH = 2
 
 const fieldStylesOf = themedStyles(
-  ({ colors, radii, sizing, spacing, stateLayerOpacity }) =>
-    StyleSheet.create({
-      // The control's line, holding the affixes beside it. The 2dp is
-      // Compose's padding between the two, since the page gives none.
+  ({ colors, radii, sizing, spacing, stateLayerOpacity, typography }) => {
+    // The 6dp between the label, the box and the line under it.
+    const gap = spacing.kansoXs + spacing.kanso2xs
+    // The 14dp from the box's border to the text.
+    const padding = spacing.kansoMd + spacing.kanso2xs
+    // Above and below the value's line, what is left of Kanso's 48dp once
+    // the line and the border have theirs: 13dp around a 20dp line, and 12dp
+    // inside an error's 2dp border, so the value never moves as the error
+    // arrives or leaves. The line itself is the device's, set where the box
+    // renders, so a larger text size grows the box rather than overrunning
+    // it.
+    const block = (sizing.kansoControlLg - typography.tBodyLineHeight) / 2
+
+    return StyleSheet.create({
+      // Text before or after the value on its line, in the value's type and
+      // `ink-muted`.
+      affix: {
+        color: colors.inkMuted,
+        flexShrink: 0,
+      },
+      // The control's line, holding the affixes beside it, 2dp apart.
       affixLine: {
         alignItems: 'baseline',
         flexDirection: 'row',
         flexGrow: 1,
-        gap: spacing.xxs,
+        gap: spacing.kanso2xs,
       },
-      // The filled box: surface container highest, the page's 4dp corners at
-      // the top and square at the bottom, where the indicator runs the full
-      // width. 8dp above the label and below the value, and 16dp at either
-      // end, or 12dp beside an icon.
+      // The box, `k-field__input`: one bordered box on `kanso-surface`. Its
+      // border is the field's boundary, `outline` at 3:1 or more against the
+      // box and the page in every scheme. The icons and the control's
+      // column are a row inside it, 12dp apart, centred on the value's line.
       box: {
-        backgroundColor: colors.surfaceContainerHighest,
-        borderTopEndRadius: radii.xs,
-        borderTopStartRadius: radii.xs,
+        alignItems: 'center',
+        backgroundColor: colors.kansoSurface,
+        borderColor: colors.outline,
+        borderRadius: radii.kansoMd,
+        borderWidth: BORDER,
         flexDirection: 'row',
-        gap: spacing.lg,
-        paddingHorizontal: spacing.lg,
-        paddingVertical: spacing.sm,
+        gap: spacing.kansoMd,
+        paddingHorizontal: padding - BORDER,
+        paddingVertical: block - BORDER,
       },
+      // A text area's box: Kanso's 96dp at least, twice its field, with
+      // 12dp above and below the text as Kanso's page pads a text area.
+      boxArea: {
+        alignItems: 'flex-start',
+        minHeight: 2 * sizing.kansoControlLg,
+        paddingVertical: spacing.kansoMd - BORDER,
+      },
+      boxAreaError: {
+        paddingVertical: spacing.kansoMd - BORDER_ERROR,
+      },
+      // Disabled fades the border to `ink` at Kanso's 12%, as every family on
+      // Kanso fades a control's container.
       boxDisabled: {
-        backgroundColor: withOpacity(
-          colors.onSurface,
-          stateLayerOpacity.disabledContainer,
+        borderColor: withOpacity(
+          colors.ink,
+          stateLayerOpacity.kansoDisabledContainer,
         ),
       },
-      boxLeading: {
-        paddingStart: spacing.md,
+      // The error's border: 2dp in `critical`, focused or not, with the
+      // padding giving back what the border took, so nothing inside moves.
+      boxError: {
+        borderColor: colors.critical,
+        borderWidth: BORDER_ERROR,
+        paddingHorizontal: padding - BORDER_ERROR,
+        paddingVertical: block - BORDER_ERROR,
       },
-      // The outlined box: no fill, and 16dp above and below the value, which
-      // centres it, since the label sits on the outline rather than over it.
-      boxOutlined: {
-        backgroundColor: 'transparent',
-        paddingVertical: spacing.lg,
+      // Focus: an `ink` border and a 2dp `focus-ring` ring 1dp outside the
+      // box, on every focus, since typing goes there. An outline rather than
+      // a border, so it moves nothing, and rather than a shadow, which a
+      // high-contrast mode drops. An error's `critical` border wins over the
+      // `ink` one, and the ring stays.
+      boxFocused: {
+        borderColor: colors.ink,
+        outlineColor: colors.focusRing,
+        outlineOffset: RING_OFFSET,
+        outlineStyle: 'solid',
+        outlineWidth: RING_WIDTH,
+      },
+      // The paddings beside an icon rather than text: 12dp from the box's
+      // outer edge, less whichever border is drawn, so the icon stays put as
+      // an error thickens the border.
+      boxLeading: {
+        paddingStart: spacing.kansoMd - BORDER,
+      },
+      boxLeadingError: {
+        paddingStart: spacing.kansoMd - BORDER_ERROR,
+      },
+      // A box whose control takes as many lines as it needs, a token field's
+      // or a date range's: Kanso's 48dp at least, holding its control at the
+      // top, each line after the first adding its own height.
+      boxLines: {
+        alignItems: 'flex-start',
+      },
+      // Read-only, which Kanso's pages leave out, draws the box on
+      // `surface-sunken`, the recess Kanso gives a field that takes no
+      // typing, with the border left at 3:1 since the value can still be
+      // focused and selected.
+      boxReadOnly: {
+        backgroundColor: colors.surfaceSunken,
       },
       boxTrailing: {
-        paddingEnd: spacing.md,
+        paddingEnd: spacing.kansoMd - BORDER,
       },
-      // A box that is itself the control draws its focus with its indicator,
-      // as a box around a control does, so a browser's own ring would be a
-      // second treatment for one focus: solid and no width, as the control's.
+      boxTrailingError: {
+        paddingEnd: spacing.kansoMd - BORDER_ERROR,
+      },
+      // A box that is itself the control draws its focus with its border and
+      // ring, so a browser's own ring would be a second treatment for one
+      // focus: solid and no width, as the control's, until it is focused.
       boxTrigger: {
         outlineStyle: 'solid',
         outlineWidth: 0,
       },
-      // The label and the control's column, which the label is placed
-      // against, so it moves past a leading icon with the text.
+      // The control's column, between the icons.
       column: {
+        alignSelf: 'stretch',
         flexGrow: 1,
         flexShrink: 1,
-        justifyContent: 'flex-start',
+        justifyContent: 'center',
         minWidth: 0,
+      },
+      columnLines: {
+        justifyContent: 'flex-start',
       },
       // A multi-line control growing under React Native Web, over the copy
       // of its text that gives it its height.
@@ -96,32 +177,51 @@ const fieldStylesOf = themedStyles(
         fontVariant: ['tabular-nums'],
         marginStart: 'auto',
       },
-      // An icon slot, centred in the box's height whatever it holds: the
-      // page's 24dp icon, or an icon button around one.
+      // The error's icon: Kanso's small 16dp icon, centred on the message's
+      // first line, 4dp before its words.
+      errorIcon: {
+        flexShrink: 0,
+        marginVertical:
+          (typography.tCaptionLineHeight - sizing.kansoIconSm) / 2,
+      },
+      // The error's row: the icon, then the words, at the top of their first
+      // line, 4dp apart.
+      errorRow: {
+        alignItems: 'flex-start',
+        flexDirection: 'row',
+        gap: spacing.kansoXs,
+      },
+      // The field, its label above its box and its line under it.
+      field: {
+        flexDirection: 'column',
+      },
+      // An icon slot, one line of the value tall and centring what it holds:
+      // a 20dp icon fills it, and a button in it, a clear button or a
+      // picker's trigger, reaches out into the box's padding evenly above
+      // and below rather than making the box taller than its line makes it.
       icon: {
         alignItems: 'center',
         alignSelf: 'center',
+        flexShrink: 0,
         justifyContent: 'center',
       },
-      // The outlined box's 16dp above and below the value would sit around
-      // a 40dp icon button as well, and make the box 72dp where the page
-      // gives 56dp, so the slot reaches past both to the box's edges and
-      // centres what it holds in the whole height, as web's does. The filled
-      // box's 8dp leaves a 40dp button inside its 56dp as it is.
-      iconOutlined: {
-        alignSelf: 'stretch',
-        marginVertical: -spacing.lg,
+      // Kanso's leading icon, `k-field__lead`: the text starts 44dp inside
+      // the border, 13dp past the icon, the box's 12dp gap and the pixel the
+      // icon's padding gave up.
+      iconLeading: {
+        marginEnd: BORDER,
       },
-      // The filled box's active indicator: a rule across the bottom, laid
-      // over the box so it thickening on focus moves nothing. A border
-      // rather than a fill, since a forced palette on the web keeps a
-      // border and paints over a background.
-      indicator: {
-        bottom: 0,
-        end: 0,
-        position: 'absolute',
-        start: 0,
+      // In a box of several lines, on the first.
+      iconLines: {
+        alignSelf: 'flex-start',
       },
+      // Kanso's trailing icon, `k-field__trail`: the text ends as far before
+      // it as it starts after a leading one.
+      iconTrailing: {
+        marginStart: BORDER,
+      },
+      // The control itself, `k-field__input`'s type and colour on a bare
+      // control inside the box.
       input: {
         flexGrow: 1,
         flexShrink: 1,
@@ -148,29 +248,12 @@ const fieldStylesOf = themedStyles(
         start: 0,
         top: 0,
       },
-      // The label's place: the column's width at its top, the label at its
-      // start as wide as its text, so it sits at the right end of a
-      // right-to-left field whatever script it is in. One line, cut short
-      // with an ellipsis where the column ends, which is before an icon at
-      // either end. It takes no touches, so a press on it lands on the
-      // control or the box under it.
+      // A field's label above its box, `k-field__label`: `t-label`, 13dp at
+      // weight 500, in `ink-muted`, 6dp over the box. It wraps rather than
+      // being cut off, so a long or translated one stays whole.
       label: {
-        alignItems: 'flex-start',
-        end: 0,
-        pointerEvents: 'none',
-        position: 'absolute',
-        start: 0,
-        top: 0,
-      },
-      // Outlined, the label has the page's 4dp either side, which the notch
-      // has too, so the two line up and the label's text starts where the
-      // value does.
-      labelOutlined: {
-        end: -spacing.xs,
-        start: -spacing.xs,
-      },
-      labelTextOutlined: {
-        paddingHorizontal: spacing.xs,
+        color: colors.inkMuted,
+        marginBottom: gap,
       },
       // One line of a multi-line control's type, drawn in nothing and out of
       // the layout, which sizes the control by the line the platform draws.
@@ -181,14 +264,14 @@ const fieldStylesOf = themedStyles(
         start: 0,
         top: 0,
       },
-      // The line under the box: the message at the start, the counter at the
-      // end, the page's 4dp under the box and 16dp between the two, indented
-      // to the box's own padding so the message starts where the value does.
+      // The line under the box, `k-field__help`: the message at the start,
+      // the counter at the end, 16dp between the two, 6dp under the box and
+      // level with its edge, where the label above it starts too.
       messageLine: {
+        alignItems: 'flex-start',
         flexDirection: 'row',
-        gap: spacing.lg,
-        marginTop: spacing.xs,
-        paddingHorizontal: spacing.lg,
+        gap: spacing.kansoLg,
+        marginTop: gap,
       },
       // The line with nothing to show: out of the flow, so the field ends at
       // its box, and still there for the live region inside it, which has to
@@ -196,64 +279,6 @@ const fieldStylesOf = themedStyles(
       messageLineCollapsed: {
         marginTop: 0,
         position: 'absolute',
-      },
-      // The label's text in its floated type, out of sight, which is what
-      // the notch takes its width from. In the outlined label's own place, so
-      // a label with no room is cut short where the label is.
-      notchMeasure: {
-        opacity: 0,
-      },
-      // The outline: three pieces in a row over the whole box, the stretch
-      // before the label, the notch under it and the stretch after it. Each
-      // piece clips a whole outlined box of its own to the part of the
-      // outline it draws, so the width and the colour are one shorthand
-      // that eases, and the corners turn over with the row in a
-      // right-to-left layout.
-      outline: {
-        bottom: 0,
-        flexDirection: 'row',
-        left: 0,
-        pointerEvents: 'none',
-        position: 'absolute',
-        right: 0,
-        top: 0,
-      },
-      outlineEnd: {
-        flexGrow: 1,
-        overflow: 'hidden',
-      },
-      outlineEndBox: {
-        borderRadius: radii.xs,
-        bottom: 0,
-        end: 0,
-        position: 'absolute',
-        start: -OUTLINE_REACH,
-        top: 0,
-      },
-      // The notch draws only the bottom of the outline, its box reaching past
-      // the top and both sides.
-      outlineNotch: {
-        flexShrink: 1,
-        overflow: 'hidden',
-      },
-      outlineNotchBox: {
-        bottom: 0,
-        end: -OUTLINE_REACH,
-        position: 'absolute',
-        start: -OUTLINE_REACH,
-        top: -OUTLINE_REACH,
-      },
-      outlineStart: {
-        flexShrink: 0,
-        overflow: 'hidden',
-      },
-      outlineStartBox: {
-        borderRadius: radii.xs,
-        bottom: 0,
-        end: -OUTLINE_REACH,
-        position: 'absolute',
-        start: 0,
-        top: 0,
       },
       // A date or a time's segments on the value's line, in a row, which
       // wraps onto a further line, and grows the box, once the box has no
@@ -270,26 +295,21 @@ const fieldStylesOf = themedStyles(
       segmentsOfOne: {
         flexWrap: 'nowrap',
       },
-      // A chosen field's placeholder under a resting label: out of sight and
-      // still on its line, so the box keeps its height. Android draws text in
-      // a transparent colour in its default black, so it is the opacity.
-      unseen: {
-        opacity: 0,
-      },
       // A token field's pills and its control on the value's line, in a row
-      // that wraps. A line is a pill's height at the least, as web's line is,
-      // so the control after the pills sits on their line rather than above
-      // its middle. 4dp between two on a line, where web has a space, and the
-      // chips' 8dp between lines, which their targets reach halfway into.
+      // that wraps. A line is a pill's height at the least, so the control
+      // after the pills sits on their line rather than above its middle.
+      // 4dp between two on a line, where web has a space, and 8dp between
+      // lines, which the pills' targets reach halfway into.
       wrap: {
         alignItems: 'center',
-        columnGap: spacing.xs,
+        columnGap: spacing.kansoXs,
         flexDirection: 'row',
         flexWrap: 'wrap',
         minHeight: sizing.controlXs,
-        rowGap: spacing.sm,
+        rowGap: spacing.kansoSm,
       },
-    }),
+    })
+  },
 )
 
-export { fieldStylesOf, OUTLINE_REACH }
+export { BORDER, BORDER_ERROR, fieldStylesOf, RING_OFFSET, RING_WIDTH }

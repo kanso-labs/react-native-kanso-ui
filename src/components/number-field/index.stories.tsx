@@ -49,21 +49,6 @@ const HorizontalSteppers: Story = {
   },
 }
 
-const Outlined: Story = {
-  args: {
-    variant: 'outlined',
-  },
-}
-
-// The value and the side-by-side steppers on the outlined box's centre line,
-// as the stacked pair and a text field's value are.
-const OutlinedHorizontalSteppers: Story = {
-  args: {
-    steppers: 'horizontal',
-    variant: 'outlined',
-  },
-}
-
 function Narrow({ children }: { readonly children: ReactNode }) {
   const styles = columnOf(useTheme())
 
@@ -77,12 +62,6 @@ const LongLabel: Story = {
     <Narrow>
       <NumberField label={LONG_LABEL} />
       <NumberField label={LONG_LABEL} steppers="horizontal" />
-      <NumberField
-        defaultValue={1234.5}
-        label={LONG_LABEL}
-        steppers="horizontal"
-        variant="outlined"
-      />
     </Narrow>
   ),
 }
@@ -112,8 +91,6 @@ export {
   Disabled,
   HorizontalSteppers,
   LongLabel,
-  Outlined,
-  OutlinedHorizontalSteppers,
   WithDescription,
   WithError,
 }

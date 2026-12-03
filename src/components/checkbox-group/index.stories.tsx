@@ -52,6 +52,21 @@ const Default: Story = {
   ),
 }
 
+// The legend and the line under the group fade with the controls.
+const Disabled: Story = {
+  args: {
+    description: 'Supporting line',
+    isDisabled: true,
+  },
+  render: (args) => (
+    <View style={styles.sample}>
+      <CheckboxGroup {...args}>
+        <Items />
+      </CheckboxGroup>
+    </View>
+  ),
+}
+
 const WithError: Story = {
   args: {
     defaultValue: NONE,
@@ -82,6 +97,6 @@ const InAForm: Story = {
   ),
 }
 
-export { Default, InAForm, WithError }
+export { Default, Disabled, InAForm, WithError }
 
 export default meta

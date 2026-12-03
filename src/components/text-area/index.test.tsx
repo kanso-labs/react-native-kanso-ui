@@ -9,7 +9,7 @@ import {
   it,
   jest,
 } from '@jest/globals'
-import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import { fireEvent, render, screen } from '@testing-library/react-native'
 import { createRef } from 'react'
 import { Platform, StyleSheet, Text, View } from 'react-native'
 import { getAnimatedStyle } from 'react-native-reanimated'
@@ -23,13 +23,13 @@ import { Button } from '../button'
 import { Form } from '../form'
 
 const { theme } = scopeFor('light', {})
-const { colors, motion, spacing, typography } = theme
+const { colors, sizing, spacing, typography } = theme
 
 // React Native's Jest preset reports a font scale of 2, so every line the
 // field is built from is twice its token.
 const FONT_SCALE = 2
 
-const LINE = typography.bodyLargeLineHeight * FONT_SCALE
+const LINE = typography.tBodyLineHeight * FONT_SCALE
 
 const THREE_LINES = 'First line.\nSecond line.\nThird line.'
 
@@ -41,21 +41,9 @@ const SERVER_ERRORS = { note: 'Shorten the note.' }
 
 type Host = ReturnType<typeof screen.getByTestId>
 
-async function advance(milliseconds: number) {
-  await act(() => {
-    jest.advanceTimersByTime(milliseconds)
-  })
-}
-
-// The box: the pressable inside the field's root.
+// The box: the pressable under the label, in the field's root.
 function box() {
-  return hostsOf(hostsOf(screen.getByTestId('field'))[0])[0]
-}
-
-// The label and the control's column, which ends the box when it has no
-// trailing icon.
-function column() {
-  return hostsOf(box()).at(-1) ?? missing('column')
+  return hostsOf(fieldOfRoot())[1] ?? missing('box')
 }
 
 // The field in a view the cases find it by.
@@ -65,6 +53,11 @@ function fieldOf(props: Partial<TextAreaProps>): ReactElement {
       <TextArea label="Label" {...props} />
     </View>
   )
+}
+
+// The label above the box and the box, in the field's root.
+function fieldOfRoot() {
+  return hostsOf(hostsOf(screen.getByTestId('field'))[0])[0]
 }
 
 function flatStyleOf(element: {
@@ -98,9 +91,10 @@ function input() {
   return screen.getByLabelText('Label')
 }
 
-// The label as it is drawn, which is hidden from screen readers.
+// The label as it is drawn above the box, which is hidden from screen
+// readers.
 function label() {
-  return hostsOf(hostsOf(column())[0])[0]
+  return hostsOf(fieldOfRoot())[0] ?? missing('label')
 }
 
 function missing(what: string): never {
@@ -218,7 +212,7 @@ describe('TextArea', () => {
       await renderField()
 
       expect(styleOf(input())).toMatchObject({
-        lineHeight: typography.bodyLargeLineHeight,
+        lineHeight: typography.tBodyLineHeight,
       })
     })
 
@@ -253,37 +247,36 @@ describe('TextArea', () => {
       expect(styleOf(input()).height).toBe(3 * 36)
     })
 
-    it('grows the box from the page height, its padding and the label line kept', async () => {
-      await renderField()
+    // Kanso's page gives a text area 96dp at the least, twice its field,
+    // with 12dp above and below the text.
+    it('grows the box from Kanso’s 96dp, 12dp above and below the text', async () => {
+      const { rerender } = await renderField()
 
       expect(styleOf(box())).toMatchObject({
-        minHeight:
-          2 * spacing.sm +
-          (typography.bodySmallLineHeight + typography.bodyLargeLineHeight) *
-            FONT_SCALE,
-        paddingVertical: spacing.sm,
+        minHeight: 2 * sizing.kansoControlLg,
+        paddingVertical: spacing.kansoMd - 1,
       })
       expect(styleOf(box())).not.toHaveProperty('height')
-      expect(styleOf(input()).marginTop).toBe(
-        typography.bodySmallLineHeight * FONT_SCALE,
-      )
-    })
-
-    it('grows the outlined box from its page height, the text clear of no label', async () => {
-      await renderField({ variant: 'outlined' })
-
-      expect(styleOf(box()).minHeight).toBe(
-        2 * spacing.lg + typography.bodyLargeLineHeight * FONT_SCALE,
-      )
       expect(styleOf(input()).marginTop).toBeUndefined()
+
+      // Inside an error's 2dp border, the text stays where it was.
+      await rerender({ error: 'Enter a value.' })
+      expect(styleOf(box())).toMatchObject({
+        borderWidth: 2,
+        paddingVertical: spacing.kansoMd - 2,
+      })
     })
 
-    it('keeps the icons centred in the box as it grows', async () => {
+    it('keeps the icons on the first line as it grows', async () => {
       await renderField({ leadingIcon: LEADING, trailingIcon: TRAILING })
 
+      expect(styleOf(box()).alignItems).toBe('flex-start')
       for (const icon of ['leading', 'trailing']) {
         const slot = screen.getByTestId(icon).parent ?? missing('slot')
-        expect(styleOf(slot).alignSelf).toBe('center')
+        expect(styleOf(slot)).toMatchObject({
+          alignSelf: 'flex-start',
+          height: LINE,
+        })
       }
     })
   })
@@ -306,14 +299,12 @@ describe('TextArea', () => {
       expect(copy.props['aria-hidden']).toBe(true)
       expect(copy.props.children).toBe(`${THREE_LINES} `)
       expect(styleOf(copy)).toMatchObject({
-        lineHeight: typography.bodyLargeLineHeight,
+        lineHeight: typography.tBodyLineHeight,
         minHeight: 3 * LINE,
         opacity: 0,
       })
-      // The line clears the label, where the control would on its own.
-      expect(styleOf(line).marginTop).toBe(
-        typography.bodySmallLineHeight * FONT_SCALE,
-      )
+      // The label sits above the box, so nothing inside it clears one.
+      expect(styleOf(line).marginTop).toBeUndefined()
       expect(styleOf(control).marginTop).toBeUndefined()
 
       await fireEvent.changeText(control, `${THREE_LINES}\n`)
@@ -331,32 +322,16 @@ describe('TextArea', () => {
   })
 
   describe('label', () => {
-    it('rests on the first line while empty, and floats on focus', async () => {
-      await renderField()
+    it('sits above the box in t-label and ink muted, focused or not', async () => {
+      await renderField({ defaultValue: THREE_LINES })
+      const above = {
+        color: colors.inkMuted,
+        fontSize: typography.tLabelSize,
+      }
 
-      expect(styleOf(label())).toMatchObject({
-        fontSize: typography.bodyLargeSize,
-        top: (typography.bodySmallLineHeight * FONT_SCALE) / 2,
-      })
-
+      expect(styleOf(label())).toMatchObject(above)
       await fireEvent(input(), 'focus', {})
-      await advance(motion.durationShort3)
-
-      expect(styleOf(label())).toMatchObject({
-        fontSize: typography.bodySmallSize,
-        top: 0,
-      })
-    })
-
-    it('floats while the field holds a value, and stays small with floatingLabel off', async () => {
-      const { rerender } = await renderField({ defaultValue: THREE_LINES })
-
-      expect(styleOf(label()).fontSize).toBe(typography.bodySmallSize)
-
-      await rerender({ floatingLabel: false })
-      await advance(motion.durationShort3)
-
-      expect(styleOf(label()).fontSize).toBe(typography.labelMediumSize)
+      expect(styleOf(label())).toMatchObject(above)
     })
   })
 
@@ -376,7 +351,7 @@ describe('TextArea', () => {
         styleOf(
           screen.getByText('Enter a value.', { includeHiddenElements: true }),
         ),
-      ).toMatchObject({ color: colors.error })
+      ).toMatchObject({ color: colors.critical })
     })
 
     it('shows what validate says as the value changes', async () => {

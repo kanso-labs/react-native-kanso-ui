@@ -1118,6 +1118,7 @@ function TimePicker<T extends TimeValue = TimeValue>({
     <>
       <SegmentedField
         {...props}
+        component="TimePicker"
         errors={field.realtimeValidation.validationErrors}
         isDisabled={isDisabled}
         isEmpty={field.value === null}

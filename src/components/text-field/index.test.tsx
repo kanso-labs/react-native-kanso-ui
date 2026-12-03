@@ -9,7 +9,7 @@ import {
   it,
   jest,
 } from '@jest/globals'
-import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import { fireEvent, render, screen } from '@testing-library/react-native'
 import { createRef } from 'react'
 import {
   AccessibilityInfo,
@@ -38,15 +38,17 @@ jest.mock('react-native-reanimated', () => ({
 }))
 
 const { theme } = scopeFor('light', {})
-const { colors, motion, radii, spacing, stateLayerOpacity, typography } = theme
+const { colors, radii, sizing, spacing, stateLayerOpacity, typography } = theme
 
+// Kanso's disabled field: its border in `ink` at 12%, and its content in
+// `ink` at 38%.
 const DISABLED_CONTAINER = withOpacity(
-  colors.onSurface,
-  stateLayerOpacity.disabledContainer,
+  colors.ink,
+  stateLayerOpacity.kansoDisabledContainer,
 )
 const DISABLED_CONTENT = withOpacity(
-  colors.onSurface,
-  stateLayerOpacity.disabledContent,
+  colors.ink,
+  stateLayerOpacity.kansoDisabledContent,
 )
 
 // The device's text size under the suite: React Native's Jest preset reports
@@ -57,38 +59,14 @@ const CALL_SITE = { marginTop: 4 }
 
 type Host = ReturnType<typeof screen.getByTestId>
 
-// The label's place and type, as each case reads them.
-type Place = Readonly<Record<string, number | string>>
-
-async function advance(milliseconds: number) {
-  await act(() => {
-    jest.advanceTimersByTime(milliseconds)
-  })
-}
-
-// The box: the pressable inside the field's root.
+// The box: the pressable under the label, in the field's root.
 function box() {
+  return hostsOf(fieldOfRoot())[1] ?? missing('box')
+}
+
+// The label above the box and the box, in the field's root.
+function fieldOfRoot() {
   return hostsOf(hostsOf(screen.getByTestId('field'))[0])[0]
-}
-
-// The label and the control's column, which ends the box when it has no
-// trailing icon.
-function column() {
-  return hostsOf(box()).at(-1) ?? missing('column')
-}
-
-// A colour as Reanimated writes one it has eased to: `#rrggbb` comes out as
-// `rgba(r, g, b, 1)`.
-function eased(color: string) {
-  const channels = /^#(?<r>[\da-f]{2})(?<g>[\da-f]{2})(?<b>[\da-f]{2})$/iu.exec(
-    color,
-  )?.groups
-
-  return channels === undefined
-    ? color
-    : `rgba(${[channels.r, channels.g, channels.b]
-        .map((channel) => String(Number.parseInt(channel, 16)))
-        .join(', ')}, 1)`
 }
 
 function flatStyleOf(element: {
@@ -151,11 +129,6 @@ function fieldOf(props: Partial<TextFieldProps>): ReactElement {
   )
 }
 
-// The filled box's indicator, the last thing drawn before the column.
-function indicator() {
-  return hostsOf(box()).at(-2) ?? missing('indicator')
-}
-
 // The control by its label, which a required one says it is after on iOS
 // and Android.
 function input() {
@@ -164,41 +137,14 @@ function input() {
   )
 }
 
-// The label as it is drawn, which is hidden from screen readers.
+// The label as it is drawn above the box, which is hidden from screen
+// readers.
 function label() {
-  return hostsOf(hostsOf(column())[0])[0]
-}
-
-// The filled box's state layer, inside the surface that clips it to the box's
-// corners, which is the first thing the box draws.
-function layer() {
-  return hostsOf(hostsOf(box())[0])[0]
+  return hostsOf(fieldOfRoot())[0] ?? missing('label')
 }
 
 function missing(what: string): never {
   throw new TypeError(`expected the field to draw its ${what}`)
-}
-
-// The outlined box's three pieces, each clipping a box that draws the
-// outline, and the box inside each.
-function outline() {
-  return hostsOf(hostsOf(box())[0]).map((piece) => ({
-    drawn: hostsOf(piece)[0],
-    piece,
-  }))
-}
-
-// The label as at rest or floated, in the type and place the field gives it.
-function placeOf(
-  role: 'bodyLarge' | 'bodySmall' | 'labelMedium',
-  top: number,
-): Place {
-  return {
-    fontSize: typography[`${role}Size`],
-    letterSpacing: typography[`${role}Tracking`],
-    lineHeight: typography[`${role}LineHeight`],
-    top,
-  }
 }
 
 async function renderField(
@@ -310,84 +256,26 @@ describe('TextField', () => {
   })
 
   describe('label', () => {
-    it('rests on the value line while empty, and floats on focus', async () => {
-      await renderField()
+    it('sits above the box in t-label and ink muted, in every state', async () => {
+      const { rerender } = await renderField()
+      const above = {
+        color: colors.inkMuted,
+        fontSize: typography.tLabelSize,
+        lineHeight: typography.tLabelLineHeight,
+        marginBottom: spacing.kansoXs + spacing.kanso2xs,
+      }
 
-      expect(styleOf(label())).toMatchObject({
-        ...placeOf(
-          'bodyLarge',
-          (typography.bodySmallLineHeight * FONT_SCALE) / 2,
-        ),
-        color: colors.onSurfaceVariant,
-      })
+      expect(styleOf(label())).toMatchObject(above)
+      // Above the box rather than inside it, and never cut short.
+      expect(hostsOf(fieldOfRoot()).indexOf(label())).toBe(0)
+      expect(label().props.numberOfLines).toBeUndefined()
 
       await fireEvent(input(), 'focus', {})
-      await advance(motion.durationShort3)
+      expect(styleOf(label())).toMatchObject(above)
 
-      expect(styleOf(label())).toMatchObject({
-        ...placeOf('bodySmall', 0),
-        color: eased(colors.primary),
-      })
-
-      await fireEvent(input(), 'blur', {})
-      await advance(motion.durationShort3)
-
-      expect(styleOf(label())).toMatchObject(
-        placeOf('bodyLarge', (typography.bodySmallLineHeight * FONT_SCALE) / 2),
-      )
-    })
-
-    it('floats while the field holds a value', async () => {
-      await renderField({ defaultValue: 'Value' })
-
-      expect(styleOf(label())).toMatchObject(placeOf('bodySmall', 0))
-    })
-
-    it('stays small at the top in label medium given floatingLabel false', async () => {
-      await renderField({ floatingLabel: false })
-
-      expect(styleOf(label())).toMatchObject(placeOf('labelMedium', 0))
-      await fireEvent(input(), 'focus', {})
-      await advance(motion.durationShort3)
-      expect(styleOf(label())).toMatchObject(placeOf('labelMedium', 0))
-    })
-
-    it('floats onto the outline of the outlined box', async () => {
-      await renderField({ variant: 'outlined' })
-
-      expect(styleOf(label())).toMatchObject(placeOf('bodyLarge', 0))
-      await fireEvent(input(), 'focus', {})
-      await advance(motion.durationShort3)
-
-      // Centred on the box's top edge: up past the box's padding and half
-      // its own line.
-      expect(styleOf(label())).toMatchObject(
-        placeOf(
-          'bodySmall',
-          -(spacing.lg + (typography.bodySmallLineHeight * FONT_SCALE) / 2),
-        ),
-      )
-    })
-
-    it('eases to its floated place', async () => {
-      await renderField()
-      await fireEvent(input(), 'focus', {})
-      await advance(motion.durationShort3 / 2)
-
-      const halfway = styleOf(label()).top
-      expect(halfway).toBeGreaterThan(0)
-      expect(halfway).toBeLessThan(
-        (typography.bodySmallLineHeight * FONT_SCALE) / 2,
-      )
-    })
-
-    it('moves at once under reduced motion', async () => {
-      mockReducedMotion = true
-      await renderField()
-      await fireEvent(input(), 'focus', {})
-      await advance(0)
-
-      expect(styleOf(label())).toMatchObject(placeOf('bodySmall', 0))
+      await rerender({ defaultValue: 'Value', error: 'Enter a value.' })
+      // The border and the message say the error; the label stays as it is.
+      expect(styleOf(label())).toMatchObject(above)
     })
 
     it('marks a required field with an asterisk', async () => {
@@ -398,318 +286,193 @@ describe('TextField', () => {
       ).toHaveLength(1)
     })
 
-    it('starts the label at the start of the column, as wide as its text', async () => {
-      await renderField()
+    it('fades while the field is disabled', async () => {
+      await renderField({ isDisabled: true })
 
-      expect(styleOf(hostsOf(column())[0])).toMatchObject({
-        alignItems: 'flex-start',
-        end: 0,
-        position: 'absolute',
-        start: 0,
-      })
+      expect(styleOf(label())).toMatchObject({ color: DISABLED_CONTENT })
+    })
+
+    it('draws the same with the deprecated floatingLabel and variant', async () => {
+      jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+      await renderField()
+      const plain = { box: styleOf(box()), label: styleOf(label()) }
+
+      // oxlint-disable-next-line typescript/no-deprecated -- the deprecated props under test
+      await renderField({ floatingLabel: false, variant: 'outlined' })
+
+      expect(styleOf(label())).toStrictEqual(plain.label)
+      expect(styleOf(box())).toStrictEqual(plain.box)
     })
   })
 
   describe('box', () => {
-    it('grows with the text size from the page height', async () => {
+    it('is 48dp, growing with the text size by its line', async () => {
       await renderField()
 
-      // The page's 56dp at the default text size: 8dp above and below the
-      // label's line and the value's.
+      // Kanso's 48dp at the default text size: the value's 20dp line and
+      // 14dp above and below it, the border included.
       expect(styleOf(box()).minHeight).toBe(
-        2 * spacing.sm +
-          (typography.bodySmallLineHeight + typography.bodyLargeLineHeight) *
-            FONT_SCALE,
+        sizing.kansoControlLg + typography.tBodyLineHeight * (FONT_SCALE - 1),
       )
       expect(styleOf(input()).minHeight).toBe(
-        typography.bodyLargeLineHeight * FONT_SCALE,
-      )
-      // The control clears the label's line at the top of a filled box.
-      expect(styleOf(input()).marginTop).toBe(
-        typography.bodySmallLineHeight * FONT_SCALE,
-      )
-    })
-
-    it('grows with the text size from the outlined page height', async () => {
-      await renderField({ variant: 'outlined' })
-
-      expect(styleOf(box()).minHeight).toBe(
-        2 * spacing.lg + typography.bodyLargeLineHeight * FONT_SCALE,
+        typography.tBodyLineHeight * FONT_SCALE,
       )
       expect(styleOf(input()).marginTop).toBeUndefined()
     })
 
-    it('draws the filled box, its indicator 1dp in the outline role at rest', async () => {
+    it('draws one bordered box on kanso surface, its border 1dp in outline', async () => {
       await renderField()
 
       expect(styleOf(box())).toMatchObject({
-        backgroundColor: colors.surfaceContainerHighest,
-      })
-      expect(styleOf(indicator())).toMatchObject({
+        backgroundColor: colors.kansoSurface,
         borderColor: colors.outline,
-        borderTopWidth: 1,
+        borderRadius: radii.kansoMd,
+        borderWidth: 1,
       })
+      expect(styleOf(box()).outlineWidth).toBeUndefined()
     })
 
-    it('thickens the indicator to 2dp in primary while focused', async () => {
+    it('draws an ink border and a 2dp focus ring 1dp outside while focused', async () => {
       await renderField()
       await fireEvent(input(), 'focus', {})
-      await advance(motion.durationShort2)
 
-      expect(styleOf(indicator())).toMatchObject({
-        borderColor: eased(colors.primary),
-        borderTopWidth: 2,
+      expect(styleOf(box())).toMatchObject({
+        borderColor: colors.ink,
+        borderWidth: 1,
+        outlineColor: colors.focusRing,
+        outlineOffset: 1,
+        outlineStyle: 'solid',
+        outlineWidth: 2,
       })
+
+      await fireEvent(input(), 'blur', {})
+      expect(styleOf(box())).toMatchObject({ borderColor: colors.outline })
+      expect(styleOf(box()).outlineWidth).toBeUndefined()
     })
 
-    it('draws the state layer and an on surface indicator under a pointer', async () => {
+    // Kanso's field changes nothing under a pointer or a press but the
+    // cursor, so the box draws no state layer of its own.
+    it('draws no state layer', async () => {
       await renderField()
-      expect(styleOf(hostsOf(box())[0])).toMatchObject({
-        borderTopEndRadius: radii.xs,
-        borderTopStartRadius: radii.xs,
-        overflow: 'hidden',
-      })
-      // The layer alone, with no ripple beside it.
-      expect(hostsOf(hostsOf(box())[0])).toHaveLength(1)
-      expect(styleOf(layer())).toMatchObject({ opacity: 0 })
 
-      await fireEvent(box(), 'hoverIn', {})
-      await advance(motion.durationShort2)
-
-      expect(styleOf(layer())).toMatchObject({
-        backgroundColor: colors.onSurface,
-        opacity: stateLayerOpacity.hover,
-      })
-      expect(styleOf(indicator())).toMatchObject({
-        borderColor: eased(colors.onSurface),
-      })
-
-      await fireEvent(box(), 'hoverOut', {})
-      expect(styleOf(layer())).toMatchObject({ opacity: 0 })
+      expect(hostsOf(box())).toHaveLength(1)
+      expect(box().props.onHoverIn).toBeUndefined()
     })
 
-    it('takes the error role, and on error container under a pointer', async () => {
+    it('takes a 2dp critical border with an error, focused or not', async () => {
       await renderField({ error: 'Enter a value.' })
 
-      expect(styleOf(indicator())).toMatchObject({
-        borderColor: colors.error,
-        borderTopWidth: 1,
-      })
-      expect(styleOf(label())).toMatchObject({ color: colors.error })
-
-      await fireEvent(box(), 'hoverIn', {})
-      await advance(motion.durationShort2)
-      expect(styleOf(indicator())).toMatchObject({
-        borderColor: eased(colors.onErrorContainer),
+      expect(styleOf(box())).toMatchObject({
+        borderColor: colors.critical,
+        borderWidth: 2,
       })
 
       await fireEvent(input(), 'focus', {})
-      await advance(motion.durationShort2)
-      expect(styleOf(indicator())).toMatchObject({
-        borderColor: eased(colors.error),
-        borderTopWidth: 2,
+      expect(styleOf(box())).toMatchObject({
+        borderColor: colors.critical,
+        borderWidth: 2,
+        outlineColor: colors.focusRing,
+        outlineWidth: 2,
       })
       expect(input().props).toMatchObject({
-        cursorColor: colors.error,
-        selectionColor: colors.error,
+        cursorColor: colors.critical,
+        selectionColor: colors.critical,
       })
     })
 
-    it('carries the caret in primary', async () => {
+    // The border thickens inward, so the padding gives back what it takes
+    // and the value stays where it was.
+    it('keeps the value in place as an error thickens the border', async () => {
+      const { rerender } = await renderField()
+      const rest = styleOf(box())
+
+      await rerender({ error: 'Enter a value.' })
+      const invalid = styleOf(box())
+
+      expect(
+        Number(invalid.borderWidth) + Number(invalid.paddingVertical),
+      ).toBe(Number(rest.borderWidth) + Number(rest.paddingVertical))
+      expect(
+        Number(invalid.borderWidth) + Number(invalid.paddingHorizontal),
+      ).toBe(Number(rest.borderWidth) + Number(rest.paddingHorizontal))
+    })
+
+    it('carries the caret in ink', async () => {
       await renderField()
 
       expect(input().props).toMatchObject({
-        cursorColor: colors.primary,
-        selectionColor: colors.primary,
+        cursorColor: colors.ink,
+        selectionColor: colors.ink,
         underlineColorAndroid: 'transparent',
       })
     })
 
-    it('draws disabled in the page colours, and takes no input or pointer', async () => {
-      await renderField({ defaultValue: 'Value', isDisabled: true })
+    it('fades its border and content while disabled, and takes no input', async () => {
+      await renderField({
+        defaultValue: 'Value',
+        isDisabled: true,
+        placeholder: 'Ada Lovelace',
+      })
 
       expect(styleOf(box())).toMatchObject({
-        backgroundColor: DISABLED_CONTAINER,
-      })
-      expect(styleOf(indicator())).toMatchObject({
+        backgroundColor: colors.kansoSurface,
         borderColor: DISABLED_CONTAINER,
-        borderTopWidth: 1,
       })
-      expect(styleOf(label())).toMatchObject({ color: DISABLED_CONTENT })
       expect(styleOf(input())).toMatchObject({ color: DISABLED_CONTENT })
       expect(input().props).toMatchObject({
         'aria-disabled': true,
         editable: false,
+        placeholderTextColor: DISABLED_CONTENT,
       })
-
-      await fireEvent(box(), 'hoverIn', {})
-      expect(styleOf(layer())).toMatchObject({ opacity: 0 })
     })
 
-    it('drops the pointer and the focus once disabled under them', async () => {
-      // At once, so the translucent colour is the one the token writes rather
-      // than the one an easing rounds it to.
-      mockReducedMotion = true
+    it('drops the focus once disabled under it', async () => {
       const { rerender } = await renderField()
-      await fireEvent(box(), 'hoverIn', {})
       await fireEvent(input(), 'focus', {})
-      await advance(0)
-      expect(styleOf(indicator())).toMatchObject({
-        borderColor: colors.primary,
-        borderTopWidth: 2,
-      })
+      expect(styleOf(box()).outlineWidth).toBe(2)
 
       await rerender({ isDisabled: true })
-      await advance(0)
-      expect(styleOf(layer())).toMatchObject({ opacity: 0 })
-      expect(styleOf(indicator())).toMatchObject({
-        borderColor: DISABLED_CONTAINER,
-        borderTopWidth: 1,
-      })
-      expect(styleOf(label())).toMatchObject({ color: DISABLED_CONTENT })
+      expect(styleOf(box())).toMatchObject({ borderColor: DISABLED_CONTAINER })
+      expect(styleOf(box()).outlineWidth).toBeUndefined()
     })
 
-    it('shows a read-only value as it is, taking no input', async () => {
+    it('shows a read-only value on surface sunken, taking no input', async () => {
       await renderField({ defaultValue: 'Value', isReadOnly: true })
 
       expect(input().props).toMatchObject({
         'aria-disabled': false,
         editable: false,
       })
-      expect(styleOf(input())).toMatchObject({ color: colors.onSurface })
-    })
-
-    // The floated label straddles the outline, so half its line would hang
-    // out of the field, toward whatever is above it.
-    it('keeps room above the outlined box for half the floated label’s line', async () => {
-      await renderField({ variant: 'outlined' })
-
-      expect(styleOf(box()).marginTop).toBe(
-        (typography.bodySmallLineHeight * FONT_SCALE) / 2,
-      )
-
-      await renderField()
-
-      expect(styleOf(box()).marginTop).toBeUndefined()
-    })
-
-    it('draws the outlined box 1dp in the outline role, 2dp in primary while focused', async () => {
-      await renderField({ variant: 'outlined' })
-
-      expect(styleOf(box()).backgroundColor).toBe('transparent')
-      for (const { drawn } of outline()) {
-        expect(styleOf(drawn)).toMatchObject({
-          borderColor: colors.outline,
-          borderWidth: 1,
-        })
-      }
-
-      await fireEvent(box(), 'hoverIn', {})
-      await advance(motion.durationShort2)
-      for (const { drawn } of outline()) {
-        expect(styleOf(drawn)).toMatchObject({
-          borderColor: eased(colors.onSurface),
-        })
-      }
-
-      await fireEvent(input(), 'focus', {})
-      await advance(motion.durationShort2)
-      for (const { drawn } of outline()) {
-        expect(styleOf(drawn)).toMatchObject({
-          borderColor: eased(colors.primary),
-          borderWidth: 2,
-        })
-      }
-    })
-
-    it('draws the outlined box in the error and disabled colours', async () => {
-      // At once, so the translucent colour is the one the token writes rather
-      // than the one an easing rounds it to.
-      mockReducedMotion = true
-      const { rerender } = await renderField({
-        error: 'Enter a value.',
-        variant: 'outlined',
+      expect(styleOf(box())).toMatchObject({
+        backgroundColor: colors.surfaceSunken,
+        borderColor: colors.outline,
       })
-
-      for (const { drawn } of outline()) {
-        expect(styleOf(drawn)).toMatchObject({ borderColor: colors.error })
-      }
-
-      await rerender({ isDisabled: true, variant: 'outlined' })
-      await advance(motion.durationShort2)
-      for (const { drawn } of outline()) {
-        expect(styleOf(drawn)).toMatchObject({
-          borderColor: DISABLED_CONTAINER,
-        })
-      }
-      // No fill, disabled or not.
-      expect(styleOf(box()).backgroundColor).toBe('transparent')
+      expect(styleOf(input())).toMatchObject({ color: colors.ink })
     })
 
-    // A label cut short with an ellipsis fills the width it is given, so
-    // the notch is the line it draws and the notch's 4dp either side.
-    it('cuts the notch as wide as the line the label draws once it floats', async () => {
-      const { rerender } = await renderField({ variant: 'outlined' })
-      const measure = hostsOf(hostsOf(column())[1])[0]
-      await fireEvent(measure, 'layout', {
-        nativeEvent: { layout: { height: 16, width: 120, x: 0, y: 0 } },
+    it('shows a placeholder in ink muted while empty', async () => {
+      await renderField({ placeholder: 'Ada Lovelace' })
+
+      expect(input().props).toMatchObject({
+        placeholder: 'Ada Lovelace',
+        placeholderTextColor: colors.inkMuted,
       })
-      await fireEvent(measure, 'textLayout', {
-        nativeEvent: { lines: [{ width: 40 - 2 * spacing.xs }] },
-      })
-
-      const [start, notch, end] = outline()
-      // The page's 16dp to the label, less the notch's own 4dp beside it.
-      expect(styleOf(start.piece).width).toBe(spacing.lg - spacing.xs)
-      expect(styleOf(end.piece).minWidth).toBe(spacing.lg - spacing.xs)
-      // Closed while the label rests in the box.
-      expect(styleOf(notch.piece).width).toBe(0)
-
-      await rerender({ defaultValue: 'Value', variant: 'outlined' })
-      await fireEvent(input(), 'focus', {})
-
-      expect(styleOf(outline()[1].piece).width).toBe(40)
-    })
-
-    it('cuts the notch as wide as the label’s box under React Native Web', async () => {
-      jest.replaceProperty(Platform, 'OS', 'web')
-      await renderField({ defaultValue: 'Value', variant: 'outlined' })
-      const measure = hostsOf(hostsOf(column())[1])[0]
-      await fireEvent(measure, 'layout', {
-        nativeEvent: { layout: { height: 16, width: 40, x: 0, y: 0 } },
-      })
-      await fireEvent(input(), 'focus', {})
-
-      expect(styleOf(outline()[1].piece).width).toBe(40)
-    })
-
-    it('starts the outline past an icon at either end', async () => {
-      await renderField({
-        leadingIcon: LEADING,
-        trailingIcon: TRAILING,
-        variant: 'outlined',
-      })
-
-      const [start, , end] = outline()
-      const inset = spacing.md + 24 + spacing.lg - spacing.xs
-      expect(styleOf(start.piece).width).toBe(inset)
-      expect(styleOf(end.piece).minWidth).toBe(inset)
     })
   })
 
   describe('icons', () => {
-    it('hands each slot the page icon in the muted role', async () => {
+    it('hands the slots Kanso’s 20dp icon, ink muted at the start and ink at the end', async () => {
       await renderField({ leadingIcon: LEADING, trailingIcon: TRAILING })
 
       expect(screen.getByTestId('leading')).toHaveTextContent(
-        `${colors.onSurfaceVariant} 24`,
+        `${colors.inkMuted} ${String(sizing.kansoIconMd)}`,
       )
       expect(screen.getByTestId('trailing')).toHaveTextContent(
-        `${colors.onSurfaceVariant} 24`,
+        `${colors.ink} ${String(sizing.kansoIconMd)}`,
       )
     })
 
-    it('turns the trailing icon to the error role while there is an error', async () => {
+    it('leaves the icons their colours while there is an error', async () => {
       await renderField({
         error: 'Enter a value.',
         leadingIcon: LEADING,
@@ -717,46 +480,51 @@ describe('TextField', () => {
       })
 
       expect(screen.getByTestId('leading')).toHaveTextContent(
-        `${colors.onSurfaceVariant} 24`,
+        `${colors.inkMuted} ${String(sizing.kansoIconMd)}`,
       )
       expect(screen.getByTestId('trailing')).toHaveTextContent(
-        `${colors.error} 24`,
+        `${colors.ink} ${String(sizing.kansoIconMd)}`,
       )
     })
 
-    it('centres the icons in the filled box, inside its padding', async () => {
+    it('centres the icons on the value’s line, a line tall', async () => {
       await renderField({ leadingIcon: LEADING, trailingIcon: TRAILING })
 
-      for (const slot of slots()) {
-        expect(styleOf(slot)).toMatchObject({ alignSelf: 'center' })
-        expect(styleOf(slot).marginVertical).toBeUndefined()
-      }
-    })
-
-    // A 40dp icon button between the outlined box's 16dp above and below
-    // made the box 72dp, which is how the outlined date and time pickers
-    // were drawn.
-    it("reaches past the outlined box's padding to its edges, so a 40dp button keeps it 56dp", async () => {
-      await renderField({
-        leadingIcon: LEADING,
-        trailingIcon: TRAILING,
-        variant: 'outlined',
-      })
-
-      expect(styleOf(box()).paddingVertical).toBe(spacing.lg)
       const found = slots()
       expect(found).toHaveLength(2)
       for (const slot of found) {
         expect(styleOf(slot)).toMatchObject({
           alignItems: 'center',
-          alignSelf: 'stretch',
+          alignSelf: 'center',
+          height: typography.tBodyLineHeight * FONT_SCALE,
           justifyContent: 'center',
-          marginVertical: -spacing.lg,
         })
       }
     })
 
-    it('draws both icons in the disabled colour', async () => {
+    it('sits 12dp from the box’s edge, inside either border', async () => {
+      const { rerender } = await renderField({
+        leadingIcon: LEADING,
+        trailingIcon: TRAILING,
+      })
+
+      expect(styleOf(box())).toMatchObject({
+        paddingEnd: spacing.kansoMd - 1,
+        paddingStart: spacing.kansoMd - 1,
+      })
+
+      await rerender({
+        error: 'Enter a value.',
+        leadingIcon: LEADING,
+        trailingIcon: TRAILING,
+      })
+      expect(styleOf(box())).toMatchObject({
+        paddingEnd: spacing.kansoMd - 2,
+        paddingStart: spacing.kansoMd - 2,
+      })
+    })
+
+    it('fades both icons while disabled', async () => {
       await renderField({
         error: 'Enter a value.',
         isDisabled: true,
@@ -765,10 +533,10 @@ describe('TextField', () => {
       })
 
       expect(screen.getByTestId('leading')).toHaveTextContent(
-        `${DISABLED_CONTENT} 24`,
+        `${DISABLED_CONTENT} ${String(sizing.kansoIconMd)}`,
       )
       expect(screen.getByTestId('trailing')).toHaveTextContent(
-        `${DISABLED_CONTENT} 24`,
+        `${DISABLED_CONTENT} ${String(sizing.kansoIconMd)}`,
       )
     })
   })
@@ -787,13 +555,13 @@ describe('TextField', () => {
       await renderField({ prefix: 'Prefix' })
 
       expect(styleOf(input())).toMatchObject({
-        fontSize: typography.bodyLargeSize,
-        minHeight: typography.bodyLargeLineHeight * FONT_SCALE,
+        fontSize: typography.tBodySize,
+        minHeight: typography.tBodyLineHeight * FONT_SCALE,
       })
       expect(styleOf(input()).lineHeight).toBeUndefined()
       // The prefix is text, which iOS centres in its line.
       expect(styleOf(affix('Prefix'))).toMatchObject({
-        lineHeight: typography.bodyLargeLineHeight,
+        lineHeight: typography.tBodyLineHeight,
       })
     })
 
@@ -812,7 +580,7 @@ describe('TextField', () => {
       await renderField()
 
       expect(styleOf(input())).toMatchObject({
-        lineHeight: typography.bodyLargeLineHeight,
+        lineHeight: typography.tBodyLineHeight,
       })
     })
 
@@ -839,20 +607,15 @@ describe('TextField', () => {
       })
     })
 
-    it('fades the prefix and suffix in once the label has floated', async () => {
+    // Kanso's label never sits on the value's line, so there is nothing for
+    // the prefix and suffix to make way for.
+    it('shows the prefix and suffix from the start, in ink muted', async () => {
       await renderField({ prefix: 'Prefix', suffix: 'Suffix' })
 
-      expect(styleOf(affix('Prefix'))).toMatchObject({
-        color: colors.onSurfaceVariant,
-        opacity: 0,
-      })
-      expect(styleOf(affix('Suffix'))).toMatchObject({ opacity: 0 })
-
-      await fireEvent(input(), 'focus', {})
-      await advance(motion.durationShort3)
-
-      expect(styleOf(affix('Prefix'))).toMatchObject({ opacity: 1 })
-      expect(styleOf(affix('Suffix'))).toMatchObject({ opacity: 1 })
+      for (const text of ['Prefix', 'Suffix']) {
+        expect(styleOf(affix(text))).toMatchObject({ color: colors.inkMuted })
+        expect(styleOf(affix(text)).opacity).toBeUndefined()
+      }
     })
   })
 
@@ -882,7 +645,7 @@ describe('TextField', () => {
         styleOf(
           screen.getByText('Enter a value.', { includeHiddenElements: true }),
         ),
-      ).toMatchObject({ color: colors.error })
+      ).toMatchObject({ color: colors.critical })
     })
 
     // Android laid "ja-JP" out a fraction wider than it measured, with body
@@ -907,10 +670,14 @@ describe('TextField', () => {
 
       await rerender({ error: 'Enter a value.' })
 
-      const region = screen.getByText('Enter a value.', {
+      // The words beside the error's icon, in the live region that takes
+      // the room too.
+      const words = screen.getByText('Enter a value.', {
         includeHiddenElements: true,
-      }).parent
-      expect(region === null ? {} : styleOf(region)).toMatchObject(fills)
+      })
+      expect(styleOf(words)).toMatchObject(fills)
+      const region = words.parent?.parent ?? missing('live region')
+      expect(styleOf(region)).toMatchObject(fills)
     })
 
     it('reads the prefix and suffix ahead of the description', async () => {
@@ -1028,8 +795,9 @@ describe('TextField', () => {
       await rerender({ error: 'Enter a value.' })
 
       expect(announce).not.toHaveBeenCalled()
+      // Around the error's row: the icon, then the words.
       expect(
-        screen.getByText('Enter a value.').parent?.props['aria-live'],
+        screen.getByText('Enter a value.').parent?.parent?.props['aria-live'],
       ).toBe('polite')
     })
   })
@@ -1075,7 +843,9 @@ describe('TextField', () => {
         'aria-invalid': true,
         'aria-required': true,
       })
-      expect(screen.getByText('Enter a value.').parent?.props).toMatchObject({
+      expect(
+        screen.getByText('Enter a value.').parent?.parent?.props,
+      ).toMatchObject({
         'aria-atomic': true,
         'aria-live': 'polite',
       })

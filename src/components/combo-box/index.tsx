@@ -26,9 +26,10 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { useComboBoxState } from 'react-stately/useComboBoxState'
 
+// oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop names the deprecated type
 import type { FieldVariant } from '../../field'
 import type { ValidationResult } from '../../form'
-import type { IconStep } from '../../glyphs/icon-style'
+import type { KansoIconStep } from '../../glyphs/icon-style'
 import type { ResolvedTheme } from '../../theme/scope'
 
 import { containsIn } from '../../autocomplete'
@@ -45,7 +46,9 @@ import {
   FieldInput,
   FieldMessage,
   useFieldFocus,
+  warnFieldDeprecations,
 } from '../../field'
+import { BORDER } from '../../field/styles'
 import { useFieldValidation } from '../../form'
 import { listFor } from '../../i18n'
 import { useLocaleOf, useMessages } from '../../i18n/provider'
@@ -62,14 +65,21 @@ import { hitSlop, usePressFeedback } from '../../press'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 
-// kanso-ui's ComboBox, the text fields page's autocomplete field: a text
-// field whose typing narrows a list of options under it. Everything above
-// the list is the field chrome in src/field, the box, the label, the input,
-// the supporting line and the error every field here draws, and the list is
-// ListBox's, through src/collection, on the surface every anchored panel
-// here draws, placed by src/overlay exactly as Select's is. What is here is
-// React Stately's combo box state around the two, and the things that are
-// this component's own.
+// kanso-ui's ComboBox: a text field whose typing narrows a list of options
+// under it, in Kanso's Select look, since Kanso has no page of its own for
+// it. Everything above the list is Kanso's field, the chrome in src/field,
+// the label, the box, the input, the supporting line and the error every
+// field here draws, and the list is ListBox's, through src/collection, on
+// Kanso's menu surface, placed by src/overlay exactly as Select's is. What is
+// here is React Stately's combo box state around the two, and the things
+// that are this component's own.
+//
+// **The toggle never covers the text.** The chevron is Kanso's 20dp icon,
+// pressable, and its press target reaches Kanso's 48dp around it, the box's
+// whole height, and over the box's gap before it into the end of the input's
+// line. The input keeps that much clear at its end, so its text never runs
+// under the target, and a press at the end of a long value places the caret
+// there rather than opening the list, as web's `TOGGLE_ROOM` keeps it.
 //
 // It is Select's shape, its options drawn as menu rows as Select's are, with
 // differences that are web's too. The control is a real input, so typing
@@ -106,8 +116,7 @@ import { composeStyles, themedStyles } from '../../theme/styles'
 //
 // Choosing more than one is `selectionMode="multiple"`, which draws the
 // chosen options before the input on its line, written as one list in the
-// locale's words, the label floated over them, and keeps the list open as
-// they are chosen.
+// locale's words, and keeps the list open as they are chosen.
 //
 // What web's has that this does not, each because React Native has no
 // counterpart: web's arrow keys move through the list while the keyboard
@@ -176,10 +185,11 @@ type ComboBoxProps<
    */
   readonly error?: string
   /**
-   * Whether the label sits in the empty box and floats to the top once the
-   * field is focused or holds a value. `false` keeps it small at the top in
-   * every state.
-   * @default true
+   * Whether the label floated in Material Design's text field. Kanso's label
+   * sits above the box in every state, so this changes nothing and warns in
+   * development.
+   * @deprecated Kanso's label sits above the field in every state; leave the
+   * prop out.
    */
   readonly floatingLabel?: boolean
   /**
@@ -210,8 +220,8 @@ type ComboBoxProps<
    */
   readonly isReadOnly?: boolean
   /**
-   * Marks the label with an asterisk, as the text fields page marks a field
-   * that must be filled. Inside a `native` form, a field with nothing chosen
+   * Ends the label in an asterisk, as Kanso's field marks one that must be
+   * filled. Inside a `native` form, a field with nothing chosen
    * holds the form back, or with nothing typed where it submits its text.
    * @default false
    */
@@ -224,9 +234,9 @@ type ComboBoxProps<
    */
   readonly label: string
   /**
-   * An icon at the start of the box, before the label and the value: the
-   * page's 24dp leading icon, in the muted role. The slot hands it that
-   * colour and size through `useIconStyle()`.
+   * An icon at the start of the box, before the value: Kanso's 20dp
+   * icon, in `ink-muted`. The slot hands it that colour and size through
+   * `useIconStyle()`.
    */
   readonly leadingIcon?: ReactNode
   /**
@@ -285,9 +295,12 @@ type ComboBoxProps<
   /** What is chosen, when the call site holds it. */
   readonly value?: ValueType<M>
   /**
-   * The filled box, or the outlined one, as the text fields page draws them.
-   * @default 'filled'
+   * Which of Material Design's two text fields to draw. Kanso has one, a
+   * bordered box, which both values draw, so this changes nothing and warns
+   * in development.
+   * @deprecated Kanso has one field, a bordered box; leave the prop out.
    */
+  // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop names the deprecated type
   readonly variant?: FieldVariant
 }
 
@@ -302,9 +315,9 @@ type ToggleProps = {
   readonly onPress: () => void
 }
 
-// The chevron is the page's 24dp trailing icon, the icon scale's large step,
-// which takes a press, and reaches to the 48dp target every control here has.
-const TOGGLE_SIZE = 'iconLg' satisfies IconStep
+// The chevron is Kanso's 20dp trailing icon, which takes a press, and reaches
+// to the 48dp target every control here has.
+const TOGGLE_SIZE = 'kansoIconMd' satisfies KansoIconStep
 
 // The list never grows past its room, and the rows scroll inside it.
 const SHRINKS: ViewStyle = { flexGrow: 0 }
@@ -312,21 +325,21 @@ const SHRINKS: ViewStyle = { flexGrow: 0 }
 const stylesOf = themedStyles(
   ({ colors, radii, shadows, sizing }: ResolvedTheme) =>
     StyleSheet.create({
-      // The menus page's list surface: surface container low, the
-      // extra-small corner and the second elevation, clipping its rows to
-      // the corner, as Select's list draws it.
+      // Kanso's menu surface, `kanso-surface`, the `radius-md` corner and
+      // `shadow-kanso-2`, clipping its rows to the corner, as Select's list
+      // draws it.
       list: {
-        backgroundColor: colors.surfaceContainerLow,
-        borderRadius: radii.xs,
-        boxShadow: shadows.elevation2,
+        backgroundColor: colors.kansoSurface,
+        borderRadius: radii.kansoMd,
+        boxShadow: shadows.kanso2,
         overflow: 'hidden',
       },
       // The chevron as a button: the glyph alone, as web draws it, since the
-      // box around it already carries the fill, the indicator and the focus.
-      // Round, for the ring a keyboard's focus draws around it.
+      // box around it already carries the border and the ring. Round, for
+      // the ring a keyboard's focus draws around it.
       toggle: {
         alignItems: 'center',
-        borderRadius: radii.circle,
+        borderRadius: radii.kansoPill,
         height: sizing[TOGGLE_SIZE],
         justifyContent: 'center',
         width: sizing[TOGGLE_SIZE],
@@ -370,7 +383,8 @@ function ComboBox<
   description,
   disabledKeys,
   error,
-  floatingLabel = true,
+  // oxlint-disable-next-line typescript/no-deprecated -- read to warn
+  floatingLabel,
   formValue = 'key',
   inputRef,
   inputValue,
@@ -392,14 +406,18 @@ function ComboBox<
   testID,
   validate,
   value,
-  variant = 'filled',
+  // oxlint-disable-next-line typescript/no-deprecated -- read to warn
+  variant,
 }: ComboBoxProps<T, M>) {
   const id = useId()
   const box = useRef<HostInstance>(null)
   const control = useRef<ComponentRef<typeof TextInput>>(null)
   const [openedBy, setOpenedBy] = useState<MenuTriggerAction | undefined>()
+  const theme = useTheme()
   const messages = useMessages()
   const locale = useLocaleOf(undefined)
+
+  warnFieldDeprecations('ComboBox', floatingLabel, variant)
   const state = useComboBoxState<T, M>({
     allowsCustomValue,
     allowsEmptyCollection,
@@ -486,14 +504,13 @@ function ComboBox<
     <View ref={ref} style={style}>
       <FieldBox
         control={control}
-        floatingLabel={floatingLabel}
         isDisabled={isDisabled}
         // A list opened from the chevron takes the reader away from the
         // input, so the box is told it is focused while the list is open,
-        // or its label would fall back over an empty input.
+        // and keeps its ring.
         isFocused={focus.focused || state.isOpen}
         isInvalid={shownError !== undefined}
-        isPopulated={state.inputValue !== '' || (several && chosen.length > 0)}
+        isReadOnly={isReadOnly}
         isRequired={isRequired}
         label={label}
         leading={leadingIcon}
@@ -505,7 +522,6 @@ function ComboBox<
             state.toggle(null, 'manual')
           },
         })}
-        variant={variant}
       >
         <FieldInput
           {...focus.handlers}
@@ -520,13 +536,19 @@ function ComboBox<
           }
           described={describedBy(id, { description, error: shownError })}
           editable={!isDisabled && !isReadOnly}
+          endRoom={toggleRoomOf(theme)}
           onChangeText={editOf(state, validation.onEdit)}
           ref={control}
           testID={testID}
           value={state.inputValue}
         />
       </FieldBox>
-      <FieldMessage description={description} error={shownError} id={id} />
+      <FieldMessage
+        description={description}
+        error={shownError}
+        id={id}
+        isDisabled={isDisabled}
+      />
       <ResultsStatus count={state.isOpen ? rowCountOf(state) : null} />
       <ComboBoxPopup
         anchor={box}
@@ -696,10 +718,11 @@ function Toggle({ isDisabled, isOpen, label, onPress }: ToggleProps) {
   const theme = useTheme()
   const styles = stylesOf(theme)
   const feedback = usePressFeedback({
-    color: theme.colors.onSurfaceVariant,
+    color: theme.colors.ink,
     corners: styles.toggle,
     disabled: isDisabled,
     disableRipple: true,
+    kanso: true,
   })
 
   return (
@@ -729,6 +752,15 @@ function toggleFor(
   props: Omit<ToggleProps, 'isOpen'>,
 ) {
   return <Toggle {...props} isOpen={state.isOpen} />
+}
+
+// How far the toggle's target reaches past the box's gap before it, over the
+// end of the input's line: half of what the target adds to the glyph, less
+// the gap and the pixel the trailing slot stands off by.
+function toggleRoomOf({ sizing, spacing }: ResolvedTheme) {
+  const reach = hitSlop(sizing[TOGGLE_SIZE], sizing[TOGGLE_SIZE])?.left ?? 0
+
+  return Math.max(0, reach - spacing.kansoMd - BORDER)
 }
 
 /**

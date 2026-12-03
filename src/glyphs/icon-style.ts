@@ -20,6 +20,12 @@ type IconStyle = {
   readonly size: number
 }
 
+/** A step of Kanso's icon scale, which a Kanso slot draws its icon at. */
+type KansoIconStep = Extract<
+  keyof ResolvedTheme['sizing'],
+  `kansoIcon${string}`
+>
+
 // Outside any slot there is no context, and an icon draws at the scale's large
 // step, the 24dp grid Material Symbols are drawn on, in whatever colour its own
 // drawing falls back to.
@@ -77,4 +83,4 @@ function useIconStyle(): IconStyle {
 }
 
 export { iconSizeOf, IconStyleContext, useIconStyle }
-export type { IconStep, IconStyle }
+export type { IconStep, IconStyle, KansoIconStep }

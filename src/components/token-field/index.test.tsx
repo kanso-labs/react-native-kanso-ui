@@ -63,11 +63,10 @@ async function advance(milliseconds: number) {
 
 // The box: the pressable inside the field's root.
 function box() {
-  return hostsOf(hostsOf(screen.getByTestId('field'))[0])[0]
+  return hostsOf(fieldOfRoot())[1] ?? missing('box')
 }
 
-// The label and the control's column, which ends the box when it has no
-// trailing icon.
+// The control's column, which ends the box when it has no trailing icon.
 function column() {
   return hostsOf(box()).at(-1) ?? missing('column')
 }
@@ -83,6 +82,11 @@ function fieldOf(props: Partial<TokenFieldProps>): ReactElement {
       <TokenField label="Label" {...props} />
     </View>
   )
+}
+
+// The label above the box and the box, in the field's root.
+function fieldOfRoot() {
+  return hostsOf(hostsOf(screen.getByTestId('field'))[0])[0]
 }
 
 function flatStyleOf(element: {
@@ -116,10 +120,10 @@ function isTextHandler(value: unknown): value is (text: string) => void {
 
 // The label as it is drawn, which is hidden from screen readers.
 function label() {
-  return hostsOf(hostsOf(column())[0])[0]
+  return hostsOf(fieldOfRoot())[0] ?? missing('label')
 }
 
-// The line the pills and the control wrap on, after the label.
+// The line the pills and the control wrap on, the column's one part.
 function line() {
   return hostsOf(column()).at(-1) ?? missing('line')
 }
@@ -728,64 +732,36 @@ describe('TokenField', () => {
   })
 
   describe('label', () => {
-    it('rests on the value’s line while empty, and floats on focus', async () => {
-      await renderField({
+    it('sits above the box, empty, holding tokens, or focused', async () => {
+      const above = { color: colors.inkMuted, fontSize: typography.tLabelSize }
+      const { rerender } = await renderField({
         defaultValue: tagged([{ text: '', type: 'text' }]),
       })
-
-      expect(styleOf(label())).toMatchObject({
-        fontSize: typography.bodyLargeSize,
-      })
+      expect(styleOf(label())).toMatchObject(above)
 
       await fireEvent(input(), 'focus', {})
-      await advance(motion.durationShort3)
+      expect(styleOf(label())).toMatchObject(above)
 
-      expect(styleOf(label())).toMatchObject({
-        fontSize: typography.bodySmallSize,
-      })
-    })
-
-    it('floats while the field holds a token', async () => {
-      await renderField({
+      await rerender({
         defaultValue: tagged([{ text: '#first', type: 'token' }]),
       })
-
-      expect(styleOf(label()).fontSize).toBe(typography.bodySmallSize)
-    })
-
-    it('floats while the field holds text alone', async () => {
-      await renderField({
-        defaultValue: tagged([{ text: 'First item', type: 'text' }]),
-      })
-
-      expect(styleOf(label()).fontSize).toBe(typography.bodySmallSize)
-    })
-
-    it('stays small with floatingLabel off', async () => {
-      await renderField({ floatingLabel: false })
-
-      expect(styleOf(label()).fontSize).toBe(typography.labelMediumSize)
+      expect(styleOf(label())).toMatchObject(above)
     })
   })
 
   describe('line', () => {
-    it('wraps the pills and the control, clearing the label once, a pill tall at the least', async () => {
+    it('wraps the pills and the control, a pill tall at the least', async () => {
       await renderField({ defaultValue: tagged() })
 
       expect(styleOf(line())).toMatchObject({
-        columnGap: spacing.xs,
+        columnGap: spacing.kansoXs,
         flexWrap: 'wrap',
-        marginTop: typography.bodySmallLineHeight * FONT_SCALE,
         minHeight: sizing.controlXs,
-        rowGap: spacing.sm,
+        rowGap: spacing.kansoSm,
       })
-      expect(styleOf(input()).marginTop).toBeUndefined()
-    })
-
-    it('clears no label in the outlined box', async () => {
-      await renderField({ defaultValue: tagged(), variant: 'outlined' })
-
+      // The label sits above the box, so nothing inside it clears one.
       expect(styleOf(line()).marginTop).toBeUndefined()
+      expect(styleOf(input()).marginTop).toBeUndefined()
     })
 
     it('keeps the control three characters wide after the last pill, growing from nothing', async () => {
@@ -794,7 +770,7 @@ describe('TokenField', () => {
       expect(styleOf(controlRoom())).toMatchObject({
         flexBasis: 0,
         flexGrow: 1,
-        minWidth: 3 * typography.bodyLargeSize * FONT_SCALE,
+        minWidth: 3 * typography.tBodySize * FONT_SCALE,
       })
     })
 
@@ -802,9 +778,9 @@ describe('TokenField', () => {
       await renderField({ defaultValue: tagged() })
 
       expect(styleOf(screen.getByText('and'))).toMatchObject({
-        color: colors.onSurface,
+        color: colors.ink,
         flexShrink: 1,
-        fontSize: typography.bodyLargeSize,
+        fontSize: typography.tBodySize,
       })
     })
   })

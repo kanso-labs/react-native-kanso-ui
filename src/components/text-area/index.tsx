@@ -9,6 +9,7 @@ import type {
 import { useId, useImperativeHandle, useRef, useState } from 'react'
 import { View } from 'react-native'
 
+// oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop names the deprecated type
 import type { FieldVariant } from '../../field'
 import type { ValidationResult } from '../../form'
 
@@ -19,18 +20,18 @@ import {
   FieldMessage,
   ScopedFieldInput,
   useFieldFocus,
+  warnFieldDeprecations,
 } from '../../field'
 import { useFieldValidation } from '../../form'
 import { useLocaleOf } from '../../i18n/provider'
 
-// kanso-ui's TextArea, the text fields page's multi-line configuration of the
-// field: the same box, floating label, icons, rule and supporting line as
-// TextField, drawn through the field chrome in src/field, around a control
-// that holds several lines. The page gives the box 56dp at the least, with
-// 8dp above and below the text and the label resting on its first line; a box
-// holding more grows a line at a time, which the chrome's height floor
-// already does, and its icons stay centred in its height, as web's do. The
-// page draws no resize handle, and React Native draws none.
+// kanso-ui's TextArea, Kanso's multiline text field: the same label, box,
+// icons and supporting line as TextField, drawn through the field chrome in
+// src/field, around a control that holds several lines. Kanso's page gives
+// the box 96dp at the least, twice its field, with 12dp above and below the
+// text; a box holding more grows a line at a time, and its icons sit on the
+// first line. Kanso's web text area can be dragged taller; React Native draws
+// no handle, and the box grows with its text instead.
 //
 // Its own component rather than a prop of TextField, as on web, so `rows` and
 // `autosize` stay off TextField's type and `numeric`, `prefix` and `suffix`
@@ -54,7 +55,6 @@ type TextAreaProps = Omit<
   | 'numberOfLines'
   | 'onChange'
   | 'onChangeText'
-  | 'placeholder'
   | 'placeholderTextColor'
   | 'readOnly'
   | 'rows'
@@ -104,10 +104,11 @@ type TextAreaProps = Omit<
    */
   readonly error?: string
   /**
-   * Whether the label sits in the empty box and floats to the top once the
-   * field is focused or holds a value, as the text fields page draws it.
-   * `false` keeps it small at the top in every state.
-   * @default true
+   * Whether the label floated in Material Design's text field. Kanso's label
+   * sits above the box in every state, so this changes nothing and warns in
+   * development.
+   * @deprecated Kanso's label sits above the field in every state; leave the
+   * prop out.
    */
   readonly floatingLabel?: boolean
   /**
@@ -121,25 +122,27 @@ type TextAreaProps = Omit<
    */
   readonly isDisabled?: boolean
   /**
-   * Shows the value and takes focus, but takes no input.
+   * Shows the value and takes focus, but takes no input, on the
+   * `surface-sunken` box.
    * @default false
    */
   readonly isReadOnly?: boolean
   /**
-   * Marks the label with an asterisk, as the text fields page marks a field
-   * that must be filled.
+   * Ends the label in an asterisk, as Kanso's field marks one that must be
+   * filled.
    * @default false
    */
   readonly isRequired?: boolean
   /**
-   * What the field is for, and the name a screen reader reads for it.
-   * Required, since a text area with no label is a box nobody can name.
+   * What the field is for, drawn above the box and always visible, and the
+   * name a screen reader reads for it. Required, since a text area with no
+   * label is a box nobody can name.
    */
   readonly label: string
   /**
-   * An icon at the start of the box, before the label and the text: the
-   * page's 24dp leading icon, in the muted role. The slot hands it that
-   * colour and size through `useIconStyle()`.
+   * An icon at the start of the box, on the first line of the text: Kanso's
+   * 20dp icon, in `ink-muted`. The slot hands it that colour and size
+   * through `useIconStyle()`.
    */
   readonly leadingIcon?: ReactNode
   /**
@@ -149,6 +152,12 @@ type TextAreaProps = Omit<
   readonly name?: string
   /** Called with the new value as it is edited. */
   readonly onChange?: (value: string) => void
+  /**
+   * An example value, shown in `ink-muted` while the field is empty, as
+   * Kanso's page draws it. It never stands in for the label, which stays
+   * above the box. Rules and instructions belong in `description`.
+   */
+  readonly placeholder?: string
   readonly ref?: Ref<ComponentRef<typeof View>>
   /**
    * How many lines of text the field shows: the least it shows while it
@@ -159,9 +168,9 @@ type TextAreaProps = Omit<
   /** Positions and sizes the field as a whole. */
   readonly style?: StyleProp<ViewStyle>
   /**
-   * An icon at the end of the box, after the text: the page's 24dp trailing
-   * icon, in the muted role and the error role while the field has an
-   * error. The slot hands it that colour and size through `useIconStyle()`.
+   * An icon at the end of the box, on the first line of the text: Kanso's
+   * 20dp icon, in `ink`. The slot hands it that colour and size through
+   * `useIconStyle()`.
    */
   readonly trailingIcon?: ReactNode
   /**
@@ -175,11 +184,12 @@ type TextAreaProps = Omit<
   /** The value, when the call site keeps it. */
   readonly value?: string
   /**
-   * The filled box, or the outlined one: no fill, an outline that thickens
-   * and takes the primary role while focused, and the label cutting it once
-   * it floats, the text fields page's two fields.
-   * @default 'filled'
+   * Which of Material Design's two text fields to draw. Kanso has one, a
+   * bordered box, which both values draw, so this changes nothing and warns
+   * in development.
+   * @deprecated Kanso has one field, a bordered box; leave the prop out.
    */
+  // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop names the deprecated type
   readonly variant?: FieldVariant
 }
 
@@ -210,9 +220,10 @@ function editInto(
 }
 
 /**
- * A labelled multi-line input, the text fields page's filled or outlined
- * field holding several lines. Pass `value` with `onChange` to control it, or
- * `defaultValue` to let it keep its own; `onChange` is handed the string.
+ * A labelled multi-line input, Kanso's multiline text field: the label above
+ * a box 96dp tall at the least, holding several lines. Pass `value` with
+ * `onChange` to control it, or `defaultValue` to let it keep its own;
+ * `onChange` is handed the string.
  *
  * It shows `rows` lines at the least and grows with what it holds, or holds
  * at `rows` and scrolls with `autosize={false}`. The page's configurations
@@ -232,7 +243,8 @@ function TextArea({
   defaultValue = '',
   description,
   error,
-  floatingLabel = true,
+  // oxlint-disable-next-line typescript/no-deprecated -- read to warn
+  floatingLabel,
   inputRef,
   isDisabled = false,
   isReadOnly = false,
@@ -249,7 +261,8 @@ function TextArea({
   trailingIcon,
   validate,
   value,
-  variant = 'filled',
+  // oxlint-disable-next-line typescript/no-deprecated -- read to warn
+  variant,
   ...props
 }: TextAreaProps) {
   const id = useId()
@@ -274,6 +287,8 @@ function TextArea({
   })
   const shownError = validation.error
   const locale = useLocaleOf(undefined)
+
+  warnFieldDeprecations('TextArea', floatingLabel, variant)
 
   useImperativeHandle<
     ComponentRef<typeof TextInput> | null,
@@ -303,16 +318,15 @@ function TextArea({
       >
         <FieldBox
           control={control}
-          floatingLabel={floatingLabel}
           isDisabled={isDisabled}
           isFocused={focus.focused}
           isInvalid={shownError !== undefined}
-          isPopulated={current !== ''}
+          isReadOnly={isReadOnly}
           isRequired={isRequired}
           label={label}
           leading={leadingIcon}
+          lines="area"
           trailing={trailingIcon}
-          variant={variant}
         >
           <ScopedFieldInput />
         </FieldBox>
@@ -323,6 +337,7 @@ function TextArea({
         description={description}
         error={shownError}
         id={id}
+        isDisabled={isDisabled}
         length={characterCount ? current.length : undefined}
         maxLength={props.maxLength}
       />

@@ -24,6 +24,7 @@ import {
 } from 'react-native'
 import { useTokenFieldState } from 'react-stately'
 
+// oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop names the deprecated type
 import type { FieldVariant } from '../../field'
 
 import { AnimatedPressable, toggleState } from '../../button'
@@ -37,20 +38,21 @@ import {
 import { tokenStylesOf } from '../../chip/styles'
 import {
   describedBy,
+  disabledContentOf,
   FieldBox,
   FieldInput,
   FieldMessage,
   FieldWrap,
   useFieldFocus,
+  warnFieldDeprecations,
 } from '../../field'
 import { useLocaleOf, useMessages } from '../../i18n/provider'
 import { TARGET_SIZE, usePressFeedback } from '../../press'
-import { withOpacity } from '../../theme/color'
 import { useTheme } from '../../theme/scope'
 import { composeStyles } from '../../theme/styles'
 import { useTypeRole } from '../../typography/roles'
 
-// kanso-ui's TokenField: the chips page's input chips inside a text field, a
+// kanso-ui's TokenField: the chips page's input chips inside Kanso's field, a
 // field whose value is text with pills in it, such as a tag input, a mention
 // field or a structured search box. The box, label, supporting line and error
 // are the field chrome in src/field, shared with every other field, and the
@@ -139,10 +141,11 @@ type TokenFieldProps<T extends TokenFieldValue = TokenFieldValue> = Omit<
    */
   readonly error?: string
   /**
-   * Whether the label sits in the empty box and floats to the top once the
-   * field is focused or holds something. `false` keeps it small at the top in
-   * every state.
-   * @default true
+   * Whether the label floated in Material Design's text field. Kanso's label
+   * sits above the box in every state, so this changes nothing and warns in
+   * development.
+   * @deprecated Kanso's label sits above the field in every state; leave the
+   * prop out.
    */
   readonly floatingLabel?: boolean
   /**
@@ -168,9 +171,9 @@ type TokenFieldProps<T extends TokenFieldValue = TokenFieldValue> = Omit<
    */
   readonly label: string
   /**
-   * An icon at the start of the box, before the label and the value: the
-   * page's 24dp leading icon, in the muted role. The slot hands it that
-   * colour and size through `useIconStyle()`.
+   * An icon at the start of the box, before the value: Kanso's 20dp
+   * icon, in `ink-muted`. The slot hands it that colour and size through
+   * `useIconStyle()`.
    */
   readonly leadingIcon?: ReactNode
   /** Called with the new value as it is edited. */
@@ -185,17 +188,20 @@ type TokenFieldProps<T extends TokenFieldValue = TokenFieldValue> = Omit<
   /** Positions and sizes the field as a whole. */
   readonly style?: StyleProp<ViewStyle>
   /**
-   * An icon at the end of the box, after the value: the page's 24dp trailing
-   * icon, in the muted role and the error role while the field has an
-   * error. The slot hands it that colour and size through `useIconStyle()`.
+   * An icon at the end of the box, after the value: Kanso's 20dp icon,
+   * in `ink`. The slot hands it that colour and size through
+   * `useIconStyle()`.
    */
   readonly trailingIcon?: ReactNode
   /** The value, when the call site keeps it. Pass it with `onChange`. */
   readonly value?: T
   /**
-   * The filled box, or the outlined one, as the text fields page draws them.
-   * @default 'filled'
+   * Which of Material Design's two text fields to draw. Kanso has one, a
+   * bordered box, which both values draw, so this changes nothing and warns
+   * in development.
+   * @deprecated Kanso has one field, a bordered box; leave the prop out.
    */
+  // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop names the deprecated type
   readonly variant?: FieldVariant
 }
 
@@ -264,12 +270,6 @@ function colorOf(color: string): TextStyle {
   return { color }
 }
 
-// Whether the field holds anything, for the floating label: a token, or text
-// of any length.
-function isPopulated(segments: readonly TokenFieldSegment[]) {
-  return segments.some((segment) => segment.text.length > 0)
-}
-
 // The index of the last token among the segments, or -1 where there is none.
 function lastTokenOf(segments: readonly TokenFieldSegment[]) {
   return segments.findLastIndex((segment) => segment.type === 'token')
@@ -335,7 +335,8 @@ function TokenField<T extends TokenFieldValue = TokenFieldValue>({
   defaultValue,
   description,
   error,
-  floatingLabel = true,
+  // oxlint-disable-next-line typescript/no-deprecated -- read to warn
+  floatingLabel,
   inputRef,
   isDisabled = false,
   isReadOnly = false,
@@ -350,7 +351,8 @@ function TokenField<T extends TokenFieldValue = TokenFieldValue>({
   style,
   trailingIcon,
   value,
-  variant = 'filled',
+  // oxlint-disable-next-line typescript/no-deprecated -- read to warn
+  variant,
   ...props
 }: TokenFieldProps<T>) {
   const id = useId()
@@ -372,6 +374,8 @@ function TokenField<T extends TokenFieldValue = TokenFieldValue>({
   const chosen =
     selected !== null && segments[selected]?.type === 'token' ? selected : null
 
+  warnFieldDeprecations('TokenField', floatingLabel, variant)
+
   useImperativeHandle<
     ComponentRef<typeof TextInput> | null,
     ComponentRef<typeof TextInput> | null
@@ -381,15 +385,14 @@ function TokenField<T extends TokenFieldValue = TokenFieldValue>({
     <View ref={ref} style={style}>
       <FieldBox
         control={control}
-        floatingLabel={floatingLabel}
         isDisabled={isDisabled}
         isFocused={focus.focused}
         isInvalid={error !== undefined}
-        isPopulated={isPopulated(segments)}
+        isReadOnly={isReadOnly}
         label={label}
         leading={leadingIcon}
+        lines
         trailing={trailingIcon}
-        variant={variant}
       >
         <FieldWrap>
           {segments.slice(0, last + 1).map((segment, index) => {
@@ -426,9 +429,7 @@ function TokenField<T extends TokenFieldValue = TokenFieldValue>({
           <View
             style={composeStyles<ViewStyle>(
               styles.control,
-              minWidthOf(
-                CONTROL_ROOM * theme.typography.bodyLargeSize * fontScale,
-              ),
+              minWidthOf(CONTROL_ROOM * theme.typography.tBodySize * fontScale),
             )}
           >
             <FieldInput
@@ -449,7 +450,12 @@ function TokenField<T extends TokenFieldValue = TokenFieldValue>({
           </View>
         </FieldWrap>
       </FieldBox>
-      <FieldMessage description={description} error={error} id={id} />
+      <FieldMessage
+        description={description}
+        error={error}
+        id={id}
+        isDisabled={isDisabled}
+      />
     </View>
   )
 }
@@ -539,18 +545,14 @@ function TokenText({
   readonly children: string
   readonly isDisabled: boolean
 }) {
-  const { colors, stateLayerOpacity } = useTheme()
-  const role = useTypeRole('bodyLarge')
+  const theme = useTheme()
+  const role = useTypeRole('tBody')
 
   return (
     <NativeText
       style={composeStyles<TextStyle>(
         role,
-        colorOf(
-          isDisabled
-            ? withOpacity(colors.onSurface, stateLayerOpacity.disabledContent)
-            : colors.onSurface,
-        ),
+        colorOf(isDisabled ? disabledContentOf(theme) : theme.colors.ink),
         styles.text,
       )}
     >

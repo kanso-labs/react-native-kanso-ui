@@ -21,27 +21,28 @@ import { AccessibilityInfo, Platform, StyleSheet, View } from 'react-native'
 import { getAnimatedStyle } from 'react-native-reanimated'
 
 import type { NumberFieldProps } from '.'
-import type { FieldVariant } from '../../field'
 
 import { NumberField } from '.'
 import { withOpacity } from '../../theme/color'
 import { scopeFor } from '../../theme/scope'
 
 const { theme } = scopeFor('light', {})
-const {
-  colors,
-  motion,
-  radii,
-  sizing,
-  spacing,
-  stateLayerOpacity,
-  typography,
-} = theme
+const { colors, radii, sizing, spacing, stateLayerOpacity, typography } = theme
 
+// Kanso's disabled content: `ink` at 38%.
 const DISABLED_CONTENT = withOpacity(
-  colors.onSurface,
-  stateLayerOpacity.disabledContent,
+  colors.ink,
+  stateLayerOpacity.kansoDisabledContent,
 )
+
+// Inside the box's border, at rest and with an error: the padding above and
+// below the value's line, and at the box's end.
+function insetsOf(border: number) {
+  return {
+    block: (sizing.kansoControlLg - typography.tBodyLineHeight) / 2 - border,
+    inline: spacing.kansoMd + spacing.kanso2xs - border,
+  }
+}
 
 // The device's text size under the suite: React Native's Jest preset reports
 // a font scale of 2, so every line the box is built from is twice its token.
@@ -68,32 +69,18 @@ async function advance(milliseconds: number) {
   })
 }
 
-// The box: the pressable inside the field's root.
+// The box: the pressable under the label, in the field's root.
 function box() {
-  return hostsOf(hostsOf(screen.getByTestId('field'))[0])[0]
-}
-
-// The label and the control's column, which comes before the steppers.
-function column() {
-  return hostsOf(box()).at(-2) ?? missing('column')
+  return hostsOf(fieldOfRoot())[1] ?? missing('box')
 }
 
 function decrease(name = 'Label') {
   return screen.getByLabelText(`Decrease ${name}`)
 }
 
-// A colour as Reanimated writes one it has eased to: `#rrggbb` comes out as
-// `rgba(r, g, b, 1)`.
-function eased(color: string) {
-  const channels = /^#(?<r>[\da-f]{2})(?<g>[\da-f]{2})(?<b>[\da-f]{2})$/iu.exec(
-    color,
-  )?.groups
-
-  return channels === undefined
-    ? color
-    : `rgba(${[channels.r, channels.g, channels.b]
-        .map((channel) => String(Number.parseInt(channel, 16)))
-        .join(', ')}, 1)`
+// What a stacked stepper draws inside the box's border: its face.
+function faceOf(stepper: Host) {
+  return hostsOf(stepper).at(0) ?? missing('face')
 }
 
 // The field in a view the cases find it by.
@@ -105,15 +92,20 @@ function fieldOf(props: Partial<NumberFieldProps>): ReactElement {
   )
 }
 
+// The label above the box and the box, in the field's root.
+function fieldOfRoot() {
+  return hostsOf(hostsOf(screen.getByTestId('field'))[0])[0]
+}
+
 function flatStyleOf(element: {
   props: { style?: StyleProp<TextStyle | ViewStyle> }
 }): TextStyle | ViewStyle {
   return StyleSheet.flatten([element.props.style]) ?? {}
 }
 
-// What a stepper draws last: its glyph.
+// What a stepper draws last: its glyph, in its face.
 function glyphOf(stepper: Host) {
-  return hostsOf(stepper).at(-1) ?? missing('glyph')
+  return hostsOf(faceOf(stepper)).at(-1) ?? missing('glyph')
 }
 
 // An element's children that are elements, rather than text.
@@ -147,9 +139,10 @@ function isDisabled(element: Host) {
   )
 }
 
-// The label as it is drawn, which is hidden from screen readers.
+// The label as it is drawn above the box, which is hidden from screen
+// readers.
 function label() {
-  return hostsOf(hostsOf(column())[0])[0]
+  return hostsOf(fieldOfRoot())[0] ?? missing('label')
 }
 
 function missing(what: string): never {
@@ -398,37 +391,28 @@ describe('NumberField', () => {
     ).toHaveLength(1)
 
     await rerender({ description: 'Supporting line', error: 'Enter a number.' })
-    await advance(motion.durationShort3)
     expect(input().props.accessibilityHint).toBe('Enter a number.')
-    expect(styleOf(label())).toMatchObject({ color: eased(colors.error) })
+    // The border and the message say the error; the label stays as it is.
+    expect(styleOf(box())).toMatchObject({
+      borderColor: colors.critical,
+      borderWidth: 2,
+    })
+    expect(styleOf(label())).toMatchObject({ color: colors.inkMuted })
+
+    await rerender({ isDisabled: true })
+    expect(styleOf(label())).toMatchObject({ color: DISABLED_CONTENT })
   })
 
-  it('floats the label over a value, and rests it in an empty box', async () => {
+  it('keeps the label above the box, empty or not', async () => {
+    const above = {
+      color: colors.inkMuted,
+      fontSize: typography.tLabelSize,
+    }
     await renderField({ defaultValue: 3 })
-    expect(styleOf(label())).toMatchObject({
-      fontSize: typography.bodySmallSize,
-      top: 0,
-    })
+    expect(styleOf(label())).toMatchObject(above)
 
     await type('')
-    await advance(motion.durationShort3)
-    expect(styleOf(label())).toMatchObject({
-      fontSize: typography.bodyLargeSize,
-    })
-  })
-
-  it('keeps the label small at the top of an empty box, given floatingLabel={false}', async () => {
-    const { rerender } = await renderField()
-    expect(styleOf(label())).toMatchObject({
-      fontSize: typography.bodyLargeSize,
-    })
-
-    await rerender({ floatingLabel: false })
-    await advance(motion.durationShort3)
-    expect(styleOf(label())).toMatchObject({
-      fontSize: typography.labelMediumSize,
-      top: 0,
-    })
+    expect(styleOf(label())).toMatchObject(above)
   })
 
   it('draws the value in tabular figures unless numeric is false', async () => {
@@ -635,47 +619,45 @@ describe('NumberField', () => {
       await renderField({ defaultValue: 3 })
 
       await fireEvent(increase(), 'focus', {})
-      await advance(motion.durationShort3)
-      expect(styleOf(label())).toMatchObject({ color: eased(colors.primary) })
+      expect(styleOf(box())).toMatchObject({
+        borderColor: colors.ink,
+        outlineColor: colors.focusRing,
+        outlineWidth: 2,
+      })
 
       await fireEvent(increase(), 'blur', {})
-      await advance(motion.durationShort3)
-      expect(styleOf(label())).toMatchObject({
-        color: eased(colors.onSurfaceVariant),
-      })
+      expect(styleOf(box())).toMatchObject({ borderColor: colors.outline })
+      expect(styleOf(box()).outlineWidth).toBeUndefined()
     })
 
-    it('come after the column, which ends 16dp before them', async () => {
+    it('come after the column, 8dp after the value', async () => {
       await renderField({ defaultValue: 3 })
 
       expect(hostsOf(steppers())).toEqual([increase(), decrease()])
-      expect(flatStyleOf(box())).toMatchObject({ gap: spacing.lg })
+      expect(flatStyleOf(box())).toMatchObject({ gap: spacing.kansoMd })
+      expect(flatStyleOf(steppers())).toMatchObject({
+        marginStart: spacing.kansoSm - spacing.kansoMd,
+      })
     })
   })
 
   describe('stacked', () => {
-    // A stepper's half of the box at the suite's text size.
-    const FILLED_HALF =
-      spacing.sm +
-      ((typography.bodySmallLineHeight + typography.bodyLargeLineHeight) *
-        FONT_SCALE) /
-        2
-    const OUTLINED_HALF =
-      spacing.lg + (typography.bodyLargeLineHeight * FONT_SCALE) / 2
-
-    it('reach out of the box padding to sit flush with its edges', async () => {
+    it('reach out of the box padding to its end inside the border, and over its top and bottom', async () => {
       const { rerender } = await renderField({ defaultValue: 3 })
+      const rest = insetsOf(1)
 
       expect(flatStyleOf(steppers())).toMatchObject({
         alignSelf: 'stretch',
-        marginEnd: -spacing.lg,
-        marginStart: spacing.sm - spacing.lg,
-        marginVertical: -spacing.sm,
+        marginEnd: -rest.inline,
+        marginStart: spacing.kansoSm - spacing.kansoMd,
+        marginVertical: -rest.block - 1,
       })
 
-      await rerender({ defaultValue: 3, variant: 'outlined' })
+      await rerender({ defaultValue: 3, error: 'Enter a number.' })
+      const invalid = insetsOf(2)
       expect(flatStyleOf(steppers())).toMatchObject({
-        marginVertical: -spacing.lg,
+        marginEnd: -invalid.inline,
+        marginVertical: -invalid.block - 2,
       })
     })
 
@@ -684,77 +666,75 @@ describe('NumberField', () => {
 
       for (const stepper of [increase(), decrease()]) {
         expect(flatStyleOf(stepper)).toMatchObject({
-          alignItems: 'center',
           flexBasis: 0,
           flexGrow: 1,
-          justifyContent: 'center',
           width: 32,
+        })
+        expect(flatStyleOf(faceOf(stepper))).toMatchObject({
+          alignItems: 'center',
+          flexGrow: 1,
+          justifyContent: 'center',
         })
       }
       expect(glyphOf(increase()).props).toMatchObject({
-        color: colors.onSurfaceVariant,
-        height: 20,
-        width: 20,
+        color: colors.ink,
+        height: sizing.kansoIconMd,
+        width: sizing.kansoIconMd,
       })
     })
 
-    it('take the box top-end corner, and the outlined box bottom-end one', async () => {
+    it('take the box’s end corners, inside its border', async () => {
+      await renderField({ defaultValue: 3 })
+
+      expect(flatStyleOf(faceOf(increase()))).toMatchObject({
+        borderTopEndRadius: radii.kansoMd - 1,
+      })
+      expect(flatStyleOf(faceOf(decrease()))).toMatchObject({
+        borderBottomEndRadius: radii.kansoMd - 1,
+      })
+    })
+
+    // The target is the stepper's own box, over the border, with no
+    // `hitSlop`, which Android would cut at the parent's bounds; its padding
+    // keeps what it draws inside the border. The 24dp it comes to at the
+    // default text size is pinned in src/components/inputs.test.tsx.
+    it('take their target in layout, padded over the border', async () => {
       const { rerender } = await renderField({ defaultValue: 3 })
 
-      expect(flatStyleOf(increase())).toMatchObject({
-        borderTopEndRadius: radii.xs,
-      })
-      expect(flatStyleOf(decrease()).borderBottomEndRadius).toBeUndefined()
+      expect(increase().props.hitSlop).toBeUndefined()
+      expect(decrease().props.hitSlop).toBeUndefined()
+      expect(flatStyleOf(increase())).toMatchObject({ paddingTop: 1 })
+      expect(flatStyleOf(decrease())).toMatchObject({ paddingBottom: 1 })
 
-      await rerender({ defaultValue: 3, variant: 'outlined' })
-      expect(flatStyleOf(decrease())).toMatchObject({
-        borderBottomEndRadius: radii.xs,
-      })
+      await rerender({ defaultValue: 3, error: 'Enter a number.' })
+      expect(flatStyleOf(increase())).toMatchObject({ paddingTop: 2 })
+      expect(flatStyleOf(decrease())).toMatchObject({ paddingBottom: 2 })
     })
 
-    it.each<[FieldVariant, number]>([
-      ['filled', FILLED_HALF],
-      ['outlined', OUTLINED_HALF],
-    ])(
-      'reach 48dp away from each other in the %s box',
-      async (variant, half) => {
-        await renderField({ defaultValue: 3, variant })
-        const reach = Math.max(0, 48 - half)
-        const across = (48 - 32) / 2
-
-        expect(increase().props.hitSlop).toEqual({
-          bottom: 0,
-          left: across,
-          right: across,
-          top: reach,
-        })
-        expect(decrease().props.hitSlop).toEqual({
-          bottom: reach,
-          left: across,
-          right: across,
-          top: 0,
-        })
-      },
-    )
-
-    it('draw the glyph in on surface at the disabled opacity at the bound', async () => {
+    it('draw the glyph in ink, faded at the bound', async () => {
       await renderField({ defaultValue: 3, maxValue: 3 })
 
       expect(glyphOf(increase()).props).toMatchObject({
         color: DISABLED_CONTENT,
       })
       expect(glyphOf(decrease()).props).toMatchObject({
-        color: colors.onSurfaceVariant,
+        color: colors.ink,
       })
     })
 
     it('draw the ring inside the stepper', async () => {
       await renderField({ defaultValue: 3 })
 
-      expect(flatStyleOf(increase()).outlineOffset).toBeUndefined()
+      expect(flatStyleOf(faceOf(increase())).outlineOffset).toBeUndefined()
       await fireEvent(increase(), 'focus', {})
+      // The target that takes the focus keeps a browser's own ring off, since
+      // the face draws the ring.
       expect(flatStyleOf(increase())).toMatchObject({
-        outlineColor: colors.primary,
+        outlineStyle: 'solid',
+        outlineWidth: 0,
+      })
+      expect(flatStyleOf(faceOf(increase()))).toMatchObject({
+        outlineColor: colors.focusRing,
         outlineOffset: -2,
       })
     })
@@ -767,12 +747,13 @@ describe('NumberField', () => {
       expect(flatStyleOf(steppers())).toMatchObject({
         alignSelf: 'center',
         flexDirection: 'row',
-        gap: spacing.sm,
-        marginEnd: spacing.md - spacing.lg,
-        marginStart: spacing.sm - spacing.lg,
+        gap: spacing.kansoSm,
+        // 12dp from the box's outer end, where Kanso puts a field's icons.
+        marginEnd: spacing.kansoMd - 1 - insetsOf(1).inline,
+        marginStart: spacing.kansoSm - spacing.kansoMd,
         // The value's line in the box's height, whatever the buttons'.
         marginVertical:
-          (typography.bodyLargeLineHeight * FONT_SCALE - sizing.controlXs) / 2,
+          (typography.tBodyLineHeight * FONT_SCALE - sizing.kansoControlSm) / 2,
       })
       // The minus, then the plus.
       expect(

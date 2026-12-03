@@ -15,6 +15,7 @@ import { View } from 'react-native'
 import { parseColor } from 'react-stately'
 import { useColorFieldState } from 'react-stately/useColorFieldState'
 
+// oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop names the deprecated type
 import type { FieldVariant } from '../../field'
 import type { ValidationResult } from '../../form'
 
@@ -24,6 +25,7 @@ import {
   FieldInput,
   FieldMessage,
   useFieldFocus,
+  warnFieldDeprecations,
 } from '../../field'
 import { useFieldValidation } from '../../form'
 import { useLocaleOf } from '../../i18n/provider'
@@ -31,9 +33,9 @@ import { keyboardFor } from '../../number/keyboard'
 import { useNumberFieldState } from '../../number/state'
 import { colorOf, usePickedColor } from '../../swatch'
 
-// kanso-ui's ColorField: a colour typed rather than picked, in the text
-// fields page's box with nothing added, drawn through the field chrome in
-// src/field as TextField is. That is what makes a colour field on a form the
+// kanso-ui's ColorField: a colour typed rather than picked, in Kanso's field
+// with nothing added, drawn through the field chrome in src/field as
+// TextField is. That is what makes a colour field on a form the
 // same shape as the field beside it.
 //
 // **`channel` turns it from a colour into a number.** Without one the field
@@ -119,10 +121,11 @@ type ColorFieldProps = Omit<
    */
   readonly error?: string
   /**
-   * Whether the label sits in the empty box and floats to the top once the
-   * field is focused or holds a value, as the text fields page draws it.
-   * `false` keeps it small at the top in every state.
-   * @default true
+   * Whether the label floated in Material Design's text field. Kanso's label
+   * sits above the box in every state, so this changes nothing and warns in
+   * development.
+   * @deprecated Kanso's label sits above the field in every state; leave the
+   * prop out.
    */
   readonly floatingLabel?: boolean
   /**
@@ -136,24 +139,26 @@ type ColorFieldProps = Omit<
    */
   readonly isDisabled?: boolean
   /**
-   * Shows the value and takes focus, but takes no input.
+   * Shows the value and takes focus, but takes no input, on the
+   * `surface-sunken` box.
    * @default false
    */
   readonly isReadOnly?: boolean
   /**
-   * Marks the label with an asterisk, as the text fields page marks a field
-   * that must be filled.
+   * Ends the label in an asterisk, as Kanso's field marks one that must be
+   * filled.
    * @default false
    */
   readonly isRequired?: boolean
   /**
-   * What the field is for, and the name a screen reader reads for it.
-   * Required, since a field with no label is a box nobody can name.
+   * What the field is for, drawn above the box and always visible, and the
+   * name a screen reader reads for it. Required, since a field with no label
+   * is a box nobody can name.
    */
   readonly label: string
   /**
-   * An icon at the start of the box, before the label and the value, in the
-   * page's 24dp slot. A `ColorSwatch` there shows the value.
+   * An icon at the start of the box, before the value, in Kanso's 20dp slot,
+   * `ink-muted`. A `ColorSwatch` there shows the value.
    */
   readonly leadingIcon?: ReactNode
   /**
@@ -172,8 +177,8 @@ type ColorFieldProps = Omit<
   /** Positions and sizes the field as a whole. */
   readonly style?: StyleProp<ViewStyle>
   /**
-   * An icon at the end of the box, after the value, in the page's 24dp slot:
-   * the muted role, and the error role while the field has an error.
+   * An icon at the end of the box, after the value, in Kanso's 20dp slot,
+   * `ink`.
    */
   readonly trailingIcon?: ReactNode
   /**
@@ -191,11 +196,12 @@ type ColorFieldProps = Omit<
    */
   readonly value?: Color | null | string
   /**
-   * The filled box, or the outlined one: no fill, an outline that thickens
-   * and takes the primary role while focused, and the label cutting it once
-   * it floats, the text fields page's two fields.
-   * @default 'filled'
+   * Which of Material Design's two text fields to draw. Kanso has one, a
+   * bordered box, which both values draw, so this changes nothing and warns
+   * in development.
+   * @deprecated Kanso has one field, a bordered box; leave the prop out.
    */
+  // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop names the deprecated type
   readonly variant?: FieldVariant
 }
 
@@ -368,7 +374,8 @@ function FieldShell({
   color,
   description,
   error,
-  floatingLabel = true,
+  // oxlint-disable-next-line typescript/no-deprecated -- read to warn
+  floatingLabel,
   inputRef,
   isDisabled = false,
   isEmpty,
@@ -388,7 +395,8 @@ function FieldShell({
   submitted,
   trailingIcon,
   validate,
-  variant = 'filled',
+  // oxlint-disable-next-line typescript/no-deprecated -- read to warn
+  variant,
   ...props
 }: FieldShellProps) {
   const id = useId()
@@ -411,6 +419,8 @@ function FieldShell({
     onFocus,
   })
 
+  warnFieldDeprecations('ColorField', floatingLabel, variant)
+
   useImperativeHandle<
     ComponentRef<typeof TextInput> | null,
     ComponentRef<typeof TextInput> | null
@@ -420,16 +430,14 @@ function FieldShell({
     <View ref={ref} style={style}>
       <FieldBox
         control={control}
-        floatingLabel={floatingLabel}
         isDisabled={isDisabled}
         isFocused={focus.focused}
         isInvalid={shownError !== undefined}
-        isPopulated={state.inputValue !== ''}
+        isReadOnly={isReadOnly}
         isRequired={isRequired}
         label={label}
         leading={leadingIcon}
         trailing={trailingIcon}
-        variant={variant}
       >
         <FieldInput
           {...props}
@@ -452,7 +460,12 @@ function FieldShell({
           value={state.inputValue}
         />
       </FieldBox>
-      <FieldMessage description={description} error={shownError} id={id} />
+      <FieldMessage
+        description={description}
+        error={shownError}
+        id={id}
+        isDisabled={isDisabled}
+      />
     </View>
   )
 }

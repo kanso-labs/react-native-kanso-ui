@@ -63,7 +63,7 @@ import { useIconStyle } from './icon-style'
 
 // Every slot that draws or sizes an icon, read under a scope restating the
 // five steps of kanso-ui-core's icon scale, and the Kanso icon steps the
-// actions family reads, at sizes none of the defaults use.
+// families on Kanso read, at sizes none of the defaults use.
 // Each slot has to land on the restated value of the step its spec page names,
 // which pins both which step it reads and that a theme restating that step
 // reaches it. A size the page gives that no step holds stays where it is.
@@ -76,12 +76,13 @@ const RESTATED: KuiTheme = {
   '--kui-sizing-icon-xs': '11px',
   '--kui-sizing-kanso-icon-lg': '23px',
   '--kui-sizing-kanso-icon-md': '21px',
+  '--kui-sizing-kanso-icon-sm': '12px',
 }
 
 const STEP = { lg: 17, md: 15, sm: 13, xl: 19, xs: 11 }
 
-// Kanso's icon steps, which the actions family reads.
-const KANSO_STEP = { lg: 23, md: 21 }
+// Kanso's icon steps, which the families on Kanso read.
+const KANSO_STEP = { lg: 23, md: 21, sm: 12 }
 
 // An icon of the app's own, which writes the size its slot hands it.
 function IconProbe({ testID = 'icon' }: { readonly testID?: string }) {
@@ -302,31 +303,39 @@ describe('controls', () => {
   })
 })
 
+// Kanso's field draws every icon at its 20dp step, and the message's error
+// icon at its 16dp one.
 describe('fields', () => {
-  it('sizes a text field’s leading and trailing icons at the large step', async () => {
+  it('sizes a text field’s leading and trailing icons at Kanso’s medium step', async () => {
     await renderRestated(
       <TextField label="Label" leadingIcon={ICON} trailingIcon={ICON} />,
     )
 
-    expect(probed()).toEqual([String(STEP.lg), String(STEP.lg)])
+    expect(probed()).toEqual([String(KANSO_STEP.md), String(KANSO_STEP.md)])
   })
 
-  it('draws a search field’s magnifier at the large step', async () => {
+  it('draws a field’s error icon at Kanso’s small step', async () => {
+    await renderRestated(<TextField error="Supporting line" label="Label" />)
+
+    expect(glyphSides(errorPath)).toEqual([KANSO_STEP.sm])
+  })
+
+  it('draws a search field’s icon at Kanso’s medium step', async () => {
     await renderRestated(<SearchField label="Label" />)
 
-    expect(glyphSides(searchPath)).toEqual([STEP.lg])
+    expect(glyphSides(searchPath)).toEqual([KANSO_STEP.md])
   })
 
-  it('draws a number field’s stepper glyphs at the medium step', async () => {
+  it('draws a number field’s stepper glyphs at Kanso’s medium step', async () => {
     await renderRestated(<NumberField label="Label" locale="en-US" />)
 
-    expect(glyphSides(plusPath)).toEqual([STEP.md])
+    expect(glyphSides(plusPath)).toEqual([KANSO_STEP.md])
   })
 
-  it('draws a combo box’s chevron at the large step', async () => {
+  it('draws a combo box’s chevron at Kanso’s medium step', async () => {
     await renderRestated(<ComboBox label="Label" options={OPTIONS} />)
 
-    expect(glyphSides(chevronDownPath)).toEqual([STEP.lg])
+    expect(glyphSides(chevronDownPath)).toEqual([KANSO_STEP.md])
   })
 })
 
@@ -585,19 +594,20 @@ describe('the geometry around an icon', () => {
     expect(space).toHaveLength(1)
   })
 
-  it('sizes a combo box’s toggle, and its reach to the target, by the large step', async () => {
+  it('sizes a combo box’s toggle, and its reach to the target, by Kanso’s medium step', async () => {
     await renderRestated(<ComboBox label="Label" options={OPTIONS} />)
 
     const toggle = viewsStyled(
-      (style) => style.width === STEP.lg && style.height === STEP.lg,
+      (style) =>
+        style.width === KANSO_STEP.md && style.height === KANSO_STEP.md,
     ).filter((view) => pathsIn(view).includes(chevronDownPath))
 
     expect(toggle.map((view): unknown => view.props.hitSlop)).toEqual([
       {
-        bottom: reach(STEP.lg),
-        left: reach(STEP.lg),
-        right: reach(STEP.lg),
-        top: reach(STEP.lg),
+        bottom: reach(KANSO_STEP.md),
+        left: reach(KANSO_STEP.md),
+        right: reach(KANSO_STEP.md),
+        top: reach(KANSO_STEP.md),
       },
     ])
   })

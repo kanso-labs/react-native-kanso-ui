@@ -113,6 +113,7 @@ function TimeField<T extends TimeValue = TimeValue>({
   return (
     <SegmentedField
       {...props}
+      component="TimeField"
       errors={state.realtimeValidation.validationErrors}
       isDisabled={isDisabled}
       isEmpty={state.value === null}

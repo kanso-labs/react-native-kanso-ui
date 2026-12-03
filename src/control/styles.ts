@@ -17,9 +17,9 @@ import { themedStyles } from '../theme/styles'
 // the other 2dp of Kanso's 12 between the layer and the label; the switch,
 // whose track fills its layer's width, adds the whole 12, through `wide`.
 //
-// The line under the label stays Material Design's, body small in on surface
-// variant or error, as web's does: it is the field chrome's message, which
-// the fields share, and moves with them.
+// The line under the label is the field chrome's message, which the fields
+// share: `t-caption` in `ink-muted`, faded with the label when the control is
+// disabled, or the error in `critical` after Kanso's `error` icon.
 //
 // The pages give two sizes, a 40dp state layer and a 48dp target. The layer
 // is drawn; the target is the `hitSlop` the control takes, which reaches the
@@ -41,8 +41,8 @@ const controlStylesOf = themedStyles(
         width: LAYER_SIZE,
       },
       // The label's padding, which centres its first line on the layer
-      // whether the label is one line or wraps to several, is `useControlLine`'s,
-      // from the line as it is drawn.
+      // whether the label is one line or wraps to several, is
+      // `useControlLine`'s, from the line as it is drawn.
       //
       // `minWidth: 0` is for React Native Web, where a text in a row keeps
       // CSS's automatic minimum, the width of its longest word, so a label
@@ -56,17 +56,11 @@ const controlStylesOf = themedStyles(
       labelDisabled: {
         color: withOpacity(colors.ink, stateLayerOpacity.kansoDisabledContent),
       },
-      message: {
-        color: colors.onSurfaceVariant,
-      },
-      messageError: {
-        color: colors.error,
-      },
       // Under the label rather than under the control, so it starts where
       // the label's text does, on whichever side the layout starts from.
       messages: {
         marginStart: LAYER_SIZE + spacing.kanso2xs,
-        marginTop: spacing.xs,
+        marginTop: spacing.kansoXs,
       },
       // The control, then the label. The row is at least the layer's
       // height and grows with a label that wraps or a larger text size.

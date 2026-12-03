@@ -88,6 +88,18 @@ async function advance(milliseconds: number) {
 }
 
 // The padding the body hands its scroll view's content.
+// The room the body keeps for a focus ring at an end another part carries:
+// Kanso's widest ring, 2dp wide at an offset of 2dp.
+const RING_ROOM = 4
+
+// The body's own style, its margins, around its scrolling content.
+function bodyOuterStyle(): ViewStyle {
+  const body: { props: { style?: StyleProp<ViewStyle> } } =
+    screen.getByTestId('body')
+
+  return StyleSheet.flatten([body.props.style]) ?? {}
+}
+
 function bodyStyle(): ViewStyle {
   const body: {
     props: { contentContainerStyle?: StyleProp<ViewStyle> }
@@ -1078,7 +1090,10 @@ describe('Dialog', () => {
       expect(placeIn(panel, screen.getByTestId('footer'))).toBe(
         panel.children.length - 1,
       )
-      expect(bodyStyle().paddingBottom).toBe(0)
+      // Room for a ring above the bar, inside the body's own height, since
+      // the bar is painted and the scrolled content would run under it.
+      expect(bodyStyle().paddingBottom).toBe(RING_ROOM)
+      expect(bodyOuterStyle().marginBottom).toBe(0)
     })
 
     // At a large text size the actions would squeeze the headline to a few
@@ -1133,7 +1148,7 @@ describe('Dialog', () => {
           borderTopWidth: 1,
           minHeight: sizing.rowSm,
         })
-        expect(bodyStyle().paddingBottom).toBe(0)
+        expect(bodyStyle().paddingBottom).toBe(RING_ROOM)
       })
 
       it('keeps them in the header where the headline breaks between words', async () => {
@@ -1246,14 +1261,21 @@ describe('Dialog', () => {
       expect(screen.getByTestId('text').props.style).toBe(undefined)
     })
 
-    it('leaves the ends to the header and the actions', async () => {
+    // A focused field first or last in the body keeps its whole ring: the
+    // body scrolls, so it clips what reaches past its padding. It pulls the
+    // room back into the header's and the actions' padding, so nothing moves.
+    it('leaves the ends to the header and the actions, with room for a ring', async () => {
       await renderDialog({}, { defaultOpen: true })
 
       expect(bodyStyle()).toMatchObject({
         gap: spacing.lg,
-        paddingBottom: 0,
+        paddingBottom: RING_ROOM,
         paddingHorizontal: spacing.xl,
-        paddingTop: 0,
+        paddingTop: RING_ROOM,
+      })
+      expect(bodyOuterStyle()).toMatchObject({
+        marginBottom: -RING_ROOM,
+        marginTop: -RING_ROOM,
       })
     })
 

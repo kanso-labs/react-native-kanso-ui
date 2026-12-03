@@ -52,13 +52,9 @@ type Story = StoryObj<typeof meta>
 
 const Default: Story = {}
 
-// The resting label on the value's line, which no populated story can show.
+// The empty field, its label above the box.
 const Empty: Story = {
   args: { defaultValue: EMPTY },
-}
-
-const Outlined: Story = {
-  args: { variant: 'outlined' },
 }
 
 const WithDescription: Story = {
@@ -82,6 +78,6 @@ const Editing: Story = {
   render: () => <Editable />,
 }
 
-export { Default, Disabled, Editing, Empty, Invalid, Outlined, WithDescription }
+export { Default, Disabled, Editing, Empty, Invalid, WithDescription }
 
 export default meta
