@@ -26,8 +26,6 @@ import {
 } from 'react-native-gesture-handler/jest-utils'
 import { getAnimatedStyle } from 'react-native-reanimated'
 
-import type { SliderSize } from '.'
-
 import { Slider } from '.'
 import { useIconStyle } from '../../glyphs/icon-style'
 import { I18nProvider } from '../../i18n/provider'
@@ -47,12 +45,12 @@ const { theme } = scopeFor('light', {})
 const { colors, motion, radii, spacing, stateLayerOpacity, typography } = theme
 
 const DISABLED_CONTENT = withOpacity(
-  colors.onSurface,
-  stateLayerOpacity.disabledContent,
+  colors.ink,
+  stateLayerOpacity.kansoDisabledContent,
 )
 const DISABLED_CONTAINER = withOpacity(
-  colors.onSurface,
-  stateLayerOpacity.disabledContainer,
+  colors.ink,
+  stateLayerOpacity.kansoDisabledContainer,
 )
 
 // The track's length in every test that lays it out, so a press's place
@@ -60,7 +58,7 @@ const DISABLED_CONTAINER = withOpacity(
 const LENGTH = 400
 const VERTICAL_LENGTH = 240
 
-// Across the strip, where a press lands: inside the handle's 44dp.
+// Across the strip, where a press lands: inside its 48dp.
 const ACROSS = 20
 
 // One frame at sixty a second.
@@ -70,7 +68,7 @@ const FRAME = 16
 // rules are after: two ranges, two handles a step apart, the names of a
 // range's handles, a format, and two styles from outside.
 const RANGE = [20, 60]
-const WIDE = [20, 80]
+const QUARTERS = [25, 75]
 const NEAR = [50, 60]
 const THUMB_LABELS = ['Start', 'End']
 const PERCENT: Intl.NumberFormatOptions = { style: 'percent' }
@@ -157,8 +155,8 @@ async function focus(fromKeyboard: boolean, index = 0) {
   })
 }
 
-// The handle's own view inside its frame.
-function handleOf(index = 0) {
+// The 40dp state layer round a thumb, behind it in its frame.
+function haloOf(index = 0) {
   return child(child(screen.getAllByRole('slider').at(index)).children.at(0))
 }
 
@@ -208,12 +206,10 @@ function heldDrag() {
   }
 }
 
-// The value indicator above a dragged handle, if one is up.
-function indicatorOf(index = 0) {
-  const indicator = child(screen.getAllByRole('slider').at(index)).children.at(
-    1,
-  )
-  return indicator === undefined ? undefined : child(indicator)
+// Whether a view is a stop, a 4dp dot.
+function isStop(view: Exclude<TestNode, string>) {
+  const { height, width } = styleOf(view)
+  return height === 4 && width === 4
 }
 
 // The track laid out at a length along its axis.
@@ -230,11 +226,12 @@ async function layOut(length = LENGTH, vertical = false) {
   })
 }
 
-// The track's parts, in order, with the handles' frames left out.
+// The track's two parts, the whole of it and the accent part over it, with
+// the stops and the thumbs' frames left out.
 function partsOf() {
   return area()
     .children.map(child)
-    .filter((each) => each.props.role !== 'slider')
+    .filter((each) => each.props.role !== 'slider' && !isStop(each))
 }
 
 // Presses a key on a handle, as React Native Web hands it the browser's key,
@@ -259,12 +256,10 @@ function probeOf(color: unknown, size: number): ViewStyle {
   return { backgroundColor: String(color), height: size, width: size }
 }
 
-// The stops a part holds, which are every view in it.
-function stopsIn(part: Exclude<TestNode, string>) {
-  return part.children
-    .map(child)
-    .filter((each) => styleOf(each).width === 4)
-    .map(styleOf)
+// The stops along the track, in the order they are drawn: the start's, the
+// steps inside, then the end's.
+function stops() {
+  return area().children.map(child).filter(isStop).map(styleOf)
 }
 
 function styleOf(element: {
@@ -281,6 +276,11 @@ async function tap(x: number, y = ACROSS) {
       { state: State.END, x, y },
     ])
   })
+}
+
+// A thumb's own view inside its frame.
+function thumbOf(index = 0) {
+  return child(child(screen.getAllByRole('slider').at(index)).children.at(1))
 }
 
 const ICON = <Probe />
@@ -318,10 +318,11 @@ describe('Slider', () => {
       await render(<Slider defaultValue={40} label="Label" />)
 
       const label = screen.getByText('Label', { includeHiddenElements: true })
-      expect(label.props['aria-hidden']).toBe(true)
+      // The head row it sits in is hidden, the value with it.
+      expect(label.parent?.props['aria-hidden']).toBe(true)
       expect(styleOf(label)).toMatchObject({
-        color: colors.onSurfaceVariant,
-        fontSize: typography.labelLargeSize,
+        color: colors.inkMuted,
+        fontSize: typography.tLabelSize,
       })
     })
 
@@ -331,8 +332,11 @@ describe('Slider', () => {
       )
 
       expect(screen.getByRole('slider', { name: 'Volume' })).toBeOnTheScreen()
-      // Nothing above the track, not even an empty line taking the gap.
-      expect(screen.getByTestId('slider').children).toHaveLength(1)
+      // The head row still shows the value, which Kanso's page says should
+      // never be hidden.
+      expect(
+        screen.getByText('40', { includeHiddenElements: true }),
+      ).toBeOnTheScreen()
     })
 
     it("names a range's handles by their own labels, then the slider's", async () => {
@@ -620,50 +624,46 @@ describe('Slider', () => {
       expect(screen.getByRole('slider').props.tabIndex).toBe(-1)
     })
 
-    // kanso-ui's handle, focused from the keyboard: it narrows, its value
-    // shows above it, and it takes a ring of its own, which is why its frame
-    // keeps the browser's off.
-    it('rings, narrows and shows its value once focused from the keyboard', async () => {
+    // Kanso's ring, on the thumb, and its 10% focus layer round it, which is
+    // why the thumb's frame keeps the browser's own ring off.
+    it('rings the thumb and lays its focus layer once focused from the keyboard', async () => {
       await render(<Slider defaultValue={40} label="Label" />)
       expect(styleOf(screen.getByRole('slider'))).toMatchObject({
         outlineStyle: 'solid',
         outlineWidth: 0,
       })
+      expect(styleOf(haloOf()).opacity).toBe(0)
 
       await focus(true)
-      await advance(motion.durationShort2)
-      expect(styleOf(handleOf())).toMatchObject({
-        outlineColor: colors.secondary,
+      expect(styleOf(thumbOf())).toMatchObject({
+        outlineColor: colors.focusRing,
         outlineOffset: 2,
         outlineStyle: 'solid',
-        outlineWidth: 3,
+        outlineWidth: 2,
       })
-      expect(getAnimatedStyle(handleOf())).toMatchObject({ width: 2 })
-      expect(indicatorOf()).toBeDefined()
-      expect(
-        screen.getByText('40', { includeHiddenElements: true }),
-      ).toBeOnTheScreen()
-
-      await press('ArrowRight')
-      expect(
-        screen.getByText('41', { includeHiddenElements: true }),
-      ).toBeOnTheScreen()
+      expect(styleOf(haloOf()).opacity).toBe(stateLayerOpacity.kansoFocus)
 
       await fireEvent(screen.getByRole('slider'), 'blur', {})
-      await advance(motion.durationShort2)
-      expect(styleOf(handleOf()).outlineWidth).toBeUndefined()
-      expect(getAnimatedStyle(handleOf())).toMatchObject({ width: 4 })
-      expect(indicatorOf()).toBeUndefined()
+      expect(styleOf(thumbOf()).outlineWidth).toBeUndefined()
+      expect(styleOf(haloOf()).opacity).toBe(0)
     })
 
     it('draws none of it when focus came from a press', async () => {
       await render(<Slider defaultValue={40} label="Label" />)
 
       await focus(false)
-      await advance(motion.durationShort2)
-      expect(styleOf(handleOf()).outlineWidth).toBeUndefined()
-      expect(getAnimatedStyle(handleOf())).toMatchObject({ width: 4 })
-      expect(indicatorOf()).toBeUndefined()
+
+      expect(styleOf(thumbOf()).outlineWidth).toBeUndefined()
+      expect(styleOf(haloOf()).opacity).toBe(0)
+    })
+
+    it('draws none of it while disabled', async () => {
+      await render(<Slider defaultValue={40} isDisabled label="Label" />)
+
+      await focus(true)
+
+      expect(styleOf(thumbOf()).outlineWidth).toBeUndefined()
+      expect(styleOf(haloOf()).opacity).toBe(0)
     })
   })
 
@@ -894,142 +894,48 @@ describe('Slider', () => {
       await held.end()
     })
 
-    it('shows the value above the handle until it is let go', async () => {
-      const onChangeEnd = jest.fn()
-      await render(
-        <Slider
-          defaultValue={40}
-          label="Label"
-          onChangeEnd={onChangeEnd}
-          testID="slider"
-        />,
-      )
+    // Material Design's expressive press, kept in Kanso's form.
+    it('grows the thumb to 28dp and lays its pressed layer until it is let go', async () => {
+      await render(<Slider defaultValue={40} label="Label" testID="slider" />)
       await layOut()
-      expect(indicatorOf()).toBeUndefined()
+      expect(getAnimatedStyle(thumbOf())).toMatchObject({
+        height: 24,
+        width: 24,
+      })
 
       const held = heldDrag()
       await held.begin(160)
       await held.move(200)
-      const indicator = indicatorOf()
-      expect(indicator?.props['aria-hidden']).toBe(true)
-      expect(
-        screen.getByText('50', { includeHiddenElements: true }),
-      ).toBeOnTheScreen()
-      expect(onChangeEnd).not.toHaveBeenCalled()
-
-      await held.move(240)
-      expect(
-        screen.getByText('60', { includeHiddenElements: true }),
-      ).toBeOnTheScreen()
+      await advance(motion.durationShort2)
+      expect(getAnimatedStyle(thumbOf())).toMatchObject({
+        height: 28,
+        width: 28,
+      })
+      expect(styleOf(haloOf()).opacity).toBe(stateLayerOpacity.kansoPressed)
 
       await held.end()
-      expect(indicatorOf()).toBeUndefined()
-      expect(onChangeEnd.mock.calls).toStrictEqual([[60]])
+      await advance(motion.durationShort2)
+      expect(getAnimatedStyle(thumbOf())).toMatchObject({
+        height: 24,
+        width: 24,
+      })
+      expect(styleOf(haloOf()).opacity).toBe(0)
     })
 
-    it('draws the value on inverse surface, its gap above the handle', async () => {
+    it('eases the growth rather than jumping', async () => {
       await render(<Slider defaultValue={40} label="Label" testID="slider" />)
       await layOut()
 
       const held = heldDrag()
       await held.begin(160)
       await held.move(200)
-      const indicator = child(indicatorOf())
-      expect(styleOf(indicator)).toMatchObject({
-        backgroundColor: colors.inverseSurface,
-        borderRadius: radii.pill,
-        bottom: '100%',
-        height: 44,
-        // 12dp from the handle, which the 48dp strip reaches 2dp past.
-        marginBottom: spacing.md - 2,
-        minWidth: 48,
-        paddingHorizontal: spacing.md,
-        position: 'absolute',
-      })
-      const words = screen.getByText('50', { includeHiddenElements: true })
-      expect(styleOf(words)).toMatchObject({
-        color: colors.inverseOnSurface,
-        fontSize: typography.labelLargeSize,
-      })
-      expect(words.props.numberOfLines).toBe(1)
+      const { width } = getAnimatedStyle(thumbOf())
+      expect(width).toBeGreaterThan(24)
+      expect(width).toBeLessThan(28)
       await held.end()
     })
 
-    it('draws a vertical value to the start side of the handle', async () => {
-      await render(
-        <Slider
-          defaultValue={40}
-          label="Label"
-          orientation="vertical"
-          testID="slider"
-        />,
-      )
-      await layOut(VERTICAL_LENGTH, true)
-
-      const { handlerTag } = getByGestureTestId('slider-pan')
-      const send = async (name: string, event: object) => {
-        await act(() => {
-          DeviceEventEmitter.emit(name, { handlerTag, ...event })
-        })
-      }
-      await send('onGestureHandlerStateChange', {
-        oldState: State.UNDETERMINED,
-        state: State.BEGAN,
-        x: ACROSS,
-        y: 120,
-      })
-      await send('onGestureHandlerStateChange', {
-        oldState: State.BEGAN,
-        state: State.ACTIVE,
-        x: ACROSS,
-        y: 120,
-      })
-      const style = styleOf(child(indicatorOf()))
-      expect(style).toMatchObject({
-        end: '100%',
-        marginBottom: 0,
-        marginEnd: spacing.md - 2,
-      })
-      expect(style.bottom).toBeUndefined()
-      await send('onGestureHandlerStateChange', {
-        oldState: State.ACTIVE,
-        state: State.END,
-        x: ACROSS,
-        y: 120,
-      })
-    })
-
-    it('narrows the handle to 2dp, and widens it again on letting go', async () => {
-      await render(<Slider defaultValue={40} label="Label" testID="slider" />)
-      await layOut()
-      await advance(motion.durationShort2)
-      expect(getAnimatedStyle(handleOf())).toMatchObject({ width: 4 })
-
-      const held = heldDrag()
-      await held.begin(160)
-      await held.move(200)
-      await advance(motion.durationShort2)
-      expect(getAnimatedStyle(handleOf())).toMatchObject({ width: 2 })
-
-      await held.end()
-      await advance(motion.durationShort2)
-      expect(getAnimatedStyle(handleOf())).toMatchObject({ width: 4 })
-    })
-
-    it('eases the narrowing rather than jumping', async () => {
-      await render(<Slider defaultValue={40} label="Label" testID="slider" />)
-      await layOut()
-
-      const held = heldDrag()
-      await held.begin(160)
-      await held.move(200)
-      const width = Number(getAnimatedStyle(handleOf()).width)
-      expect(width).toBeGreaterThan(2)
-      expect(width).toBeLessThan(4)
-      await held.end()
-    })
-
-    it('narrows the handle at once under reduced motion', async () => {
+    it('grows the thumb at once under reduced motion', async () => {
       mockReducedMotion = true
       await render(<Slider defaultValue={40} label="Label" testID="slider" />)
       await layOut()
@@ -1037,111 +943,125 @@ describe('Slider', () => {
       const held = heldDrag()
       await held.begin(160)
       await held.move(200)
-      expect(getAnimatedStyle(handleOf())).toMatchObject({ width: 2 })
+
+      expect(getAnimatedStyle(thumbOf())).toMatchObject({ width: 28 })
       await held.end()
     })
+  })
 
-    it('narrows a vertical handle along its height', async () => {
-      await render(
-        <Slider
-          defaultValue={40}
-          label="Label"
-          orientation="vertical"
-          testID="slider"
-        />,
-      )
-      await advance(motion.durationShort2)
+  describe('the head row', () => {
+    it("sets the value in the mono face at Kanso's 14dp and weight 500, in ink", async () => {
+      await render(<Slider defaultValue={40} label="Label" />)
 
-      expect(getAnimatedStyle(handleOf())).toMatchObject({ height: 4 })
-      expect(styleOf(handleOf())).toMatchObject({ width: 44 })
+      const value = screen.getByText('40', { includeHiddenElements: true })
+      expect(value.props.numberOfLines).toBe(1)
+      expect(styleOf(value)).toMatchObject({
+        color: colors.ink,
+        fontSize: typography.tBodySmallSize,
+        fontWeight: typography.weightMedium,
+        lineHeight: typography.tBodySmallLineHeight,
+      })
+    })
+
+    it("keeps Kanso's small step between the label and the value", async () => {
+      await render(<Slider defaultValue={40} label="Label" />)
+
+      const value = screen.getByText('40', { includeHiddenElements: true })
+      expect(styleOf(child(value.parent ?? undefined))).toMatchObject({
+        columnGap: spacing.kansoSm,
+      })
+    })
+
+    it('follows the value as it moves', async () => {
+      await render(<Slider defaultValue={40} label="Label" />)
+
+      await ask('increment')
+
+      expect(
+        screen.getByText('41', { includeHiddenElements: true }),
+      ).toBeOnTheScreen()
+    })
+
+    it("reads a range as both its ends, as React Aria's output joins them", async () => {
+      await render(<Slider defaultValue={RANGE} label="Label" />)
+
+      expect(
+        screen.getByText('20 – 60', { includeHiddenElements: true }),
+      ).toBeOnTheScreen()
+    })
+
+    it('drops the value to ink muted while disabled', async () => {
+      await render(<Slider defaultValue={40} isDisabled label="Label" />)
+
+      expect(
+        styleOf(screen.getByText('40', { includeHiddenElements: true })),
+      ).toMatchObject({ color: colors.inkMuted })
     })
   })
 
   describe('the parts', () => {
-    it('fills up to the handle in primary, and the rest in its container', async () => {
+    it('fills up to the thumb in accent, over a 6dp track in container', async () => {
       await render(<Slider defaultValue={40} label="Label" testID="slider" />)
 
-      const [active, after, extra] = partsOf()
-      expect(extra).toBeUndefined()
-      expect(styleOf(child(active))).toMatchObject({
-        backgroundColor: colors.primary,
-        borderBottomEndRadius: 2,
-        borderRadius: radii.sm,
-        borderTopEndRadius: 2,
-        end: '60%',
-        height: 16,
-        marginEnd: 8,
-        marginStart: 0,
-        overflow: 'hidden',
-        position: 'absolute',
-        start: '0%',
-        top: 16,
-      })
-      expect(styleOf(child(active)).borderTopStartRadius).toBeUndefined()
-      expect(styleOf(child(after))).toMatchObject({
-        backgroundColor: colors.secondaryContainer,
-        borderBottomStartRadius: 2,
-        borderTopStartRadius: 2,
+      const [track, active] = partsOf()
+      expect(styleOf(child(track))).toMatchObject({
+        backgroundColor: colors.container,
+        borderRadius: 3,
         end: '0%',
-        marginEnd: 0,
-        marginStart: 8,
-        start: '40%',
+        height: 6,
+        start: '0%',
+        top: 21,
       })
-      expect(styleOf(child(after)).borderTopEndRadius).toBeUndefined()
+      expect(styleOf(child(active))).toMatchObject({
+        backgroundColor: colors.accent,
+        borderRadius: 3,
+        end: '60%',
+        height: 6,
+        start: '0%',
+      })
     })
 
-    it('fills a range between its handles, clear of each', async () => {
+    it('fills a range between its thumbs', async () => {
       await render(
         <Slider defaultValue={RANGE} label="Label" testID="slider" />,
       )
 
-      const [before, active, after] = partsOf().map(styleOf)
-      expect(before).toMatchObject({
-        backgroundColor: colors.secondaryContainer,
-        borderTopEndRadius: 2,
-        end: '80%',
-        marginEnd: 8,
-        start: '0%',
-      })
-      expect(active).toMatchObject({
-        backgroundColor: colors.primary,
-        borderTopEndRadius: 2,
-        borderTopStartRadius: 2,
+      expect(styleOf(child(partsOf().at(1)))).toMatchObject({
+        backgroundColor: colors.accent,
         end: '40%',
-        marginEnd: 8,
-        marginStart: 8,
         start: '20%',
-      })
-      expect(after).toMatchObject({
-        backgroundColor: colors.secondaryContainer,
-        marginStart: 8,
-        start: '60%',
       })
     })
 
-    it('greys every part and the handle out while disabled', async () => {
+    it("draws the thumb in ink, in a 3dp ring of Kanso's surface, raised", async () => {
+      await render(<Slider defaultValue={40} label="Label" />)
+
+      expect(styleOf(thumbOf())).toMatchObject({
+        backgroundColor: colors.ink,
+        borderColor: colors.kansoSurface,
+        borderRadius: radii.circle,
+        borderWidth: 3,
+        boxShadow: theme.shadows.kanso1,
+      })
+      expect(styleOf(haloOf())).toMatchObject({
+        backgroundColor: colors.ink,
+        borderRadius: radii.circle,
+        height: 40,
+        width: 40,
+      })
+    })
+
+    it('greys the parts and the thumb out while disabled, and flattens the thumb', async () => {
       await render(
         <Slider defaultValue={40} isDisabled label="Label" testID="slider" />,
       )
 
-      const [active, after] = partsOf().map(styleOf)
-      expect(active.backgroundColor).toBe(DISABLED_CONTENT)
-      expect(after.backgroundColor).toBe(DISABLED_CONTAINER)
-      expect(styleOf(handleOf()).backgroundColor).toBe(DISABLED_CONTENT)
-    })
-
-    it('draws the handle in primary, centred on the value', async () => {
-      await render(<Slider defaultValue={40} label="Label" testID="slider" />)
-
-      expect(styleOf(handleOf())).toMatchObject({
-        backgroundColor: colors.primary,
-        borderRadius: radii.pill,
-        height: 44,
-      })
-      expect(styleOf(screen.getByRole('slider'))).toMatchObject({
-        marginStart: -24,
-        start: '40%',
-        width: 48,
+      const [track, active] = partsOf()
+      expect(styleOf(child(track)).backgroundColor).toBe(DISABLED_CONTAINER)
+      expect(styleOf(child(active)).backgroundColor).toBe(DISABLED_CONTENT)
+      expect(styleOf(thumbOf())).toMatchObject({
+        backgroundColor: DISABLED_CONTENT,
+        boxShadow: 'none',
       })
     })
 
@@ -1155,184 +1075,115 @@ describe('Slider', () => {
         />,
       )
 
-      const [active, after] = partsOf().map(styleOf)
-      expect(active).toMatchObject({
-        borderTopEndRadius: 2,
-        borderTopStartRadius: 2,
+      expect(styleOf(child(partsOf().at(1)))).toMatchObject({
         bottom: '0%',
-        marginBottom: 0,
-        marginTop: 8,
-        start: 16,
+        start: 21,
         top: '60%',
-        width: 16,
-      })
-      expect(active.borderBottomStartRadius).toBeUndefined()
-      expect(after).toMatchObject({
-        borderBottomEndRadius: 2,
-        borderBottomStartRadius: 2,
-        bottom: '40%',
-        marginBottom: 8,
-        top: '0%',
-      })
-      expect(styleOf(screen.getByRole('slider'))).toMatchObject({
-        bottom: '40%',
-        height: 48,
-        marginBottom: -24,
-      })
-      expect(styleOf(child(area().parent))).toMatchObject({
-        flexGrow: 1,
-        width: 48,
+        width: 6,
       })
     })
-
-    // The strip a press lands on is the handle's length, and never under the
-    // 48dp target, with the track centred on it.
-    it.each<[SliderSize, number, number, number, number]>([
-      ['xs', 16, radii.sm, 44, 48],
-      ['sm', 24, radii.sm, 44, 48],
-      ['md', 40, radii.md, 52, 52],
-      ['lg', 56, radii.lg, 68, 68],
-      ['xl', 96, radii.xl, 108, 108],
-    ])(
-      'draws %s with a %pdp track, a %pdp corner and a %pdp handle on a %pdp strip',
-      async (size, track, corner, handle, strip) => {
-        await render(
-          <Slider
-            defaultValue={40}
-            label="Label"
-            size={size}
-            testID="slider"
-          />,
-        )
-
-        expect(styleOf(child(partsOf()[0]))).toMatchObject({
-          borderRadius: corner,
-          height: track,
-          top: (strip - track) / 2,
-        })
-        expect(styleOf(handleOf())).toMatchObject({ height: handle })
-        expect(styleOf(child(area().parent))).toMatchObject({ height: strip })
-      },
-    )
   })
 
   describe('the stops', () => {
-    it('draws one stop at the inactive end, without the configuration', async () => {
-      await render(<Slider defaultValue={40} label="Label" testID="slider" />)
+    it('draws none without showStops', async () => {
+      await render(<Slider defaultValue={50} label="Label" testID="slider" />)
       await layOut()
 
-      const [active, after] = partsOf()
-      expect(stopsIn(child(active))).toStrictEqual([])
-      expect(stopsIn(child(after))).toStrictEqual([
+      expect(stops()).toHaveLength(0)
+    })
+
+    // The two ends are centred in the track's round ends, 1dp in; the steps
+    // inside are centred on their places, by the track's length.
+    it('draws a stop at every step, on accent up to the thumb and ink muted past it', async () => {
+      await render(
+        <Slider
+          defaultValue={50}
+          label="Label"
+          showStops
+          step={25}
+          testID="slider"
+        />,
+      )
+      await layOut()
+
+      expect(stops()).toEqual([
+        expect.objectContaining({ backgroundColor: colors.onAccent, start: 1 }),
         expect.objectContaining({
-          backgroundColor: colors.onSecondaryContainer,
-          borderRadius: radii.circle,
-          end: 6,
-          height: 4,
-          position: 'absolute',
-          top: 6,
+          backgroundColor: colors.onAccent,
+          start: 98,
+        }),
+        expect.objectContaining({
+          backgroundColor: colors.onAccent,
+          start: 198,
+        }),
+        expect.objectContaining({
+          backgroundColor: colors.inkMuted,
+          start: 298,
+        }),
+        expect.objectContaining({
+          backgroundColor: colors.inkMuted,
+          start: 395,
         }),
       ])
+      expect(stops().at(0)).toMatchObject({
+        borderRadius: radii.circle,
+        top: 22,
+      })
     })
 
-    it('draws a stop at every step, each in its part', async () => {
+    it('places the steps inside and the far end only once the track has a length', async () => {
       await render(
         <Slider
-          defaultValue={40}
+          defaultValue={50}
           label="Label"
           showStops
-          step={10}
-          testID="slider"
-        />,
-      )
-      await layOut()
-
-      const [active, after] = partsOf()
-      const onActive = stopsIn(child(active))
-      expect(onActive.map((each) => each.start)).toStrictEqual([
-        6, 38, 78, 118, 158,
-      ])
-      expect(
-        onActive.every((each) => each.backgroundColor === colors.onPrimary),
-      ).toBe(true)
-      // The stop under the handle starts at 158, past where the part ends at
-      // 152, so the part clips it away.
-      expect(styleOf(child(active)).overflow).toBe('hidden')
-
-      const onAfter = stopsIn(child(after))
-      // Rounded, since a step's share of the track is a float.
-      expect(
-        onAfter.map((each) => Math.round(Number(each.start ?? each.end))),
-      ).toStrictEqual([-10, 30, 70, 110, 150, 190, 6])
-      expect(onAfter.at(-1)).toMatchObject({ end: 6 })
-      expect(
-        onAfter.every(
-          (each) => each.backgroundColor === colors.onSecondaryContainer,
-        ),
-      ).toBe(true)
-    })
-
-    it('draws no step of its own for a step of zero', async () => {
-      await render(
-        <Slider
-          defaultValue={40}
-          label="Label"
-          showStops
-          step={0}
-          testID="slider"
-        />,
-      )
-      await layOut()
-
-      const [active, after] = partsOf()
-      expect(stopsIn(child(active))).toHaveLength(1)
-      expect(stopsIn(child(after))).toHaveLength(1)
-    })
-
-    it('places the steps inside only once the track has a length', async () => {
-      await render(
-        <Slider
-          defaultValue={40}
-          label="Label"
-          showStops
-          step={10}
+          step={25}
           testID="slider"
         />,
       )
 
-      const [active, after] = partsOf()
-      expect(stopsIn(child(active))).toStrictEqual([
-        expect.objectContaining({ start: 6 }),
-      ])
-      expect(stopsIn(child(after))).toStrictEqual([
-        expect.objectContaining({ end: 6 }),
-      ])
+      expect(stops()).toHaveLength(1)
     })
 
     it('greys the stops out while disabled', async () => {
       await render(
         <Slider
-          defaultValue={40}
+          defaultValue={50}
           isDisabled
           label="Label"
           showStops
-          step={10}
+          step={50}
           testID="slider"
         />,
       )
       await layOut()
 
-      const [active, after] = partsOf()
-      expect(
-        stopsIn(child(active)).every(
-          (each) => each.backgroundColor === colors.inverseOnSurface,
-        ),
-      ).toBe(true)
-      expect(
-        stopsIn(child(after)).every(
-          (each) => each.backgroundColor === DISABLED_CONTENT,
-        ),
-      ).toBe(true)
+      expect(stops().map((stop) => stop.backgroundColor)).toEqual([
+        colors.kansoSurface,
+        colors.kansoSurface,
+        DISABLED_CONTENT,
+      ])
+    })
+
+    it("puts a range's stops on the accent between its thumbs", async () => {
+      await render(
+        <Slider
+          defaultValue={QUARTERS}
+          label="Label"
+          showStops
+          step={25}
+          testID="slider"
+        />,
+      )
+      await layOut()
+
+      expect(stops().map((stop) => stop.backgroundColor)).toEqual([
+        colors.inkMuted,
+        colors.onAccent,
+        colors.onAccent,
+        colors.onAccent,
+        colors.inkMuted,
+      ])
     })
 
     it('runs the stops up a vertical track', async () => {
@@ -1342,203 +1193,41 @@ describe('Slider', () => {
           label="Label"
           orientation="vertical"
           showStops
-          step={25}
+          step={50}
           testID="slider"
         />,
       )
       await layOut(VERTICAL_LENGTH, true)
 
-      const [active, after] = partsOf()
-      expect(stopsIn(child(active))).toStrictEqual([
-        expect.objectContaining({ bottom: 6, start: 6 }),
-        expect.objectContaining({ bottom: 58, start: 6 }),
-        expect.objectContaining({ bottom: 118, start: 6 }),
+      expect(stops()).toEqual([
+        expect.objectContaining({ bottom: 1, start: 22 }),
+        expect.objectContaining({ bottom: 118 }),
+        expect.objectContaining({ bottom: 235 }),
       ])
-      expect(stopsIn(child(after))).toStrictEqual([
-        expect.objectContaining({ bottom: -10 }),
-        expect.objectContaining({ bottom: 50 }),
-        expect.objectContaining({ start: 6, top: 6 }),
-      ])
-    })
-
-    it("puts a range's start stop on the part before its first handle", async () => {
-      await render(
-        <Slider
-          defaultValue={RANGE}
-          label="Label"
-          showStops
-          step={10}
-          testID="slider"
-        />,
-      )
-      await layOut()
-
-      const [before, active] = partsOf()
-      expect(stopsIn(child(before))).toStrictEqual([
-        expect.objectContaining({
-          backgroundColor: colors.onSecondaryContainer,
-          start: 6,
-        }),
-        expect.objectContaining({
-          backgroundColor: colors.onSecondaryContainer,
-          start: 38,
-        }),
-      ])
-      const onActive = stopsIn(child(active))
-      expect(onActive).toHaveLength(5)
-      expect(
-        onActive.every((each) => each.backgroundColor === colors.onPrimary),
-      ).toBe(true)
     })
   })
 
-  describe('the inset icon', () => {
-    it('sits at the start of the active part from md, in on primary', async () => {
+  describe('the deprecated props', () => {
+    it("draws every size at Kanso's one size, and warns", async () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
       await render(
-        <Slider
-          defaultValue={40}
-          icon={ICON}
-          label="Label"
-          size="md"
-          testID="slider"
-        />,
+        <Slider defaultValue={40} label="Label" size="xl" testID="slider" />,
       )
-      await layOut()
 
-      expect(styleOf(screen.getByTestId('icon'))).toStrictEqual({
-        backgroundColor: colors.onPrimary,
-        height: 24,
-        width: 24,
-      })
-      expect(styleOf(child(screen.getByTestId('icon').parent))).toMatchObject({
-        height: 24,
-        position: 'absolute',
-        start: 10,
-        top: 8,
-        width: 24,
-      })
+      expect(styleOf(child(partsOf().at(0)))).toMatchObject({ height: 6 })
+      expect(getAnimatedStyle(thumbOf())).toMatchObject({ width: 24 })
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('size="xl"'))
     })
 
-    it('takes the larger icon at xl', async () => {
+    it('draws no icon, and warns', async () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
       await render(
-        <Slider
-          defaultValue={40}
-          icon={ICON}
-          label="Label"
-          size="xl"
-          testID="slider"
-        />,
-      )
-      await layOut()
-
-      expect(styleOf(screen.getByTestId('icon'))).toMatchObject({ width: 32 })
-      expect(styleOf(child(screen.getByTestId('icon').parent))).toMatchObject({
-        top: 32,
-      })
-    })
-
-    it.each<SliderSize>(['xs', 'sm'])('draws none at %s', async (size) => {
-      await render(
-        <Slider
-          defaultValue={40}
-          icon={ICON}
-          label="Label"
-          size={size}
-          testID="slider"
-        />,
-      )
-      await layOut()
-
-      expect(screen.queryByTestId('icon')).toBeNull()
-    })
-
-    it.each<[SliderSize, number, boolean]>([
-      ['md', 13, true],
-      ['md', 12, false],
-      ['xl', 15, true],
-      ['xl', 14, false],
-    ])(
-      'at %s and %p, draws it only with room on both sides: %p',
-      async (size, value, drawn) => {
-        await render(
-          <Slider
-            defaultValue={value}
-            icon={ICON}
-            label="Label"
-            size={size}
-            testID="slider"
-          />,
-        )
-        await layOut()
-
-        expect(screen.queryByTestId('icon') !== null).toBe(drawn)
-      },
-    )
-
-    it('waits for the track to have a length', async () => {
-      await render(
-        <Slider
-          defaultValue={40}
-          icon={ICON}
-          label="Label"
-          size="md"
-          testID="slider"
-        />,
+        // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop under test
+        <Slider defaultValue={40} icon={ICON} label="Label" />,
       )
 
       expect(screen.queryByTestId('icon')).toBeNull()
-    })
-
-    it('draws none on a range', async () => {
-      await render(
-        <Slider
-          defaultValue={WIDE}
-          icon={ICON}
-          label="Label"
-          size="md"
-          testID="slider"
-        />,
-      )
-      await layOut()
-
-      expect(screen.queryByTestId('icon')).toBeNull()
-    })
-
-    it('sits at the foot of a vertical track', async () => {
-      await render(
-        <Slider
-          defaultValue={50}
-          icon={ICON}
-          label="Label"
-          orientation="vertical"
-          size="md"
-          testID="slider"
-        />,
-      )
-      await layOut(VERTICAL_LENGTH, true)
-
-      expect(styleOf(child(screen.getByTestId('icon').parent))).toMatchObject({
-        bottom: 10,
-        start: 8,
-      })
-    })
-
-    it('takes inverse on surface while disabled', async () => {
-      await render(
-        <Slider
-          defaultValue={40}
-          icon={ICON}
-          isDisabled
-          label="Label"
-          size="md"
-          testID="slider"
-        />,
-      )
-      await layOut()
-
-      expect(styleOf(screen.getByTestId('icon'))).toMatchObject({
-        backgroundColor: colors.inverseOnSurface,
-      })
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("'s icon"))
     })
   })
 
@@ -1557,7 +1246,7 @@ describe('Slider', () => {
 
       const root = screen.getByTestId('slider')
       expect(styleOf(root)).toMatchObject({
-        gap: spacing.xs,
+        gap: spacing.kansoSm,
         marginTop: 4,
         width: '100%',
       })

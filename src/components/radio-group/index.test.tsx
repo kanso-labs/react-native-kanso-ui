@@ -32,30 +32,17 @@ jest.mock('react-native-reanimated', () => ({
 const { theme } = scopeFor('light', {})
 const { colors, motion, radii, spacing, stateLayerOpacity, typography } = theme
 
-const DISABLED = withOpacity(
-  colors.onSurface,
-  stateLayerOpacity.disabledContent,
-)
+const DISABLED = withOpacity(colors.ink, stateLayerOpacity.kansoDisabledContent)
 
 // The state layer's colour over each kind of button, hovered and pressed,
 // from the page: the two swap once pressed.
 const LAYERS = [
-  {
-    hover: colors.onSurface,
-    name: 'an unselected button',
-    pressed: colors.primary,
-    value: 'second',
-  },
-  {
-    hover: colors.primary,
-    name: 'a selected button',
-    pressed: colors.onSurface,
-    value: 'first',
-  },
+  { name: 'an unselected button', value: 'second' },
+  { name: 'a selected button', value: 'first' },
 ] as const
 
 // A theme over one colour, and a style from outside.
-const PRIMARY = { '--kui-color-primary': '#0b57d0' }
+const INK = { '--kui-color-ink': '#0b57d0' }
 const OFFSET = { marginTop: 4 }
 
 async function advance(milliseconds: number) {
@@ -79,10 +66,23 @@ function child(element: null | TestNode | undefined) {
   return element
 }
 
-// The dot's colour while one is drawn.
+// The dot's colour.
 function dotOf(name: string) {
   const dot = parts(name).dot
   return dot === undefined ? undefined : same(styleOf(dot).backgroundColor)
+}
+
+// How far the dot has scaled in, once its ease has run: 0 while the button
+// is not chosen and 1 once it is.
+async function dotScaleOf(name: string) {
+  await advance(motion.durationShort2)
+  const dot = parts(name).dot
+  const { transform }: { transform?: unknown } =
+    dot === undefined ? {} : getAnimatedStyle(dot)
+  const first: unknown = Array.isArray(transform) ? transform.at(0) : undefined
+  return typeof first === 'object' && first !== null && 'scale' in first
+    ? first.scale
+    : undefined
 }
 
 // The group, which is the element rendered. A container is never an
@@ -107,7 +107,7 @@ function Options() {
 }
 
 // The 40dp disc, the press feedback's layer inside it, the ring over that,
-// and the dot inside the ring while the button is selected.
+// and the dot inside the ring, scaled away while the button is not chosen.
 function parts(name: string) {
   const disc = child(button(name).children.at(0))
   const surface = child(disc.children.at(0))
@@ -395,29 +395,33 @@ describe('RadioGroup', () => {
   })
 
   describe('appearance', () => {
-    it('draws an unselected ring in on surface variant, with no dot', async () => {
+    it("draws an unselected ring in outline on Kanso's surface, with its dot scaled away", async () => {
       await render(
         <RadioGroup defaultValue="first" label="Label">
           <Options />
         </RadioGroup>,
       )
 
-      expect(await ringOf('Second item')).toBe(same(colors.onSurfaceVariant))
-      expect(parts('Second item').dot).toBeUndefined()
+      expect(await ringOf('Second item')).toBe(same(colors.outline))
+      expect(styleOf(parts('Second item').ring).backgroundColor).toBe(
+        colors.kansoSurface,
+      )
+      expect(await dotScaleOf('Second item')).toBe(0)
     })
 
-    it('draws a selected ring and its dot in primary', async () => {
+    it('draws a selected ring and its dot in ink', async () => {
       await render(
         <RadioGroup defaultValue="first" label="Label">
           <Options />
         </RadioGroup>,
       )
 
-      expect(await ringOf('First item')).toBe(same(colors.primary))
-      expect(dotOf('First item')).toBe(same(colors.primary))
+      expect(await ringOf('First item')).toBe(same(colors.ink))
+      expect(dotOf('First item')).toBe(same(colors.ink))
+      expect(await dotScaleOf('First item')).toBe(1)
     })
 
-    it('eases the ring over the short duration, with the dot there at once', async () => {
+    it('eases the ring and scales the dot in over the short duration', async () => {
       await render(
         <RadioGroup label="Label">
           <Options />
@@ -431,14 +435,12 @@ describe('RadioGroup', () => {
       const halfway = same(
         getAnimatedStyle(parts('First item').ring).borderColor,
       )
-      expect(halfway).not.toBe(same(colors.primary))
-      expect(halfway).not.toBe(same(colors.onSurfaceVariant))
-      expect(dotOf('First item')).toBe(same(colors.primary))
+      expect(halfway).not.toBe(same(colors.ink))
+      expect(halfway).not.toBe(same(colors.outline))
 
-      await advance(motion.durationShort2 / 2)
-
+      expect(await dotScaleOf('First item')).toBe(1)
       expect(same(getAnimatedStyle(parts('First item').ring).borderColor)).toBe(
-        same(colors.primary),
+        same(colors.ink),
       )
     })
 
@@ -454,11 +456,13 @@ describe('RadioGroup', () => {
       await advance(0)
 
       expect(same(getAnimatedStyle(parts('First item').ring).borderColor)).toBe(
-        same(colors.primary),
+        same(colors.ink),
       )
     })
 
-    it('turns an unselected ring on surface while hovered, pressed or focused', async () => {
+    // Kanso's ring keeps its outline under every state: the state layer
+    // round it is what shows the state.
+    it('keeps an unselected ring outline while hovered, pressed or focused', async () => {
       await render(
         <RadioGroup defaultValue="first" label="Label">
           <Options />
@@ -467,21 +471,17 @@ describe('RadioGroup', () => {
       const second = button('Second item')
 
       await fireEvent(second, 'hoverIn', {})
-      expect(await ringOf('Second item')).toBe(same(colors.onSurface))
-
-      await fireEvent(second, 'hoverOut', {})
-      expect(await ringOf('Second item')).toBe(same(colors.onSurfaceVariant))
+      expect(await ringOf('Second item')).toBe(same(colors.outline))
 
       await fireEvent(second, 'pressIn', { nativeEvent: {} })
-      expect(await ringOf('Second item')).toBe(same(colors.onSurface))
+      expect(await ringOf('Second item')).toBe(same(colors.outline))
       await fireEvent(second, 'pressOut', {})
 
-      await fireEvent(second, 'blur', {})
       await fireEvent(second, 'focus', {})
-      expect(await ringOf('Second item')).toBe(same(colors.onSurface))
+      expect(await ringOf('Second item')).toBe(same(colors.outline))
     })
 
-    it('keeps a selected ring primary under a pointer', async () => {
+    it('keeps a selected ring ink under a pointer', async () => {
       await render(
         <RadioGroup defaultValue="first" label="Label">
           <Options />
@@ -490,7 +490,7 @@ describe('RadioGroup', () => {
 
       await fireEvent(button('First item'), 'hoverIn', {})
 
-      expect(await ringOf('First item')).toBe(same(colors.primary))
+      expect(await ringOf('First item')).toBe(same(colors.ink))
     })
 
     it('keeps the ring at rest under a pointer while read-only', async () => {
@@ -502,7 +502,7 @@ describe('RadioGroup', () => {
 
       await fireEvent(button('First item'), 'hoverIn', {})
 
-      expect(await ringOf('First item')).toBe(same(colors.onSurfaceVariant))
+      expect(await ringOf('First item')).toBe(same(colors.outline))
     })
 
     it('dims the ring, the dot and the label of a disabled button', async () => {
@@ -530,11 +530,11 @@ describe('RadioGroup', () => {
         </RadioGroup>,
       )
 
-      expect(await ringOf('First item')).toBe(same(colors.primary))
-      expect(await ringOf('Second item')).toBe(same(colors.onSurfaceVariant))
+      expect(await ringOf('First item')).toBe(same(colors.ink))
+      expect(await ringOf('Second item')).toBe(same(colors.outline))
     })
 
-    it('sets the group’s label in label large, on surface variant', async () => {
+    it("sets the group’s label as Kanso's legend, t-label in ink muted", async () => {
       await render(
         <RadioGroup label="Label">
           <Options />
@@ -542,9 +542,9 @@ describe('RadioGroup', () => {
       )
 
       expect(styleOf(screen.getByText('Label'))).toMatchObject({
-        color: colors.onSurfaceVariant,
-        fontSize: typography.labelLargeSize,
-        lineHeight: typography.labelLargeLineHeight,
+        color: colors.inkMuted,
+        fontSize: typography.tLabelSize,
+        lineHeight: typography.tLabelLineHeight,
       })
     })
 
@@ -596,7 +596,7 @@ describe('RadioGroup', () => {
 
     it('reads its colours from the theme around it', async () => {
       await render(
-        <ThemeScope theme={PRIMARY}>
+        <ThemeScope theme={INK}>
           <RadioGroup defaultValue="first" label="Label">
             <Options />
           </RadioGroup>
@@ -609,8 +609,8 @@ describe('RadioGroup', () => {
 
   describe('the state layer', () => {
     it.each(LAYERS)(
-      'is drawn over $name in its own colour, swapped once pressed',
-      async ({ hover, pressed, value }) => {
+      "is drawn over $name in ink, at Kanso's opacities",
+      async ({ value }) => {
         await render(
           <RadioGroup defaultValue="first" label="Label">
             <Radio value={value}>Option</Radio>
@@ -619,14 +619,14 @@ describe('RadioGroup', () => {
 
         await fireEvent(button('Option'), 'hoverIn', {})
         expect(styleOf(parts('Option').layer)).toMatchObject({
-          backgroundColor: hover,
-          opacity: stateLayerOpacity.hover,
+          backgroundColor: colors.ink,
+          opacity: stateLayerOpacity.kansoHover,
         })
 
         await fireEvent(button('Option'), 'pressIn', { nativeEvent: {} })
         expect(styleOf(parts('Option').layer)).toMatchObject({
-          backgroundColor: pressed,
-          opacity: stateLayerOpacity.pressed,
+          backgroundColor: colors.ink,
+          opacity: stateLayerOpacity.kansoPressed,
         })
       },
     )
@@ -676,7 +676,7 @@ describe('RadioGroup', () => {
       const start = (40 - size) / 2
       const ripple = child(parts('Second item').surface.children.at(1))
       expect(getAnimatedStyle(ripple)).toMatchObject({
-        backgroundColor: colors.primary,
+        backgroundColor: colors.ink,
         height: size,
         transform: [{ translateX: start }, { translateY: start }, { scale: 1 }],
       })
@@ -693,7 +693,8 @@ describe('RadioGroup', () => {
 
       expect(styleOf(parts('First item').disc)).toMatchObject({
         borderRadius: radii.circle,
-        outlineColor: colors.primary,
+        outlineColor: colors.focusRing,
+        outlineOffset: 2,
         outlineStyle: 'solid',
         outlineWidth: 2,
       })
@@ -771,6 +772,7 @@ describe('RadioGroup', () => {
     })
 
     it('leaves 12dp after a description, so it reads with its own button rather than the next', async () => {
+      jest.spyOn(console, 'warn').mockImplementation(() => {})
       await render(
         <RadioGroup label="Label">
           <Radio description="Supporting line" value="first">
@@ -801,6 +803,7 @@ describe('RadioGroup', () => {
     })
 
     it('lays them along a wrapping line 16dp apart when horizontal, each giving up width', async () => {
+      jest.spyOn(console, 'warn').mockImplementation(() => {})
       await render(
         <RadioGroup label="Label" orientation="horizontal">
           <Options />

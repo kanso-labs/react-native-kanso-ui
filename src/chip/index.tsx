@@ -7,7 +7,7 @@ import type {
 } from 'react-native'
 import type { AnimatedStyle } from 'react-native-reanimated'
 
-import { View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -23,63 +23,73 @@ import { IconStyleContext } from '../glyphs/icon-style'
 import { TARGET_SIZE } from '../press'
 import { withOpacity } from '../theme/color'
 import { useTheme } from '../theme/scope'
-import { composeStyles } from '../theme/styles'
-import { useTypeRole } from '../typography/roles'
+import { composeStyles, themedStyles } from '../theme/styles'
+import { nativeWeight, useTypeRole } from '../typography/roles'
 import { GLYPH_SIZE, styles, stylesOf } from './styles'
 
-// The pill the chips page draws, shared by Chip and ChipGroup's chip so the
-// two cannot drift, as web's `src/chip` is. Not a component of the library's
-// own and not exported from the package. A 32dp pill with an 8dp corner, 16dp
-// of inline padding and a 1dp rule, its label in label-large.
+// The pill Kanso's Chip page draws (`k-chip`), shared by Chip and ChipGroup's
+// chip so the two cannot drift, as web's `src/chip` is. Not a component of the
+// library's own and not exported from the package. A 32dp pill with a 1dp
+// `outline` edge and nothing behind it, 12dp of inline padding, and the label
+// in `t-body-small`'s 14dp at weight 500 in `ink`. An icon is Kanso's 18dp,
+// tucked 2dp into the padding, 6dp before the label, in the label's colour.
 //
-// An unselected chip is an outline-variant rule around nothing. **An elevated
-// chip trades the outline for a container**, surface container low at the
-// page's elevation 1, raised to 2 under a pointer; a selected one keeps the
-// secondary container and takes the shadow with it. Its rule stays,
-// transparent, so a chip is one size whichever container it is on.
+// **Selected, the pill fills with `ink`**, its edge the same, the label
+// turns `on-ink`, and the check stands before the label: the fill and the
+// check are the two cues, and the check is a shape, so a selection reads in
+// greyscale. Selected is ink in every product: Kanso's page says not to
+// colour chips, so a product's accent never reaches one. There is no shadow:
+// Material Design's elevated chip is deprecated and draws the outlined one.
 //
-// The check takes the icon's place rather than joining it, so a chip with an
-// icon keeps its width when it is chosen, where one without grows by the
-// slot. The check is what makes the selection legible without colour. An icon
-// is in the primary role, and in the label's colour while disabled; the check
-// is always in the label's. The slot is the page's 18dp, and a chip drawing
-// one pads 8dp on that side rather than 16.
+// **A selection moves nothing.** A chip that can be selected and has no icon
+// of its own keeps the room the check takes, whether or not it is drawing
+// it: unselected, that room is padding either side of the label, so a bare
+// label sits in the middle of its pill; selected, the check takes it at the
+// leading end. The room is the check's 18dp slot less its 2dp tuck, and the
+// 6dp gap after it, `(18 − 2 + 6) / 2`, 11dp a side, so the two add up to the
+// same and the chip keeps its width. Beside a remove button the whole of it
+// sits at the start, since the end is the button's. A chip given an icon
+// keeps its width the same way, since the check takes the icon's place in the
+// same slot. A chip that can never be selected, an assist chip or one in a
+// group that does not select, has no room to keep. The check appears at once
+// and the padding with it, as on web.
 //
 // **The label is one line, cut short with an ellipsis.** The chip is never
-// wider than what holds it, which leaves the label a width to be cut at, and a
-// screen reader still reads all of it. The height is a floor rather than a
-// fixed size, so a label the device's text size enlarges grows the chip
-// rather than running out of it.
+// wider than what holds it, which leaves the label a width to be cut at, and
+// a screen reader still reads all of it.
 //
-// The fill, the rule and the label's colour ease over `durationShort2` on the
-// standard curve, and change at once under reduced motion. The check appears
-// at once, as on web, and the shadow moves at once, as a button's does.
+// The fill, the edge and the label's colour ease over `durationShort2` on the
+// standard curve, and change at once under reduced motion.
 //
-// **Disabled is the page's colour at an opacity, translucent**, as a button's
-// is: the label on-surface at `disabledContent`, a selected or elevated chip's
-// container on-surface at `disabledContainer`, and an unselected one's rule at
-// the same. A disabled chip casts no shadow.
+// **A disabled chip is translucent**, its content `ink` at Kanso's 38% and
+// its edge `ink` at 12%, over whatever is behind it; a selected one keeps a
+// fill of `ink` at 12% and its check, so it still reads as selected. Kanso's
+// page draws no disabled chip and asks for one that cannot apply to be left
+// out, so this is for the call site that keeps one.
 //
-// The state layers, the ripple and the focus ring are src/press's: on-surface
-// over an unselected or elevated chip, on-secondary-container over a selected
-// one.
+// The state layers, the ripple and the focus ring are src/press's, through
+// its `kanso`: the label's colour at Kanso's 8%, 10% and 12%, the press drawn
+// once, and Kanso's ring, 2dp of `focus-ring` 2dp outside the pill.
 //
-// **The target departs from the page's 48dp, as web's does.** Across, it is
-// the chip's width or 48dp, whichever is wider, centred on the chip. Up and
-// down it reaches half the `spacing.sm` that chips wrap apart, not the 8dp a
-// 48dp target would ask: a full reach would lay one row's target over the next
-// one's, and a press just under one chip could go to the chip below it.
-// Halfway, two rows' targets meet in the middle of the gap.
+// **The target departs from Kanso's 48dp, as web's does.** Across, it is the
+// chip's width or 48dp, whichever is wider, centred on the chip. Up and down
+// it reaches half the 8dp that chips wrap apart, not the 8dp a 48dp target
+// would ask: a full reach would lay one row's target over the next one's, and
+// a press just under one chip could go to the chip below it. Halfway, two
+// rows' targets meet in the middle of the gap.
+//
+// TokenField's token keeps the pill as it was before the family moved, from
+// `tokenPaintOf` and src/chip/styles's `tokenStylesOf`: Material Design's
+// input chip, in outline variant round nothing, or the secondary container
+// once selected, its label in label large. A token is part of a field rather
+// than of the selection family, and moves with the fields.
 
 /** The colours a chip draws in one state. */
 type Paint = {
   /** The label's colour. */
   readonly content: string
   readonly fill: string
-  /**
-   * The glyph's colour: the label's for the check, and for an icon the
-   * primary role's, or the label's while the chip is disabled.
-   */
+  /** The glyph's colour, the check's or an icon's. */
   readonly glyph: string
   /** The state layer's and the ripple's colour. */
   readonly layer: string
@@ -119,23 +129,38 @@ function ChipGlyph({
   )
 }
 
+// Kanso's chip label: `t-body-small`'s 14dp, at weight 500.
+const labelWeightOf = themedStyles(({ typography }) =>
+  StyleSheet.create({
+    medium: { fontWeight: nativeWeight(typography.weightMedium) },
+  }),
+)
+
 /**
  * The label a chip draws, on one line and cut short with an ellipsis, in the
- * colour `useEasedColors` eases.
+ * colour `useEasedColors` eases: Kanso's, or label large for a `token`.
  */
 function ChipLabel({
   children,
   color,
+  token = false,
 }: {
   readonly children: ReactNode
   readonly color: AnimatedStyle<TextStyle>
+  readonly token?: boolean
 }) {
-  const role = useTypeRole('labelLarge')
+  const theme = useTheme()
+  const role = useTypeRole(token ? 'labelLarge' : 'tBodySmall')
 
   return (
     <Animated.Text
       numberOfLines={1}
-      style={composeStyles<AnimatedStyle<TextStyle>>(role, styles.label, color)}
+      style={composeStyles<AnimatedStyle<TextStyle>>(
+        role,
+        token ? undefined : labelWeightOf(theme).medium,
+        styles.label,
+        color,
+      )}
     >
       {children}
     </Animated.Text>
@@ -169,26 +194,114 @@ function measureThen(
  * The colours a chip draws, as the header sets them out. Transparent is
  * written as the colour it eases to or from at no opacity, since Reanimated
  * reads `transparent` as black at none and an ease from it would darken on
- * the way: the fill as the secondary container a selected chip takes, and the
- * rule as the outline it gives up.
+ * the way.
  */
 function paintOf(
   { colors, stateLayerOpacity }: ResolvedTheme,
   {
-    assist,
     disabled,
-    elevated,
     selected,
   }: {
-    readonly assist: boolean
     readonly disabled: boolean
-    readonly elevated: boolean
+    readonly selected: boolean
+  },
+): Paint {
+  const clearFill = withOpacity(colors.ink, 0)
+
+  if (disabled) {
+    const content = withOpacity(
+      colors.ink,
+      stateLayerOpacity.kansoDisabledContent,
+    )
+    const container = withOpacity(
+      colors.ink,
+      stateLayerOpacity.kansoDisabledContainer,
+    )
+
+    return {
+      content,
+      fill: selected ? container : clearFill,
+      glyph: content,
+      layer: colors.ink,
+      rule: selected ? withOpacity(colors.ink, 0) : container,
+    }
+  }
+
+  if (selected) {
+    return {
+      content: colors.onInk,
+      fill: colors.ink,
+      glyph: colors.onInk,
+      layer: colors.onInk,
+      rule: colors.ink,
+    }
+  }
+
+  return {
+    content: colors.ink,
+    fill: clearFill,
+    glyph: colors.ink,
+    layer: colors.ink,
+    rule: colors.outline,
+  }
+}
+
+/**
+ * The padding that keeps the check's room on a chip that can be selected and
+ * has no icon of its own, while it draws no check: either side of the label,
+ * or all of it at the start beside a remove button. Nothing for any other
+ * chip. See the header.
+ */
+function reserveOf(
+  theme: ResolvedTheme,
+  {
+    icon,
+    removable,
+    selectable,
+    selected,
+  }: {
+    readonly icon: ReactNode
+    readonly removable: boolean
+    readonly selectable: boolean
+    readonly selected: boolean
+  },
+): undefined | ViewStyle {
+  if (!selectable || selected || (icon !== undefined && icon !== null)) {
+    return undefined
+  }
+  const own = stylesOf(theme)
+  return removable ? own.reservedStart : own.reserved
+}
+
+/**
+ * The target the header sets out: half the gap chips wrap apart above and
+ * below, and across, whatever brings the chip up to 48dp wide. `gap` is the
+ * gap the chips wrap apart by, Kanso's 8dp, or a token's.
+ */
+function targetOf(width: number, gap: number): Insets {
+  const across = Math.max(0, (TARGET_SIZE - width) / 2)
+  const reach = gap / 2
+
+  return { bottom: reach, left: across, right: across, top: reach }
+}
+
+/**
+ * TokenField's colours, the pill as it was before the family moved: outline
+ * variant round nothing, or the secondary container pair once selected, and
+ * on surface at the disabled opacities while disabled.
+ */
+function tokenPaintOf(
+  { colors, stateLayerOpacity }: ResolvedTheme,
+  {
+    disabled,
+    selected,
+  }: {
+    readonly disabled: boolean
     readonly selected: boolean
   },
 ): Paint {
   const clearFill = withOpacity(colors.secondaryContainer, 0)
   const clearRule = withOpacity(colors.outlineVariant, 0)
-  const contained = selected || elevated
 
   if (disabled) {
     const content = withOpacity(
@@ -202,10 +315,10 @@ function paintOf(
 
     return {
       content,
-      fill: contained ? container : clearFill,
+      fill: selected ? container : clearFill,
       glyph: content,
       layer: colors.onSurface,
-      rule: contained ? clearRule : container,
+      rule: selected ? clearRule : container,
     }
   }
 
@@ -220,23 +333,12 @@ function paintOf(
   }
 
   return {
-    content: assist ? colors.onSurface : colors.onSurfaceVariant,
-    fill: elevated ? colors.surfaceContainerLow : clearFill,
+    content: colors.onSurfaceVariant,
+    fill: clearFill,
     glyph: colors.primary,
     layer: colors.onSurface,
-    rule: elevated ? clearRule : colors.outlineVariant,
+    rule: colors.outlineVariant,
   }
-}
-
-/**
- * The target the header sets out: half the gap chips wrap apart above and
- * below, and across, whatever brings the chip up to 48dp wide.
- */
-function targetOf(width: number, { spacing }: ResolvedTheme): Insets {
-  const across = Math.max(0, (TARGET_SIZE - width) / 2)
-  const reach = spacing.sm / 2
-
-  return { bottom: reach, left: across, right: across, top: reach }
 }
 
 /**
@@ -266,5 +368,14 @@ function useEasedColors({ content, fill, rule }: Paint) {
   return { container, label }
 }
 
-export { ChipGlyph, ChipLabel, measureThen, paintOf, targetOf, useEasedColors }
+export {
+  ChipGlyph,
+  ChipLabel,
+  measureThen,
+  paintOf,
+  reserveOf,
+  targetOf,
+  tokenPaintOf,
+  useEasedColors,
+}
 export type { Paint }

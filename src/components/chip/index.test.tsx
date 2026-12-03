@@ -47,7 +47,6 @@ const {
   colors,
   motion,
   radii,
-  shadows,
   sizing,
   spacing,
   stateLayerOpacity,
@@ -55,18 +54,18 @@ const {
 } = theme
 
 const DISABLED_CONTAINER = withOpacity(
-  colors.onSurface,
-  stateLayerOpacity.disabledContainer,
+  colors.ink,
+  stateLayerOpacity.kansoDisabledContainer,
 )
 const DISABLED_CONTENT = withOpacity(
-  colors.onSurface,
-  stateLayerOpacity.disabledContent,
+  colors.ink,
+  stateLayerOpacity.kansoDisabledContent,
 )
 
-// The two transparent colours the chip eases through: the secondary container
-// and the outline variant at no opacity.
-const NO_FILL = withOpacity(colors.secondaryContainer, 0)
-const NO_RULE = withOpacity(colors.outlineVariant, 0)
+// The transparent colours the chip eases through: ink at no opacity, for the
+// fill and for a selected disabled chip's edge.
+const NO_FILL = withOpacity(colors.ink, 0)
+const NO_RULE = withOpacity(colors.ink, 0)
 
 const CALL_SITE = { marginTop: 4 }
 
@@ -77,8 +76,8 @@ const PRESS = {
   nativeEvent: {},
 }
 
-// What each kind of chip draws at rest: its fill, its rule, its label, and
-// whether it casts the page's elevation 1.
+// What each kind of chip draws at rest: its fill, its rule and its label.
+// None casts a shadow.
 const PAINTS: readonly (readonly [
   string,
   ChipProps,
@@ -86,127 +85,45 @@ const PAINTS: readonly (readonly [
     readonly fill: string
     readonly label: string
     readonly rule: string
-    readonly shadow: string | undefined
   },
 ])[] = [
   [
     'an unselected filter chip',
     { children: 'Label' },
-    {
-      fill: NO_FILL,
-      label: colors.onSurfaceVariant,
-      rule: colors.outlineVariant,
-      shadow: undefined,
-    },
+    { fill: NO_FILL, label: colors.ink, rule: colors.outline },
   ],
   [
     'a selected filter chip',
     { children: 'Label', defaultSelected: true },
-    {
-      fill: colors.secondaryContainer,
-      label: colors.onSecondaryContainer,
-      rule: NO_RULE,
-      shadow: undefined,
-    },
+    { fill: colors.ink, label: colors.onInk, rule: colors.ink },
   ],
   [
     'an assist chip',
     { children: 'Label', variant: 'assist' },
-    {
-      fill: NO_FILL,
-      label: colors.onSurface,
-      rule: colors.outlineVariant,
-      shadow: undefined,
-    },
-  ],
-  [
-    'a suggestion chip',
-    { children: 'Label', variant: 'suggestion' },
-    {
-      fill: NO_FILL,
-      label: colors.onSurfaceVariant,
-      rule: colors.outlineVariant,
-      shadow: undefined,
-    },
-  ],
-  [
-    'an elevated chip',
-    { children: 'Label', elevated: true },
-    {
-      fill: colors.surfaceContainerLow,
-      label: colors.onSurfaceVariant,
-      rule: NO_RULE,
-      shadow: shadows.elevation1,
-    },
-  ],
-  [
-    'an elevated assist chip',
-    { children: 'Label', elevated: true, variant: 'assist' },
-    {
-      fill: colors.surfaceContainerLow,
-      label: colors.onSurface,
-      rule: NO_RULE,
-      shadow: shadows.elevation1,
-    },
-  ],
-  [
-    'a selected elevated chip',
-    { children: 'Label', defaultSelected: true, elevated: true },
-    {
-      fill: colors.secondaryContainer,
-      label: colors.onSecondaryContainer,
-      rule: NO_RULE,
-      shadow: shadows.elevation1,
-    },
+    { fill: NO_FILL, label: colors.ink, rule: colors.outline },
   ],
   [
     'a disabled chip',
     { children: 'Label', isDisabled: true },
-    {
-      fill: NO_FILL,
-      label: DISABLED_CONTENT,
-      rule: DISABLED_CONTAINER,
-      shadow: undefined,
-    },
+    { fill: NO_FILL, label: DISABLED_CONTENT, rule: DISABLED_CONTAINER },
   ],
   [
     'a disabled selected chip',
     { children: 'Label', defaultSelected: true, isDisabled: true },
-    {
-      fill: DISABLED_CONTAINER,
-      label: DISABLED_CONTENT,
-      rule: NO_RULE,
-      shadow: undefined,
-    },
-  ],
-  [
-    'a disabled elevated chip',
-    { children: 'Label', elevated: true, isDisabled: true },
-    {
-      fill: DISABLED_CONTAINER,
-      label: DISABLED_CONTENT,
-      rule: NO_RULE,
-      shadow: undefined,
-    },
+    { fill: DISABLED_CONTAINER, label: DISABLED_CONTENT, rule: NO_RULE },
   ],
   [
     'a disabled assist chip',
     { children: 'Label', isDisabled: true, variant: 'assist' },
-    {
-      fill: NO_FILL,
-      label: DISABLED_CONTENT,
-      rule: DISABLED_CONTAINER,
-      shadow: undefined,
-    },
+    { fill: NO_FILL, label: DISABLED_CONTENT, rule: DISABLED_CONTAINER },
   ],
 ]
 
-// The state layer's colour over each container: on-surface over the outline
-// and the elevated container alike, on-secondary-container over the selected.
+// The state layer's colour over each container: the label's, ink over the
+// outline and on ink over the selected fill.
 const LAYERS: readonly (readonly [string, Partial<ChipProps>, string])[] = [
-  ['an unselected chip', {}, colors.onSurface],
-  ['an elevated chip', { elevated: true }, colors.onSurface],
-  ['a selected chip', { defaultSelected: true }, colors.onSecondaryContainer],
+  ['an unselected chip', {}, colors.ink],
+  ['a selected chip', { defaultSelected: true }, colors.onInk],
 ]
 
 async function advance(milliseconds: number) {
@@ -312,6 +229,8 @@ describe('Chip', () => {
   it.each(['assist', 'suggestion'] as const)(
     'is a button named by its label as an %s chip',
     async (variant) => {
+      // The suggestion chip is deprecated, and warns once in development.
+      jest.spyOn(console, 'warn').mockImplementation(() => {})
       await render(<Chip variant={variant}>Label</Chip>)
 
       expect(screen.getByRole('button', { name: 'Label' })).toBeTruthy()
@@ -512,7 +431,7 @@ describe('the filter chip', () => {
     expect(pathsIn(glyph())).toEqual([checkPath])
     const check = child(glyph().children.at(0))
     expect(check.props).toMatchObject({
-      color: colors.onSecondaryContainer,
+      color: colors.onInk,
       height: 18,
       width: 18,
     })
@@ -542,6 +461,7 @@ describe('the action chips', () => {
   it.each(['assist', 'suggestion'] as const)(
     'never selects an %s chip',
     async (variant) => {
+      jest.spyOn(console, 'warn').mockImplementation(() => {})
       const onPress = jest.fn()
       await render(
         <Chip onPress={onPress} testID="chip" variant={variant}>
@@ -585,23 +505,25 @@ describe('the colours', () => {
       label: same(paint.label),
       rule: same(paint.rule),
     })
-    expect(styleOf(chip()).boxShadow).toBe(paint.shadow)
+    expect(styleOf(chip()).boxShadow).toBeUndefined()
   })
 
-  it('hands its icon the primary role at 18dp', async () => {
+  // Kanso's page says not to colour chips, so an icon takes the label's ink
+  // rather than a product's accent.
+  it("hands its icon the label's ink at 18dp", async () => {
     await render(<Chip icon={ICON}>Label</Chip>)
 
-    expect(screen.getByTestId('icon')).toHaveTextContent(`${colors.primary} 18`)
+    expect(screen.getByTestId('icon')).toHaveTextContent(`${colors.ink} 18`)
   })
 
-  it('hands its icon the primary role on an assist chip', async () => {
+  it("hands its icon the label's ink on an assist chip", async () => {
     await render(
-      <Chip elevated icon={ICON} variant="assist">
+      <Chip icon={ICON} variant="assist">
         Label
       </Chip>,
     )
 
-    expect(screen.getByTestId('icon')).toHaveTextContent(`${colors.primary} 18`)
+    expect(screen.getByTestId('icon')).toHaveTextContent(`${colors.ink} 18`)
   })
 
   it('hands its icon the disabled label colour while disabled', async () => {
@@ -636,34 +558,31 @@ describe('the ease', () => {
     const midway = colorsNow()
 
     expect(midway.fill).not.toBe(same(NO_FILL))
-    expect(midway.fill).not.toBe(same(colors.secondaryContainer))
-    expect(midway.rule).not.toBe(same(colors.outlineVariant))
-    expect(midway.rule).not.toBe(same(NO_RULE))
-    expect(midway.label).not.toBe(same(colors.onSurfaceVariant))
-    expect(midway.label).not.toBe(same(colors.onSecondaryContainer))
+    expect(midway.fill).not.toBe(same(colors.ink))
+    expect(midway.rule).not.toBe(same(colors.outline))
+    expect(midway.rule).not.toBe(same(colors.ink))
+    expect(midway.label).not.toBe(same(colors.ink))
+    expect(midway.label).not.toBe(same(colors.onInk))
 
     await advance(motion.durationShort2 / 2)
 
     expect(colorsNow()).toEqual({
-      fill: same(colors.secondaryContainer),
-      label: same(colors.onSecondaryContainer),
-      rule: same(NO_RULE),
+      fill: same(colors.ink),
+      label: same(colors.onInk),
+      rule: same(colors.ink),
     })
   })
 
-  it('eases the fill through the container rather than through black', async () => {
+  it('eases the fill through ink rather than through black', async () => {
     await render(<Chip testID="chip">Label</Chip>)
 
     await fireEvent.press(chip())
     await advance(motion.durationShort2 / 2)
 
-    // The fill's channels stay the container's while its opacity rises.
+    // The fill's channels stay ink's while its opacity rises.
     const fill = String(getAnimatedStyle(chip()).backgroundColor)
     expect(fill.slice(0, fill.lastIndexOf(','))).toBe(
-      same(colors.secondaryContainer).slice(
-        0,
-        same(colors.secondaryContainer).lastIndexOf(','),
-      ),
+      same(colors.ink).slice(0, same(colors.ink).lastIndexOf(',')),
     )
   })
 
@@ -675,44 +594,76 @@ describe('the ease', () => {
     await advance(20)
 
     expect(colorsNow()).toEqual({
-      fill: same(colors.secondaryContainer),
-      label: same(colors.onSecondaryContainer),
-      rule: same(NO_RULE),
+      fill: same(colors.ink),
+      label: same(colors.onInk),
+      rule: same(colors.ink),
     })
   })
 })
 
 describe('the shape', () => {
-  it('draws the page pill: 32dp, an 8dp corner and a 1dp rule', async () => {
-    await render(<Chip testID="chip">Label</Chip>)
+  it("draws Kanso's pill: 32dp, a pill corner and a 1dp rule", async () => {
+    await render(
+      <Chip testID="chip" variant="assist">
+        Label
+      </Chip>,
+    )
 
     expect(styleOf(chip())).toMatchObject({
       alignItems: 'center',
-      borderRadius: radii.sm,
+      borderRadius: radii.kansoPill,
       borderWidth: 1,
       flexDirection: 'row',
-      gap: spacing.sm,
+      gap: 6,
       maxWidth: '100%',
-      minHeight: sizing.controlXs,
-      paddingHorizontal: spacing.lg,
+      minHeight: sizing.kansoControlSm,
+      paddingHorizontal: spacing.kansoMd,
     })
     expect(styleOf(chip()).paddingVertical).toBeUndefined()
   })
 
-  it('sets its label in label-large, on one line', async () => {
+  // The check's 18dp slot less its 2dp tuck, and the 6dp gap after it, half
+  // either side: (18 - 2 + 6) / 2.
+  it("keeps the check's room either side of the label while unselected", async () => {
+    await render(<Chip testID="chip">Label</Chip>)
+
+    expect(styleOf(chip())).toMatchObject({
+      paddingHorizontal: spacing.kansoMd + 11,
+    })
+
+    await fireEvent.press(chip())
+
+    expect(styleOf(chip())).toMatchObject({
+      paddingHorizontal: spacing.kansoMd,
+    })
+  })
+
+  it('keeps no room for the check where it takes an icon’s place', async () => {
+    await render(
+      <Chip icon={ICON} testID="chip">
+        Label
+      </Chip>,
+    )
+
+    expect(styleOf(chip())).toMatchObject({
+      paddingHorizontal: spacing.kansoMd,
+    })
+  })
+
+  it("sets its label in Kanso's body small at weight 500, on one line", async () => {
     await render(<Chip>Label</Chip>)
 
     expect(label().props.numberOfLines).toBe(1)
     expect(styleOf(label())).toMatchObject({
       flexShrink: 1,
-      fontSize: typography.labelLargeSize,
-      letterSpacing: typography.labelLargeTracking,
-      lineHeight: typography.labelLargeLineHeight,
+      fontSize: typography.tBodySmallSize,
+      fontWeight: 500,
+      lineHeight: typography.tBodySmallLineHeight,
       minWidth: 0,
     })
   })
 
-  it('draws its icon in an 18dp slot that gives back half the padding', async () => {
+  it('draws its icon in an 18dp slot tucked 2dp into the padding', async () => {
     await render(
       <Chip icon={ICON} testID="chip">
         Label
@@ -722,7 +673,7 @@ describe('the shape', () => {
     expect(styleOf(glyph())).toMatchObject({
       flexShrink: 0,
       height: 18,
-      marginStart: -spacing.sm,
+      marginStart: -2,
       width: 18,
     })
   })
@@ -741,10 +692,10 @@ describe('the target', () => {
     await render(<Chip testID="chip">Label</Chip>)
 
     expect(chip().props.hitSlop).toEqual({
-      bottom: spacing.sm / 2,
+      bottom: spacing.kansoSm / 2,
       left: 0,
       right: 0,
-      top: spacing.sm / 2,
+      top: spacing.kansoSm / 2,
     })
   })
 
@@ -762,10 +713,10 @@ describe('the target', () => {
     await fireEvent(chip(), 'layout', event)
 
     expect(chip().props.hitSlop).toEqual({
-      bottom: spacing.sm / 2,
+      bottom: spacing.kansoSm / 2,
       left: 9,
       right: 9,
-      top: spacing.sm / 2,
+      top: spacing.kansoSm / 2,
     })
     expect(onLayout).toHaveBeenCalledWith(event)
   })
@@ -792,36 +743,29 @@ describe('the target', () => {
 })
 
 describe('the shadow', () => {
-  it('rises to elevation 2 under a pointer, pressed or not', async () => {
+  it('casts none, elevated or not, under a pointer or not', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {})
     await render(
+      // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop under test
       <Chip elevated testID="chip">
         Label
       </Chip>,
     )
 
     await fireEvent(chip(), 'hoverIn', {})
-    expect(styleOf(chip()).boxShadow).toBe(shadows.elevation2)
-
-    await fireEvent(chip(), 'pressIn', PRESS)
-    expect(styleOf(chip()).boxShadow).toBe(shadows.elevation2)
-
-    await fireEvent(chip(), 'pressOut', {})
-    await fireEvent(chip(), 'hoverOut', {})
-    expect(styleOf(chip()).boxShadow).toBe(shadows.elevation1)
-  })
-
-  it('stays flat under a pointer when not elevated', async () => {
-    await render(<Chip testID="chip">Label</Chip>)
-
-    await fireEvent(chip(), 'hoverIn', {})
 
     expect(styleOf(chip()).boxShadow).toBeUndefined()
+    expect(colorsNow()).toEqual({
+      fill: same(NO_FILL),
+      label: same(colors.ink),
+      rule: same(colors.outline),
+    })
   })
 })
 
 describe('the press feedback', () => {
   it.each(LAYERS)(
-    'draws its layer over %s in the page role',
+    "draws its layer over %s in the label's colour, at Kanso's 8%",
     async (_name, props, color) => {
       await render(
         <Chip {...props} testID="chip">
@@ -833,7 +777,7 @@ describe('the press feedback', () => {
 
       expect(styleOf(layer())).toMatchObject({
         backgroundColor: color,
-        opacity: stateLayerOpacity.hover,
+        opacity: stateLayerOpacity.kansoHover,
       })
     },
   )
@@ -856,7 +800,7 @@ describe('the press feedback', () => {
     await render(<Chip testID="chip">Label</Chip>)
 
     expect(styleOf(child(chip().children.at(0)))).toMatchObject({
-      borderRadius: radii.sm,
+      borderRadius: radii.kansoPill,
       overflow: 'hidden',
     })
   })
@@ -867,7 +811,8 @@ describe('the press feedback', () => {
     await fireEvent(chip(), 'focus', {})
 
     expect(styleOf(chip())).toMatchObject({
-      outlineColor: colors.primary,
+      outlineColor: colors.focusRing,
+      outlineOffset: 2,
       outlineWidth: 2,
     })
   })

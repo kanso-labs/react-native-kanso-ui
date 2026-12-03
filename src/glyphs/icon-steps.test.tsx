@@ -25,13 +25,7 @@ import {
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { StyleSheet, Text } from 'react-native'
 
-import type {
-  ButtonProps,
-  EmptyStateSize,
-  FabSize,
-  IconButtonProps,
-  SliderSize,
-} from '..'
+import type { ButtonProps, EmptyStateSize, FabSize, IconButtonProps } from '..'
 import type { KuiTheme } from '../tokens/defaults'
 
 import { CheckGlyph } from '.'
@@ -56,7 +50,6 @@ import {
   NumberField,
   SearchField,
   SegmentedButton,
-  Slider,
   Snackbar,
   Switch,
   Table,
@@ -306,34 +299,6 @@ describe('controls', () => {
     )
 
     expect(glyphSides(checkPath)).toEqual([STEP.xs])
-  })
-
-  it.each<[SliderSize, number]>([
-    ['md', STEP.lg],
-    ['lg', STEP.lg],
-    ['xl', 32],
-  ])('sizes a %s slider’s inset icon at %i', async (size, expected) => {
-    await renderRestated(
-      <Slider
-        defaultValue={40}
-        icon={ICON}
-        label="Label"
-        size={size}
-        testID="slider"
-      />,
-    )
-    const area = screen
-      .getByTestId('slider')
-      .queryAll((node) => Boolean(node.props.onLayout))
-      .at(0)
-    if (area === undefined) {
-      throw new TypeError('expected a measured view')
-    }
-    await fireEvent(area, 'layout', {
-      nativeEvent: { layout: { height: 44, width: 400, x: 0, y: 0 } },
-    })
-
-    expect(probed()).toEqual([String(expected)])
   })
 })
 
@@ -637,24 +602,16 @@ describe('the geometry around an icon', () => {
     ])
   })
 
-  it('leaves a removable chip room for its close target at the small step', async () => {
+  // Kanso's remove button is a 24dp circle whatever the steps say, and the
+  // close glyph inside it takes the small step.
+  it("draws a removable chip's close glyph at the small step", async () => {
     await renderRestated(
       <ChipGroup label="Label" onRemove={jest.fn()} selectionMode="multiple">
         <ChipGroup.Chip id="first">First item</ChipGroup.Chip>
       </ChipGroup>,
     )
 
-    expect(
-      viewsStyled((style) => style.paddingEnd === LG + STEP.sm),
-    ).not.toEqual([])
-    expect(
-      viewsStyled(
-        (style) =>
-          style.position === 'absolute' &&
-          style.width === STEP.sm &&
-          style.height === STEP.sm,
-      ),
-    ).toHaveLength(1)
+    expect(glyphSides(closePath)).toEqual([STEP.sm])
   })
 
   it('pads the app bar’s edge by where a glyph of the large step sits in its target', async () => {

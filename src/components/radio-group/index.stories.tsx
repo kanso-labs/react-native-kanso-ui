@@ -48,17 +48,6 @@ const Default: Story = {
   ),
 }
 
-const Horizontal: Story = {
-  args: {
-    orientation: 'horizontal',
-  },
-  render: (args) => (
-    <RadioGroup {...args}>
-      <Options />
-    </RadioGroup>
-  ),
-}
-
 // Its own story because an option's description is a prop of the option
 // rather than of the group, so the Controls panel cannot reach it: it is read
 // with the option, and the one under the group belongs to the group.
@@ -119,6 +108,6 @@ const LongLabel: Story = {
   ),
 }
 
-export { Default, Horizontal, LongLabel, WithDescriptions, WithError }
+export { Default, LongLabel, WithDescriptions, WithError }
 
 export default meta

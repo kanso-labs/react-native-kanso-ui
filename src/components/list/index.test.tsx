@@ -79,7 +79,7 @@ const THREE_ROWS = [
 function boxesIn(element: TestInstance) {
   return element.queryAll((node) => {
     const style = styleOf(node)
-    return style.width === 18 && style.borderWidth === 2
+    return style.width === 20 && style.borderWidth === 2
   })
 }
 

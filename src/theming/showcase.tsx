@@ -277,6 +277,8 @@ const FIELD_SWATCH = <ColorSwatch color={SWATCH} style={FIELD_SWATCH_SIZE} />
 // react-perf's no-new-array-as-prop is after.
 const LIST_SELECTION = ['second']
 const SEGMENT_SELECTION = ['second']
+const SLIDER_RANGE = [20, 60]
+const SLIDER_RANGE_LABELS = ['Start', 'End']
 
 // The ComboBox, SearchView and Select sections' options, an array since each
 // reads its options straight off it, and hoisted for the same reason.
@@ -785,7 +787,7 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="The box takes the on-surface-variant role while empty and the primary pair once marked, and the indeterminate dash takes that same pair."
+        description="The box draws an outline edge on Kanso's surface while empty and fills with ink once marked, with an on-ink tick or dash, so a product's accent never reaches it."
         title="Checkbox"
       >
         <View style={styles.row}>
@@ -810,7 +812,7 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="A chip leans on the container roles, which is where a scheme's secondary family shows up; a selected one takes a pair of its own, an icon takes the primary role, and an elevated assist chip sits on the low container at elevation 1."
+        description="An outlined pill in ink, filled with ink and carrying a check once selected, at the width it has unselected. Its icon takes the chip's own colour, so a product's accent never reaches it."
         title="Chip"
       >
         <View style={styles.row}>
@@ -819,14 +821,14 @@ function Showcase({ name }: ShowcaseProps) {
             Second item
           </Chip>
           <Chip>Third item</Chip>
-          <Chip elevated icon={DOT} variant="assist">
+          <Chip icon={DOT} variant="assist">
             Fourth item
           </Chip>
         </View>
       </Section>
 
       <Section
-        description="The same chip under a field label, selectable and removable, with the remove control taking the chip's own text role."
+        description="The same chip under Kanso's legend, selectable and removable, with the remove button taking the chip's own colour."
         title="ChipGroup"
       >
         <ChipGroup
@@ -1501,14 +1503,23 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="The ring takes the on-surface-variant role while empty and primary once chosen, the same pair the checkbox draws."
+        description="The ring is the outline role while empty and ink with an ink dot once chosen, as the checkbox's box is. A disabled option, or a disabled group with its choice, fades to ink at 38%."
         title="RadioGroup"
       >
-        <RadioGroup defaultValue="second" label="Label">
-          <Radio value="first">First item</Radio>
-          <Radio value="second">Second item</Radio>
-          <Radio value="third">Third item</Radio>
-        </RadioGroup>
+        <View style={styles.row}>
+          <RadioGroup defaultValue="second" label="Label">
+            <Radio value="first">First item</Radio>
+            <Radio value="second">Second item</Radio>
+            <Radio isDisabled value="third">
+              Third item
+            </Radio>
+          </RadioGroup>
+          <RadioGroup defaultValue="second" isDisabled label="Label">
+            <Radio value="first">First item</Radio>
+            <Radio value="second">Second item</Radio>
+            <Radio value="third">Third item</Radio>
+          </RadioGroup>
+        </View>
       </Section>
 
       <Section
@@ -1549,7 +1560,7 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="One container for the whole strip, with the chosen segment on a pair of its own and a rule between each pair of segments."
+        description="A sunken track for the whole set, with the chosen segment lifted onto Kanso's surface inside an outline edge and its label turned ink and heavier."
         title="SegmentedButton"
       >
         <SegmentedButton
@@ -1634,12 +1645,16 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="The filled half of the track takes primary and the rest its container, with the handle on primary again, and the stops on each take on primary and on secondary container. At the medium size the track takes the medium corner and the inset icon on primary."
+        description="The one place in the selection family a product's accent shows: the filled part of the track, with the rest on the container role. The thumb is ink in a surface ring and the value is ink in the mono face."
         title="Slider"
       >
         <Stack gap="lg">
           <Slider defaultValue={40} label="Label" showStops step={10} />
-          <Slider defaultValue={40} icon={DOT} label="Label" size="md" />
+          <Slider
+            defaultValue={SLIDER_RANGE}
+            label="Label"
+            thumbLabels={SLIDER_RANGE_LABELS}
+          />
         </Stack>
       </Section>
 
@@ -1697,12 +1712,15 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="The track takes its container while off and primary once on, with the handle on the matching on-role."
+        description="The track is sunken inside an outline edge while off and fills with ink once on, with the thumb growing from the outline role to on-ink. Disabled, the track empties and the thumb keeps its size and place, so the switch still reads as on."
         title="Switch"
       >
         <View style={styles.row}>
           <Switch>Label</Switch>
           <Switch defaultSelected icon>
+            Label
+          </Switch>
+          <Switch defaultSelected icon isDisabled>
             Label
           </Switch>
         </View>

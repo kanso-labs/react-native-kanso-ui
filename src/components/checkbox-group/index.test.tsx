@@ -414,7 +414,7 @@ describe('CheckboxGroup', () => {
   })
 
   describe('appearance', () => {
-    it('sets its label in label large on surface variant', async () => {
+    it("sets its label as Kanso's legend, t-label in ink muted", async () => {
       await render(
         <CheckboxGroup label="Label">
           <Items />
@@ -422,20 +422,20 @@ describe('CheckboxGroup', () => {
       )
 
       expect(styleOf(screen.getByText('Label'))).toMatchObject({
-        color: colors.onSurfaceVariant,
-        fontSize: typography.labelLargeSize,
+        color: colors.inkMuted,
+        fontSize: typography.tLabelSize,
       })
     })
 
-    it('draws every box, its label and its line in error while the group is invalid', async () => {
+    it('draws every box in critical, and its label and its line in error, while the group is invalid', async () => {
       await render(
         <CheckboxGroup error="Choose at least one." label="Label">
           <Items />
         </CheckboxGroup>,
       )
 
-      expect(await ruleOf('First item')).toBe(withOpacity(colors.error, 1))
-      expect(await ruleOf('Third item')).toBe(withOpacity(colors.error, 1))
+      expect(await ruleOf('First item')).toBe(withOpacity(colors.critical, 1))
+      expect(await ruleOf('Third item')).toBe(withOpacity(colors.critical, 1))
       expect(textColorOf(screen.getByText('Label'))).toBe(colors.error)
       expect(styleOf(screen.getByText('Choose at least one.'))).toMatchObject({
         color: colors.error,
@@ -450,9 +450,7 @@ describe('CheckboxGroup', () => {
         </CheckboxGroup>,
       )
 
-      expect(await ruleOf('First item')).toBe(
-        withOpacity(colors.onSurfaceVariant, 1),
-      )
+      expect(await ruleOf('First item')).toBe(withOpacity(colors.outline, 1))
     })
 
     it('takes no place for an empty line outside a form', async () => {
@@ -518,7 +516,7 @@ describe('CheckboxGroup', () => {
 
       expect(onSubmit).not.toHaveBeenCalled()
       expect(screen.getByText(REQUIRED)).toBeTruthy()
-      expect(await ruleOf('First item')).toBe(withOpacity(colors.error, 1))
+      expect(await ruleOf('First item')).toBe(withOpacity(colors.critical, 1))
 
       await fireEvent.press(box('Second item'))
 

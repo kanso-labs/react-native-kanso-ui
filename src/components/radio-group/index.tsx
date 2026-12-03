@@ -30,6 +30,7 @@ import {
   useControlLine,
 } from '../../control'
 import { controlStylesOf } from '../../control/styles'
+import { warnDeprecated } from '../../deprecation'
 import { GROUP } from '../../group'
 import { hitSlop, TARGET_SIZE, usePressFeedback } from '../../press'
 import { withOpacity } from '../../theme/color'
@@ -37,31 +38,41 @@ import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 import { useTypeRole } from '../../typography/roles'
 
-// The radio button page, as kanso-ui's Radio draws it: a 20dp ring inside a
-// 40dp state layer, with a 48dp target. Unselected, the ring is 2dp of on
-// surface variant that turns on surface while hovered, pressed or focused;
-// selected, the ring and the 10dp dot inside it are primary. Disabled is on
-// surface at the disabled opacity for both. The state layer is on surface over
-// an unselected button and primary over a selected one while hovered, and the
-// two swap once pressed. The page draws no error state for the button itself:
-// an invalid group says so through its label and message, and the buttons
-// keep their colours.
+// Kanso's RadioGroup page (`k-radio`), as kanso-ui's Radio draws it: a 20dp
+// ring with a 2dp `outline` edge on `kanso-surface`. Chosen, the ring turns
+// `ink` and a 10dp `ink` dot fills its centre, growing in from nothing over
+// the motion tokens' short duration on the standard curve, Material Design's
+// expressive form kept where Kanso's page draws no motion. The two cues are
+// the ring's colour and the dot, a shape, so the choice reads in greyscale,
+// and it is ink in every product. Disabled, the ring and the dot drop to
+// `ink` at Kanso's 38%. Kanso draws no error state for the button itself: an
+// invalid group says so through its label and message, and the buttons keep
+// their colours.
 //
-// The ring eases between its colours over the motion tokens' short duration
-// on the standard curve, as web's transition does, and at once for a reader
-// who asks the device for reduced motion. The dot arrives with the selection,
-// as web's does.
+// The ring sits in Material Design's 40dp state layer, which Kanso's states
+// guide keeps: `ink` at Kanso's 8%, 10% and 12%, the press drawn once,
+// through src/press's `kanso`, with Kanso's focus ring round the layer and a
+// 48dp target through `hitSlop`.
 //
 // Two components from one module, since neither means anything without the
 // other: a radio button is a member of a group, and the group is what holds
 // the value. The group hands its React Stately state to its buttons through
 // context. Each button's row, label and the line under it are src/control's,
-// as Checkbox's are.
+// as Checkbox's are: the label in Kanso's `t-body`, in `ink`, 12dp after the
+// ring. A disabled button's reason, as Kanso's page asks for one, is its
+// `description`.
 //
-// The group is a column: its label in label large, the buttons, and the line
-// under them, 4dp apart, with the line a further 4dp down, as web's field
-// chrome sets them out. The label is on surface variant, error while the
-// group has one, and on surface at the disabled opacity while disabled.
+// The group is a column: its label, the buttons, and the line under them,
+// 4dp apart, with the line a further 4dp down, as web's field chrome sets
+// them out. The label is Kanso's legend (`k-group__legend`), `t-label` in
+// `ink-muted`; error while the group has one and on surface at the disabled
+// opacity while disabled, Material Design's colours, as web's are, since
+// they are the field chrome's and move with the fields, as the line under
+// the group does.
+//
+// Kanso stacks its radios, so long labels wrap, and has no row of them:
+// `orientation="horizontal"` still lays the buttons along a line, and warns
+// in development that it is deprecated.
 
 type RadioGroupContextValue = {
   readonly horizontal: boolean
@@ -105,7 +116,10 @@ type RadioGroupProps = Omit<ViewProps, 'children' | 'style'> & {
   /** Called with the newly selected value whenever a press changes it. */
   readonly onChange?: (value: string) => void
   /**
-   * Lays the buttons one under another, or along a line that wraps.
+   * Lays the buttons one under another, Kanso's only layout, so long labels
+   * wrap. `'horizontal'` is deprecated: it still lays the buttons along a
+   * line that wraps, and warns in development; leave `orientation` out, or
+   * use a `SegmentedButton` for a short row of choices.
    * @default 'vertical'
    */
   readonly orientation?: RadioGroupOrientation
@@ -137,27 +151,10 @@ type RadioProps = Omit<ViewProps, 'children' | 'style'> & {
   readonly value: string
 }
 
-type Tone = 'selected' | 'unselected'
-
 // The ring's side and rule, and the dot's side, from the page.
 const RING_SIZE = 20
 const RING_RULE = 2
 const DOT_SIZE = 10
-
-// The state layer's colour roles, hovered or focused and pressed. The two
-// swap once pressed.
-const LAYERS: Readonly<
-  Record<
-    Tone,
-    {
-      readonly hover: keyof ResolvedTheme['colors']
-      readonly pressed: keyof ResolvedTheme['colors']
-    }
-  >
-> = {
-  selected: { hover: 'primary', pressed: 'onSurface' },
-  unselected: { hover: 'onSurface', pressed: 'primary' },
-}
 
 const RadioGroupContext = createContext<null | RadioGroupContextValue>(null)
 
@@ -210,8 +207,9 @@ const groupStylesOf = themedStyles(
         flexWrap: 'wrap',
         rowGap: TARGET_SIZE - LAYER_SIZE,
       },
+      // Kanso's legend (`k-group__legend`): `t-label` in `ink-muted`.
       label: {
-        color: colors.onSurfaceVariant,
+        color: colors.inkMuted,
       },
       labelDisabled: {
         color: withOpacity(colors.onSurface, stateLayerOpacity.disabledContent),
@@ -229,7 +227,11 @@ const groupStylesOf = themedStyles(
         marginTop: spacing.xs,
       },
       ring: {
+        backgroundColor: colors.kansoSurface,
         borderRadius: radii.circle,
+      },
+      ringDisabled: {
+        backgroundColor: withOpacity(colors.kansoSurface, 0),
       },
       root: {
         flexDirection: 'column',
@@ -239,30 +241,24 @@ const groupStylesOf = themedStyles(
 )
 
 /**
- * The colour the ring and the dot are drawn in. Hover, press and focus darken
- * only an unselected ring, and only one a press can change.
+ * The colour the ring and the dot are drawn in: `outline` round nothing,
+ * `ink` once chosen, and `ink` at Kanso's 38% while disabled.
  */
 function colorOf(
   { colors, stateLayerOpacity }: ResolvedTheme,
   {
-    active,
     isDisabled,
     isSelected,
   }: {
-    readonly active: boolean
     readonly isDisabled: boolean
     readonly isSelected: boolean
   },
 ) {
   if (isDisabled) {
-    return withOpacity(colors.onSurface, stateLayerOpacity.disabledContent)
+    return withOpacity(colors.ink, stateLayerOpacity.kansoDisabledContent)
   }
 
-  if (isSelected) {
-    return colors.primary
-  }
-
-  return active ? colors.onSurface : colors.onSurfaceVariant
+  return isSelected ? colors.ink : colors.outline
 }
 
 /**
@@ -313,19 +309,16 @@ function Radio({
   const isDisabled = ownDisabled || state.isDisabled
   const isSelected = state.selectedValue === value
   const interactive = !isDisabled && !state.isReadOnly
-  const tone: Tone = isSelected ? 'selected' : 'unselected'
 
   const feedback = usePressFeedback({
-    color: colors[LAYERS[tone].hover],
+    color: colors.ink,
     corners: { borderRadius: radii.circle },
     disabled: !interactive,
     disc: LAYER_SIZE,
-    pressedColor: colors[LAYERS[tone].pressed],
+    kanso: true,
   })
-  const active =
-    feedback.hovered || feedback.pressed || feedback.ring !== undefined
-  const color = colorOf(theme, { active, isDisabled, isSelected })
-  const ring = useRingColor(color)
+  const color = colorOf(theme, { isDisabled, isSelected })
+  const motion = useRadioMotion(color, isSelected)
   const own = groupStylesOf(theme)
 
   return (
@@ -360,16 +353,18 @@ function Radio({
             style={composeStyles<AnimatedStyle<ViewStyle>>(
               styles.ring,
               own.ring,
-              ring,
+              isDisabled ? own.ringDisabled : undefined,
+              motion.ring,
             )}
           >
-            {isSelected ? (
-              <View
-                style={composeStyles<ViewStyle>(styles.dot, own.dot, {
-                  backgroundColor: color,
-                })}
-              />
-            ) : null}
+            <Animated.View
+              style={composeStyles<AnimatedStyle<ViewStyle>>(
+                styles.dot,
+                own.dot,
+                { backgroundColor: color },
+                motion.dot,
+              )}
+            />
           </Animated.View>
         </View>
         <ControlLabel isDisabled={isDisabled} line={line}>
@@ -386,8 +381,7 @@ function Radio({
  * value is React Stately's, as web's is: pass `value` with `onChange` to
  * control it, or `defaultValue` to let the group keep its own, and each
  * `Radio` inside names the entry it stands for. Disabled, read-only and the
- * error state reach every button from here, and `orientation="horizontal"`
- * lays the buttons along a line.
+ * error state reach every button from here.
  *
  * ```tsx
  * <RadioGroup defaultValue="first" label="Label">
@@ -426,11 +420,19 @@ function RadioGroup({
   })
   const labelId = useId()
   const messageId = useId()
-  const labelRole = useTypeRole('labelLarge')
+  const labelRole = useTypeRole('tLabel')
   const messageRole = useTypeRole('bodySmall')
 
   const own = groupStylesOf(theme)
   const horizontal = orientation === 'horizontal'
+
+  if (horizontal) {
+    warnDeprecated(
+      'RadioGroup',
+      'orientation="horizontal"',
+      'still lays the buttons along a line. Leave `orientation` out, or use a SegmentedButton for a short row of choices',
+    )
+  }
   const context = useMemo(() => ({ horizontal, state }), [horizontal, state])
   const invalid = error !== undefined
   const message = messageOf(description, error)
@@ -490,21 +492,31 @@ function selectOf(state: RadioGroupState, value: string) {
   }
 }
 
-// The ring's colour, eased to as the state changes.
-function useRingColor(color: string) {
+// The ring's colour, eased to as the state changes, and the dot growing in
+// from nothing once the button is chosen and shrinking out once it is not.
+function useRadioMotion(color: string, isSelected: boolean) {
   const { motion } = useTheme()
   const reduceMotion = useReducedMotion()
   const timing = {
     duration: motion.durationShort2,
     easing: Easing.bezier(...motion.easingStandard),
   }
+  const scale = isSelected ? 1 : 0
 
-  return useAnimatedStyle(() => {
+  const ring = useAnimatedStyle(() => {
     'worklet'
     return {
       borderColor: reduceMotion ? color : withTiming(color, timing),
     }
   })
+  const dot = useAnimatedStyle(() => {
+    'worklet'
+    return {
+      transform: [{ scale: reduceMotion ? scale : withTiming(scale, timing) }],
+    }
+  })
+
+  return { dot, ring }
 }
 
 export { Radio, RadioGroup }

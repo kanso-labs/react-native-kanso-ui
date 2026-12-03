@@ -93,8 +93,8 @@ const WithIcons: Story = {
 }
 
 // An icon and an `aria-label` with no label: the icon is centred in its
-// segment and kept while chosen, on the stronger container a set without a
-// check draws, since a check in its place would hide which one is chosen.
+// segment and kept while chosen, on the lifted surface every chosen segment
+// draws.
 const IconOnly: Story = {
   args: {
     children: (
@@ -119,10 +119,8 @@ const IconOnly: Story = {
   },
 }
 
-// The set on a phone-width container, narrower than the track asks for.
-// "First item" has room for its check, but "Second item" would not if it were
-// chosen, so the set draws no check whichever segment is chosen, and the
-// chosen one takes the stronger container instead. Every label shows whole.
+// The set on a phone-width container, narrower than the track asks for, so
+// each segment gives back part of its padding. Every label shows whole.
 const Narrow: Story = {
   render: (args) => (
     <View style={styles.narrow}>
@@ -132,9 +130,9 @@ const Narrow: Story = {
 }
 
 // The same container with an icon on every segment, where an icon would cut
-// a label that fits on its own. The set draws no check and no icons, and the
-// chosen segment takes the stronger container instead, so every label shows
-// whole and the choice still reads.
+// a label that fits on its own. The set draws no icons beside the labels, so
+// every label shows whole, and the lifted surface still says which is
+// chosen.
 const NarrowWithIcons: Story = {
   args: {
     children: ICON_SEGMENTS,
@@ -144,10 +142,6 @@ const NarrowWithIcons: Story = {
       <SegmentedButton {...args} />
     </View>
   ),
-}
-
-const WithoutSelectedIcon: Story = {
-  args: { showSelectedIcon: false },
 }
 
 const TwoSegments: Story = {
@@ -202,7 +196,6 @@ export {
   NarrowWithIcons,
   TwoSegments,
   WithIcons,
-  WithoutSelectedIcon,
 }
 
 export default meta

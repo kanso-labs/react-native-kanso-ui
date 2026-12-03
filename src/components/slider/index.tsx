@@ -18,12 +18,10 @@ import Animated, {
 } from 'react-native-reanimated'
 import { useSliderState } from 'react-stately/useSliderState'
 
-import type { IconStep, IconStyle } from '../../glyphs/icon-style'
-import type { ResolvedTheme } from '../../theme/scope'
-
-import { iconSizeOf, IconStyleContext } from '../../glyphs/icon-style'
+import { warnDeprecated } from '../../deprecation'
 import { useLocaleOf } from '../../i18n/provider'
 import { TARGET_SIZE } from '../../press'
+import { stylesOf as pressStylesOf } from '../../press/styles'
 import {
   ADJUSTABLE,
   adjustOf,
@@ -37,129 +35,88 @@ import {
 import { withOpacity } from '../../theme/color'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
-import { useTypeRole } from '../../typography/roles'
+import { useFontFamily } from '../../typography/fonts'
+import { familyStyle, nativeWeight, useTypeRole } from '../../typography/roles'
 
-// kanso-ui's Slider: the sliders page. At the size its tokens call
-// extra-small, the default, a 16dp track with an 8dp corner, the active part
-// in primary and the inactive part in secondary container, a 4dp stop in on
-// secondary container 6dp from the inactive end, and a handle 4dp wide and
-// 44dp tall in primary that narrows to 2dp while it is dragged. The track's
-// parts on each side of the handle stop 6dp short of it, and their corners
-// against it are 2dp where their outer ends are full. Disabled, the active
-// part and the handle are on surface at the disabled content opacity and the
-// inactive part at the disabled container opacity.
+// Kanso's Slider page (`k-slider`), as kanso-ui's Slider draws it. A head row
+// holds the label, Kanso's legend, `t-label` in `ink-muted`, at its start, and
+// the value at its end, in the mono face at 14dp and weight 500 in `ink`,
+// always shown, since Kanso's page says the value should never be hidden.
+// Under it, 8dp down, a 6dp track with 3dp corners: the part up to the thumb
+// in `accent`, the one place Kanso's selection family lets a product's accent
+// in, and the rest in `container`. The thumb is a 24dp `ink` circle in a 3dp
+// `kanso-surface` ring, raised by `shadow-kanso-1`, centred in a 48dp strip
+// that is the slider's press target. A range is the same track with two
+// thumbs and the accent between them, and its value reads as both ends.
 //
-// `size` takes the page's four larger sizes, which thicken the track and
-// round its ends more, and lengthen the handle from M up:
+// The thumb's states lay `ink` round it in Material Design's 40dp state
+// layer, which Kanso's states guide keeps, as a halo 8dp wide: Kanso's 10%
+// for a keyboard's focus and 12% while it is dragged. The focus ring is
+// Kanso's, 2dp of `focus-ring` 2dp outside the thumb. That departs from
+// Kanso's page, whose ring goes round the whole 48dp row, as web's does: on
+// the thumb it says which of a range's two thumbs has focus, which a ring
+// round the row cannot. Material Design's expressive press is kept, as the
+// owner asks, in Kanso's form: the thumb grows to 28dp while it is dragged,
+// over `durationShort2` on the standard curve, and at once under reduced
+// motion. A thumb has no hover layer: React Native hands a view no hover,
+// and the thumb is no `Pressable`.
 //
-// | Size | Track | Corner | Handle | Inset icon |
-// | ---- | ----- | ------ | ------ | ---------- |
-// | xs   | 16dp  | 8dp    | 44dp   |            |
-// | sm   | 24dp  | 8dp    | 44dp   |            |
-// | md   | 40dp  | 12dp   | 52dp   | 24dp       |
-// | lg   | 56dp  | 16dp   | 68dp   | 24dp       |
-// | xl   | 96dp  | 28dp   | 108dp  | 32dp       |
+// Disabled, the accent part and the thumb drop to `ink` at Kanso's 38%, and
+// the rest of the track to `ink` at 12%. The value drops to `ink-muted`
+// rather than to 38%: it is text a reader may still want, and `ink-muted`
+// holds 4.5:1 on the page while still reading quieter than `ink`.
 //
-// A press lands on a strip as thick as the handle is long, and never thinner
-// than the page's 48dp target, so at xs and sm, whose handle is 44dp, the
-// strip reaches 2dp past it on each side, with the track and the handle
-// centred on it.
+// `showStops` keeps Material Design's stops: a 4dp dot at every step, in
+// `on-accent` on the accent part and `ink-muted` on the rest, so the reader
+// can see where the thumb can land, the two at the ends centred in the
+// track's round ends. Without it the track draws no dot.
 //
-// The handle stays 4dp wide, the corners against it 2dp and the space beside
-// it 6dp at every size.
-//
-// `showStops` is the page's stops configuration: a 4dp stop at every step,
-// in on primary on the active part and on secondary container on the
-// inactive one, so the reader can see where the handle can land. The stops at
-// the two ends sit 6dp in from them, as the single stop does. A part clips
-// what it holds, which is what hides the stops beside the handle: the part
-// ends 6dp short of it.
-//
-// `icon` is the page's inset icon, at the start of the active part in on
-// primary, from M up, 10dp in from the part's start, MDC-Android's padding,
-// since the page gives none. Like MDC-Android it is drawn only while the part
-// has room for it and that padding on both sides, which the track's measured
-// length says, and only for a single handle.
-//
-// The value indicator is the page's label: inverse surface under label large
-// in inverse on surface, 44dp tall and at least 48dp wide, 12dp above the
-// handle, while the handle is dragged or, on the web, focused from the
-// keyboard. It is hidden from a screen reader, which hears the same words as
-// the handle's value.
+// Two things Material Design had and Kanso does not keep working,
+// deprecated, and warn once in development. `size` past `xs` drew a thicker
+// track, up to 96dp; Kanso's slider has one size, and every `size` draws it.
+// `icon` drew an icon inset in a thick track's active part, which a 6dp track
+// has no room for, so it is not drawn. The value indicator that rose over the
+// thumb while it moved is gone too, since the value is always in the head
+// row.
 //
 // **The state is React Stately's `useSliderState`**, the one web's React Aria
 // keeps, with a `NumberFormatter` in the provider's locale, so the steps, the
-// handles of a range keeping their order and what each handle reads as
-// behave as they do on web.
+// thumbs of a range keeping their order and what each thumb reads as behave
+// as they do on web.
 //
-// **A press on the track moves the handle nearest it there.** Gesture
+// **A press on the track moves the thumb nearest it there.** Gesture
 // Handler's pan takes a drag once it has moved 10dp along the track, and its
 // tap a press that moved less, so a slider inside a scroll view still lets a
 // drag across the track's axis scroll it. The pan follows the finger from
 // where it took over, and `onChangeEnd` comes once, when it lets go. The
-// parts and the handles follow the value from React's render, since every
-// move changes the value and the words the indicator shows, and the handle's
-// narrowing eases on Reanimated over the short2 duration on the standard
-// curve, at once under reduced motion.
+// parts and the thumbs follow the value from React's render, since every move
+// changes the value and the words the head row shows. Dragging is never the
+// only way, as Kanso's page asks: a press on the track moves the thumb there,
+// and a screen reader's actions and the keys step it.
 //
-// **Each handle is an adjustable control to a screen reader**, named by its
+// **Each thumb is an adjustable control to a screen reader**, named by its
 // entry in `thumbLabels` and then the slider's label, as React Aria names a
-// range's handles, with its value in the formatter's words and an increment
-// and a decrement action that move it a step. The label drawn above the
-// track is hidden from a screen reader, since every handle already says it.
+// range's thumbs, with its value in the formatter's words and an increment
+// and a decrement action that move it a step. The head row is hidden from a
+// screen reader, since every thumb already says what it holds.
 //
-// **Under React Native Web a handle is a Tab stop** and takes the keys React
+// **Under React Native Web a thumb is a Tab stop** and takes the keys React
 // Aria's does: the arrows by a step, Page Up and Page Down by React Stately's
 // larger step, and Home and End to its ends, which `keysOf` in src/slider
-// reads. Focused from the keyboard, which `:focus-visible` says, it is drawn
-// as kanso-ui's handle is: it narrows as it does while dragged, its value
-// shows above it, and it takes a ring of its own, 3dp in secondary 2dp out
-// from it, web's literals. Its frame keeps the browser's own ring off, since
-// the handle draws one. A disabled handle is no Tab stop. iOS and Android
+// reads. Focused from the keyboard, which `:focus-visible` says, it draws its
+// focus layer and Kanso's ring. Its frame keeps the browser's own ring off,
+// since the thumb draws one. A disabled thumb is no Tab stop. iOS and Android
 // keep the screen reader's actions alone.
 //
-// Vertical, the same parts run up the track, with the active part rising
-// from the bottom and the indicator to the start side of the handle. The
-// corners a part turns to the handle are its corners on the handle's side,
-// the bottom ones on the part above it and the top ones on the part below.
+// Vertical, the same parts run up the track, with the accent part rising from
+// the bottom, under the same head row.
 //
 // Under a right-to-left layout the track's start is its right end, as web's
 // is: the parts are placed from their logical edges, and a press reads its
 // place from the right.
 
-/** One end of a part: a fraction of the track's length, and dp on top. */
-type Inset = {
-  readonly fraction: number
-  readonly px: number
-}
-
 // An element a selector can be matched against, as a browser hands one.
 type Matchable = { readonly matches: (selector: string) => boolean }
-
-/** A size's measurements, from the page. */
-type Metrics = {
-  readonly corner: 'lg' | 'md' | 'sm' | 'xl'
-  readonly handle: number
-  /**
-   * The inset icon's size, at the sizes the page draws one: the icon scale's
-   * large step at `md` and `lg`, and written out at `xl`, whose 32dp falls
-   * between the scale's 24 and 40.
-   */
-  readonly icon?: IconStep | number
-  readonly track: number
-}
-
-/**
- * A part of the track, by the insets of its two ends from the track's, and
- * which of the three it is: the inactive part before a range's first handle,
- * the active part, or the inactive part after the last handle.
- */
-type Part = {
-  readonly active: boolean
-  readonly end: Inset
-  readonly name: 'active' | 'after' | 'before'
-  readonly start: Inset
-}
 
 type SliderProps = {
   /**
@@ -171,15 +128,15 @@ type SliderProps = {
   /** The value the slider starts at, when it keeps its own. */
   readonly defaultValue?: number | number[]
   /**
-   * How the value reads, in the indicator and to a screen reader, in the
-   * provider's locale.
+   * How the value reads, in the head row and to a screen reader, in the
+   * provider's locale. Give it the unit, so the value says "25 min" rather
+   * than "25".
    */
   readonly formatOptions?: Intl.NumberFormatOptions
   /**
-   * The page's inset icon, at the start of the active part, from `md` up:
-   * the page gives it a size at M, L and XL alone. Drawn for a single
-   * handle, and only while the active part has room for it. It reads its
-   * colour and size through `useIconStyle()`.
+   * Material Design's inset icon, which Kanso's 6dp track has no room for,
+   * so nothing is drawn, and it warns in development.
+   * @deprecated Name what the slider sets in `label` instead.
    */
   readonly icon?: ReactNode
   /**
@@ -208,48 +165,50 @@ type SliderProps = {
   /** Called with the value once a drag, a press or an action has ended. */
   readonly onChangeEnd?: (value: number | number[]) => void
   /**
-   * Along which axis the handle moves. A vertical slider is 240dp tall until
+   * Along which axis the thumb moves. A vertical slider is 240dp tall until
    * `style` says otherwise.
    * @default 'horizontal'
    */
   readonly orientation?: 'horizontal' | 'vertical'
   readonly ref?: Ref<ComponentRef<typeof View>>
   /**
-   * A stop at every step, the page's stops configuration, so the reader can
-   * see where the handle can land. Meant for a slider with a handful of
-   * steps: each stop is a 4dp dot, and a fine step draws a crowd of them.
+   * A stop at every step, Material Design's stops configuration, so the
+   * reader can see where the thumb can land. Meant for a slider with a
+   * handful of steps: each stop is a 4dp dot, and a fine step draws a crowd
+   * of them.
    * @default false
    */
   readonly showStops?: boolean
   /**
-   * The page's sizes, by the track's thickness: 16dp at `xs`, 24dp at `sm`,
-   * 40dp at `md`, 56dp at `lg` and 96dp at `xl`, with the handle 44dp long
-   * up to `sm` and 52dp, 68dp and 108dp past it.
+   * Deprecated: Kanso's slider has one size, a 6dp track in a 48dp strip
+   * with a 24dp thumb, which every `size` draws. `sm`, `md`, `lg` and `xl`
+   * warn in development; leave it out.
    * @default 'xs'
    */
   readonly size?: SliderSize
   /**
-   * The distance between two values the handle can land on.
+   * The distance between two values the thumb can land on.
    * @default 1
    */
   readonly step?: number
   readonly style?: StyleProp<ViewStyle>
   readonly testID?: string
   /**
-   * A name for each handle of a range slider, in order, since two handles
+   * A name for each thumb of a range slider, in order, since two thumbs
    * named by the same label cannot be told apart.
    */
   readonly thumbLabels?: readonly string[]
   /**
    * The value, for a call site holding it itself with `onChange`: a number
-   * for one handle, or an array of numbers for a handle each.
+   * for one thumb, or an array of numbers for a thumb each.
    */
   readonly value?: number | number[]
 }
 
+/** The sizes Material Design's slider took, all drawn at Kanso's one size. */
 type SliderSize = 'lg' | 'md' | 'sm' | 'xl' | 'xs'
 
-// What a handle's element is handed under React Native Web: its focus and
+// What a thumb's element is handed under React Native Web: its focus and
 // blur, its keys, and its place in the tab order.
 type WebHandleProps = {
   readonly onBlur: () => void
@@ -258,37 +217,26 @@ type WebHandleProps = {
   readonly tabIndex: -1 | 0
 }
 
-// The sliders page's own measurements, which are constants of the component
-// rather than steps of the consumer's spacing scale, as on web.
-const GAP = 6
-const HANDLE_WIDTH = 4
-/** The handle's width while it is dragged. */
-const HANDLE_PRESSED = 2
-/** How far a part stops short of a handle's centre. */
-const CLEAR = GAP + HANDLE_WIDTH / 2
-/** A stop's size. */
+// Kanso's measurements, which are constants of the component rather than
+// steps of the consumer's spacing scale, as on web: the track and its corner,
+// the thumb, its ring and its dragged size, the 40dp state layer round it, a
+// stop, and the 48dp strip the thumbs are placed along.
+const TRACK = 6
+const TRACK_CORNER = TRACK / 2
+const THUMB = 24
+const THUMB_DRAGGED = 28
+const THUMB_RING = 3
+const HALO = 40
 const STOP = 4
-/** The corner a part turns to a handle. */
-const INNER_CORNER = 2
-/** MDC-Android's padding either side of the inset icon. */
-const ICON_PADDING = 10
-/** The value indicator's height and its narrowest width. */
-const INDICATOR_HEIGHT = 44
-const INDICATOR_MIN_WIDTH = 48
+const STRIP = TARGET_SIZE
 /** A vertical slider's height when the call site gives it none. */
 const VERTICAL_HEIGHT = 240
 
-const SIZES: Readonly<Record<SliderSize, Metrics>> = {
-  lg: { corner: 'lg', handle: 68, icon: 'iconLg', track: 56 },
-  md: { corner: 'md', handle: 52, icon: 'iconLg', track: 40 },
-  sm: { corner: 'sm', handle: 44, track: 24 },
-  xl: { corner: 'xl', handle: 108, icon: 32, track: 96 },
-  xs: { corner: 'sm', handle: 44, track: 16 },
-}
+// Between a range's two values in the head row, as React Aria's output joins
+// them on web.
+const RANGE_JOIN = ' – '
 
-const AT_END: Inset = { fraction: 0, px: 0 }
-
-// Hoisted so a slider without stops hands its parts one stable array, which
+// Hoisted so a slider without stops hands its stops one stable array, which
 // is what react-perf's no-new-array-as-prop is after.
 const NO_STEPS: readonly number[] = []
 
@@ -297,53 +245,27 @@ const styles = StyleSheet.create({
   area: {
     flexGrow: 1,
   },
-  // A handle's frame under React Native Web, which takes focus while the
-  // handle in it draws the ring: solid as well as no width, since a
-  // browser's own ring is the `auto` style, which ignores the width.
+  // A thumb's frame under React Native Web, which takes focus while the
+  // thumb in it draws the ring: solid as well as no width, since a browser's
+  // own ring is the `auto` style, which ignores the width.
   frameUnringed: {
     outlineStyle: 'solid',
     outlineWidth: 0,
   },
-  // The handle's value, centred on it across the track by its frame.
-  indicator: {
-    alignItems: 'center',
-    height: INDICATOR_HEIGHT,
-    justifyContent: 'center',
-    minWidth: INDICATOR_MIN_WIDTH,
+  // The 40dp state layer, centred on the thumb by its frame, behind it.
+  halo: {
+    height: HALO,
     position: 'absolute',
+    width: HALO,
   },
-  // Above the handle.
-  indicatorHorizontal: {
-    bottom: '100%',
+  // The label at the start, the value at the end, on one baseline.
+  head: {
+    alignItems: 'baseline',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
   },
-  // A vertical slider's value, to the start side of its handle.
-  indicatorVertical: {
-    end: '100%',
-  },
-  // The corners a part turns to a handle, which depend on the axis and on
-  // which end of the part meets it.
-  innerEnd: {
-    borderBottomEndRadius: INNER_CORNER,
-    borderTopEndRadius: INNER_CORNER,
-  },
-  // A vertical part's end is its top.
-  innerEndVertical: {
-    borderTopEndRadius: INNER_CORNER,
-    borderTopStartRadius: INNER_CORNER,
-  },
-  innerStart: {
-    borderBottomStartRadius: INNER_CORNER,
-    borderTopStartRadius: INNER_CORNER,
-  },
-  // A vertical part's start is its bottom, where the value starts from.
-  innerStartVertical: {
-    borderBottomEndRadius: INNER_CORNER,
-    borderBottomStartRadius: INNER_CORNER,
-  },
-  // One part of the track. It clips what it holds, which is what keeps a
-  // stop beside the handle from showing.
+  // A part of the track, placed along it from its logical edges.
   part: {
-    overflow: 'hidden',
     position: 'absolute',
   },
   // A slider fills the width it is given, as web's does.
@@ -353,118 +275,106 @@ const styles = StyleSheet.create({
   // A vertical slider needs a height to run along; this is the one a call
   // site gets without asking, and `style` sets another.
   rootVertical: {
-    alignItems: 'flex-start',
     height: VERTICAL_HEIGHT,
-  }, // A stop: 4dp, centred across the strip.
+  },
+  // A stop: 4dp, centred across the track.
   stop: {
     height: STOP,
     position: 'absolute',
     width: STOP,
   },
-  // The stops at the track's two ends, the page's gap in from each.
-  stopEnd: {
-    end: GAP,
+  thumb: {
+    borderWidth: THUMB_RING,
   },
-  stopEndVertical: {
-    top: GAP,
-  },
-  stopStart: {
-    start: GAP,
-  },
-  stopStartVertical: {
-    bottom: GAP,
+  // The value takes the room it needs, and the label what is left.
+  value: {
+    flexShrink: 0,
   },
 })
 
 const stylesOf = themedStyles(
-  ({ colors, radii, spacing, stateLayerOpacity }) => {
+  ({ colors, radii, shadows, spacing, stateLayerOpacity, typography }) => {
     const disabledContent = withOpacity(
-      colors.onSurface,
-      stateLayerOpacity.disabledContent,
+      colors.ink,
+      stateLayerOpacity.kansoDisabledContent,
     )
 
     return StyleSheet.create({
       active: {
-        backgroundColor: colors.primary,
+        backgroundColor: colors.accent,
       },
       activeDisabled: {
         backgroundColor: disabledContent,
       },
-      handle: {
-        backgroundColor: colors.primary,
-        borderRadius: radii.pill,
+      halo: {
+        backgroundColor: colors.ink,
+        borderRadius: radii.circle,
       },
-      handleDisabled: {
-        backgroundColor: disabledContent,
-      },
-      // The ring round a handle focused from the keyboard, web's thumb ring:
-      // 3dp in secondary, 2dp out from the handle.
-      handleRing: {
-        outlineColor: colors.secondary,
-        outlineOffset: 2,
-        outlineStyle: 'solid',
-        outlineWidth: 3,
+      // At least `kanso-sm` between the label and the value.
+      head: {
+        columnGap: spacing.kansoSm,
       },
       inactive: {
-        backgroundColor: colors.secondaryContainer,
+        backgroundColor: colors.container,
       },
       inactiveDisabled: {
         backgroundColor: withOpacity(
-          colors.onSurface,
-          stateLayerOpacity.disabledContainer,
+          colors.ink,
+          stateLayerOpacity.kansoDisabledContainer,
         ),
       },
-      // The value indicator's surface, its gap above the handle and the room
-      // either side of its words.
-      indicator: {
-        backgroundColor: colors.inverseSurface,
-        borderRadius: radii.pill,
-        marginBottom: spacing.md,
-        paddingHorizontal: spacing.md,
-      },
-      indicatorText: {
-        color: colors.inverseOnSurface,
-        textAlign: 'center',
-      },
-      // To the start side, the same gap.
-      indicatorVertical: {
-        marginBottom: 0,
-        marginEnd: spacing.md,
-      },
+      // Kanso's legend: `t-label` in `ink-muted`.
       label: {
-        color: colors.onSurfaceVariant,
+        color: colors.inkMuted,
+        flexShrink: 1,
       },
       root: {
-        gap: spacing.xs,
+        gap: spacing.kansoSm,
       },
       stop: {
-        backgroundColor: colors.onSecondaryContainer,
+        backgroundColor: colors.inkMuted,
         borderRadius: radii.circle,
       },
-      // A stop on the active part.
+      // A stop on the accent part.
       stopActive: {
-        backgroundColor: colors.onPrimary,
+        backgroundColor: colors.onAccent,
       },
       stopActiveDisabled: {
-        backgroundColor: colors.inverseOnSurface,
+        backgroundColor: colors.kansoSurface,
       },
       stopDisabled: {
         backgroundColor: disabledContent,
+      },
+      thumb: {
+        backgroundColor: colors.ink,
+        borderColor: colors.kansoSurface,
+        borderRadius: radii.circle,
+        boxShadow: shadows.kanso1,
+      },
+      thumbDisabled: {
+        backgroundColor: disabledContent,
+        boxShadow: 'none',
+      },
+      // The value: mono, `t-body-small`'s 14 on 20, at weight 500, in `ink`.
+      value: {
+        color: colors.ink,
+        fontSize: typography.tBodySmallSize,
+        fontWeight: nativeWeight(typography.weightMedium),
+        lineHeight: typography.tBodySmallLineHeight,
+      },
+      valueDisabled: {
+        color: colors.inkMuted,
       },
     })
   },
 )
 
-// A part's start inset, clear of a handle at `fraction` of the way along. The
-// fraction lands on the handle's centre, so half the handle's width joins the
-// page's gap to reach its edge.
-function after(fraction: number): Inset {
-  return { fraction, px: CLEAR }
-}
-
-// A part's end inset, clear of a handle at `fraction` of the way along.
-function before(fraction: number): Inset {
-  return { fraction: 1 - fraction, px: CLEAR }
+/** One end of a part, as a fraction of the track's length from that end. */
+type Part = {
+  readonly active: boolean
+  readonly end: number
+  readonly name: 'active' | 'track'
+  readonly start: number
 }
 
 // Whether focus came from the keyboard, read off the element React Native
@@ -475,29 +385,31 @@ function focusVisibleOn(target: unknown): boolean {
   return isMatchable(target) && target.matches(':focus-visible')
 }
 
-// One handle: the frame a screen reader adjusts, the handle in it, and the
-// value above it while it is dragged or focused from the keyboard.
+// One thumb: the frame a screen reader adjusts, the state layer round the
+// thumb, and the thumb.
 function Handle({
   index,
-  metrics,
   name,
   state,
   vertical,
 }: {
   readonly index: number
-  readonly metrics: Metrics
   readonly name: string | undefined
   readonly state: SliderState
   readonly vertical: boolean
 }) {
   const theme = useTheme()
   const own = stylesOf(theme)
-  const labelRole = useTypeRole('labelLarge')
-  // Whether the handle has focus from the keyboard, under React Native Web.
+  // Whether the thumb has focus from the keyboard, under React Native Web.
   const [focusVisible, setFocusVisible] = useState(false)
   const ringed = focusVisible && !state.isDisabled
-  const shown = state.isThumbDragging(index) || ringed
-  const narrowing = useHandleMotion(shown, vertical)
+  const dragged = state.isThumbDragging(index) && !state.isDisabled
+  const growth = useThumbMotion(dragged)
+  const layer = dragged
+    ? theme.stateLayerOpacity.kansoPressed
+    : ringed
+      ? theme.stateLayerOpacity.kansoFocus
+      : 0
 
   return (
     <View
@@ -520,123 +432,60 @@ function Handle({
         Platform.OS === 'web' ? styles.frameUnringed : undefined,
       )}
     >
+      <View
+        style={composeStyles<ViewStyle>(styles.halo, own.halo, {
+          opacity: layer,
+        })}
+      />
       <Animated.View
         style={composeStyles<AnimatedStyle<ViewStyle>>(
-          own.handle,
-          handleLengthOf(metrics, vertical),
-          state.isDisabled ? own.handleDisabled : undefined,
-          ringed ? own.handleRing : undefined,
-          narrowing,
+          styles.thumb,
+          own.thumb,
+          state.isDisabled ? own.thumbDisabled : undefined,
+          ringed ? pressStylesOf(theme).kansoRing : undefined,
+          growth,
         )}
       />
-      {shown ? (
-        <View
-          aria-hidden
-          style={composeStyles<ViewStyle>(
-            styles.indicator,
-            vertical ? styles.indicatorVertical : styles.indicatorHorizontal,
-            own.indicator,
-            vertical ? own.indicatorVertical : undefined,
-            indicatorGapOf(metrics, theme, vertical),
-          )}
-        >
-          <NativeText
-            numberOfLines={1}
-            style={composeStyles<TextStyle>(labelRole, own.indicatorText)}
-          >
-            {state.getThumbValueLabel(index)}
-          </NativeText>
-        </View>
-      ) : null}
     </View>
   )
 }
 
-// The handle's length across the track.
-function handleLengthOf({ handle }: Metrics, vertical: boolean): ViewStyle {
-  return vertical ? { width: handle } : { height: handle }
-}
-
-// Where the inset icon sits: its padding in from the part's start, centred
-// across the strip.
-function iconPlaceOf(
-  { track }: Metrics,
-  size: number,
-  vertical: boolean,
-): ViewStyle {
-  const across = (track - size) / 2
-  return {
-    alignItems: 'center',
-    height: size,
-    justifyContent: 'center',
-    position: 'absolute',
-    width: size,
-    ...(vertical
-      ? { bottom: ICON_PADDING, start: across }
-      : { start: ICON_PADDING, top: across }),
-  }
-}
-
-function iconStyleOf(color: string, size: number): IconStyle {
-  return { color, size }
-}
-
-// The value's gap from the handle, which its frame spans the strip, so the
-// gap is 12dp from the handle rather than from a strip reaching past it.
-function indicatorGapOf(
-  metrics: Metrics,
-  { spacing }: ResolvedTheme,
-  vertical: boolean,
-): undefined | ViewStyle {
-  const past = (stripOf(metrics) - metrics.handle) / 2
-  if (past === 0) {
-    return undefined
-  }
-  return vertical
-    ? { marginEnd: spacing.md - past }
-    : { marginBottom: spacing.md - past }
-}
-
-// The corners a part turns to a handle, at whichever of its ends meets one.
-function innerCornersOf(part: Part, vertical: boolean) {
-  const start = vertical ? styles.innerStartVertical : styles.innerStart
-  const end = vertical ? styles.innerEndVertical : styles.innerEnd
-  return composeStyles<ViewStyle>(
-    part.start === AT_END ? undefined : start,
-    part.end === AT_END ? undefined : end,
-  )
-}
-
-// The inset icon, at the foot of the active part, while the part has room
-// for it and its padding on both sides.
-function InsetIcon({
-  icon,
-  isDisabled,
-  length,
-  metrics,
-  part,
-  vertical,
+// The head row: the label at the start, and the value at the end, both ends
+// of a range, hidden from a screen reader, which hears both from the thumbs.
+function Head({
+  label,
+  state,
 }: {
-  readonly icon: ReactNode
-  readonly isDisabled: boolean
-  readonly length: number
-  readonly metrics: Metrics
-  readonly part: Part
-  readonly vertical: boolean
+  readonly label: string | undefined
+  readonly state: SliderState
 }) {
-  const { colors, sizing } = useTheme()
-  const size = metrics.icon === undefined ? 0 : iconSizeOf(sizing, metrics.icon)
-  const slot = iconStyleOf(
-    isDisabled ? colors.inverseOnSurface : colors.onPrimary,
-    size,
+  const theme = useTheme()
+  const own = stylesOf(theme)
+  const labelRole = useTypeRole('tLabel')
+  const mono = useFontFamily(
+    theme.typography.fontFamilyMono,
+    theme.typography.weightMedium,
   )
+  const value = state.values
+    .map((_, index) => state.getThumbValueLabel(index))
+    .join(RANGE_JOIN)
 
-  if (lengthOf(part, length) < size + 2 * ICON_PADDING) {
-    return null
-  }
   return (
-    <View style={iconPlaceOf(metrics, size, vertical)}>
-      <IconStyleContext value={slot}>{icon}</IconStyleContext>
+    <View aria-hidden style={composeStyles<ViewStyle>(styles.head, own.head)}>
+      <NativeText style={composeStyles<TextStyle>(labelRole, own.label)}>
+        {label}
+      </NativeText>
+      <NativeText
+        numberOfLines={1}
+        style={composeStyles<TextStyle>(
+          styles.value,
+          own.value,
+          familyStyle(mono),
+          state.isDisabled ? own.valueDisabled : undefined,
+        )}
+      >
+        {value}
+      </NativeText>
     </View>
   )
 }
@@ -652,13 +501,8 @@ function isMatchable(target: unknown): target is Matchable {
   )
 }
 
-// How long a part is on a track `length` long.
-function lengthOf({ end, start }: Part, length: number) {
-  return (1 - start.fraction - end.fraction) * length - start.px - end.px
-}
-
-// A handle's name: its own in a range, then the slider's, as React Aria
-// joins them on web.
+// A thumb's name: its own in a range, then the slider's, as React Aria joins
+// them on web.
 function nameOf(own: string | undefined, group: string | undefined) {
   const words = [own, group].filter((each) => each !== undefined && each !== '')
   return words.length === 0 ? undefined : words.join(' ')
@@ -675,66 +519,46 @@ function partColourOf(
   return isDisabled ? own.inactiveDisabled : own.inactive
 }
 
-// A part's thickness and corner, centred in the strip the handle's length
-// takes.
-function partOf(
-  metrics: Metrics,
-  { radii }: ResolvedTheme,
-  vertical: boolean,
-): ViewStyle {
-  const { corner, track } = metrics
-  const across = (stripOf(metrics) - track) / 2
-  return vertical
-    ? { borderRadius: radii[corner], start: across, width: track }
-    : { borderRadius: radii[corner], height: track, top: across }
-}
-
-// The track's parts: an inactive part before the first handle of a range,
-// the active part up to or between the handles, and the inactive part after
-// the last one, which carries the stop.
+// The track's parts: the whole of it in `container`, and over it the accent
+// part, from the start up to the thumb, or between a range's two thumbs. The
+// accent part's ends meet the thumbs under their centres, which the thumbs
+// cover.
 function partsOf(state: SliderState): Part[] {
   const fractions = state.values.map((_, index) => state.getThumbPercent(index))
   const first = fractions[0] ?? 0
   const last = fractions.at(-1) ?? 0
   const range = fractions.length > 1
-  const active: Part = {
-    active: true,
-    end: before(last),
-    name: 'active',
-    start: range ? after(first) : AT_END,
-  }
-  const afterLast: Part = {
-    active: false,
-    end: AT_END,
-    name: 'after',
-    start: after(last),
-  }
-  if (!range) {
-    return [active, afterLast]
-  }
+
   return [
-    { active: false, end: before(first), name: 'before', start: AT_END },
-    active,
-    afterLast,
+    { active: false, end: 0, name: 'track', start: 0 },
+    {
+      active: true,
+      end: 1 - last,
+      name: 'active',
+      start: range ? first : 0,
+    },
   ]
 }
 
-// Where a part's two ends lie, from the track's ends: a share of its length
-// and the dp past it, each on a logical edge, so a right-to-left layout
-// starts the track from the right.
+// Where a part lies along the track, from the track's two ends, each on a
+// logical edge, so a right-to-left layout starts the track from the right,
+// and centred across the strip.
 function placementOf({ end, start }: Part, vertical: boolean): ViewStyle {
+  const across = (STRIP - TRACK) / 2
   return vertical
     ? {
-        bottom: percentOf(start.fraction),
-        marginBottom: start.px,
-        marginTop: end.px,
-        top: percentOf(end.fraction),
+        borderRadius: TRACK_CORNER,
+        bottom: percentOf(start),
+        start: across,
+        top: percentOf(end),
+        width: TRACK,
       }
     : {
-        end: percentOf(end.fraction),
-        marginEnd: end.px,
-        marginStart: start.px,
-        start: percentOf(start.fraction),
+        borderRadius: TRACK_CORNER,
+        end: percentOf(end),
+        height: TRACK,
+        start: percentOf(start),
+        top: across,
       }
 }
 
@@ -748,8 +572,9 @@ function placementOf({ end, start }: Part, vertical: boolean): ViewStyle {
  * <Slider defaultValue={40} label="Label" />
  * ```
  *
- * A press on the track moves the nearest handle there, and a drag carries
- * it. A screen reader hears each handle as an adjustable control named by the
+ * The value is always shown at the end of the head row, beside the label. A
+ * press on the track moves the nearest thumb there, and a drag carries it. A
+ * screen reader hears each thumb as an adjustable control named by the
  * label, which it moves a step at a time. `style`, `ref` and `testID` land on
  * the slider as a whole, which is the view a layout positions and the one
  * that gives a vertical slider its height. With a `testID`, the drag and the
@@ -760,6 +585,7 @@ function Slider({
   'aria-label': ariaLabel,
   defaultValue,
   formatOptions,
+  // oxlint-disable-next-line typescript/no-deprecated -- read to warn and to keep the deprecated prop working
   icon,
   isDisabled = false,
   label,
@@ -792,12 +618,10 @@ function Slider({
     step,
     value,
   })
-  const labelRole = useTypeRole('labelLarge')
   // The track's length along its axis, which a press is read against and
-  // the stops and the icon are placed by.
+  // the stops are placed by.
   const [length, setLength] = useState(0)
   const vertical = orientation === 'vertical'
-  const metrics = SIZES[size]
   const gesture = useTrackGesture({
     isDisabled,
     length,
@@ -805,13 +629,24 @@ function Slider({
     testID,
     vertical,
   })
+
+  if (size !== 'xs') {
+    warnDeprecated(
+      'Slider',
+      `size="${size}"`,
+      "draws Kanso's one size. Leave `size` out",
+    )
+  }
+  if (icon !== undefined && icon !== null) {
+    warnDeprecated(
+      'Slider',
+      'icon',
+      'draws nothing, since a 6dp track has no room for it. Name what the slider sets in `label`',
+    )
+  }
+
   const parts = partsOf(state)
   const steps = showStops ? stepsOf(state) : NO_STEPS
-  const hasIcon =
-    icon !== undefined &&
-    icon !== null &&
-    metrics.icon !== undefined &&
-    parts.length === 2
   const group = label ?? ariaLabel
 
   return (
@@ -825,15 +660,8 @@ function Slider({
       )}
       testID={testID}
     >
-      {label === undefined ? null : (
-        <NativeText
-          aria-hidden
-          style={composeStyles<TextStyle>(labelRole, own.label)}
-        >
-          {label}
-        </NativeText>
-      )}
-      <GestureHandlerRootView style={trackOf(metrics, vertical)}>
+      <Head label={label} state={state} />
+      <GestureHandlerRootView style={stripOf(vertical)}>
         <GestureDetector gesture={gesture}>
           <View onLayout={lengthTo(setLength, vertical)} style={styles.area}>
             {parts.map((part) => (
@@ -841,39 +669,25 @@ function Slider({
                 key={part.name}
                 style={composeStyles<ViewStyle>(
                   styles.part,
-                  partOf(metrics, theme, vertical),
                   partColourOf(own, part.active, isDisabled),
-                  innerCornersOf(part, vertical),
                   placementOf(part, vertical),
                 )}
-              >
-                {part.active && hasIcon ? (
-                  <InsetIcon
-                    icon={icon}
-                    isDisabled={isDisabled}
-                    length={length}
-                    metrics={metrics}
-                    part={part}
-                    vertical={vertical}
-                  />
-                ) : null}
-                <Stops
-                  isDisabled={isDisabled}
-                  length={length}
-                  metrics={metrics}
-                  part={part}
-                  showStops={showStops}
-                  steps={steps}
-                  vertical={vertical}
-                />
-              </View>
+              />
             ))}
+            {showStops ? (
+              <Stops
+                isDisabled={isDisabled}
+                length={length}
+                parts={parts}
+                steps={steps}
+                vertical={vertical}
+              />
+            ) : null}
             {state.values.map((_, index) => (
               <Handle
                 index={index}
-                // oxlint-disable-next-line react/no-array-index-key -- a handle's position is its identity
+                // oxlint-disable-next-line react/no-array-index-key -- a thumb's position is its identity
                 key={index}
-                metrics={metrics}
                 name={nameOf(thumbLabels?.[index], group)}
                 state={state}
                 vertical={vertical}
@@ -887,7 +701,7 @@ function Slider({
 }
 
 // The fractions of the way along the track that a step lands on, ends left
-// out: those are drawn as the end stops, the page's gap in from each end.
+// out: those are drawn as the end stops, centred in the track's round ends.
 function stepsOf(state: SliderState) {
   const min = state.getThumbMinValue(0)
   const max = state.getThumbMaxValue(state.values.length - 1)
@@ -912,132 +726,79 @@ function stopColourOf(
   return isDisabled ? own.stopDisabled : undefined
 }
 
-// Where a stop at `fraction` of the way along the track starts inside a
-// part, from the part's own start.
-function stopOffsetOf(
-  { start }: Part,
-  fraction: number,
-  length: number,
-): number {
-  return (fraction - start.fraction) * length - start.px - STOP / 2
-}
-
-// A stop's place in a part: centred across the strip, and along it either at
-// one of the part's ends or at its offset from the part's start.
-function stopPlaceOf(
-  { track }: Metrics,
-  vertical: boolean,
-  offset: number,
-): ViewStyle {
-  const across = (track - STOP) / 2
+// A stop's place along the track: `offset` dp from its start, or from its
+// bottom when vertical, centred across the strip.
+function stopPlaceOf(vertical: boolean, offset: number): ViewStyle {
+  const across = (STRIP - STOP) / 2
   return vertical
     ? { bottom: offset, start: across }
     : { start: offset, top: across }
 }
 
-// What a part holds: a stop at each step inside it, and the end stops where
-// it reaches the track's ends. The steps inside are placed by the track's
-// measured length, so they wait for the first layout; the end stops are
-// placed from the part's own ends and need none.
+// A stop at every step, and one centred in each of the track's round ends,
+// coloured by whether the accent part reaches it. The steps inside are placed
+// by the track's measured length, so they wait for the first layout.
 function Stops({
   isDisabled,
   length,
-  metrics,
-  part,
-  showStops,
+  parts,
   steps,
   vertical,
 }: {
   readonly isDisabled: boolean
   readonly length: number
-  readonly metrics: Metrics
-  readonly part: Part
-  readonly showStops: boolean
+  readonly parts: readonly Part[]
   readonly steps: readonly number[]
   readonly vertical: boolean
 }) {
   const own = stylesOf(useTheme())
-  const colour = stopColourOf(own, part.active, isDisabled)
-  const across = (metrics.track - STOP) / 2
-  const from = part.start.fraction
-  const to = 1 - part.end.fraction
-  const inside =
-    showStops && length > 0 && to > from
-      ? steps.filter((fraction) => fraction >= from && fraction <= to)
-      : []
-  const atStart = part.start === AT_END
-  // The single stop at the track's end, which only the inactive part after
-  // the last handle reaches, is drawn with or without the stops
-  // configuration; the one at the start is the configuration's own.
-  const atEnd = part.end === AT_END
-  const centred = vertical ? { start: across } : { top: across }
+  const accent = parts.find((part) => part.active)
+  const from = accent?.start ?? 0
+  const to = 1 - (accent?.end ?? 1)
+  const inset = (TRACK - STOP) / 2
+  const places = [
+    { at: 0, offset: inset },
+    ...(length > 0
+      ? steps.map((fraction) => ({
+          at: fraction,
+          offset: fraction * length - STOP / 2,
+        }))
+      : []),
+    ...(length > 0 ? [{ at: 1, offset: length - inset - STOP }] : []),
+  ]
 
   return (
     <>
-      {showStops && atStart ? (
+      {places.map(({ at, offset }) => (
         <View
+          key={at}
           style={composeStyles<ViewStyle>(
             styles.stop,
             own.stop,
-            colour,
-            centred,
-            vertical ? styles.stopStartVertical : styles.stopStart,
-          )}
-        />
-      ) : null}
-      {inside.map((fraction) => (
-        <View
-          key={fraction}
-          style={composeStyles<ViewStyle>(
-            styles.stop,
-            own.stop,
-            colour,
-            stopPlaceOf(
-              metrics,
-              vertical,
-              stopOffsetOf(part, fraction, length),
-            ),
+            stopColourOf(own, at >= from && at <= to && to > from, isDisabled),
+            stopPlaceOf(vertical, offset),
           )}
         />
       ))}
-      {atEnd ? (
-        <View
-          style={composeStyles<ViewStyle>(
-            styles.stop,
-            own.stop,
-            colour,
-            centred,
-            vertical ? styles.stopEndVertical : styles.stopEnd,
-          )}
-        />
-      ) : null}
     </>
   )
 }
 
-// How thick the strip a press lands on is: as long across as the handle,
-// and never under the 48dp target.
-function stripOf({ handle }: Metrics): number {
-  return Math.max(handle, TARGET_SIZE)
-}
-
-// The strip the handles are placed along, so a press anywhere on it lands on
-// the slider. Gesture Handler's root view, sized to the strip rather than to
-// the screen it fills by default.
-function trackOf(metrics: Metrics, vertical: boolean): ViewStyle {
-  const strip = stripOf(metrics)
+// The strip the thumbs are placed along, so a press anywhere on it lands on
+// the slider: Gesture Handler's root view, sized to the 48dp strip rather
+// than to the screen it fills by default.
+function stripOf(vertical: boolean): ViewStyle {
   return vertical
-    ? { flexGrow: 1, minHeight: 0, width: strip }
-    : { height: strip }
+    ? { flexGrow: 1, minHeight: 0, width: STRIP }
+    : { height: STRIP }
 }
 
-// The handle narrowing to 2dp while it is dragged or focused from the
-// keyboard, over the short2 duration on the standard curve, as web's
-// transition does, and at once under reduced motion.
-function useHandleMotion(narrowed: boolean, vertical: boolean) {
+// The thumb growing to 28dp while it is dragged, over the short2 duration on
+// the standard curve, and at once under reduced motion.
+function useThumbMotion(dragged: boolean) {
   const { motion } = useTheme()
   const reduceMotion = useReducedMotion()
-  const thickness = narrowed ? HANDLE_PRESSED : HANDLE_WIDTH
+  const size = dragged ? THUMB_DRAGGED : THUMB
   const timing = {
     duration: motion.durationShort2,
     easing: Easing.bezier(...motion.easingStandard),
@@ -1045,13 +806,13 @@ function useHandleMotion(narrowed: boolean, vertical: boolean) {
 
   return useAnimatedStyle(() => {
     'worklet'
-    const to = reduceMotion ? thickness : withTiming(thickness, timing)
-    return vertical ? { height: to } : { width: to }
+    const to = reduceMotion ? size : withTiming(size, timing)
+    return { height: to, width: to }
   })
 }
 
 /**
- * What a handle is handed under React Native Web: a Tab stop unless the
+ * What a thumb is handed under React Native Web: a Tab stop unless the
  * slider is disabled, the keys `keysOf` reads, and whether its focus came
  * from the keyboard, which a browser's `:focus-visible` says, as a link reads
  * it.
