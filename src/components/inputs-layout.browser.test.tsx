@@ -5,6 +5,7 @@ import type { RootTag } from 'react-native'
 import { useEffect, useState } from 'react'
 import { AppRegistry } from 'react-native'
 import { afterEach, describe, expect, it } from 'vitest'
+import { userEvent } from 'vitest/browser'
 
 import { NumberField } from './number-field'
 import { SearchField } from './search-field'
@@ -13,10 +14,11 @@ import { TextField } from './text-field'
 
 // The inputs family's measurements, which need layout: Kanso's 48dp box under
 // its label, the 96dp text area, the 48dp search pill, NumberField's stacked
-// steppers' 24dp targets over the box's border, and a field that moves
-// nothing as its error arrives. Jest lays nothing out, so this is pinned
-// here, in Chromium through `npm run test:storybook`, where React Native Web
-// draws the fields and the browser measures them, as
+// steppers' 24dp targets over the box's border, with no browser ring round
+// one focused, and a field that moves nothing as its error arrives. Jest lays
+// nothing out and draws no browser ring, so this is pinned here, in Chromium
+// through `npm run test:storybook`, where React Native Web draws the fields
+// and the browser measures them, as
 // src/components/selection-width.browser.test.tsx pins the selection family.
 
 // What the test hands the field it renders, once it has mounted.
@@ -192,4 +194,27 @@ describe("the inputs family's layout", () => {
       expect(downFace?.bottom).toBe(box.bottom - border)
     },
   )
+
+  // The stepper's face draws the focus ring, inside the border, so the
+  // target that takes the focus has to keep the browser's own `auto` ring
+  // off, which would otherwise fall over the box's border.
+  it('draws no browser ring round a keyboard-focused stepper', async () => {
+    const container = await mounted('number-field-focus', () => (
+      <NumberField defaultValue={3} label="Label" />
+    ))
+    const input = inputIn(container)
+    if (!(input instanceof HTMLElement)) {
+      throw new TypeError('expected an HTML input')
+    }
+    input.focus()
+    await userEvent.keyboard('{Tab}')
+    await settled()
+    const focused = document.activeElement
+
+    expect(focused?.getAttribute('aria-label')).toMatch(
+      /^(?:De|In)crease Label$/u,
+    )
+    expect(focused?.matches(':focus-visible')).toBe(true)
+    expect(focused && getComputedStyle(focused).outlineStyle).not.toBe('auto')
+  })
 })

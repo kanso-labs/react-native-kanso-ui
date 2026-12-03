@@ -65,8 +65,8 @@ type TextFieldProps = Omit<
 > & {
   /**
    * Counts the characters the field holds at the end of the supporting line,
-   * against `maxLength` where there is one. The count is written in the digits of the
-   * `I18nProvider`'s locale, or the device's outside one.
+   * against `maxLength` where there is one. The count is written in the
+   * digits of the `I18nProvider`'s locale, or the device's outside one.
    * @default false
    */
   readonly characterCount?: boolean
@@ -91,10 +91,11 @@ type TextFieldProps = Omit<
    * The problem with the current value, in words, written as the fix:
    * "Enter a number, like 12.50". Its presence is what puts the field in its
    * error state: the 2dp `critical` border, the message after its `error`
-   * icon, and the invalid state a screen reader reads all follow from it. The line under
-   * the field arrives with the message, so the field grows when this does,
-   * unless it is inside a `Form`, which keeps the line drawn. It wins over
-   * what `validate` and the form say, and holds a `native` form back.
+   * icon, and the invalid state a screen reader reads all follow from it.
+   * The line under the field arrives with the message, so the field grows
+   * when this does, unless it is inside a `Form`, which keeps the line
+   * drawn. It wins over what `validate` and the form say, and holds a
+   * `native` form back.
    */
   readonly error?: string
   /**
@@ -235,9 +236,9 @@ function editInto(
  * The field's parts are props: `leadingIcon` and `trailingIcon` at the box's
  * ends, `prefix` and `suffix` on the value's line, `placeholder` for an
  * example value, and `characterCount` opposite the supporting text, counting
- * against `maxLength`. React Native's own `TextInput` props, the keyboard and the
- * return key among them, reach the control; `style` and `ref` are the field
- * as a whole, and `inputRef` the control.
+ * against `maxLength`. React Native's own `TextInput` props, the keyboard
+ * and the return key among them, reach the control; `style` and `ref` are
+ * the field as a whole, and `inputRef` the control.
  *
  * ```tsx
  * <TextField label="Label" description="Supporting line" />

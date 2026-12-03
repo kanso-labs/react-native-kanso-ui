@@ -727,6 +727,12 @@ describe('NumberField', () => {
 
       expect(flatStyleOf(faceOf(increase())).outlineOffset).toBeUndefined()
       await fireEvent(increase(), 'focus', {})
+      // The target that takes the focus keeps a browser's own ring off, since
+      // the face draws the ring.
+      expect(flatStyleOf(increase())).toMatchObject({
+        outlineStyle: 'solid',
+        outlineWidth: 0,
+      })
       expect(flatStyleOf(faceOf(increase()))).toMatchObject({
         outlineColor: colors.focusRing,
         outlineOffset: -2,

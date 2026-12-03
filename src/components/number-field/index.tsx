@@ -306,9 +306,16 @@ const SPIN_INTERVAL = 60
 const stylesOf = themedStyles(({ radii, spacing }) =>
   StyleSheet.create({
     // One stacked stepper's target: half the column, over the box's border.
+    //
+    // The target is what takes focus, and its face draws the ring, so a
+    // browser's own ring round the whole target would be a second treatment
+    // for one focus, over the box's border. Solid as well as no width: a
+    // browser's ring is the `auto` style, which ignores the width.
     stepper: {
       flexBasis: 0,
       flexGrow: 1,
+      outlineStyle: 'solid',
+      outlineWidth: 0,
       width: STEPPER_WIDTH,
     },
     // The column takes the box's end corners, inside its 1dp border.

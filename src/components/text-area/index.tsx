@@ -221,8 +221,9 @@ function editInto(
 
 /**
  * A labelled multi-line input, Kanso's multiline text field: the label above
- * a box 96dp tall at the least, holding several lines. Pass `value` with `onChange` to control it, or
- * `defaultValue` to let it keep its own; `onChange` is handed the string.
+ * a box 96dp tall at the least, holding several lines. Pass `value` with
+ * `onChange` to control it, or `defaultValue` to let it keep its own;
+ * `onChange` is handed the string.
  *
  * It shows `rows` lines at the least and grows with what it holds, or holds
  * at `rows` and scrolls with `autosize={false}`. The page's configurations

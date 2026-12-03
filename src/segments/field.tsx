@@ -314,8 +314,9 @@ function onToEnd({ endControl }: FieldLineProps) {
 
 /**
  * A field of segments from React Stately's date field state, in the text
- * field's box under its label, and the error what `error` says, else what `errors` says, in React
- * Stately's order and its words. Given an `end` it draws a range.
+ * field's box under its label, and the error what `error` says, else what
+ * `errors` says, in React Stately's order and its words. Given an `end` it
+ * draws a range.
  */
 function SegmentedField(props: SegmentedFieldProps) {
   const control = useRef<SegmentsHandle>(null)

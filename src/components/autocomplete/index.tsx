@@ -11,8 +11,8 @@ import { useLocaleOf } from '../../i18n/provider'
 // kanso-ui's Autocomplete, a search with suggestions: a SearchField over a
 // List, where typing narrows the rows the list shows. It draws nothing of its
 // own, as web's draws nothing: the pill is SearchField's, Kanso's search
-// pill, the rows are List's, and where the two sit is the page's business. So it
-// takes no `style`, since there is nothing for one to land on.
+// pill, the rows are List's, and where the two sit is the page's business. So
+// it takes no `style`, since there is nothing for one to land on.
 //
 // Three things are worth knowing, and the last two differ from web's.
 //
