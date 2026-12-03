@@ -136,8 +136,16 @@ describe('a selection', () => {
       const chips = '[aria-pressed], [aria-checked], [aria-selected]'
       const { after, before } = await selectThenMeasure(container, chips)
 
+      // Two chips, each drawn, and the second now selected, so the
+      // comparison below is of a selection that happened rather than of the
+      // unselected layout twice.
       expect(before).toHaveLength(2)
       expect(before.every(({ width }) => width > 0)).toBe(true)
+      expect(
+        container.querySelector(
+          '[aria-checked="true"], [aria-pressed="true"], [aria-selected="true"]',
+        )?.textContent,
+      ).toContain('Second item')
       expect(after).toEqual(before)
     },
   )

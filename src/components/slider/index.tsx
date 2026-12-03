@@ -261,7 +261,6 @@ const styles = StyleSheet.create({
   // The label at the start, the value at the end, on one baseline.
   head: {
     alignItems: 'baseline',
-    columnGap: 8,
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
@@ -310,6 +309,10 @@ const stylesOf = themedStyles(
       halo: {
         backgroundColor: colors.ink,
         borderRadius: radii.circle,
+      },
+      // At least `kanso-sm` between the label and the value.
+      head: {
+        columnGap: spacing.kansoSm,
       },
       inactive: {
         backgroundColor: colors.container,
@@ -468,7 +471,7 @@ function Head({
     .join(RANGE_JOIN)
 
   return (
-    <View aria-hidden style={styles.head}>
+    <View aria-hidden style={composeStyles<ViewStyle>(styles.head, own.head)}>
       <NativeText style={composeStyles<TextStyle>(labelRole, own.label)}>
         {label}
       </NativeText>

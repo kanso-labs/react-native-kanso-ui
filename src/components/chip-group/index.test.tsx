@@ -804,9 +804,9 @@ describe('ChipGroup', () => {
       expect(styleOf(chip('First item'))).not.toHaveProperty('paddingEnd')
     })
 
-    // Back over its own chip, which a press there already leaves, and not
+    // Back over its own chip, where a press does nothing, and not
     // up or down, past which the next row's chips are.
-    it("reaches Kanso's 48dp across, back over its own chip", async () => {
+    it("reaches Kanso's 48dp across, back over its own chip, in a group that selects nothing", async () => {
       await render(<Group onRemove={jest.fn()} />)
 
       expect(closeOf('First item').props.hitSlop).toEqual({
@@ -837,6 +837,45 @@ describe('ChipGroup', () => {
 
       expect(reachOf(closeOf('First item'))).toEqual([
         { bottom: 0, end: 0, position: 'absolute', start: -24, top: 0 },
+      ])
+    })
+
+    // A press on the chip selects there, so a finger aimed at the label's
+    // end selects it rather than removing it.
+    it.each(['single', 'multiple'] as const)(
+      'stops at the label in a group that selects %s',
+      async (selectionMode) => {
+        await render(
+          <Group onRemove={jest.fn()} selectionMode={selectionMode} />,
+        )
+
+        expect(closeOf('First item').props.hitSlop).toEqual({
+          bottom: 0,
+          left: 6,
+          right: 0,
+          top: 0,
+        })
+      },
+    )
+
+    it('stops at the label from the right under a right-to-left layout', async () => {
+      jest.replaceProperty(I18nManager, 'isRTL', true)
+      await render(<Group onRemove={jest.fn()} selectionMode="multiple" />)
+
+      expect(closeOf('First item').props.hitSlop).toEqual({
+        bottom: 0,
+        left: 0,
+        right: 6,
+        top: 0,
+      })
+    })
+
+    it('stops at the label on the web in a group that selects', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
+      await render(<Group onRemove={jest.fn()} selectionMode="multiple" />)
+
+      expect(reachOf(closeOf('First item'))).toEqual([
+        { bottom: 0, end: 0, position: 'absolute', start: -6, top: 0 },
       ])
     })
 

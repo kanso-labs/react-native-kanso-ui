@@ -963,6 +963,15 @@ describe('Slider', () => {
       })
     })
 
+    it("keeps Kanso's small step between the label and the value", async () => {
+      await render(<Slider defaultValue={40} label="Label" />)
+
+      const value = screen.getByText('40', { includeHiddenElements: true })
+      expect(styleOf(child(value.parent ?? undefined))).toMatchObject({
+        columnGap: spacing.kansoSm,
+      })
+    })
+
     it('follows the value as it moves', async () => {
       await render(<Slider defaultValue={40} label="Label" />)
 

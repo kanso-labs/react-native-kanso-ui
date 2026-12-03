@@ -35,6 +35,7 @@ import {
   useEasedColors,
 } from '../../chip'
 import {
+  GAP,
   GLYPH_SIZE,
   REMOVE_SIZE,
   RULE_WIDTH,
@@ -69,11 +70,16 @@ import { useTypeRole } from '../../typography/roles'
 // a target of its own so a press there removes rather than selects. It is a
 // sibling of the chip's own button rather than a child, laid over the pill's
 // end: VoiceOver reaches nothing inside a button, so a close target inside one
-// could never be focused. **Its target reaches 48dp across**, Kanso's, back
-// over its own chip, which a press there already leaves, and nothing up or
-// down, past which the next row's chips would be: on iOS and Android through
-// its `hitSlop`, and under React Native Web, which ignores `hitSlop`, through
-// a view of nothing reaching as far. It draws its hover and pressed layers in
+// could never be focused. **Its target reaches back over its own chip, and
+// nothing up or down**, past which the next row's chips would be: on iOS and
+// Android through its `hitSlop`, and under React Native Web, which ignores
+// `hitSlop`, through a view of nothing reaching as far. In a group that
+// selects nothing it reaches 48dp across, Kanso's, since a press on the chip
+// there does nothing. **In a group that selects, it stops at the label**,
+// 6dp back, for a target 30dp across, above WCAG's 24dp: a finger aimed at
+// the end of a label selects the chip rather than removing it, which the
+// group could not undo. That departs from Kanso's and from kanso-ui's, which
+// reach 48dp either way. It draws its hover and pressed layers in
 // the label's colour, at Kanso's 8% and 12%, and on focus from a key a 2dp
 // ring in the same colour, as web's does: a second ring in the focus role
 // inside a chip would read as two focus treatments for one focus.
@@ -200,9 +206,11 @@ type ChipGroupProps<T extends object = object> = Omit<
   readonly style?: StyleProp<ViewStyle>
 }
 
-// How far the close target reaches back over its own chip, from its 24dp to
-// Kanso's 48dp across. It reaches nothing up or down.
+// How far the close target reaches back over its own chip, from its 24dp:
+// to Kanso's 48dp across where a press on the chip does nothing, and to the
+// label, 6dp back, where it selects. It reaches nothing up or down.
 const REMOVE_REACH = TARGET_SIZE - REMOVE_SIZE
+const SELECTING_REACH = GAP
 
 const styles = StyleSheet.create({
   // Holds the pill and the close target laid over it, and is never wider
@@ -233,6 +241,9 @@ const styles = StyleSheet.create({
     position: 'absolute',
     start: -REMOVE_REACH,
     top: 0,
+  },
+  reachSelecting: {
+    start: -SELECTING_REACH,
   },
 })
 
@@ -559,6 +570,7 @@ function GroupChip<T>({
               : `${removeLabel} ${node.textValue}`
           }
           onPress={removeThen(onRemove, node.key)}
+          selecting={selectable}
         />
       )}
     </View>
@@ -578,11 +590,12 @@ function lineOf(id: string, message: string | undefined) {
 }
 
 // The close target's reach on iOS and Android: back over its own chip, from
-// whichever side the chip starts on, to Kanso's 48dp across.
-function reachOf(): Insets {
+// whichever side the chip starts on, as far as the header sets out.
+function reachOf(selecting: boolean): Insets {
+  const reach = selecting ? SELECTING_REACH : REMOVE_REACH
   return I18nManager.isRTL
-    ? { bottom: 0, left: 0, right: REMOVE_REACH, top: 0 }
-    : { bottom: 0, left: REMOVE_REACH, right: 0, top: 0 }
+    ? { bottom: 0, left: 0, right: reach, top: 0 }
+    : { bottom: 0, left: reach, right: 0, top: 0 }
 }
 
 /**
@@ -595,11 +608,13 @@ function RemoveButton({
   isDisabled,
   label,
   onPress,
+  selecting,
 }: {
   readonly color: string
   readonly isDisabled: boolean
   readonly label: string
   readonly onPress: () => void
+  readonly selecting: boolean
 }) {
   const theme = useTheme()
   const feedback = usePressFeedback({
@@ -615,7 +630,7 @@ function RemoveButton({
       role="button"
       {...feedback.handlers}
       disabled={isDisabled}
-      hitSlop={reachOf()}
+      hitSlop={reachOf(selecting)}
       onPress={onPress}
       style={composeStyles<ViewStyle>(
         own.remove,
@@ -632,7 +647,14 @@ function RemoveButton({
         )}
       />
       <CloseGlyph color={color} size={theme.sizing[GLYPH_SIZE]} />
-      {Platform.OS === 'web' ? <View style={styles.reach} /> : null}
+      {Platform.OS === 'web' ? (
+        <View
+          style={composeStyles<ViewStyle>(
+            styles.reach,
+            selecting ? styles.reachSelecting : undefined,
+          )}
+        />
+      ) : null}
     </Pressable>
   )
 }

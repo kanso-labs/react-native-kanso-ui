@@ -59,6 +59,9 @@ const SETTLE = 1000
 const FIRST = ['first']
 const RANGE = [20, 60]
 
+// A handler that does nothing, for an event's own methods.
+function noop() {}
+
 // Anything at all, since a slider no longer draws its icon.
 const ICON = <Checkbox aria-label="Label" />
 
@@ -399,6 +402,51 @@ describe.each(SCHEMES)(
           ),
         ).toBeGreaterThanOrEqual(4.5)
       })
+
+      // The thinnest text pair the family draws: `ink-muted` on the sunken
+      // track under `ink` at Kanso's 12% is 4.62:1 in light, 4.60 once
+      // composited to 8-bit channels as here, so a small token change would
+      // take it under 4.5 with nothing else failing.
+      it.each([
+        ['hovered', 'hoverIn', {}],
+        ['focused', 'focus', {}],
+        // A press with no point on the page is a key's, which draws the flat
+        // pressed layer while the key is held. A segment ripples, so it
+        // measures itself for the ripple the release draws.
+        [
+          'pressed',
+          'pressIn',
+          { currentTarget: { measure: noop }, nativeEvent: {} },
+        ],
+      ])(
+        'draws a segment label on its %s layer',
+        async (_case, event, data) => {
+          await drawn(
+            scheme,
+            product,
+            <SegmentedButton aria-label="Label" defaultSelectedKeys={FIRST}>
+              {SEGMENTS}
+            </SegmentedButton>,
+          )
+          const segment = screen.getByRole('radio', { name: 'Second item' })
+          await fireEvent(segment, event, data)
+          await advance()
+          const layer = look(view(view(segment.children.at(1)).children.at(0)))
+          const opacity = typeof layer.opacity === 'number' ? layer.opacity : 1
+          const ground = composite(
+            layer.backgroundColor,
+            composite(trackOf().backgroundColor, page),
+            opacity,
+          )
+
+          // A layer that is not drawn would leave the rest state, which the
+          // case above already reads.
+          expect(opacity).toBeGreaterThan(0)
+          expect(
+            contrastOf(textColour('Second item'), ground, page),
+          ).toBeGreaterThanOrEqual(4.5)
+        },
+      )
 
       it("draws a slider's value on the page", async () => {
         await drawn(scheme, product, <Slider defaultValue={40} label="Label" />)
