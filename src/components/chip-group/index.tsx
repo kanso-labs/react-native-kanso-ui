@@ -78,9 +78,9 @@ import { useTypeRole } from '../../typography/roles'
 // there does nothing. **In a group that selects, it stops at the label**,
 // 6dp back, for a target 30dp across, above WCAG's 24dp: a finger aimed at
 // the end of a label selects the chip rather than removing it, which the
-// group could not undo. That departs from Kanso's and from kanso-ui's, which
-// reach 48dp either way. It draws its hover and pressed layers in
-// the label's colour, at Kanso's 8% and 12%, and on focus from a key a 2dp
+// group could not undo. kanso-ui's stops at the label in a selecting group
+// too, so both libraries depart from Kanso's, which reaches 48dp either way.
+// It draws its hover and pressed layers in the label's colour, at Kanso's 8% and 12%, and on focus from a key a 2dp
 // ring in the same colour, as web's does: a second ring in the focus role
 // inside a chip would read as two focus treatments for one focus.
 //
