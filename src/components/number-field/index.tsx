@@ -1,7 +1,6 @@
 import type { ComponentRef, ReactNode, Ref } from 'react'
 import type {
   BlurEvent,
-  Insets,
   StyleProp,
   TextInput,
   TextInputProps,
@@ -58,26 +57,29 @@ import { IconButton } from '../icon-button'
 // where the value cannot step further.
 //
 // The steppers come in web's two layouts. Stacked, the plus over the minus,
-// they are a column flush with the box's top, end and bottom, inside its
-// border, each half of the box's height and 32dp wide, 8dp past the end of
-// the value. Side by side, they are extra-small icon buttons, 8dp apart and
-// 12dp from the end where Kanso puts a field's icons, centred on the box.
+// they are a column flush with the box's end inside its border, and with
+// its outer top and bottom, each half of the box's height and 32dp wide, 8dp
+// past the end of the value. Side by side, they are extra-small icon buttons,
+// 8dp apart and 12dp from the end where Kanso puts a field's icons, centred
+// on the box.
 // Either way a tap steps once, on release, and a hold keeps stepping until
 // the press ends or the value reaches its bound, as React Aria's steppers do
 // for a touch, and the box shows focus while a stepper has it, as web's does.
 //
 // **The stacked pair departs from Kanso's 48dp target**, as web's does, and
-// it is the layout rather than an oversight. The column is 46dp tall in all,
-// so two 48dp targets inside it would overlap across most of their height,
-// and a press in the overlap would go to whichever came last rather than to
-// the glyph under the finger. Stepping up when a reader meant to step down is
-// worse than a target that is short. So each stepper is drawn 32 by 23 and
-// takes its press over at least 24 by 24, WCAG 2.2 AA's least target, through
-// `hitSlop` reaching outward from the pair over the box's border, the plus
-// upward and the minus downward, so the two never share a point; under an
-// error's 2dp border too, where each is drawn 22 tall. A touch-first layout
-// that wants Kanso's whole 48dp has `steppers="horizontal"`, where each is an
-// extra-small icon button with the target its own.
+// it is the layout rather than an oversight. The box is 48dp tall, so two
+// 48dp targets inside it would overlap across most of their height, and a
+// press in the overlap would go to whichever came last rather than to the
+// glyph under the finger. Stepping up when a reader meant to step down is
+// worse than a target that is short. So each stepper's target is half the
+// box, at least 32 by 24, past WCAG 2.2 AA's least target of 24 by 24: the
+// column reaches over the box's top and bottom border, and each stepper pads
+// its outer edge by the border's width, so what it draws, its layers and its
+// ring, stays inside the border, 23dp tall, or 22 under an error's 2dp
+// border. The target is the stepper's own box rather than a `hitSlop` past
+// it, since Android delivers no touch outside a view's parent. A touch-first
+// layout that wants Kanso's whole 48dp has `steppers="horizontal"`, where
+// each is an extra-small icon button with the target its own.
 //
 // The value is React Stately's, through src/number: a keystroke is kept only
 // where the text could still become a number in the field's locale and
@@ -268,8 +270,8 @@ type Spin = {
 
 type StepperProps = Spin & {
   readonly 'aria-label': string
+  readonly border: number
   readonly children: ReactNode
-  readonly half: number
   readonly isDisabled: boolean
   readonly onBlur: () => void
   readonly onFocus: () => void
@@ -295,10 +297,6 @@ type SteppersProps = {
 const STEPPER_WIDTH = 32
 const GLYPH_SIZE = 'kansoIconMd' satisfies KansoIconStep
 
-// The least press area a stacked stepper takes, WCAG 2.2 AA's target minimum.
-// A literal, since it is the guideline's number and no theme's.
-const STACK_TARGET = 24
-
 // How long a stepper is held before it starts stepping on its own, and how
 // often it steps after that: React Aria's timings for a stepper held by
 // touch.
@@ -307,17 +305,22 @@ const SPIN_INTERVAL = 60
 
 const stylesOf = themedStyles(({ radii, spacing }) =>
   StyleSheet.create({
-    // One stacked stepper: half the column, its glyph in the middle.
+    // One stacked stepper's target: half the column, over the box's border.
     stepper: {
-      alignItems: 'center',
       flexBasis: 0,
       flexGrow: 1,
-      justifyContent: 'center',
       width: STEPPER_WIDTH,
     },
     // The column takes the box's end corners, inside its 1dp border.
     stepperBottom: {
       borderBottomEndRadius: radii.kansoMd - 1,
+    },
+    // What a stacked stepper draws, inside the box's border: its layers, its
+    // ring and its glyph in the middle.
+    stepperFace: {
+      alignItems: 'center',
+      flexGrow: 1,
+      justifyContent: 'center',
     },
     // The ring inside the stepper, as web draws it, since outside it would
     // fall over the box's edge and the other stepper.
@@ -325,9 +328,9 @@ const stylesOf = themedStyles(({ radii, spacing }) =>
       outlineOffset: -2,
     },
     // Stacked: the column reaches out of the box's padding to sit flush with
-    // its top, end and bottom inside the border, 8dp after the value rather
-    // than the box's 12. The reach into the padding is worked out where it
-    // renders, since an error's border takes a pixel of it.
+    // its end inside the border, and over the border at its top and bottom,
+    // 8dp after the value rather than the box's 12. The reach is worked out
+    // where it renders, since an error's border takes a pixel of the padding.
     steppers: {
       alignSelf: 'stretch',
       flexDirection: 'column',
@@ -385,14 +388,6 @@ function editInto(state: NumberFieldState, onEdit: () => void) {
 
 function glyphOf(color: string, sizing: ResolvedTheme['sizing']): IconStyle {
   return { color, size: sizing[GLYPH_SIZE] }
-}
-
-// A stacked stepper's half of the box inside its border: the padding above
-// or below the value's line, and half the line at the device's text size.
-function halfOf(theme: ResolvedTheme, invalid: boolean, fontScale: number) {
-  const { block } = fieldBoxInsets(theme, invalid)
-
-  return block + (theme.typography.tBodyLineHeight * fontScale) / 2
 }
 
 // The margins that give the steppers their place: above and below, and at
@@ -558,24 +553,16 @@ function NumberField({
   )
 }
 
-// A stacked stepper's press area: its own where that is 24dp tall, and past
-// its outer edge, over the box's border, where it is not, so the two never
-// reach into each other.
-function outwardSlop(half: number, place: 'bottom' | 'top'): Insets {
-  const reach = Math.max(0, STACK_TARGET - half)
-
-  return place === 'top' ? { top: reach } : { bottom: reach }
-}
-
 /**
- * One of the stacked pair: half the column, Kanso's `ink` glyph, and its
- * layers and ring, the ring inside it. Disabled at the end of the range,
- * where the glyph fades to Kanso's 38%.
+ * One of the stacked pair: half the column, its outer edge over the box's
+ * `border`, and inside that Kanso's `ink` glyph, and its layers and ring, the
+ * ring inside it. Disabled at the end of the range, where the glyph fades to
+ * Kanso's 38%.
  */
 function Stepper({
   'aria-label': ariaLabel,
+  border,
   children,
-  half,
   isDisabled,
   onBlur,
   onFocus,
@@ -604,25 +591,31 @@ function Stepper({
       {...feedback.handlers}
       aria-label={ariaLabel}
       disabled={isDisabled}
-      hitSlop={outwardSlop(half, place)}
       onPress={onPress}
       role="button"
       style={composeStyles<ViewStyle>(
         styles.stepper,
-        corner,
-        feedback.ring,
-        feedback.ring === undefined ? undefined : styles.stepperRing,
+        place === 'top' ? { paddingTop: border } : { paddingBottom: border },
       )}
     >
-      {feedback.layer}
-      <IconStyleContext
-        value={glyphOf(
-          isDisabled ? disabledContentOf(theme) : colors.ink,
-          theme.sizing,
+      <View
+        style={composeStyles<ViewStyle>(
+          styles.stepperFace,
+          corner,
+          feedback.ring,
+          feedback.ring === undefined ? undefined : styles.stepperRing,
         )}
       >
-        {children}
-      </IconStyleContext>
+        {feedback.layer}
+        <IconStyleContext
+          value={glyphOf(
+            isDisabled ? disabledContentOf(theme) : colors.ink,
+            theme.sizing,
+          )}
+        >
+          {children}
+        </IconStyleContext>
+      </View>
     </Pressable>
   )
 }
@@ -687,19 +680,17 @@ function Steppers({
     )
   }
 
-  const half = halfOf(theme, invalid, fontScale)
-
   return (
     <View
       style={composeStyles<ViewStyle>(
         styles.steppers,
-        marginsOf(-insets.block, -insets.inline),
+        marginsOf(-insets.block - insets.border, -insets.inline),
       )}
     >
       <Stepper
         {...up}
         aria-label={incrementLabel}
-        half={half}
+        border={insets.border}
         isDisabled={!canIncrement}
         onBlur={onBlur}
         onFocus={onFocus}
@@ -710,7 +701,7 @@ function Steppers({
       <Stepper
         {...down}
         aria-label={decrementLabel}
-        half={half}
+        border={insets.border}
         isDisabled={!canDecrement}
         onBlur={onBlur}
         onFocus={onFocus}

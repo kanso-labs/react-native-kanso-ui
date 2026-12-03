@@ -13,11 +13,11 @@ import { TextField } from './text-field'
 
 // The inputs family's measurements, which need layout: Kanso's 48dp box under
 // its label, the 96dp text area, the 48dp search pill, NumberField's stacked
-// steppers inside the box's border, and a field that moves nothing as its
-// error arrives. Jest lays nothing out, so this is pinned here, in Chromium
-// through `npm run test:storybook`, where React Native Web draws the fields
-// and the browser measures them, as src/components/selection-width
-// .browser.test.tsx pins the selection family.
+// steppers' 24dp targets over the box's border, and a field that moves
+// nothing as its error arrives. Jest lays nothing out, so this is pinned
+// here, in Chromium through `npm run test:storybook`, where React Native Web
+// draws the fields and the browser measures them, as
+// src/components/selection-width.browser.test.tsx pins the selection family.
 
 // What the test hands the field it renders, once it has mounted.
 const control: { invalid?: (invalid: boolean) => void } = {}
@@ -157,23 +157,39 @@ describe("the inputs family's layout", () => {
     }).toEqual(before)
   })
 
-  it("stacks NumberField's steppers 32 by 23 inside the box's border", async () => {
-    const container = await mounted('number-field', () => (
-      <NumberField label="Label" />
-    ))
-    const box = boxAround(inputIn(container)).getBoundingClientRect()
-    const up = container
-      .querySelector('[aria-label="Increase Label"]')
-      ?.getBoundingClientRect()
-    const down = container
-      .querySelector('[aria-label="Decrease Label"]')
-      ?.getBoundingClientRect()
+  // Each stepper's target is its own box, 32 by 24, over the box's border,
+  // with no hitSlop, which Android cuts at the parent's bounds; what it
+  // draws, its face, stays inside the border.
+  it.each([
+    ['at rest', false, 1],
+    ['under an error', true, 2],
+  ])(
+    "stacks NumberField's steppers as 32 by 24 targets %s",
+    async (_name, invalid, border) => {
+      const container = await mounted('number-field', (shown) => (
+        <NumberField error={shown ? 'Problem' : undefined} label="Label" />
+      ))
+      if (invalid) {
+        control.invalid?.(true)
+        await settled()
+      }
+      const box = boxAround(inputIn(container)).getBoundingClientRect()
+      const up = container.querySelector('[aria-label="Increase Label"]')
+      const down = container.querySelector('[aria-label="Decrease Label"]')
+      const upTarget = up?.getBoundingClientRect()
+      const downTarget = down?.getBoundingClientRect()
+      const upFace = up?.firstElementChild?.getBoundingClientRect()
+      const downFace = down?.firstElementChild?.getBoundingClientRect()
 
-    expect(up?.width).toBe(32)
-    expect(up?.height).toBe(23)
-    expect(down?.height).toBe(23)
-    expect(up?.top).toBe(box.top + 1)
-    expect(down?.bottom).toBe(box.bottom - 1)
-    expect(up?.right).toBe(box.right - 1)
-  })
+      expect(upTarget?.width).toBe(32)
+      expect(upTarget?.height).toBe(24)
+      expect(downTarget?.height).toBe(24)
+      expect(upTarget?.top).toBe(box.top)
+      expect(downTarget?.bottom).toBe(box.bottom)
+      expect(upTarget?.right).toBe(box.right - border)
+      expect(upFace?.top).toBe(box.top + border)
+      expect(upFace?.height).toBe(24 - border)
+      expect(downFace?.bottom).toBe(box.bottom - border)
+    },
+  )
 })

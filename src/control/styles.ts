@@ -41,8 +41,8 @@ const controlStylesOf = themedStyles(
         width: LAYER_SIZE,
       },
       // The label's padding, which centres its first line on the layer
-      // whether the label is one line or wraps to several, is `useControlLine`'s,
-      // from the line as it is drawn.
+      // whether the label is one line or wraps to several, is
+      // `useControlLine`'s, from the line as it is drawn.
       //
       // `minWidth: 0` is for React Native Web, where a text in a row keeps
       // CSS's automatic minimum, the width of its longest word, so a label

@@ -78,6 +78,11 @@ function decrease(name = 'Label') {
   return screen.getByLabelText(`Decrease ${name}`)
 }
 
+// What a stacked stepper draws inside the box's border: its face.
+function faceOf(stepper: Host) {
+  return hostsOf(stepper).at(0) ?? missing('face')
+}
+
 // The field in a view the cases find it by.
 function fieldOf(props: Partial<NumberFieldProps>): ReactElement {
   return (
@@ -98,9 +103,9 @@ function flatStyleOf(element: {
   return StyleSheet.flatten([element.props.style]) ?? {}
 }
 
-// What a stepper draws last: its glyph.
+// What a stepper draws last: its glyph, in its face.
 function glyphOf(stepper: Host) {
-  return hostsOf(stepper).at(-1) ?? missing('glyph')
+  return hostsOf(faceOf(stepper)).at(-1) ?? missing('glyph')
 }
 
 // An element's children that are elements, rather than text.
@@ -637,7 +642,7 @@ describe('NumberField', () => {
   })
 
   describe('stacked', () => {
-    it('reach out of the box padding to sit flush with its edges, inside either border', async () => {
+    it('reach out of the box padding to its end inside the border, and over its top and bottom', async () => {
       const { rerender } = await renderField({ defaultValue: 3 })
       const rest = insetsOf(1)
 
@@ -645,14 +650,14 @@ describe('NumberField', () => {
         alignSelf: 'stretch',
         marginEnd: -rest.inline,
         marginStart: spacing.kansoSm - spacing.kansoMd,
-        marginVertical: -rest.block,
+        marginVertical: -rest.block - 1,
       })
 
       await rerender({ defaultValue: 3, error: 'Enter a number.' })
       const invalid = insetsOf(2)
       expect(flatStyleOf(steppers())).toMatchObject({
         marginEnd: -invalid.inline,
-        marginVertical: -invalid.block,
+        marginVertical: -invalid.block - 2,
       })
     })
 
@@ -661,11 +666,14 @@ describe('NumberField', () => {
 
       for (const stepper of [increase(), decrease()]) {
         expect(flatStyleOf(stepper)).toMatchObject({
-          alignItems: 'center',
           flexBasis: 0,
           flexGrow: 1,
-          justifyContent: 'center',
           width: 32,
+        })
+        expect(flatStyleOf(faceOf(stepper))).toMatchObject({
+          alignItems: 'center',
+          flexGrow: 1,
+          justifyContent: 'center',
         })
       }
       expect(glyphOf(increase()).props).toMatchObject({
@@ -678,26 +686,29 @@ describe('NumberField', () => {
     it('take the box’s end corners, inside its border', async () => {
       await renderField({ defaultValue: 3 })
 
-      expect(flatStyleOf(increase())).toMatchObject({
+      expect(flatStyleOf(faceOf(increase()))).toMatchObject({
         borderTopEndRadius: radii.kansoMd - 1,
       })
-      expect(flatStyleOf(decrease())).toMatchObject({
+      expect(flatStyleOf(faceOf(decrease()))).toMatchObject({
         borderBottomEndRadius: radii.kansoMd - 1,
       })
     })
 
-    // Each takes 24dp at the least, WCAG 2.2 AA's target minimum, reaching
-    // outward over the box's border and never toward the other. At the
-    // suite's 200% text size each half is already taller than that; the
-    // default size is pinned in src/components/inputs.test.tsx.
-    it('reach 24dp at the least, away from each other', async () => {
-      await renderField({ defaultValue: 3 })
-      const half =
-        insetsOf(1).block + (typography.tBodyLineHeight * FONT_SCALE) / 2
-      const reach = Math.max(0, 24 - half)
+    // The target is the stepper's own box, over the border, with no
+    // `hitSlop`, which Android would cut at the parent's bounds; its padding
+    // keeps what it draws inside the border. The 24dp it comes to at the
+    // default text size is pinned in src/components/inputs.test.tsx.
+    it('take their target in layout, padded over the border', async () => {
+      const { rerender } = await renderField({ defaultValue: 3 })
 
-      expect(increase().props.hitSlop).toEqual({ top: reach })
-      expect(decrease().props.hitSlop).toEqual({ bottom: reach })
+      expect(increase().props.hitSlop).toBeUndefined()
+      expect(decrease().props.hitSlop).toBeUndefined()
+      expect(flatStyleOf(increase())).toMatchObject({ paddingTop: 1 })
+      expect(flatStyleOf(decrease())).toMatchObject({ paddingBottom: 1 })
+
+      await rerender({ defaultValue: 3, error: 'Enter a number.' })
+      expect(flatStyleOf(increase())).toMatchObject({ paddingTop: 2 })
+      expect(flatStyleOf(decrease())).toMatchObject({ paddingBottom: 2 })
     })
 
     it('draw the glyph in ink, faded at the bound', async () => {
@@ -714,9 +725,9 @@ describe('NumberField', () => {
     it('draw the ring inside the stepper', async () => {
       await renderField({ defaultValue: 3 })
 
-      expect(flatStyleOf(increase()).outlineOffset).toBeUndefined()
+      expect(flatStyleOf(faceOf(increase())).outlineOffset).toBeUndefined()
       await fireEvent(increase(), 'focus', {})
-      expect(flatStyleOf(increase())).toMatchObject({
+      expect(flatStyleOf(faceOf(increase()))).toMatchObject({
         outlineColor: colors.focusRing,
         outlineOffset: -2,
       })

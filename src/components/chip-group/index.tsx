@@ -81,9 +81,10 @@ import { useTypeRole } from '../../typography/roles'
 // the end of a label selects the chip rather than removing it, which the
 // group could not undo. kanso-ui's stops at the label in a selecting group
 // too, so both libraries depart from Kanso's, which reaches 48dp either way.
-// It draws its hover and pressed layers in the label's colour, at Kanso's 8% and 12%, and on focus from a key a 2dp
-// ring in the same colour, as web's does: a second ring in the focus role
-// inside a chip would read as two focus treatments for one focus.
+// It draws its hover and pressed layers in the label's colour, at Kanso's 8%
+// and 12%, and on focus from a key a 2dp ring in the same colour, as web's
+// does: a second ring in the focus role inside a chip would read as two focus
+// treatments for one focus.
 //
 // **A chip that is both removable and selectable rests lopsided**: its
 // check's room sits all at its start, 34dp before the label against the 4dp
@@ -96,8 +97,9 @@ import { useTypeRole } from '../../typography/roles'
 // `t-label` in `ink-muted`, or `critical` while the group has one; the chips
 // 8dp apart and wrapping, from the start edge, so from the right under a
 // right-to-left layout; and the line under them the field chrome's message,
-// `t-caption`, or the error after Kanso's `error` icon, 4dp further down. The row keeps a chip's height while it is empty, so removing the last
-// chip leaves what sits under the group where it was.
+// `t-caption`, or the error after Kanso's `error` icon, 4dp further down.
+// The row keeps a chip's height while it is empty, so removing the last chip
+// leaves what sits under the group where it was.
 //
 // Two departures from web. Arrow keys do not move between the chips, and
 // Backspace and Delete do not remove one: each chip and each close target is

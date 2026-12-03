@@ -15,6 +15,7 @@ import { AccessibilityInfo, Dimensions, StyleSheet } from 'react-native'
 
 import type { ProductTheme, Scheme } from '../tokens/defaults'
 
+import { SearchGlyph } from '../glyphs'
 import { ThemeScope } from '../theme-scope'
 import { withOpacity } from '../theme/color'
 import { scopeFor } from '../theme/scope'
@@ -52,6 +53,9 @@ const SCHEMES: readonly (readonly [
   ['a product theme in light', 'light', PRODUCT],
   ['a product theme in dark', 'dark', PRODUCT],
 ]
+
+// A leading icon, drawn in whatever colour the field hands it.
+const ICON = <SearchGlyph />
 
 const OPTIONS = [
   <ListBox.Item id="first" key="first">
@@ -153,8 +157,16 @@ async function drawn(
   await advance()
 }
 
-// Every host view and text under the root, in the order they are drawn.
-function hosts(): TestInstance[] {
+// The colours of the glyphs drawn under a node, or under the root, in order.
+function glyphColours(under?: TestInstance): unknown[] {
+  return hosts(under)
+    .filter((node) => node.props.fill === 'currentColor')
+    .map((node) => node.props.color as unknown)
+}
+
+// Every host view and text under the root, or under a node, in the order
+// they are drawn.
+function hosts(under?: TestInstance): TestInstance[] {
   const found: TestInstance[] = []
   const walk = (node: string | TestNode) => {
     if (typeof node === 'string') {
@@ -165,8 +177,9 @@ function hosts(): TestInstance[] {
       walk(each)
     }
   }
-  if (screen.root !== null) {
-    walk(screen.root)
+  const root = under ?? screen.root
+  if (root !== null) {
+    walk(root)
   }
   return found
 }
@@ -199,6 +212,28 @@ function luminanceOf(colour: string) {
   })
 
   return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb
+}
+
+// A node's host parent.
+function parentOf(node: TestInstance): TestInstance {
+  const found = hosts().find((each) => each.children.includes(node))
+  if (found === undefined) {
+    throw new Error('expected a parent')
+  }
+  return found
+}
+
+// The state layer a pressable draws: the first host under it with a
+// background and an opacity of its own.
+function stateLayerOf(pressable: TestInstance): TestInstance {
+  const found = hosts(pressable).find((node) => {
+    const style = look(node)
+    return style.backgroundColor !== undefined && style.opacity !== undefined
+  })
+  if (found === undefined) {
+    throw new Error('expected a state layer')
+  }
+  return found
 }
 
 // The stacked steppers, plus then minus.
@@ -361,26 +396,46 @@ describe.each(SCHEMES)('the inputs family in %s', (_name, scheme, product) => {
         .map((node) => look(node))
         .find((style) => style.backgroundColor === colors.surfaceSunken)
 
+      expect(pill?.backgroundColor).toBe(colors.surfaceSunken)
       expect(pill?.outlineColor).toBe(colors.focusRing)
       expect(pill?.outlineOffset).toBe(2)
       expect(
-        contrastOf(colors.inkMuted, colors.surfaceSunken),
+        contrastOf(glyphColours().at(0), colors.surfaceSunken),
       ).toBeGreaterThanOrEqual(3)
-      expect(contrastOf(colors.focusRing, page)).toBeGreaterThanOrEqual(3)
+      expect(contrastOf(pill?.outlineColor, page)).toBeGreaterThanOrEqual(3)
     })
 
     it("draws a stepper's glyph over its pressed layer", async () => {
       await drawn(scheme, product, <NumberField label="Label" />)
+      const { up } = steppers()
+      // A press with no point on the page draws the pressed layer rather
+      // than waiting on the ripple.
+      await fireEvent(up, 'pressIn', {
+        currentTarget: { measure: () => undefined },
+        nativeEvent: {},
+      })
+      const layer = look(stateLayerOf(up))
       const pressed = composite(
-        withOpacity(colors.ink, stateLayerOpacity.kansoPressed),
+        withOpacity(String(layer.backgroundColor), Number(layer.opacity)),
         box,
       )
 
-      expect(contrastOf(colors.ink, pressed)).toBeGreaterThanOrEqual(3)
+      expect(layer.opacity).toBe(stateLayerOpacity.kansoPressed)
+      expect(
+        contrastOf(glyphColours(up).at(0), pressed),
+      ).toBeGreaterThanOrEqual(3)
     })
 
-    it("draws the leading icon's muted ink in the box", () => {
-      expect(contrastOf(colors.inkMuted, box)).toBeGreaterThanOrEqual(3)
+    it("draws the leading icon's muted ink in the box", async () => {
+      await drawn(
+        scheme,
+        product,
+        <TextField label="Label" leadingIcon={ICON} />,
+      )
+
+      expect(
+        contrastOf(glyphColours().at(0), String(boxOf().backgroundColor)),
+      ).toBeGreaterThanOrEqual(3)
     })
   })
 })
@@ -493,26 +548,27 @@ describe("NumberField's stacked steppers", () => {
     Dimensions.set({ screen: metrics, window: metrics })
   })
 
-  it('reach 24dp outward from the pair, over the border', async () => {
-    await drawn('light', undefined, <NumberField label="Label" />)
+  // Each target is half the box, over its border, in layout rather than
+  // through a hitSlop, which Android cuts at the parent's bounds. The column
+  // reaches past the box's padding and border, so it is the box's height, and
+  // each stepper pads its outer edge by the border so what it draws stays
+  // inside it. Chromium measures the same in
+  // src/components/inputs-layout.browser.test.tsx.
+  it.each([
+    ['at rest', undefined],
+    ['under an error', 'Problem'],
+  ])('take 24dp each in layout %s', async (_name, error) => {
+    await drawn('light', undefined, <NumberField error={error} label="Label" />)
     const { down, up } = steppers()
+    const { borderWidth = 0, minHeight, paddingVertical } = boxOf()
+    const column = look(parentOf(up))
 
-    // Each is half of the box's 46dp inside its border, 23dp, so each takes
-    // 1dp more on its outer side and none on the side facing the other.
-    expect(up.props.hitSlop).toStrictEqual({ top: 1 })
-    expect(down.props.hitSlop).toStrictEqual({ bottom: 1 })
-  })
-
-  it("reach 24dp under an error's thicker border too", async () => {
-    await drawn(
-      'light',
-      undefined,
-      <NumberField error="Problem" label="Label" />,
-    )
-    const { down, up } = steppers()
-
-    expect(up.props.hitSlop).toStrictEqual({ top: 2 })
-    expect(down.props.hitSlop).toStrictEqual({ bottom: 2 })
+    expect(up.props.hitSlop).toBeUndefined()
+    expect(down.props.hitSlop).toBeUndefined()
+    expect(column.marginVertical).toBe(-Number(paddingVertical) - borderWidth)
+    expect(Number(minHeight) / 2).toBeGreaterThanOrEqual(24)
+    expect(look(up).paddingTop).toBe(borderWidth)
+    expect(look(down).paddingBottom).toBe(borderWidth)
   })
 
   it('draws an ink glyph, faded on the one at its bound', async () => {

@@ -40,8 +40,8 @@ import { useTypeRole } from '../../typography/roles'
 // error the label is `critical`, and while it is disabled `ink` at Kanso's
 // 38%, the field chrome's colours, as web's are, and the line under the group
 // is the field chrome's message: `t-caption` in `ink-muted`, faded with the
-// label, or the error in `critical` after Kanso's `error` icon. The line is not inset, since a group has no box to
-// line it up with.
+// label, or the error in `critical` after Kanso's `error` icon. The line is
+// not inset, since a group has no box to line it up with.
 //
 // The value is React Stately's, as web's is React Aria's, and the group hands
 // it to its checkboxes through src/control/group, as RadioGroup hands its
