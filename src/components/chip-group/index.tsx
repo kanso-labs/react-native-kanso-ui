@@ -14,6 +14,7 @@ import type { ListProps, ListState } from 'react-stately/useListState'
 
 import { useId, useState } from 'react'
 import {
+  I18nManager,
   Text as NativeText,
   Platform,
   Pressable,
@@ -29,10 +30,16 @@ import {
   ChipLabel,
   measureThen,
   paintOf,
+  reserveOf,
   targetOf,
   useEasedColors,
 } from '../../chip'
-import { GLYPH_SIZE, RULE_WIDTH, stylesOf } from '../../chip/styles'
+import {
+  GLYPH_SIZE,
+  REMOVE_SIZE,
+  RULE_WIDTH,
+  stylesOf,
+} from '../../chip/styles'
 import { CloseGlyph } from '../../glyphs'
 import { GROUP } from '../../group'
 import { useMessages } from '../../i18n/provider'
@@ -41,41 +48,49 @@ import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 import { useTypeRole } from '../../typography/roles'
 
-// The chips page's filter and input chips as a set, as kanso-ui's ChipGroup
-// draws them: one or more chosen from a row that wraps, each one removable.
-// The pill is src/chip's, shared with Chip, so the two cannot drift; what is
-// here is the group around them.
+// Kanso's filter and input chips as a set, as kanso-ui's ChipGroup draws
+// them: one or more chosen from a row that wraps, each one removable. The
+// pill is src/chip's, shared with Chip, so the two cannot drift; what is here
+// is the group around them.
 //
 // **Selection is the group's, not each chip's.** It is React Stately's
 // `useListState`, as web's is React Aria's, so `selectionMode`,
 // `selectedKeys`, `defaultSelectedKeys`, `onSelectionChange` and
 // `disabledKeys` behave as they do there. A press on a chip selects it, or
 // clears it if it was selected; in a group that selects one, a press on
-// another moves the selection there. A chip in a group that selects nothing is
-// not a button at all, since a press there would change nothing.
+// another moves the selection there. A chosen chip is Kanso's selected
+// filter chip, an `ink` fill and a check, ink in every product. A chip in a
+// group that selects nothing is not a button at all, since a press there
+// would change nothing.
 //
-// **A chip can be removed.** Give the group `onRemove` and each chip draws the
-// page's trailing close glyph, an 18dp glyph in the label's colour, in a
-// target of its own so a press there removes rather than selects. It is a
+// **A chip can be removed.** Give the group `onRemove` and each chip draws
+// Kanso's input chip's remove button: a 24dp circle 4dp from the pill's end,
+// 6dp after the label, holding the 18dp close glyph in the label's colour, in
+// a target of its own so a press there removes rather than selects. It is a
 // sibling of the chip's own button rather than a child, laid over the pill's
 // end: VoiceOver reaches nothing inside a button, so a close target inside one
-// could never be focused. Its target is WCAG's 24dp, as on web, since the chip
-// around it is no spacing to lean on when the group selects: on iOS and
-// Android through its `hitSlop`, and under React Native Web, which ignores
-// `hitSlop`, through a view of nothing 3dp past each edge of the glyph, as
-// web's `::before` reaches, so the 18dp it draws is not its target there and
-// nothing drawn moves. It draws its
-// hover and pressed layers in the label's colour, and on focus from a key a
-// 2dp ring in the same colour, 1dp out, as web's does: a second ring in the
-// focus role inside a chip would read as two focus treatments for one focus.
+// could never be focused. **Its target reaches 48dp across**, Kanso's, back
+// over its own chip, which a press there already leaves, and nothing up or
+// down, past which the next row's chips would be: on iOS and Android through
+// its `hitSlop`, and under React Native Web, which ignores `hitSlop`, through
+// a view of nothing reaching as far. It draws its hover and pressed layers in
+// the label's colour, at Kanso's 8% and 12%, and on focus from a key a 2dp
+// ring in the same colour, as web's does: a second ring in the focus role
+// inside a chip would read as two focus treatments for one focus.
+//
+// **A chip that is both removable and selectable rests lopsided**: its
+// check's room sits all at its start, 34dp before the label against the 4dp
+// after the remove button, so the label stays still when the check arrives.
+// Kanso's input chip has no selected state, so such a chip has no Kanso look
+// to follow, and a still label is the one web keeps.
 //
 // The label, the line under the chips and the gaps between them are the
-// field chrome's, as RadioGroup draws them: the label in label large and on
-// surface variant, or error while the group has one; the chips 8dp apart and
-// wrapping, from the start edge, so from the right under a right-to-left
-// layout; and the line under them in body small, 4dp further down. The row
-// keeps a chip's height while it is empty, so removing the last chip leaves
-// what sits under the group where it was.
+// field chrome's, as RadioGroup draws them: the label is Kanso's legend,
+// `t-label` in `ink-muted`, or error while the group has one; the chips 8dp
+// apart and wrapping, from the start edge, so from the right under a
+// right-to-left layout; and the line under them in body small, 4dp further
+// down. The row keeps a chip's height while it is empty, so removing the last
+// chip leaves what sits under the group where it was.
 //
 // Two departures from web. Arrow keys do not move between the chips, and
 // Backspace and Delete do not remove one: each chip and each close target is
@@ -89,7 +104,7 @@ type ChipGroupChipProps = Omit<
   /** The chip's label. */
   readonly children: ReactNode
   /**
-   * An icon before the label, in the page's 18dp slot and the primary role,
+   * An icon before the label, in Kanso's 18dp slot and the label's colour,
    * which the slot hands it through `useIconStyle()`. The check takes its
    * place while the chip is chosen, so the chip keeps its width.
    */
@@ -185,15 +200,9 @@ type ChipGroupProps<T extends object = object> = Omit<
   readonly style?: StyleProp<ViewStyle>
 }
 
-// The close target reaches 3dp past its 18dp glyph on every side, which is
-// WCAG's 24dp.
-const OVERHANG = 3
-const REMOVE_REACH: Insets = {
-  bottom: OVERHANG,
-  left: OVERHANG,
-  right: OVERHANG,
-  top: OVERHANG,
-}
+// How far the close target reaches back over its own chip, from its 24dp to
+// Kanso's 48dp across. It reaches nothing up or down.
+const REMOVE_REACH = TARGET_SIZE - REMOVE_SIZE
 
 const styles = StyleSheet.create({
   // Holds the pill and the close target laid over it, and is never wider
@@ -216,22 +225,23 @@ const styles = StyleSheet.create({
     right: 0,
     top: 0,
   },
-  // The close target's reach under React Native Web, past each edge of the
-  // glyph by as much as its `hitSlop` reaches on iOS and Android.
+  // The close target's reach under React Native Web, back over its own chip
+  // as far as its `hitSlop` reaches on iOS and Android.
   reach: {
-    bottom: -OVERHANG,
-    left: -OVERHANG,
+    bottom: 0,
+    end: 0,
     position: 'absolute',
-    right: -OVERHANG,
-    top: -OVERHANG,
+    start: -REMOVE_REACH,
+    top: 0,
   },
 })
 
 const groupStylesOf = themedStyles(
   ({ colors, radii, sizing, spacing, stateLayerOpacity }) =>
     StyleSheet.create({
+      // Kanso's legend (`k-group__legend`): `t-label` in `ink-muted`.
       label: {
-        color: colors.onSurfaceVariant,
+        color: colors.inkMuted,
       },
       labelError: {
         color: colors.error,
@@ -242,8 +252,8 @@ const groupStylesOf = themedStyles(
         alignItems: 'center',
         flexDirection: 'row',
         flexWrap: 'wrap',
-        gap: spacing.sm,
-        minHeight: sizing.controlXs,
+        gap: spacing.kansoSm,
+        minHeight: sizing.kansoControlSm,
       },
       message: {
         color: colors.onSurfaceVariant,
@@ -254,33 +264,27 @@ const groupStylesOf = themedStyles(
       messageLine: {
         marginTop: spacing.xs,
       },
-      // A removable pill leaves room at its end for the close target, its 8dp
-      // gap before it and the 8dp the page pads after it.
-      removable: {
-        paddingEnd: spacing.lg + sizing[GLYPH_SIZE],
-      },
-      // The close target, over the pill's end, where the pill's own padding
-      // would end: the page pads 8dp on the side the glyph is on, and the
-      // label keeps the chip's 8dp gap before it. The chip around it centres
-      // it down the pill.
+      // The close target, over the pill's end: Kanso's 24dp circle, 4dp from
+      // the pill's end inside its edge. The chip around it centres it down
+      // the pill.
       remove: {
         alignItems: 'center',
         borderRadius: radii.circle,
-        end: RULE_WIDTH + spacing.lg - spacing.sm,
-        height: sizing[GLYPH_SIZE],
+        end: RULE_WIDTH + spacing.kansoXs,
+        height: REMOVE_SIZE,
         justifyContent: 'center',
         position: 'absolute',
-        width: sizing[GLYPH_SIZE],
+        width: REMOVE_SIZE,
       },
       removeHovered: {
-        opacity: stateLayerOpacity.hover,
+        opacity: stateLayerOpacity.kansoHover,
       },
       removeLayer: {
         borderRadius: radii.circle,
         opacity: 0,
       },
       removePressed: {
-        opacity: stateLayerOpacity.pressed,
+        opacity: stateLayerOpacity.kansoPressed,
       },
       root: {
         flexDirection: 'column',
@@ -347,7 +351,7 @@ function ChipGroup<T extends object = object>({
   })
   const labelId = useId()
   const messageId = useId()
-  const labelRole = useTypeRole('labelLarge')
+  const labelRole = useTypeRole('tLabel')
   const messageRole = useTypeRole('bodySmall')
 
   const own = groupStylesOf(theme)
@@ -481,18 +485,15 @@ function GroupChip<T>({
   const isDisabled = selectionManager.isDisabled(node.key)
   const selectable = selectionManager.selectionMode !== 'none'
   const selected = selectionManager.isSelected(node.key)
-  const paint = paintOf(theme, {
-    assist: false,
-    disabled: isDisabled,
-    elevated: false,
-    selected,
-  })
+  const removable = onRemove !== undefined
+  const paint = paintOf(theme, { disabled: isDisabled, selected })
   const eased = useEasedColors(paint)
 
   const feedback = usePressFeedback({
     color: paint.layer,
-    corners: { borderRadius: theme.radii.sm },
+    corners: { borderRadius: theme.radii.kansoPill },
     disabled: isDisabled,
+    kanso: true,
     onBlur,
     onFocus,
     onHoverIn,
@@ -503,8 +504,9 @@ function GroupChip<T>({
 
   const pill = composeStyles<AnimatedStyle<ViewStyle>>(
     stylesOf(theme).pill,
+    reserveOf(theme, { icon, removable, selectable, selected }),
+    removable ? stylesOf(theme).withRemove : undefined,
     eased.container,
-    onRemove === undefined ? undefined : groupStylesOf(theme).removable,
     feedback.ring,
     style,
   )
@@ -515,7 +517,7 @@ function GroupChip<T>({
       <ChipLabel color={eased.label}>{children}</ChipLabel>
     </>
   )
-  const target = hitSlop ?? targetOf(width, theme)
+  const target = hitSlop ?? targetOf(width, theme.spacing.kansoSm)
 
   return (
     // The view holding the two takes the chip's target too: iOS and Android
@@ -575,6 +577,14 @@ function lineOf(id: string, message: string | undefined) {
     : undefined
 }
 
+// The close target's reach on iOS and Android: back over its own chip, from
+// whichever side the chip starts on, to Kanso's 48dp across.
+function reachOf(): Insets {
+  return I18nManager.isRTL
+    ? { bottom: 0, left: 0, right: REMOVE_REACH, top: 0 }
+    : { bottom: 0, left: REMOVE_REACH, right: 0, top: 0 }
+}
+
 /**
  * A chip's close target: the close glyph in the label's colour, with a hover
  * and a pressed layer of its own and a ring for focus from a key, as the
@@ -605,7 +615,7 @@ function RemoveButton({
       role="button"
       {...feedback.handlers}
       disabled={isDisabled}
-      hitSlop={REMOVE_REACH}
+      hitSlop={reachOf()}
       onPress={onPress}
       style={composeStyles<ViewStyle>(
         own.remove,
@@ -637,11 +647,11 @@ function removeThen(onRemove: (keys: Set<Key>) => void, key: Key) {
   }
 }
 
-// The close target's ring: 2dp in the label's colour, 1dp out, as web's.
+// The close target's ring: 2dp in the label's colour, on its edge, as web's.
 function ringOf(color: string): ViewStyle {
   return {
     outlineColor: color,
-    outlineOffset: 1,
+    outlineOffset: 0,
     outlineStyle: 'solid',
     outlineWidth: 2,
   }

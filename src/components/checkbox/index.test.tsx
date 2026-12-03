@@ -33,36 +33,26 @@ jest.mock('react-native-reanimated', () => ({
 const { theme } = scopeFor('light', {})
 const { colors, motion, radii, spacing, stateLayerOpacity, typography } = theme
 
-const DISABLED = withOpacity(
-  colors.onSurface,
-  stateLayerOpacity.disabledContent,
-)
+const DISABLED = withOpacity(colors.ink, stateLayerOpacity.kansoDisabledContent)
 
-// The state layer's colour over each kind of box, hovered and pressed, from
-// the page: the two swap once pressed, and error is error throughout.
+// The state layer's colour over each kind of box: ink whether or not it is
+// checked, and critical while invalid, the same hovered as pressed.
 const LAYERS = [
+  { color: colors.ink, name: 'an unselected box', props: {} },
   {
-    hover: colors.onSurface,
-    name: 'an unselected box',
-    pressed: colors.primary,
-    props: {},
-  },
-  {
-    hover: colors.primary,
+    color: colors.ink,
     name: 'a selected box',
-    pressed: colors.onSurface,
     props: { defaultSelected: true },
   },
   {
-    hover: colors.error,
+    color: colors.critical,
     name: 'an invalid box',
-    pressed: colors.error,
     props: { error: 'Choose one.' },
   },
 ] as const
 
 // A theme over one colour, and a style from outside.
-const PRIMARY = { '--kui-color-primary': '#0b57d0' }
+const INK = { '--kui-color-ink': '#0b57d0' }
 const OFFSET = { marginTop: 4 }
 
 async function advance(milliseconds: number) {
@@ -377,26 +367,26 @@ describe('Checkbox', () => {
       })
     })
 
-    it('draws an unselected box as a rule in on surface variant', async () => {
+    it("draws an unselected box as an outline rule on Kanso's surface", async () => {
       await render(<Checkbox>Label</Checkbox>)
 
       expect(await boxColors()).toEqual({
-        fill: same(withOpacity(colors.onSurfaceVariant, 0)),
-        rule: same(colors.onSurfaceVariant),
+        fill: same(colors.kansoSurface),
+        rule: same(colors.outline),
       })
       expect(parts().glyph).toBeUndefined()
     })
 
-    it('fills a selected box with primary and draws the check in on primary', async () => {
+    it('fills a selected box with ink and draws the check in on ink', async () => {
       await render(<Checkbox defaultSelected>Label</Checkbox>)
 
       expect(await boxColors()).toEqual({
-        fill: same(colors.primary),
-        rule: same(withOpacity(colors.primary, 0)),
+        fill: same(colors.ink),
+        rule: same(withOpacity(colors.ink, 0)),
       })
       expect(glyphPath()).toBe(checkPath)
       expect(parts().glyph?.props).toMatchObject({
-        color: colors.onPrimary,
+        color: colors.onInk,
         height: 18,
         width: 18,
       })
@@ -405,9 +395,9 @@ describe('Checkbox', () => {
     it('fills an indeterminate box the same way, with the dash', async () => {
       await render(<Checkbox isIndeterminate>Label</Checkbox>)
 
-      expect((await boxColors()).fill).toBe(same(colors.primary))
+      expect((await boxColors()).fill).toBe(same(colors.ink))
       expect(glyphPath()).toBe(minusPath)
-      expect(parts().glyph?.props.color).toBe(colors.onPrimary)
+      expect(parts().glyph?.props.color).toBe(colors.onInk)
     })
 
     it('eases to the filled box over the short duration once pressed', async () => {
@@ -417,12 +407,12 @@ describe('Checkbox', () => {
       await fireEvent.press(checkbox())
       await advance(motion.durationShort2 / 2)
 
-      expect(fillOf()).not.toBe(same(colors.primary))
-      expect(fillOf()).not.toBe(same(withOpacity(colors.onSurfaceVariant, 0)))
+      expect(fillOf()).not.toBe(same(colors.ink))
+      expect(fillOf()).not.toBe(same(colors.kansoSurface))
 
       await advance(motion.durationShort2 / 2)
 
-      expect(fillOf()).toBe(same(colors.primary))
+      expect(fillOf()).toBe(same(colors.ink))
     })
 
     it('moves at once for a reader who asks for reduced motion', async () => {
@@ -432,13 +422,15 @@ describe('Checkbox', () => {
       await fireEvent.press(checkbox())
       await advance(0)
 
-      expect(fillOf()).toBe(same(colors.primary))
+      expect(fillOf()).toBe(same(colors.ink))
     })
 
-    it('takes the error pair while invalid', async () => {
+    // The box takes Kanso's error colour, and the line under it keeps the
+    // fields' error role.
+    it('takes the critical pair while invalid', async () => {
       await render(<Checkbox error="Choose one.">Label</Checkbox>)
 
-      expect((await boxColors()).rule).toBe(same(colors.error))
+      expect((await boxColors()).rule).toBe(same(colors.critical))
       expect(
         styleOf(
           screen.getByText('Choose one.', { includeHiddenElements: true }),
@@ -451,13 +443,13 @@ describe('Checkbox', () => {
         </Checkbox>,
       )
 
-      expect((await boxColors()).fill).toBe(same(colors.error))
-      expect(parts().glyph?.props.color).toBe(colors.onError)
+      expect((await boxColors()).fill).toBe(same(colors.critical))
+      expect(parts().glyph?.props.color).toBe(colors.onCritical)
     })
 
-    // On error and on primary are both white in the light scheme, so the dark
-    // one is where a check drawn in the wrong role shows.
-    it('draws the check in on error over an invalid box in the dark scheme', async () => {
+    // On critical is white in the light scheme, so the dark one is where a
+    // check drawn in the wrong role shows.
+    it('draws the check in on critical over an invalid box in the dark scheme', async () => {
       const dark = scopeFor('dark', {}).theme.colors
       await render(
         <ThemeScope scheme="dark">
@@ -467,8 +459,8 @@ describe('Checkbox', () => {
         </ThemeScope>,
       )
 
-      expect(dark.onError).not.toBe(dark.onPrimary)
-      expect(parts().glyph?.props.color).toBe(dark.onError)
+      expect(dark.onCritical).not.toBe(dark.onInk)
+      expect(parts().glyph?.props.color).toBe(dark.onCritical)
     })
 
     it('dims the rule, the fill and the label while disabled, over an error', async () => {
@@ -488,38 +480,28 @@ describe('Checkbox', () => {
       )
 
       expect((await boxColors()).fill).toBe(same(DISABLED))
-      expect(parts().glyph?.props.color).toBe(colors.surface)
+      expect(parts().glyph?.props.color).toBe(colors.kansoSurface)
     })
 
-    it('turns the rule on surface while hovered, pressed or focused', async () => {
+    // Kanso's box keeps its outline edge under every state: the state layer
+    // round it is what shows the state.
+    it('keeps the rule outline while hovered, pressed or focused', async () => {
       await render(<Checkbox isSelected={false}>Label</Checkbox>)
 
       await fireEvent(checkbox(), 'hoverIn', {})
-      expect((await boxColors()).rule).toBe(same(colors.onSurface))
-
-      await fireEvent(checkbox(), 'hoverOut', {})
-      expect((await boxColors()).rule).toBe(same(colors.onSurfaceVariant))
+      expect((await boxColors()).rule).toBe(same(colors.outline))
 
       await fireEvent(checkbox(), 'pressIn', { nativeEvent: {} })
-      expect((await boxColors()).rule).toBe(same(colors.onSurface))
+      expect((await boxColors()).rule).toBe(same(colors.outline))
       await fireEvent(checkbox(), 'pressOut', {})
 
-      await fireEvent(checkbox(), 'blur', {})
       await fireEvent(checkbox(), 'focus', {})
-      expect((await boxColors()).rule).toBe(same(colors.onSurface))
-    })
-
-    it('keeps the rule at rest under a pointer while read-only', async () => {
-      await render(<Checkbox isReadOnly>Label</Checkbox>)
-
-      await fireEvent(checkbox(), 'hoverIn', {})
-
-      expect((await boxColors()).rule).toBe(same(colors.onSurfaceVariant))
+      expect((await boxColors()).rule).toBe(same(colors.outline))
     })
 
     it('reads its colours from the theme around it', async () => {
       await render(
-        <ThemeScope theme={PRIMARY}>
+        <ThemeScope theme={INK}>
           <Checkbox defaultSelected>Label</Checkbox>
         </ThemeScope>,
       )
@@ -530,20 +512,20 @@ describe('Checkbox', () => {
 
   describe('the state layer', () => {
     it.each(LAYERS)(
-      'is drawn over $name in its own colour, swapped once pressed',
-      async ({ hover, pressed, props }) => {
+      "is drawn over $name in its own colour, at Kanso's opacities",
+      async ({ color, props }) => {
         await render(<Checkbox {...props}>Label</Checkbox>)
 
         await fireEvent(checkbox(), 'hoverIn', {})
         expect(styleOf(parts().layer)).toMatchObject({
-          backgroundColor: hover,
-          opacity: stateLayerOpacity.hover,
+          backgroundColor: color,
+          opacity: stateLayerOpacity.kansoHover,
         })
 
         await fireEvent(checkbox(), 'pressIn', { nativeEvent: {} })
         expect(styleOf(parts().layer)).toMatchObject({
-          backgroundColor: pressed,
-          opacity: stateLayerOpacity.pressed,
+          backgroundColor: color,
+          opacity: stateLayerOpacity.kansoPressed,
         })
       },
     )
@@ -580,20 +562,21 @@ describe('Checkbox', () => {
       const size = 40 * 0.2
       const start = (40 - size) / 2
       expect(getAnimatedStyle(child(parts().ripple))).toMatchObject({
-        backgroundColor: colors.primary,
+        backgroundColor: colors.ink,
         height: size,
         transform: [{ translateX: start }, { translateY: start }, { scale: 1 }],
       })
     })
 
-    it('rings the disc for focus from a key', async () => {
+    it("rings the disc in Kanso's focus ring for focus from a key", async () => {
       await render(<Checkbox>Label</Checkbox>)
 
       await fireEvent(checkbox(), 'focus', {})
 
       expect(styleOf(parts().disc)).toMatchObject({
         borderRadius: radii.circle,
-        outlineColor: colors.primary,
+        outlineColor: colors.focusRing,
+        outlineOffset: 2,
         outlineStyle: 'solid',
         outlineWidth: 2,
       })
@@ -601,15 +584,15 @@ describe('Checkbox', () => {
   })
 
   describe('measurements', () => {
-    it('draws an 18 box with a 2 rule and corner inside a 40 disc', async () => {
+    it('draws a 20 box with a 2 rule and a 6 corner inside a 40 disc', async () => {
       await render(<Checkbox defaultSelected>Label</Checkbox>)
 
       expect(styleOf(parts().disc)).toMatchObject({ height: 40, width: 40 })
       expect(styleOf(parts().box)).toMatchObject({
-        borderRadius: 2,
+        borderRadius: 6,
         borderWidth: 2,
-        height: 18,
-        width: 18,
+        height: 20,
+        width: 20,
       })
       // The glyph covers the whole box, rule included.
       expect(styleOf(parts().glyph ?? { props: {} })).toMatchObject({
@@ -634,26 +617,26 @@ describe('Checkbox', () => {
       await render(<Checkbox>Label</Checkbox>)
 
       expect(styleOf(checkbox())).toMatchObject({
-        columnGap: spacing.sm,
+        columnGap: spacing.kanso2xs,
         flexDirection: 'row',
         minHeight: 40,
       })
       expect(styleOf(checkbox())).not.toHaveProperty('height')
     })
 
-    it('sets the label in body large, its first line centred on the disc', async () => {
+    it("sets the label in Kanso's body, 12dp from the box, its first line centred on the disc", async () => {
       await render(<Checkbox>Label</Checkbox>)
-      await laidOutLine(typography.bodyLargeLineHeight)
+      await laidOutLine(typography.tBodyLineHeight)
 
       expect(styleOf(screen.getByText('Label'))).toMatchObject({
-        color: colors.onSurface,
+        color: colors.ink,
         flexShrink: 1,
-        fontSize: typography.bodyLargeSize,
-        lineHeight: typography.bodyLargeLineHeight,
+        fontSize: typography.tBodySize,
+        lineHeight: typography.tBodyLineHeight,
         // What lets a word with nowhere to break wrap inside the row under
         // React Native Web.
         minWidth: 0,
-        paddingVertical: (40 - typography.bodyLargeLineHeight) / 2,
+        paddingVertical: (40 - typography.tBodyLineHeight) / 2,
       })
     })
 
@@ -681,7 +664,7 @@ describe('Checkbox', () => {
         lineHeight: typography.bodySmallLineHeight,
       })
       expect(styleOf(child(line.parent))).toEqual({
-        marginStart: 40 + spacing.sm,
+        marginStart: 40 + spacing.kanso2xs,
         marginTop: spacing.xs,
       })
     })

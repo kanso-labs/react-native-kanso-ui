@@ -16,18 +16,30 @@ import { withOpacity } from '../theme/color'
 import { useTheme } from '../theme/scope'
 import { composeStyles } from '../theme/styles'
 
-// The box the checkbox page draws, apart from the press around it: Checkbox
-// draws it inside its state layer, and a list row that selects draws it in
-// its leading slot, where the row is what a screen reader hears and presses.
+// The box Kanso's Checkbox page draws (`k-check`), apart from the press
+// around it: Checkbox draws it inside its state layer, and a list row that
+// selects draws it in its leading slot, where the row is what a screen reader
+// hears and presses.
+//
+// A 20dp box with 6dp corners and a 2dp `outline` edge on `kanso-surface`.
+// Checked, it fills with `ink` and shows a tick in `on-ink`; indeterminate,
+// the same fill with a bar. A checked box is told by its fill and its mark,
+// not by a hue, so it reads in greyscale, and it is ink in every product.
+// Disabled, the edge or the fill drops to `ink` at Kanso's 38%, with the mark
+// in the surface showing through. Invalid, the edge, or the fill once
+// checked, is `critical`, Kanso's error colour, with the tick in
+// `on-critical`. The corner is a literal: Kanso's page gives 6dp, a step the
+// shape scale does not carry.
 
 /** Which pair of colours the box is drawn in. */
 type CheckboxTone = 'error' | 'marked' | 'unmarked'
 
-// The box's side, its rule and its corner, from the page. The glyph is the
-// box's size and sits over the whole of it, rule included.
-const BOX_SIZE = 18
-const BOX_CORNER = 2
+// The box's side, its rule and its corner, from Kanso's page, and the glyph's
+// side, centred over the box, rule included.
+const BOX_SIZE = 20
+const BOX_CORNER = 6
 const BOX_RULE = 2
+const GLYPH_SIZE = 18
 
 const styles = StyleSheet.create({
   box: {
@@ -45,18 +57,15 @@ const glyphs = new Map<number, ViewStyle>()
 
 /**
  * The box and its glyph, centred in a square view `within` across: the
- * Checkbox's 40dp state layer, or a row's 24dp slot. `active` is a hovered,
- * pressed or focused box, whose rule darkens while unmarked.
+ * Checkbox's 40dp state layer, or a row's 24dp slot.
  */
 function CheckboxBox({
-  active = false,
   isDisabled = false,
   isIndeterminate = false,
   isSelected,
   tone,
   within,
 }: {
-  readonly active?: boolean
   readonly isDisabled?: boolean
   readonly isIndeterminate?: boolean
   readonly isSelected: boolean
@@ -66,7 +75,6 @@ function CheckboxBox({
   const theme = useTheme()
   const marked = isSelected || isIndeterminate
   const paint = paintOf(theme, {
-    active,
     isDisabled,
     marked,
     tone: tone ?? (marked ? 'marked' : 'unmarked'),
@@ -84,7 +92,7 @@ function CheckboxBox({
         style={composeStyles<AnimatedStyle<ViewStyle>>(styles.box, box)}
       />
       {Glyph === null ? null : (
-        <Glyph color={paint.glyph} size={BOX_SIZE} style={glyphAt(within)} />
+        <Glyph color={paint.glyph} size={GLYPH_SIZE} style={glyphAt(within)} />
       )}
     </>
   )
@@ -99,7 +107,7 @@ function glyphAt(within: number): ViewStyle {
     return known
   }
 
-  const inset = (within - BOX_SIZE) / 2
+  const inset = (within - GLYPH_SIZE) / 2
   const style = { left: inset, position: 'absolute', top: inset } as const
 
   glyphs.set(within, style)
@@ -107,41 +115,39 @@ function glyphAt(within: number): ViewStyle {
 }
 
 /**
- * What the box is painted in: its fill, its rule and the glyph's colour.
- * Where the page draws no fill or no rule it is the colour beside it made
- * clear rather than plain transparent black, so the box eases through its
- * own colour rather than through grey.
+ * What the box is painted in: its fill, its rule and the glyph's colour, as
+ * the header sets them out. Where Kanso draws no rule it is the fill made
+ * clear rather than plain transparent black, so the box eases through its own
+ * colour rather than through grey.
  */
 function paintOf(
   { colors, stateLayerOpacity }: ResolvedTheme,
   {
-    active,
     isDisabled,
     marked,
     tone,
   }: {
-    readonly active: boolean
     readonly isDisabled: boolean
     readonly marked: boolean
     readonly tone: CheckboxTone
   },
 ) {
   const disabled = withOpacity(
-    colors.onSurface,
-    stateLayerOpacity.disabledContent,
+    colors.ink,
+    stateLayerOpacity.kansoDisabledContent,
   )
 
   if (marked) {
     const fill = isDisabled
       ? disabled
       : tone === 'error'
-        ? colors.error
-        : colors.primary
+        ? colors.critical
+        : colors.ink
     const glyph = isDisabled
-      ? colors.surface
+      ? colors.kansoSurface
       : tone === 'error'
-        ? colors.onError
-        : colors.onPrimary
+        ? colors.onCritical
+        : colors.onInk
 
     return { fill, glyph, rule: withOpacity(fill, 0) }
   }
@@ -149,12 +155,16 @@ function paintOf(
   const rule = isDisabled
     ? disabled
     : tone === 'error'
-      ? colors.error
-      : active
-        ? colors.onSurface
-        : colors.onSurfaceVariant
+      ? colors.critical
+      : colors.outline
 
-  return { fill: withOpacity(rule, 0), glyph: colors.onPrimary, rule }
+  return {
+    fill: isDisabled
+      ? withOpacity(colors.kansoSurface, 0)
+      : colors.kansoSurface,
+    glyph: colors.onInk,
+    rule,
+  }
 }
 
 // The box's fill and rule, eased to as the state changes.

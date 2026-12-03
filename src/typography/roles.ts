@@ -11,8 +11,8 @@ import { useFontFamily } from './fonts'
 /**
  * The type scale on Material Design's typography pages, the display, headline,
  * title, body and label roles at large, medium and small, and the Kanso styles
- * the families that have moved to Kanso's look set their text in:
- * `t-body-small`, `t-body-strong` and `t-label-strong`.
+ * the families that have moved to Kanso's look set their text in: `t-body`,
+ * `t-body-small`, `t-body-strong`, `t-label` and `t-label-strong`.
  */
 type TypeRole =
   | 'bodyLarge'
@@ -27,11 +27,13 @@ type TypeRole =
   | 'labelLarge'
   | 'labelMedium'
   | 'labelSmall'
+  | 'tBody'
   | 'tBodySmall'
   | 'tBodyStrong'
   | 'titleLarge'
   | 'titleMedium'
   | 'titleSmall'
+  | 'tLabel'
   | 'tLabelStrong'
 
 // The weights React Native names. A variable font on web takes any weight from
@@ -96,11 +98,13 @@ const stylesOf = themedStyles(({ typography }) =>
     labelLarge: roleStyle(typography, 'labelLarge'),
     labelMedium: roleStyle(typography, 'labelMedium'),
     labelSmall: roleStyle(typography, 'labelSmall'),
+    tBody: roleStyle(typography, 'tBody'),
     tBodySmall: roleStyle(typography, 'tBodySmall'),
     tBodyStrong: roleStyle(typography, 'tBodyStrong'),
     titleLarge: roleStyle(typography, 'titleLarge'),
     titleMedium: roleStyle(typography, 'titleMedium'),
     titleSmall: roleStyle(typography, 'titleSmall'),
+    tLabel: roleStyle(typography, 'tLabel'),
     tLabelStrong: roleStyle(typography, 'tLabelStrong'),
   }),
 )

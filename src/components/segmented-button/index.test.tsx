@@ -18,11 +18,9 @@ import { getAnimatedStyle } from 'react-native-reanimated'
 
 import type { SegmentedButtonProps } from '.'
 import type { Key } from '../..'
-import type { KuiTheme } from '../../tokens/defaults'
 
 import { SegmentedButton } from '.'
 import { useIconStyle } from '../../glyphs/icon-style'
-import { ThemeScope } from '../../theme-scope'
 import { withOpacity } from '../../theme/color'
 import { scopeFor } from '../../theme/scope'
 
@@ -37,26 +35,32 @@ jest.mock('react-native-reanimated', () => ({
 
 const { theme } = scopeFor('light', {})
 
-// A chosen label in a colour of its own.
-const APART: KuiTheme = {
-  '--kui-color-on-secondary-container': 'var(--kui-color-error)',
-}
-const { colors, motion, radii, sizing, spacing, stateLayerOpacity } = theme
+const { colors, motion, radii, shadows, spacing, stateLayerOpacity } = theme
 
 const DISABLED_CONTAINER = withOpacity(
-  colors.onSurface,
-  stateLayerOpacity.disabledContainer,
+  colors.ink,
+  stateLayerOpacity.kansoDisabledContainer,
 )
 const DISABLED_CONTENT = withOpacity(
-  colors.onSurface,
-  stateLayerOpacity.disabledContent,
+  colors.ink,
+  stateLayerOpacity.kansoDisabledContent,
 )
 
-// The page's 18dp slot, and the room a segment keeps for it: the slot and
-// the gap after it. The padding a squeezed segment gives back first.
+// The 18dp slot, and the room a segment keeps for it: the slot and the gap
+// after it. The padding a squeezed segment gives back first.
 const GLYPH = 18
-const RESERVE = GLYPH + spacing.sm
-const GIVE = spacing.md - spacing.sm
+const RESERVE = GLYPH + spacing.kansoSm
+const GIVE = spacing.kansoLg - spacing.kansoSm
+
+// A segment's two edges, which every segment draws, transparent but for the
+// chosen one's.
+const EDGES = 2
+
+// Turns on the check before a chosen label, which the deprecated
+// `showSelectedIcon` keeps working, so the tests of the check and the room it
+// keeps run as before.
+// oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop under test
+const CHECKED = { showSelectedIcon: true } as const
 
 const FIRST = ['first']
 const SECOND = ['second']
@@ -152,11 +156,6 @@ function IconProbe() {
 // no-jsx-as-prop is after.
 const ICON = <IconProbe />
 
-// The view the chosen container is drawn in.
-function clip() {
-  return child(group().children.at(0))
-}
-
 // The gap after the glyph slot.
 function gapOf(name: string) {
   return child(partsOf(name).leading.children.at(1))
@@ -179,16 +178,22 @@ function IconSegments(props: Partial<SegmentedButtonProps>) {
   )
 }
 
-// The chosen container of a set that chooses one.
+// The chosen container of a set that chooses one, the track's first view,
+// behind the segments.
 function indicator() {
-  return child(clip().children.at(0))
+  return child(group().children.at(0))
 }
 
 // A label's colour, once the ease has run.
 async function labelColor(name: string) {
   await advance(motion.durationShort2)
-  const style = getAnimatedStyle(partsOf(name).label)
+  const style = getAnimatedStyle(labelOf(name))
   return same('color' in style ? style.color : undefined)
+}
+
+// A label's text, over its hidden copy at the chosen weight.
+function labelOf(name: string) {
+  return child(partsOf(name).label.children.at(0))
 }
 
 async function layOut(
@@ -346,6 +351,8 @@ function widthOf(element: TestInstance) {
 
 beforeEach(() => {
   jest.useFakeTimers()
+  // `CHECKED` warns once in development that its prop is deprecated.
+  jest.spyOn(console, 'warn').mockImplementation(() => {})
 })
 
 afterEach(() => {
@@ -638,19 +645,19 @@ describe('SegmentedButton', () => {
       expect(screen.getAllByRole('radio')).toHaveLength(2)
       expect(segment('Second item')).toBeChecked()
       expect(screen.queryByText('Stray text')).toBeNull()
-      // Each is a segment of its own: measured, and placed second.
+      // Each is a segment of its own, measured.
       expect(measurer().children).toHaveLength(2)
-      expect(styleOf(segment('Second item'))).toMatchObject({
-        borderStartWidth: 0,
-        borderTopEndRadius: radii.pill,
-      })
     })
   })
 
   describe('the check', () => {
     it('draws the check before the chosen label, in place of its icon', async () => {
       await render(
-        <SegmentedButton aria-label="Label" defaultSelectedKeys={FIRST}>
+        <SegmentedButton
+          aria-label="Label"
+          defaultSelectedKeys={FIRST}
+          {...CHECKED}
+        >
           <SegmentedButton.Segment icon={ICON} id="first">
             First item
           </SegmentedButton.Segment>
@@ -661,13 +668,11 @@ describe('SegmentedButton', () => {
       )
 
       expect(glyphOf('First item')).toBe(checkPath)
-      expect(glyphOf('Second item')).toBe(
-        `${colors.onSurface} ${String(GLYPH)}`,
-      )
+      expect(glyphOf('Second item')).toBe(`${colors.inkMuted} ${String(GLYPH)}`)
     })
 
     it('moves the check with the choice', async () => {
-      await render(<Segments defaultSelectedKeys={FIRST} />)
+      await render(<Segments defaultSelectedKeys={FIRST} {...CHECKED} />)
 
       await fireEvent.press(segment('Third item'), PRESS)
 
@@ -675,28 +680,20 @@ describe('SegmentedButton', () => {
       expect(glyphOf('Third item')).toBe(checkPath)
     })
 
-    it('keeps the icon of a chosen segment when the check is off', async () => {
+    it('keeps the icon of a chosen segment, which draws no check by default', async () => {
       await render(
-        <SegmentedButton
-          aria-label="Label"
-          defaultSelectedKeys={FIRST}
-          showSelectedIcon={false}
-        >
+        <SegmentedButton aria-label="Label" defaultSelectedKeys={FIRST}>
           <SegmentedButton.Segment icon={ICON} id="first">
             First item
           </SegmentedButton.Segment>
         </SegmentedButton>,
       )
 
-      expect(glyphOf('First item')).toBe(
-        `${colors.onSecondary} ${String(GLYPH)}`,
-      )
+      expect(glyphOf('First item')).toBe(`${colors.ink} ${String(GLYPH)}`)
     })
 
     it('keeps no slot at all where nothing could be drawn', async () => {
-      await render(
-        <Segments defaultSelectedKeys={FIRST} showSelectedIcon={false} />,
-      )
+      await render(<Segments defaultSelectedKeys={FIRST} />)
 
       expect(slotOf('First item')).toBeUndefined()
       expect(partsOf('First item').leading.children).toHaveLength(0)
@@ -717,9 +714,7 @@ describe('SegmentedButton', () => {
       const probe = child(
         child(child(leading.children.at(0)).children.at(0)).children.at(0),
       )
-      expect(probe.props.children).toBe(
-        `${colors.onSecondary} ${String(GLYPH)}`,
-      )
+      expect(probe.props.children).toBe(`${colors.ink} ${String(GLYPH)}`)
     })
 
     it.each([false, ''])(
@@ -739,7 +734,7 @@ describe('SegmentedButton', () => {
 
         expect(measurer().children).toHaveLength(0)
         expect(screen.getByTestId('icon')).toHaveTextContent(
-          `${colors.onSecondary} ${String(GLYPH)}`,
+          `${colors.ink} ${String(GLYPH)}`,
         )
       },
     )
@@ -765,45 +760,41 @@ describe('SegmentedButton', () => {
       )
 
       expect(screen.getByTestId('icon')).toHaveTextContent(
-        `${colors.onSurface} 18`,
+        `${colors.inkMuted} 18`,
       )
     })
   })
 
   describe('colours', () => {
-    it('draws a label on surface, and the chosen one on the secondary container', async () => {
+    it('draws a label in ink muted, and the chosen one in ink', async () => {
       await render(<Segments defaultSelectedKeys={FIRST} />)
 
-      expect(await labelColor('First item')).toBe(
-        same(colors.onSecondaryContainer),
-      )
-      expect(await labelColor('Second item')).toBe(same(colors.onSurface))
+      expect(await labelColor('First item')).toBe(same(colors.ink))
+      expect(await labelColor('Second item')).toBe(same(colors.inkMuted))
     })
 
-    it('draws the chosen label on secondary where no check marks it', async () => {
-      await render(
-        <Segments defaultSelectedKeys={FIRST} showSelectedIcon={false} />,
-      )
+    // Kanso's second cue: a chosen label turns semibold, the rest medium.
+    it('sets the chosen label semibold and the rest medium', async () => {
+      await render(<Segments defaultSelectedKeys={FIRST} />)
 
-      expect(await labelColor('First item')).toBe(same(colors.onSecondary))
+      expect(styleOf(labelOf('First item'))).toMatchObject({
+        fontWeight: theme.typography.weightSemibold,
+      })
+      expect(styleOf(labelOf('Second item'))).toMatchObject({
+        fontWeight: theme.typography.weightMedium,
+      })
     })
 
-    // The defaults draw both labels in the same ink, so the chosen one takes
-    // the error role here, for the colour between the two to show.
     it('eases the label to its new colour', async () => {
-      await render(
-        <ThemeScope theme={APART}>
-          <Segments defaultSelectedKeys={FIRST} />
-        </ThemeScope>,
-      )
+      await render(<Segments defaultSelectedKeys={FIRST} />)
       await fireEvent.press(segment('Second item'), PRESS)
 
       await advance(motion.durationShort2 / 2)
-      const style = getAnimatedStyle(partsOf('Second item').label)
-      expect(same('color' in style ? style.color : undefined)).not.toBe(
-        same(colors.error),
-      )
-      expect(await labelColor('Second item')).toBe(same(colors.error))
+      const style = getAnimatedStyle(labelOf('Second item'))
+      const midway = same('color' in style ? style.color : undefined)
+      expect(midway).not.toBe(same(colors.ink))
+      expect(midway).not.toBe(same(colors.inkMuted))
+      expect(await labelColor('Second item')).toBe(same(colors.ink))
     })
 
     it('draws a disabled label on surface at the disabled opacity', async () => {
@@ -813,7 +804,7 @@ describe('SegmentedButton', () => {
       expect(await labelColor('Second item')).toBe(same(DISABLED_CONTENT))
     })
 
-    it('draws the rule in outline, and a disabled one on surface at the disabled opacity', async () => {
+    it('draws no edge of its own, disabled or not', async () => {
       await render(
         <SegmentedButton aria-label="Label">
           <SegmentedButton.Segment id="first">
@@ -825,29 +816,26 @@ describe('SegmentedButton', () => {
         </SegmentedButton>,
       )
 
-      expect(styleOf(segment('First item')).borderColor).toBe(colors.outline)
-      expect(styleOf(segment('Second item')).borderColor).toBe(
-        DISABLED_CONTAINER,
-      )
+      for (const name of ['First item', 'Second item']) {
+        expect(styleOf(segment(name))).toMatchObject({
+          borderColor: withOpacity(colors.outline, 0),
+          borderWidth: 1,
+        })
+      }
     })
 
-    it('draws the chosen container on the secondary container', async () => {
+    it("lifts the chosen container onto Kanso's surface, inside an outline edge", async () => {
       await render(<Segments defaultSelectedKeys={FIRST} />)
 
-      expect(styleOf(indicator()).backgroundColor).toBe(
-        colors.secondaryContainer,
-      )
+      expect(styleOf(indicator())).toMatchObject({
+        backgroundColor: colors.kansoSurface,
+        borderColor: colors.outline,
+        borderWidth: 1,
+        boxShadow: shadows.kanso1,
+      })
     })
 
-    it('draws the chosen container on secondary where no check marks it', async () => {
-      await render(
-        <Segments defaultSelectedKeys={FIRST} showSelectedIcon={false} />,
-      )
-
-      expect(styleOf(indicator()).backgroundColor).toBe(colors.secondary)
-    })
-
-    it('draws the chosen container of an icon with no label on secondary', async () => {
+    it('draws the chosen container of an icon with no label the same way', async () => {
       await render(
         <SegmentedButton aria-label="Label" defaultSelectedKeys={FIRST}>
           <SegmentedButton.Segment
@@ -858,7 +846,7 @@ describe('SegmentedButton', () => {
         </SegmentedButton>,
       )
 
-      expect(styleOf(indicator()).backgroundColor).toBe(colors.secondary)
+      expect(styleOf(indicator()).backgroundColor).toBe(colors.kansoSurface)
     })
 
     it('draws a disabled chosen container on surface at the disabled opacity', async () => {
@@ -889,16 +877,15 @@ describe('SegmentedButton', () => {
       await fireEvent(segment('Second item'), 'hoverIn')
 
       const layer = child(surfaceOf('Second item').children.at(0))
-      expect(styleOf(layer).backgroundColor).toBe(colors.onSurface)
-      expect(styleOf(layer).opacity).toBe(stateLayerOpacity.hover)
+      expect(styleOf(layer).backgroundColor).toBe(colors.ink)
+      expect(styleOf(layer).opacity).toBe(stateLayerOpacity.kansoHover)
     })
 
     it('rounds the state layer as the segment is rounded', async () => {
       await render(<Segments />)
 
       expect(styleOf(surfaceOf('First item'))).toMatchObject({
-        borderBottomStartRadius: radii.pill,
-        borderTopEndRadius: 0,
+        borderRadius: radii.kansoPill,
         overflow: 'hidden',
       })
     })
@@ -926,7 +913,7 @@ describe('SegmentedButton', () => {
       await fireEvent(segment('Second item'), 'focus', {})
 
       expect(styleOf(segment('Second item'))).toMatchObject({
-        outlineColor: colors.primary,
+        outlineColor: colors.focusRing,
         outlineWidth: 2,
       })
     })
@@ -940,7 +927,7 @@ describe('SegmentedButton', () => {
 
       expect(group().children).toHaveLength(4)
       expect(styleOf(fillOf('First item')).backgroundColor).toBe(
-        colors.secondaryContainer,
+        colors.kansoSurface,
       )
       expect(getAnimatedStyle(fillOf('First item'))).toMatchObject({
         opacity: 1,
@@ -981,19 +968,18 @@ describe('SegmentedButton', () => {
       })
     })
 
-    it('rounds the fill of an end as the segment is rounded', async () => {
+    it("draws the fill as a pill over the segment's edge", async () => {
       await render(
         <Segments defaultSelectedKeys={FIRST} selectionMode="multiple" />,
       )
 
       expect(styleOf(fillOf('First item'))).toMatchObject({
-        borderBottomStartRadius: radii.pill,
-        borderTopEndRadius: 0,
-        bottom: 0,
-        end: 0,
+        borderRadius: radii.kansoPill,
+        bottom: -1,
+        end: -1,
         position: 'absolute',
-        start: 0,
-        top: 0,
+        start: -1,
+        top: -1,
       })
     })
 
@@ -1010,75 +996,52 @@ describe('SegmentedButton', () => {
         DISABLED_CONTAINER,
       )
     })
-
-    it('fills a segment on secondary where no check marks it', async () => {
-      await render(
-        <Segments
-          defaultSelectedKeys={FIRST}
-          selectionMode="multiple"
-          showSelectedIcon={false}
-        />,
-      )
-
-      expect(styleOf(fillOf('First item')).backgroundColor).toBe(
-        colors.secondary,
-      )
-    })
   })
 
   describe('geometry', () => {
-    it('draws a 40dp segment with a 1dp rule and its padding', async () => {
+    it('draws a 36dp pill segment with a 1dp edge and its padding', async () => {
       await render(<Segments />)
 
       expect(styleOf(segment('Second item'))).toMatchObject({
         alignItems: 'center',
-        borderStartWidth: 0,
+        borderRadius: radii.kansoPill,
         borderWidth: 1,
         flexDirection: 'row',
         flexShrink: 1,
         justifyContent: 'center',
-        minHeight: sizing.controlSm,
+        minHeight: 36,
         minWidth: 0,
-        paddingHorizontal: spacing.sm,
+        paddingHorizontal: spacing.kansoSm,
       })
     })
 
-    it('draws the leading rule on the first segment alone', async () => {
+    it("draws the track as Kanso's sunken pill, 4dp around its segments", async () => {
       await render(<Segments />)
 
-      expect(styleOf(segment('First item')).borderStartWidth).toBe(1)
-      expect(styleOf(segment('Third item')).borderStartWidth).toBe(0)
-    })
-
-    it('rounds the outer ends and squares the joins', async () => {
-      await render(<Segments />)
-
-      expect(styleOf(segment('First item'))).toMatchObject({
-        borderBottomEndRadius: 0,
-        borderBottomStartRadius: radii.pill,
-        borderTopEndRadius: 0,
-        borderTopStartRadius: radii.pill,
-      })
-      expect(styleOf(segment('Second item'))).toMatchObject({
-        borderBottomEndRadius: 0,
-        borderBottomStartRadius: 0,
-        borderTopEndRadius: 0,
-        borderTopStartRadius: 0,
-      })
-      expect(styleOf(segment('Third item'))).toMatchObject({
-        borderBottomEndRadius: radii.pill,
-        borderBottomStartRadius: 0,
-        borderTopEndRadius: radii.pill,
-        borderTopStartRadius: 0,
+      expect(styleOf(group())).toMatchObject({
+        backgroundColor: colors.surfaceSunken,
+        borderRadius: radii.kansoPill,
+        columnGap: spacing.kanso2xs,
+        padding: spacing.kansoXs,
       })
     })
 
-    it('reaches 4dp above and below each segment and the track, and not across', async () => {
+    // A segment's 36dp and the track's 44dp both reach Kanso's 48dp.
+    it('reaches 6dp above and below each segment, 2dp past the track, and not across', async () => {
       await render(<Segments />)
 
-      const reach = { bottom: 4, left: 0, right: 0, top: 4 }
-      expect(segment('First item').props.hitSlop).toEqual(reach)
-      expect(group().props.hitSlop).toEqual(reach)
+      expect(segment('First item').props.hitSlop).toEqual({
+        bottom: 6,
+        left: 0,
+        right: 0,
+        top: 6,
+      })
+      expect(group().props.hitSlop).toEqual({
+        bottom: 2,
+        left: 0,
+        right: 0,
+        top: 2,
+      })
     })
 
     it("takes the call site's own hitSlop", async () => {
@@ -1104,14 +1067,15 @@ describe('SegmentedButton', () => {
       })
     })
 
-    it('measures each label off screen at its own width, in label large', async () => {
+    it('measures each label off screen at its own width, in body small at the chosen weight', async () => {
       await render(<Segments />)
 
       const texts = measurer().children.map(child)
       expect(texts.map((text): unknown => text.props.children)).toEqual(NAMES)
       expect(texts.every((text) => text.props.numberOfLines === 1)).toBe(true)
       expect(styleOf(child(texts.at(0)))).toMatchObject({
-        fontSize: theme.typography.labelLargeSize,
+        fontSize: theme.typography.tBodySmallSize,
+        fontWeight: theme.typography.weightSemibold,
       })
       expect(styleOf(measurer())).toMatchObject({
         opacity: 0,
@@ -1121,41 +1085,43 @@ describe('SegmentedButton', () => {
     })
 
     it('hands every segment the widest one’s width once every label is measured', async () => {
-      await render(<Segments />)
+      await render(<Segments {...CHECKED} />)
 
       await measure(LABELS.slice(0, 2))
       expect(styleOf(segment('First item')).width).toBeUndefined()
 
       await measure()
       // The second label is the widest: its label, the room for the check,
-      // the 12dp of padding either side, and its one rule.
-      const width = 80 + RESERVE + spacing.md * 2 + 1
+      // the 16dp of padding either side, and its two edges.
+      const width = 80 + RESERVE + spacing.kansoLg * 2 + EDGES
       for (const name of NAMES) {
         expect(styleOf(segment(name))).toMatchObject({ flexGrow: 0, width })
       }
     })
 
-    it('counts the leading rule of the first segment', async () => {
-      await render(<Segments />)
+    it('takes the widest label wherever it is', async () => {
+      await render(<Segments {...CHECKED} />)
 
       await measure([90, 80, 70])
 
       expect(styleOf(segment('Third item')).width).toBe(
-        90 + RESERVE + spacing.md * 2 + 2,
+        90 + RESERVE + spacing.kansoLg * 2 + EDGES,
       )
     })
 
     it('keeps no room for a glyph that is never drawn', async () => {
-      await render(<Segments showSelectedIcon={false} />)
+      await render(<Segments />)
 
       await measure()
 
-      expect(styleOf(segment('First item')).width).toBe(80 + spacing.md * 2 + 1)
+      expect(styleOf(segment('First item')).width).toBe(
+        80 + spacing.kansoLg * 2 + EDGES,
+      )
     })
 
-    it('keeps room for an icon when the check is off', async () => {
+    it('keeps room for an icon', async () => {
       await render(
-        <SegmentedButton aria-label="Label" showSelectedIcon={false}>
+        <SegmentedButton aria-label="Label">
           <SegmentedButton.Segment icon={ICON} id="first">
             First item
           </SegmentedButton.Segment>
@@ -1165,7 +1131,7 @@ describe('SegmentedButton', () => {
       await measure([60])
 
       expect(styleOf(segment('First item')).width).toBe(
-        60 + RESERVE + spacing.md * 2 + 2,
+        60 + RESERVE + spacing.kansoLg * 2 + EDGES,
       )
     })
 
@@ -1187,7 +1153,7 @@ describe('SegmentedButton', () => {
 
       expect(measurer().children).toHaveLength(0)
       expect(styleOf(segment('Second item')).width).toBe(
-        GLYPH + spacing.md * 2 + 2,
+        GLYPH + spacing.kansoLg * 2 + EDGES,
       )
     })
 
@@ -1210,20 +1176,20 @@ describe('SegmentedButton', () => {
     })
 
     it('measures a label again when it changes width', async () => {
-      await render(<Segments />)
+      await render(<Segments {...CHECKED} />)
       await measure()
 
       await measure([60, 100, 70])
 
       expect(styleOf(segment('First item')).width).toBe(
-        100 + RESERVE + spacing.md * 2 + 1,
+        100 + RESERVE + spacing.kansoLg * 2 + EDGES,
       )
     })
   })
 
   describe('the room for a glyph', () => {
     it('splits the room either side of a label with nothing drawn', async () => {
-      await render(<Segments defaultSelectedKeys={FIRST} />)
+      await render(<Segments defaultSelectedKeys={FIRST} {...CHECKED} />)
 
       const { leading, trailing } = partsOf('Second item')
       expect(widthOf(leading)).toBe(GIVE + RESERVE / 2)
@@ -1234,20 +1200,18 @@ describe('SegmentedButton', () => {
     })
 
     it('puts all of it before a label with a glyph drawn, and holds it there', async () => {
-      await render(<Segments defaultSelectedKeys={FIRST} />)
+      await render(<Segments defaultSelectedKeys={FIRST} {...CHECKED} />)
 
       const { leading, trailing } = partsOf('First item')
       expect(widthOf(leading)).toBe(GIVE + RESERVE)
       expect(getAnimatedStyle(leading)).toMatchObject({ minWidth: RESERVE })
       expect(widthOf(trailing)).toBe(GIVE)
       expect(widthOf(child(slotOf('First item')))).toBe(GLYPH)
-      expect(widthOf(gapOf('First item'))).toBe(spacing.sm)
+      expect(widthOf(gapOf('First item'))).toBe(spacing.kansoSm)
     })
 
     it('keeps only the padding it gives back where there is no room to keep', async () => {
-      await render(
-        <Segments defaultSelectedKeys={FIRST} showSelectedIcon={false} />,
-      )
+      await render(<Segments defaultSelectedKeys={FIRST} />)
 
       const { leading, trailing } = partsOf('First item')
       expect(widthOf(leading)).toBe(GIVE)
@@ -1277,7 +1241,7 @@ describe('SegmentedButton', () => {
     })
 
     it('opens the slot from its centre, clipping the glyph', async () => {
-      await render(<Segments defaultSelectedKeys={FIRST} />)
+      await render(<Segments defaultSelectedKeys={FIRST} {...CHECKED} />)
 
       const slot = child(slotOf('First item'))
       expect(styleOf(slot)).toMatchObject({
@@ -1294,7 +1258,7 @@ describe('SegmentedButton', () => {
     })
 
     it('gives the room back before the label', async () => {
-      await render(<Segments defaultSelectedKeys={FIRST} />)
+      await render(<Segments defaultSelectedKeys={FIRST} {...CHECKED} />)
 
       const { label, leading, trailing } = partsOf('First item')
       expect(styleOf(leading)).toMatchObject({
@@ -1308,25 +1272,25 @@ describe('SegmentedButton', () => {
     // At a large OS text size no label of three fits a phone on one line, so
     // a label wraps onto a second, centred, before it is cut short.
     it('wraps a label onto a second line before cutting it short', async () => {
-      await render(<Segments defaultSelectedKeys={FIRST} />)
+      await render(<Segments defaultSelectedKeys={FIRST} {...CHECKED} />)
 
-      const { label } = partsOf('First item')
+      const label = labelOf('First item')
 
       expect(label.props.numberOfLines).toBe(2)
       expect(styleOf(label)).toMatchObject({ textAlign: 'center' })
     })
 
-    it('sets the label in label large, as it is measured', async () => {
+    it("sets the label in Kanso's body small, as it is measured", async () => {
       await render(<Segments />)
 
-      expect(styleOf(partsOf('First item').label)).toMatchObject({
-        fontSize: theme.typography.labelLargeSize,
-        lineHeight: theme.typography.labelLargeLineHeight,
+      expect(styleOf(labelOf('First item'))).toMatchObject({
+        fontSize: theme.typography.tBodySmallSize,
+        lineHeight: theme.typography.tBodySmallLineHeight,
       })
     })
 
     it('cuts a label short at what is left once its padding and glyph are taken out', async () => {
-      await render(<Segments defaultSelectedKeys={FIRST} />)
+      await render(<Segments defaultSelectedKeys={FIRST} {...CHECKED} />)
 
       await layOutAll(100)
       await advance(motion.durationShort2)
@@ -1334,13 +1298,15 @@ describe('SegmentedButton', () => {
       const first = getAnimatedStyle(partsOf('First item').label)
       const second = getAnimatedStyle(partsOf('Second item').label)
       expect(first).toMatchObject({
-        maxWidth: 100 - 2 - spacing.sm * 2 - RESERVE,
+        maxWidth: 100 - EDGES - spacing.kansoSm * 2 - RESERVE,
       })
-      expect(second).toMatchObject({ maxWidth: 100 - 1 - spacing.sm * 2 })
+      expect(second).toMatchObject({
+        maxWidth: 100 - EDGES - spacing.kansoSm * 2,
+      })
     })
 
     it('sets no cut until the segment is laid out', async () => {
-      await render(<Segments defaultSelectedKeys={FIRST} />)
+      await render(<Segments defaultSelectedKeys={FIRST} {...CHECKED} />)
 
       expect(getAnimatedStyle(partsOf('First item').label)).not.toHaveProperty(
         'maxWidth',
@@ -1348,7 +1314,7 @@ describe('SegmentedButton', () => {
     })
 
     it('eases the room over to the newly chosen segment', async () => {
-      await render(<Segments defaultSelectedKeys={FIRST} />)
+      await render(<Segments defaultSelectedKeys={FIRST} {...CHECKED} />)
 
       await fireEvent.press(segment('Second item'), PRESS)
       await advance(motion.durationShort2 / 2)
@@ -1363,22 +1329,22 @@ describe('SegmentedButton', () => {
 
     it('moves the room at once under reduced motion', async () => {
       mockReducedMotion = true
-      await render(<Segments defaultSelectedKeys={FIRST} />)
+      await render(<Segments defaultSelectedKeys={FIRST} {...CHECKED} />)
 
       await fireEvent.press(segment('Second item'), PRESS)
       await frame()
 
       expect(widthOf(partsOf('Second item').leading)).toBe(GIVE + RESERVE)
       expect(widthOf(child(slotOf('Second item')))).toBe(GLYPH)
-      expect(widthOf(gapOf('Second item'))).toBe(spacing.sm)
+      expect(widthOf(gapOf('Second item'))).toBe(spacing.kansoSm)
       expect(widthOf(partsOf('Second item').trailing)).toBe(GIVE)
     })
   })
 
   // Segments 115dp wide hold every sample label bare: 60, 80 and 70 against
-  // the 97dp, 98dp and 98dp left once the rules and the 8dp of padding either
-  // side are taken out. Beside a glyph's 26dp, the second's 80 would be cut,
-  // though the first is the one chosen.
+  // the 97dp left once the edges and the 8dp of padding either side are
+  // taken out. Beside a glyph's 26dp, the second's 80 would be cut, though
+  // the first is the one chosen.
   describe('a track a glyph would crowd', () => {
     const CROWDED = 115
 
@@ -1401,24 +1367,24 @@ describe('SegmentedButton', () => {
       await advance(motion.durationShort2)
 
       expect(getAnimatedStyle(partsOf('First item').label)).toMatchObject({
-        maxWidth: CROWDED - 2 - spacing.sm * 2,
+        maxWidth: CROWDED - EDGES - spacing.kansoSm * 2,
       })
       expect(getAnimatedStyle(partsOf('Second item').label)).toMatchObject({
-        maxWidth: CROWDED - 1 - spacing.sm * 2,
+        maxWidth: CROWDED - EDGES - spacing.kansoSm * 2,
       })
     })
 
-    it('draws the chosen segment on the stronger container', async () => {
-      await render(<Segments defaultSelectedKeys={FIRST} />)
+    it('draws the chosen segment as it draws any chosen segment', async () => {
+      await render(<IconSegments defaultSelectedKeys={FIRST} />)
 
       await measure()
       await layOutAll(CROWDED)
 
-      expect(styleOf(indicator()).backgroundColor).toBe(colors.secondary)
-      expect(await labelColor('First item')).toBe(same(colors.onSecondary))
+      expect(styleOf(indicator()).backgroundColor).toBe(colors.kansoSurface)
+      expect(await labelColor('First item')).toBe(same(colors.ink))
     })
 
-    it('fills every chosen segment on secondary while several may be', async () => {
+    it('fills every chosen segment the same way while several may be', async () => {
       await render(
         <Segments defaultSelectedKeys={FIRST} selectionMode="multiple" />,
       )
@@ -1427,7 +1393,7 @@ describe('SegmentedButton', () => {
       await layOutSegments(CROWDED)
 
       expect(styleOf(fillOf('First item')).backgroundColor).toBe(
-        colors.secondary,
+        colors.kansoSurface,
       )
     })
 
@@ -1445,19 +1411,14 @@ describe('SegmentedButton', () => {
     })
 
     it('draws the glyphs again once every label fits beside one', async () => {
-      await render(<IconSegments defaultSelectedKeys={FIRST} />)
+      await render(<IconSegments defaultSelectedKeys={FIRST} {...CHECKED} />)
 
       await measure()
       await layOutAll(CROWDED)
-      await layOutAll(80 + RESERVE + spacing.sm * 2 + 1)
+      await layOutAll(80 + RESERVE + spacing.kansoSm * 2 + EDGES)
 
       expect(glyphOf('First item')).toBe(checkPath)
-      expect(glyphOf('Second item')).toBe(
-        `${colors.onSurface} ${String(GLYPH)}`,
-      )
-      expect(styleOf(indicator()).backgroundColor).toBe(
-        colors.secondaryContainer,
-      )
+      expect(glyphOf('Second item')).toBe(`${colors.inkMuted} ${String(GLYPH)}`)
     })
 
     it('leaves an icon with no label as it is', async () => {
@@ -1483,11 +1444,7 @@ describe('SegmentedButton', () => {
 
     it('counts only a segment that could draw a glyph', async () => {
       await render(
-        <SegmentedButton
-          aria-label="Label"
-          defaultSelectedKeys={FIRST}
-          showSelectedIcon={false}
-        >
+        <SegmentedButton aria-label="Label" defaultSelectedKeys={FIRST}>
           <SegmentedButton.Segment icon={ICON} id="first">
             First item
           </SegmentedButton.Segment>
@@ -1501,30 +1458,19 @@ describe('SegmentedButton', () => {
       )
 
       await measure()
-      await layOutAll(60 + RESERVE + spacing.sm * 2 + 2)
+      await layOutAll(60 + RESERVE + spacing.kansoSm * 2 + EDGES)
 
-      expect(glyphOf('First item')).toBe(
-        `${colors.onSecondary} ${String(GLYPH)}`,
-      )
+      expect(glyphOf('First item')).toBe(`${colors.ink} ${String(GLYPH)}`)
     })
   })
 
   describe('the chosen container', () => {
-    it('is drawn in the track’s own outline, behind the segments', async () => {
+    it("is the track's own pill, behind the segments, at the track's start", async () => {
       await render(<Segments defaultSelectedKeys={FIRST} />)
 
-      expect(styleOf(clip())).toMatchObject({
-        borderRadius: radii.pill,
-        bottom: 0,
-        end: 0,
-        overflow: 'hidden',
-        pointerEvents: 'none',
-        position: 'absolute',
-        start: 0,
-        top: 0,
-      })
+      expect(indicator().props.pointerEvents).toBe('none')
       expect(styleOf(indicator())).toMatchObject({
-        bottom: 0,
+        borderRadius: radii.kansoPill,
         position: 'absolute',
         start: 0,
         top: 0,
@@ -1535,7 +1481,7 @@ describe('SegmentedButton', () => {
       await render(<Segments defaultSelectedKeys={FIRST} />)
 
       expect(styleOf(fillOf('First item')).backgroundColor).toBe(
-        colors.secondaryContainer,
+        colors.kansoSurface,
       )
       expect(getAnimatedStyle(fillOf('First item'))).toMatchObject({
         opacity: 1,
@@ -1571,7 +1517,7 @@ describe('SegmentedButton', () => {
       expect(styleOf(indicator()).width).toBe(100)
       expect(getAnimatedStyle(indicator())).toMatchObject({
         opacity: 1,
-        transform: [{ translateX: 100 }],
+        transform: [{ translateX: 100 }, { translateY: 0 }],
       })
     })
 
@@ -1584,7 +1530,7 @@ describe('SegmentedButton', () => {
 
       expect(getAnimatedStyle(indicator())).toMatchObject({
         opacity: 1,
-        transform: [{ translateX: -100 }],
+        transform: [{ translateX: -100 }, { translateY: 0 }],
       })
     })
 
@@ -1615,7 +1561,7 @@ describe('SegmentedButton', () => {
       await advance(motion.durationMedium1)
       expect(getAnimatedStyle(indicator())).toMatchObject({
         opacity: 1,
-        transform: [{ translateX: 200 }],
+        transform: [{ translateX: 200 }, { translateY: 0 }],
       })
     })
 
@@ -1629,7 +1575,7 @@ describe('SegmentedButton', () => {
 
       expect(getAnimatedStyle(indicator())).toMatchObject({
         opacity: 1,
-        transform: [{ translateX: 200 }],
+        transform: [{ translateX: 200 }, { translateY: 0 }],
       })
     })
 
@@ -1641,7 +1587,7 @@ describe('SegmentedButton', () => {
 
       expect(getAnimatedStyle(indicator())).toMatchObject({
         opacity: 1,
-        transform: [{ translateX: 120 }],
+        transform: [{ translateX: 120 }, { translateY: 0 }],
       })
     })
 
@@ -1663,25 +1609,23 @@ describe('SegmentedButton', () => {
       await advance(motion.durationMedium1)
       expect(getAnimatedStyle(indicator())).toMatchObject({
         opacity: 0,
-        transform: [{ translateX: 100 }],
+        transform: [{ translateX: 100 }, { translateY: 0 }],
       })
       expect(styleOf(indicator()).width).toBe(100)
     })
 
     it('keeps the colour of the segment it fades out at', async () => {
-      // The set opens on an icon with no label, whose container is the
-      // stronger one, so a container that went back to it would show.
+      // The set opens on a disabled segment, whose container is drawn flat,
+      // so a container that went back to it would show.
       await render(
         <SegmentedButton
           aria-label="Label"
           defaultSelectedKeys={FIRST}
           disallowEmptySelection={false}
         >
-          <SegmentedButton.Segment
-            aria-label="First item"
-            icon={ICON}
-            id="first"
-          />
+          <SegmentedButton.Segment id="first" isDisabled>
+            First item
+          </SegmentedButton.Segment>
           <SegmentedButton.Segment id="second">
             Second item
           </SegmentedButton.Segment>
@@ -1692,9 +1636,7 @@ describe('SegmentedButton', () => {
       await fireEvent.press(segment('Second item'), PRESS)
 
       expect(segment('Second item')).not.toBeChecked()
-      expect(styleOf(indicator()).backgroundColor).toBe(
-        colors.secondaryContainer,
-      )
+      expect(styleOf(indicator()).backgroundColor).toBe(colors.kansoSurface)
     })
 
     it('fades in where the next choice is, rather than sliding from the last', async () => {
@@ -1711,6 +1653,7 @@ describe('SegmentedButton', () => {
       await fireEvent.press(segment('Third item'), PRESS)
       expect(getAnimatedStyle(indicator()).transform).toEqual([
         { translateX: 200 },
+        { translateY: 0 },
       ])
       await advance(motion.durationMedium1 / 2)
       const { opacity } = getAnimatedStyle(indicator())
@@ -1730,7 +1673,7 @@ describe('SegmentedButton', () => {
 
       expect(getAnimatedStyle(indicator())).toMatchObject({
         opacity: 1,
-        transform: [{ translateX: 100 }],
+        transform: [{ translateX: 100 }, { translateY: 0 }],
       })
     })
 

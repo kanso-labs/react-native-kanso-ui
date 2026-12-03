@@ -4,9 +4,22 @@ import { withOpacity } from '../theme/color'
 import { themedStyles } from '../theme/styles'
 
 // The row a selection control draws, as web's src/control draws it for
-// Checkbox, Radio and Switch alike: the control's 40dp state layer, the
-// body-large label beside it, and the description or error under the label
-// rather than under the control.
+// Checkbox, Radio and Switch alike: the control's 40dp state layer, the label
+// beside it, and the description or error under the label rather than under
+// the control.
+//
+// **The row is Kanso's** (its `k-check`, `k-radio` and `k-switch`): the label
+// in `t-body`, 15 on 20, in `ink`, 12dp after the control, and disabled `ink`
+// at Kanso's 38%. The control keeps Material Design's 40dp state layer round
+// it, which Kanso's states guide takes over as its own: the layer is what a
+// hover, a focus and a press paint, and the 20dp box or ring sits in its
+// middle. That layer leaves 10dp either side of a 20dp box, so the row adds
+// the other 2dp of Kanso's 12 between the layer and the label; the switch,
+// whose track fills its layer's width, adds the whole 12, through `wide`.
+//
+// The line under the label stays Material Design's, body small in on surface
+// variant or error, as web's does: it is the field chrome's message, which
+// the fields share, and moves with them.
 //
 // The pages give two sizes, a 40dp state layer and a 48dp target. The layer
 // is drawn; the target is the `hitSlop` the control takes, which reaches the
@@ -36,12 +49,12 @@ const controlStylesOf = themedStyles(
       // with nowhere to break ran past the row rather than breaking inside
       // it. Yoga has no such minimum, so on a device it changes nothing.
       label: {
-        color: colors.onSurface,
+        color: colors.ink,
         flexShrink: 1,
         minWidth: 0,
       },
       labelDisabled: {
-        color: withOpacity(colors.onSurface, stateLayerOpacity.disabledContent),
+        color: withOpacity(colors.ink, stateLayerOpacity.kansoDisabledContent),
       },
       message: {
         color: colors.onSurfaceVariant,
@@ -52,7 +65,7 @@ const controlStylesOf = themedStyles(
       // Under the label rather than under the control, so it starts where
       // the label's text does, on whichever side the layout starts from.
       messages: {
-        marginStart: LAYER_SIZE + spacing.sm,
+        marginStart: LAYER_SIZE + spacing.kanso2xs,
         marginTop: spacing.xs,
       },
       // The control, then the label. The row is at least the layer's
@@ -64,11 +77,16 @@ const controlStylesOf = themedStyles(
       // is the `auto` style, which ignores the width.
       row: {
         alignItems: 'flex-start',
-        columnGap: spacing.sm,
+        columnGap: spacing.kanso2xs,
         flexDirection: 'row',
         minHeight: LAYER_SIZE,
         outlineStyle: 'solid',
         outlineWidth: 0,
+      },
+      // A switch's row, beside a track that fills its layer's width: the
+      // whole of Kanso's 12dp.
+      wide: {
+        columnGap: spacing.kansoMd,
       },
     }),
 )

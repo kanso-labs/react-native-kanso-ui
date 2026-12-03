@@ -13,7 +13,7 @@ import {
 import { checkPath, closePath } from '@kanso-labs/kanso-ui-core/glyphs'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { createRef, useState } from 'react'
-import { Platform, StyleSheet, Text, View } from 'react-native'
+import { I18nManager, Platform, StyleSheet, Text, View } from 'react-native'
 import { getAnimatedStyle } from 'react-native-reanimated'
 
 import type { ChipGroupProps } from '.'
@@ -28,8 +28,8 @@ const { theme } = scopeFor('light', {})
 const { colors, radii, sizing, spacing, stateLayerOpacity, typography } = theme
 
 const DISABLED_CONTENT = withOpacity(
-  colors.onSurface,
-  stateLayerOpacity.disabledContent,
+  colors.ink,
+  stateLayerOpacity.kansoDisabledContent,
 )
 
 const SECOND = ['second']
@@ -184,8 +184,8 @@ function reachOf(target: TestInstance) {
       return (
         typeof each.type === 'string' &&
         style.position === 'absolute' &&
-        typeof style.top === 'number' &&
-        style.top < 0
+        typeof style.start === 'number' &&
+        style.start < 0
       )
     })
     .map((each) => styleOf(each))
@@ -628,21 +628,21 @@ describe('ChipGroup', () => {
   })
 
   describe('the chips', () => {
-    it('draws the page two containers', async () => {
+    it("draws Kanso's two chips, outlined and filled with ink", async () => {
       await render(
         <Group defaultSelectedKeys={SECOND} selectionMode="multiple" />,
       )
 
       expect(await colorsOf('Second item')).toEqual({
-        fill: same(colors.secondaryContainer),
-        label: same(colors.onSecondaryContainer),
+        fill: same(colors.ink),
+        label: same(colors.onInk),
       })
       expect(await colorsOf('First item')).toEqual({
-        fill: same(withOpacity(colors.secondaryContainer, 0)),
-        label: same(colors.onSurfaceVariant),
+        fill: same(withOpacity(colors.ink, 0)),
+        label: same(colors.ink),
       })
       expect(same(getAnimatedStyle(chip('First item')).borderColor)).toBe(
-        same(colors.outlineVariant),
+        same(colors.outline),
       )
     })
 
@@ -666,7 +666,7 @@ describe('ChipGroup', () => {
       expect(glyphOf('Second item')).toBeUndefined()
     })
 
-    it('draws its icon in the primary role, giving its place to the check', async () => {
+    it("draws its icon in the label's ink, giving its place to the check", async () => {
       await render(
         <ChipGroup
           defaultSelectedKeys={SECOND}
@@ -683,38 +683,39 @@ describe('ChipGroup', () => {
       )
 
       expect(screen.getAllByTestId('icon')).toHaveLength(1)
-      expect(screen.getByTestId('icon')).toHaveTextContent(
-        `${colors.primary} 18`,
-      )
+      expect(screen.getByTestId('icon')).toHaveTextContent(`${colors.ink} 18`)
       expect(pathsIn(child(glyphOf('Second item')))).toEqual([checkPath])
     })
 
-    it('draws the page pill, and its label in label-large on one line', async () => {
+    // A selectable chip keeps the check's room either side of its label
+    // while it draws no check: (18 - 2 + 6) / 2 a side.
+    it("draws Kanso's pill, keeping the check's room, and its label in body small on one line", async () => {
       await render(<Group selectionMode="multiple" />)
 
       expect(styleOf(chip('First item'))).toMatchObject({
-        borderRadius: radii.sm,
+        borderRadius: radii.kansoPill,
         borderWidth: 1,
-        minHeight: sizing.controlXs,
-        paddingHorizontal: spacing.lg,
+        minHeight: sizing.kansoControlSm,
+        paddingHorizontal: spacing.kansoMd + 11,
       })
       const text = screen.getByText('First item')
       expect(text.props.numberOfLines).toBe(1)
       expect(styleOf(text)).toMatchObject({
-        fontSize: typography.labelLargeSize,
+        fontSize: typography.tBodySmallSize,
       })
     })
 
-    it('draws the same pill in a group that selects nothing', async () => {
+    it('draws the same pill, with no room to keep, in a group that selects nothing', async () => {
       await render(<Group />)
 
       const pill = child(screen.getByText('First item').parent)
       expect(styleOf(pill)).toMatchObject({
-        borderRadius: radii.sm,
-        minHeight: sizing.controlXs,
+        borderRadius: radii.kansoPill,
+        minHeight: sizing.kansoControlSm,
+        paddingHorizontal: spacing.kansoMd,
       })
       expect(same(getAnimatedStyle(pill).borderColor)).toBe(
-        same(colors.outlineVariant),
+        same(colors.outline),
       )
     })
 
@@ -761,23 +762,27 @@ describe('ChipGroup', () => {
       const glyph = child(closeOf('First item').children.at(1))
       expect(pathsIn(glyph)).toEqual([closePath])
       expect(glyph.props).toMatchObject({ height: 18, width: 18 })
-      expect(glyph.props.color).toBe(colors.onSurfaceVariant)
+      expect(glyph.props.color).toBe(colors.ink)
       expect(child(closeOf('Second item').children.at(1)).props.color).toBe(
-        colors.onSecondaryContainer,
+        colors.onInk,
       )
     })
 
+    // Kanso's 24dp circle, 4dp from the pill's end inside its edge, 6dp
+    // after the label. A chip that can be selected keeps the check's room
+    // all at its start, since the end is the button's.
     it('sits over the pill’s end, which leaves room for it', async () => {
       await render(<Group onRemove={jest.fn()} selectionMode="multiple" />)
 
       expect(styleOf(closeOf('First item'))).toMatchObject({
-        end: 1 + spacing.lg - spacing.sm,
-        height: 18,
+        end: 1 + spacing.kansoXs,
+        height: 24,
         position: 'absolute',
-        width: 18,
+        width: 24,
       })
       expect(styleOf(chip('First item'))).toMatchObject({
-        paddingEnd: spacing.lg + 18,
+        paddingEnd: spacing.kansoXs + 24 + 6,
+        paddingStart: spacing.kansoMd + 22,
       })
     })
 
@@ -799,25 +804,39 @@ describe('ChipGroup', () => {
       expect(styleOf(chip('First item'))).not.toHaveProperty('paddingEnd')
     })
 
-    it("reaches WCAG's 24dp", async () => {
+    // Back over its own chip, which a press there already leaves, and not
+    // up or down, past which the next row's chips are.
+    it("reaches Kanso's 48dp across, back over its own chip", async () => {
       await render(<Group onRemove={jest.fn()} />)
 
       expect(closeOf('First item').props.hitSlop).toEqual({
-        bottom: 3,
-        left: 3,
-        right: 3,
-        top: 3,
+        bottom: 0,
+        left: 24,
+        right: 0,
+        top: 0,
       })
     })
 
-    // React Native Web ignores `hitSlop`, so there the 18dp the glyph is
-    // drawn at was the whole target, and axe reported its target size.
-    it("reaches WCAG's 24dp on the web through a view 3dp past the glyph", async () => {
+    it('reaches back from the right under a right-to-left layout', async () => {
+      jest.replaceProperty(I18nManager, 'isRTL', true)
+      await render(<Group onRemove={jest.fn()} />)
+
+      expect(closeOf('First item').props.hitSlop).toEqual({
+        bottom: 0,
+        left: 0,
+        right: 24,
+        top: 0,
+      })
+    })
+
+    // React Native Web ignores `hitSlop`, so there the 24dp the button is
+    // drawn at would be the whole target.
+    it('reaches 48dp across on the web through a view back over its chip', async () => {
       jest.replaceProperty(Platform, 'OS', 'web')
       await render(<Group onRemove={jest.fn()} />)
 
       expect(reachOf(closeOf('First item'))).toEqual([
-        { bottom: -3, left: -3, position: 'absolute', right: -3, top: -3 },
+        { bottom: 0, end: 0, position: 'absolute', start: -24, top: 0 },
       ])
     })
 
@@ -832,16 +851,16 @@ describe('ChipGroup', () => {
 
       const layer = () => child(closeOf('First item').children.at(0))
       expect(styleOf(layer())).toMatchObject({
-        backgroundColor: colors.onSurfaceVariant,
+        backgroundColor: colors.ink,
         borderRadius: radii.circle,
         opacity: 0,
       })
 
       await fireEvent(closeOf('First item'), 'hoverIn')
-      expect(styleOf(layer()).opacity).toBe(stateLayerOpacity.hover)
+      expect(styleOf(layer()).opacity).toBe(stateLayerOpacity.kansoHover)
 
       await fireEvent(closeOf('First item'), 'pressIn', PRESS)
-      expect(styleOf(layer()).opacity).toBe(stateLayerOpacity.pressed)
+      expect(styleOf(layer()).opacity).toBe(stateLayerOpacity.kansoPressed)
 
       await fireEvent(closeOf('First item'), 'pressOut', PRESS)
       await fireEvent(closeOf('First item'), 'hoverOut')
@@ -856,8 +875,8 @@ describe('ChipGroup', () => {
       await fireEvent(closeOf('First item'), 'focus')
 
       expect(styleOf(closeOf('First item'))).toMatchObject({
-        outlineColor: colors.onSurfaceVariant,
-        outlineOffset: 1,
+        outlineColor: colors.ink,
+        outlineOffset: 0,
         outlineStyle: 'solid',
         outlineWidth: 2,
       })
@@ -983,19 +1002,19 @@ describe('ChipGroup', () => {
       await fireEvent(chip('First item'), 'focus')
 
       expect(styleOf(chip('First item'))).toMatchObject({
-        outlineColor: colors.primary,
+        outlineColor: colors.focusRing,
         outlineWidth: 2,
       })
     })
   })
 
   describe('the chrome', () => {
-    it('sets its label in label-large on surface variant, and error while invalid', async () => {
+    it("sets its label as Kanso's legend, t-label in ink muted, and error while invalid", async () => {
       const { rerender } = await render(<Group />)
 
       expect(styleOf(screen.getByText('Label'))).toMatchObject({
-        color: colors.onSurfaceVariant,
-        fontSize: typography.labelLargeSize,
+        color: colors.inkMuted,
+        fontSize: typography.tLabelSize,
       })
 
       await rerender(<Group error="Choose at least one" />)

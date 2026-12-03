@@ -11,7 +11,6 @@ import { useToggleState } from 'react-stately/useToggleState'
 
 import type { CheckboxTone } from '../../control/checkbox-box'
 import type { CheckboxGroupContextValue } from '../../control/group'
-import type { ResolvedTheme } from '../../theme/scope'
 
 import {
   ControlLabel,
@@ -28,32 +27,37 @@ import { hitSlop, usePressFeedback } from '../../press'
 import { useTheme } from '../../theme/scope'
 import { composeStyles } from '../../theme/styles'
 
-// The checkbox page, as kanso-ui's Checkbox draws it: an 18dp box with a 2dp
-// corner and an 18dp glyph, inside a 40dp state layer, with a 48dp target.
-// Unselected, the box is a 2dp rule in on surface variant that turns on
-// surface while hovered, pressed or focused; selected or indeterminate, it
-// fills with primary and the glyph takes on primary. The error pair is error
-// and on error, and disabled is on surface at the disabled opacity for the
-// rule or the fill, with the glyph in surface. The state layer is on surface
-// over an unselected box and primary over a selected one while hovered, and
-// the two swap once pressed.
+// Kanso's Checkbox page (`k-check`), as kanso-ui's Checkbox draws it: a 20dp
+// box with 6dp corners and a 2dp `outline` edge on `kanso-surface`, which
+// fills with `ink` and shows an `on-ink` tick once checked, or a bar while
+// indeterminate. The box, its colours and its disabled and invalid forms are
+// src/control/checkbox-box's, which a list row's selection box draws too.
+//
+// The box sits in Material Design's 40dp state layer, which Kanso's states
+// guide keeps: `ink` at Kanso's 8% under a hovering pointer, 10% for a
+// keyboard's focus and 12% while pressed, whether or not the box is checked,
+// since the content is ink either way, and `critical` for an invalid box, as
+// its edge is. The press is that 12% once: the ripple draws a pointer's
+// press, and the flat pressed layer only a press the ripple is not drawing,
+// through src/press's `kanso`. The focus ring is Kanso's, 2dp of
+// `focus-ring` 2dp outside the layer. The row takes presses over the 48dp
+// target Kanso's page asks for, through `hitSlop`.
 //
 // The box eases between its colours over the motion tokens' short duration
 // on the standard curve, as web's transition does, and at once for a reader
-// who asks the device for reduced motion. The glyph arrives with the fill.
+// who asks the device for reduced motion. The mark arrives with the fill.
 //
 // The row, the label and the line under it are src/control's, which Radio
-// and Switch draw through as well. The whole row is the `Pressable`, so a
-// press on the label toggles the box, as a press on web's label does. The
-// line under it is outside the row, as web's is outside its label.
+// and Switch draw through as well: the label in Kanso's `t-body`, in `ink`,
+// 12dp after the box. The whole row is the `Pressable`, so a press on the
+// label toggles the box, as a press on web's label does. The line under it
+// is outside the row, as web's is outside its label. A disabled box's reason,
+// as Kanso's page asks for one, is its `description`.
 //
 // Inside a CheckboxGroup the selection is the group's, as web's Checkbox
 // reads React Aria's group state: the box stands for the entry its `value`
 // names, a press selects or clears that entry, and the group's disabled,
 // read-only and error states reach the box as its own would.
-//
-// The corner is a literal: the page's 2dp is a step the shape scale does not
-// carry.
 
 type CheckboxProps = Omit<ViewProps, 'children' | 'style'> & {
   /**
@@ -109,22 +113,6 @@ type CheckboxProps = Omit<ViewProps, 'children' | 'style'> & {
    * outside one.
    */
   readonly value?: string
-}
-
-// The state layer's colour roles, hovered or focused and pressed. Error is
-// error throughout; otherwise the two swap once pressed.
-const LAYERS: Readonly<
-  Record<
-    CheckboxTone,
-    {
-      readonly hover: keyof ResolvedTheme['colors']
-      readonly pressed: keyof ResolvedTheme['colors']
-    }
-  >
-> = {
-  error: { hover: 'error', pressed: 'error' },
-  marked: { hover: 'primary', pressed: 'onSurface' },
-  unmarked: { hover: 'onSurface', pressed: 'primary' },
 }
 
 /**
@@ -199,14 +187,12 @@ function Checkbox({
   const tone: CheckboxTone = invalid ? 'error' : marked ? 'marked' : 'unmarked'
 
   const feedback = usePressFeedback({
-    color: colors[LAYERS[tone].hover],
+    color: invalid ? colors.critical : colors.ink,
     corners: { borderRadius: radii.circle },
     disabled: !interactive,
     disc: LAYER_SIZE,
-    pressedColor: colors[LAYERS[tone].pressed],
+    kanso: true,
   })
-  const active =
-    feedback.hovered || feedback.pressed || feedback.ring !== undefined
 
   return (
     <View {...props} style={style}>
@@ -233,7 +219,6 @@ function Checkbox({
         >
           {feedback.layer}
           <CheckboxBox
-            active={active}
             isDisabled={isDisabled}
             isIndeterminate={isIndeterminate}
             isSelected={state.isSelected}

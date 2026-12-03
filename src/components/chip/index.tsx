@@ -15,25 +15,38 @@ import {
   ChipLabel,
   measureThen,
   paintOf,
+  reserveOf,
   targetOf,
   useEasedColors,
 } from '../../chip'
-import { shadowsOf, stylesOf } from '../../chip/styles'
+import { stylesOf } from '../../chip/styles'
+import { warnDeprecated } from '../../deprecation'
 import { TARGET_SIZE, usePressFeedback } from '../../press'
 import { useTheme } from '../../theme/scope'
 import { composeStyles } from '../../theme/styles'
 
-// Three of the chips page's four chips, as kanso-ui's Chip draws them. The
-// pill is src/chip's, shared with ChipGroup's chip as on web, which sets out
-// its measurements, colours, motion and target. `variant` picks the chip:
+// Kanso's Chip page (`k-chip`), as kanso-ui's Chip draws it. The pill is
+// src/chip's, shared with ChipGroup's chip as on web, which sets out its
+// measurements, colours, motion and target. `variant` picks the chip:
 //
 // - **A filter chip**, the default, is a toggle that reports its state as a
-//   toggle Button does, and takes the secondary container pair and the check
-//   once selected.
-// - **An assist or suggestion chip** is an action, so nothing is reported as
-//   selected and nothing ever is. The two differ in the label alone: on
-//   surface on an assist chip, on surface variant on a suggestion chip as on
-//   a filter one.
+//   toggle Button does. Selected, it fills with `ink`, its label turns
+//   `on-ink`, and the check stands before the label: two cues, one of them a
+//   shape. It keeps the check's room while unselected, so selecting it moves
+//   nothing.
+// - **An assist chip** is an action, with a leading icon and no selected
+//   state, so nothing is reported as selected and nothing ever is.
+//
+// Two things Material Design had and Kanso does not keep working,
+// deprecated, and warn once in development: `elevated`, which raised the
+// chip on a container of its own, draws the outlined chip, and
+// `variant="suggestion"` draws the assist chip, the label of which is `ink`
+// like every other chip's.
+//
+// The press is Kanso's: its state layers in the label's colour at 8%, 10%
+// and 12%, drawn once, and its focus ring, 2dp of `focus-ring` 2dp outside
+// the pill. The target departs from Kanso's 48dp up and down, as web's does;
+// src/chip says why.
 //
 // **A chip placed directly inside an overlay is its trigger**, as a Button
 // is, and as any React Aria pressable is on web: it fills the default slot
@@ -49,9 +62,9 @@ type ChipActionProps = ChipBaseProps & {
   readonly isSelected?: never
   readonly onChange?: never
   /**
-   * `assist` for an action the chip's context suggests, and `suggestion`
-   * for one the product generates. Either is an action rather than a
-   * selection, so neither is ever selected.
+   * `assist` for an action the chip's context suggests, which is never
+   * selected. `suggestion` is deprecated: it draws the assist chip, and warns
+   * in development; use `assist`.
    */
   readonly variant: 'assist' | 'suggestion'
 }
@@ -63,14 +76,14 @@ type ChipBaseProps = Omit<PressableProps, 'children' | 'disabled' | 'style'> & {
    */
   readonly children: ReactNode
   /**
-   * Raises the chip off the page on a container of its own, at the page's
-   * elevation 1, in place of the outline. A selected filter chip keeps the
-   * secondary container.
+   * Kanso's chip is outlined and casts no shadow, so this draws the outlined
+   * chip, and warns in development.
    * @default false
+   * @deprecated Leave it out.
    */
   readonly elevated?: boolean
   /**
-   * An icon before the label, in the page's 18dp slot and the primary role,
+   * An icon before the label, in Kanso's 18dp slot and the label's colour,
    * which the slot hands it through `useIconStyle()`. A filter chip's check
    * takes its place while the chip is selected, so the chip keeps its width.
    */
@@ -119,8 +132,8 @@ type ChipVariant = 'assist' | 'filter' | 'suggestion'
  * <Chip defaultSelected>Label</Chip>
  * ```
  *
- * `variant="assist"` and `variant="suggestion"` draw the page's two action
- * chips instead: plain buttons, pressed with `onPress`, never selected.
+ * `variant="assist"` draws Kanso's assist chip instead: a plain button,
+ * pressed with `onPress`, never selected.
  *
  * A chip placed directly inside `Menu`, `Popover`, `Dialog` or `Sheet` is its
  * trigger, as a `Button` is, and a press on it opens what it is placed in.
@@ -133,6 +146,7 @@ function Chip({
   children,
   defaultSelected,
   delayLongPress,
+  // oxlint-disable-next-line typescript/no-deprecated -- read to warn and to keep the deprecated prop working
   elevated = false,
   hitSlop,
   icon,
@@ -188,18 +202,28 @@ function Chip({
     ref,
     slot: undefined,
   })
+  if (elevated) {
+    warnDeprecated('Chip', 'elevated', 'draws the outlined chip. Leave it out')
+  }
+  if (variant === 'suggestion') {
+    warnDeprecated(
+      'Chip',
+      'variant="suggestion"',
+      'draws the assist chip. Use variant="assist"',
+    )
+  }
+
   const paint = paintOf(theme, {
-    assist: variant === 'assist',
     disabled: isDisabled,
-    elevated,
     selected: action.selected,
   })
   const eased = useEasedColors(paint)
 
   const feedback = usePressFeedback({
     color: paint.layer,
-    corners: { borderRadius: theme.radii.sm },
+    corners: { borderRadius: theme.radii.kansoPill },
     disabled: isDisabled,
+    kanso: true,
     onBlur,
     onFocus,
     onHoverIn: hoverIn,
@@ -216,16 +240,19 @@ function Chip({
       {...triggerProps}
       {...feedback.handlers}
       disabled={isDisabled}
-      hitSlop={hitSlop ?? targetOf(width, theme)}
+      hitSlop={hitSlop ?? targetOf(width, theme.spacing.kansoSm)}
       onLayout={measureThen(setWidth, onLayout)}
       onLongPress={longPress}
       onPress={action.onPress}
       style={composeStyles<AnimatedStyle<ViewStyle>>(
         stylesOf(theme).pill,
+        reserveOf(theme, {
+          icon,
+          removable: false,
+          selectable: isToggle,
+          selected: action.selected,
+        }),
         eased.container,
-        elevated && !isDisabled
-          ? shadowsOf(theme)[feedback.hovered ? 'elevation2' : 'elevation1']
-          : undefined,
         feedback.ring,
         style,
       )}

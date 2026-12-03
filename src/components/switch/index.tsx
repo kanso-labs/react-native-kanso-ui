@@ -44,24 +44,39 @@ import { withOpacity } from '../../theme/color'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 
-// The switch page, as kanso-ui's Switch draws it: a 52 by 32dp track with a
-// 2dp outline and a full corner, a handle that is 16dp off, 24dp on and 28dp
-// while pressed, a 16dp icon in the handle when asked for, a 40dp state layer
-// around the handle and a 48dp target. Off, the track is surface container
-// highest inside an outline rule and the handle is outline, turning on surface
-// variant while hovered, pressed or focused; on, the track is primary and the
-// handle on primary, turning primary container in the same states, with the
-// icon in on primary container. Disabled, the track and its rule are on
-// surface at the disabled container opacity and the handle on surface at the
-// disabled content opacity, or surface when on. The state layer is on surface
-// off and primary on, at each state's opacity, and does not swap once pressed
-// as a checkbox's does.
+// Kanso's Switch page (`k-switch`), as kanso-ui's Switch draws it: a 52 by
+// 32dp pill track with a 2dp edge. Off, the track is `surface-sunken` inside
+// an `outline` edge, with a 16dp `outline` handle at its start. On, the track
+// fills with `ink`, edge and all, and the handle grows to 22dp of `on-ink` at
+// its end. The state shows in shape, the handle's size and place, and in
+// fill, an empty or a full track, not in hue, so it reads in greyscale and is
+// ink in every product; there is no green and no "On" text. Disabled, the
+// track empties, and its edge and the handle drop to `ink` at Kanso's 38%,
+// the handle keeping its size and place.
 //
-// The handle travels between the two ends of the track and grows between its
-// three sizes over the motion tokens' short duration on the standard curve,
-// as web's transition does, and at once for a reader who asks the device for
-// reduced motion. The track's colours ease alongside. The state layer and the
-// ripple sit on a 40dp disc centred on the handle, so they travel with it.
+// Material Design's expressive forms stay, as the owner asks, in Kanso's
+// colours: the pressed handle grows to 28dp and follows a drag, and the
+// handle holds the check while on when `icon` asks for it, in `ink`. The
+// handle slides and grows over Kanso's 300ms, `durationMedium2`, on its
+// spring, `easingSpringFast`, and the colours ease over 150ms,
+// `durationShort2`, on the standard curve; reduced motion takes both at once.
+//
+// The handle sits in Material Design's 40dp state layer, which Kanso's states
+// guide keeps: `ink` at Kanso's 8% under a hovering pointer, 10% for a
+// keyboard's focus and 12% while pressed, drawn once through src/press's
+// `kanso`. The focus ring is Kanso's, 2dp of `focus-ring` 2dp outside the
+// track, following its pill. **While any of the three is drawn, or a drag is
+// under way, the handle of a switch that is off turns `ink-muted`**, as
+// Material Design's off handle darkens in the same states: the layer darkens
+// the track around it, and the `outline` handle against that ground fell
+// under 3:1 in light, where `ink-muted` holds above 4.5.
+//
+// Kanso gives a switch no error state, so an invalid switch, one with an
+// `error`, takes Kanso's error colour, `critical`, on its edge, and on the
+// handle while it is off; on, the track keeps its ink fill and the handle its
+// `on-ink`, so the switch still reads as on inside a critical edge. The state
+// layer is `critical` either way, and a disabled switch keeps its disabled
+// colours.
 //
 // The handle follows a drag, as the page's pressed switch does: the switch
 // flips when it is let go past the middle of the track and springs back when
@@ -87,9 +102,13 @@ import { composeStyles, themedStyles } from '../../theme/styles'
 // `Pressable`, the root sees the moves first.
 //
 // The row, the label and the line under it are src/control's, which Checkbox
-// and Radio draw through as well. The whole row is the `Pressable`, so a press
-// on the label flips the switch, as a press on web's label does. The line
-// under it starts where the label does, past the track.
+// and Radio draw through as well: the label in Kanso's `t-body`, in `ink`,
+// the same whichever way the switch is, 12dp after the track. The whole row
+// is the `Pressable`, so a press on the label flips the switch, as a press on
+// web's label does, and it takes presses over the 48dp target Kanso's page
+// asks for, through `hitSlop`. The line under it starts where the label does,
+// past the track. A disabled switch's reason, as Kanso's page asks for one,
+// is its `description`.
 
 type Paint = {
   readonly fill: string
@@ -116,8 +135,8 @@ type SwitchProps = Omit<ViewProps, 'children' | 'style'> & {
   readonly description?: string
   /**
    * The problem with the current value, in words. Its presence is what puts
-   * the switch in its error state: the line under the label is the error, in
-   * the error colour.
+   * the switch in its error state: the line under the label is the error, and
+   * the track's edge and the handle of a switch that is off are `critical`.
    */
   readonly error?: string
   /**
@@ -152,17 +171,19 @@ const TRACK_WIDTH = 52
 const TRACK_HEIGHT = 32
 const TRACK_RULE = 2
 
-// The handle's three sizes and the icon's, from the page. The icon's 16dp is
-// the icon scale's extra-small step.
+// The handle's three sizes, Kanso's 16dp off and 22dp on and Material
+// Design's 28dp pressed, and the icon's, the icon scale's extra-small step,
+// 16dp.
 const HANDLE_OFF = 16
-const HANDLE_ON = 24
+const HANDLE_ON = 22
 const HANDLE_PRESSED = 28
 const ICON_SIZE = 'iconXs' satisfies IconStep
 
 // How far the handle's seat, the pressed handle's 28dp, travels: the track's
 // 48dp inside its rule, less the seat. Off, the seat's centre is 16dp from the
-// track's start, and on, 16dp from its end, which is where the page's handles
-// sit.
+// track's start, where Kanso's handle sits, and on, 16dp from its end, a dp
+// short of Kanso's 15, so the pressed handle fits inside the track at either
+// end.
 const TRAVEL = TRACK_WIDTH - 2 * TRACK_RULE - HANDLE_PRESSED
 
 // How far a press moves before it is a drag: half the travel, the platforms'
@@ -220,10 +241,10 @@ const stylesOf = themedStyles(({ radii, spacing }) =>
     handle: {
       borderRadius: radii.circle,
     },
-    // Past the track rather than the 40dp layer a checkbox draws, so the line
-    // starts where the label's text does.
+    // Past the track and its 12dp gap rather than the 40dp layer a checkbox
+    // draws, so the line starts where the label's text does.
     messages: {
-      marginStart: TRACK_WIDTH + spacing.sm,
+      marginStart: TRACK_WIDTH + spacing.kansoMd,
     },
     track: {
       borderRadius: radii.pill,
@@ -246,57 +267,58 @@ function flipOf(state: ToggleState, took: SharedValue<boolean>) {
 
 /**
  * What the switch is painted in: the track's fill and rule, the handle and
- * the icon. Where the page draws no rule it is the fill made clear rather than
- * plain transparent black, so the rule eases through its own colour rather
- * than through grey.
+ * the icon, as the header sets them out. Where Kanso draws no fill or no rule
+ * it is the colour beside it made clear rather than plain transparent black,
+ * so the switch eases through its own colour rather than through grey.
+ * `active` is a switch hovered, focused, pressed or dragged, under its state
+ * layer.
  */
 function paintOf(
   { colors, stateLayerOpacity }: ResolvedTheme,
   {
     active,
+    invalid,
     isDisabled,
     on,
   }: {
     readonly active: boolean
+    readonly invalid: boolean
     readonly isDisabled: boolean
     readonly on: boolean
   },
 ): Paint {
-  const disabledContent = withOpacity(
-    colors.onSurface,
-    stateLayerOpacity.disabledContent,
-  )
-
   if (isDisabled) {
-    const fill = withOpacity(
-      on ? colors.onSurface : colors.surfaceContainerHighest,
-      stateLayerOpacity.disabledContainer,
+    const disabled = withOpacity(
+      colors.ink,
+      stateLayerOpacity.kansoDisabledContent,
     )
 
     return {
-      fill,
-      glyph: disabledContent,
-      handle: on ? colors.surface : disabledContent,
-      rule: on
-        ? withOpacity(fill, 0)
-        : withOpacity(colors.onSurface, stateLayerOpacity.disabledContainer),
+      fill: withOpacity(on ? colors.ink : colors.surfaceSunken, 0),
+      glyph: colors.kansoSurface,
+      handle: disabled,
+      rule: disabled,
     }
   }
 
   if (on) {
     return {
-      fill: colors.primary,
-      glyph: colors.onPrimaryContainer,
-      handle: active ? colors.primaryContainer : colors.onPrimary,
-      rule: colors.primary,
+      fill: colors.ink,
+      glyph: colors.ink,
+      handle: colors.onInk,
+      rule: invalid ? colors.critical : colors.ink,
     }
   }
 
   return {
-    fill: colors.surfaceContainerHighest,
-    glyph: colors.onPrimaryContainer,
-    handle: active ? colors.onSurfaceVariant : colors.outline,
-    rule: colors.outline,
+    fill: colors.surfaceSunken,
+    glyph: colors.ink,
+    handle: invalid
+      ? colors.critical
+      : active
+        ? colors.inkMuted
+        : colors.outline,
+    rule: invalid ? colors.critical : colors.outline,
   }
 }
 
@@ -350,13 +372,15 @@ function Switch({
   const { colors, radii } = theme
   const on = state.isSelected
   const interactive = !isDisabled && !isReadOnly
+  const invalid = error !== undefined
   const drag = useHandleDrag({ enabled: interactive, on, state, testID })
 
   const feedback = usePressFeedback({
-    color: on ? colors.primary : colors.onSurface,
+    color: invalid ? colors.critical : colors.ink,
     corners: { borderRadius: radii.circle },
     disabled: !interactive,
     disc: LAYER_SIZE,
+    kanso: true,
     onPressIn: drag.onPressIn,
   })
   const active =
@@ -365,7 +389,7 @@ function Switch({
       feedback.hovered ||
       feedback.pressed ||
       feedback.ring !== undefined)
-  const paint = paintOf(theme, { active, isDisabled, on })
+  const paint = paintOf(theme, { active, invalid, isDisabled, on })
   const size =
     drag.dragging || feedback.pressed
       ? HANDLE_PRESSED
@@ -389,7 +413,10 @@ function Switch({
         disabled={isDisabled}
         hitSlop={hitSlop(LAYER_SIZE, TRACK_WIDTH)}
         onPress={drag.pressOf(state)}
-        style={controlStylesOf(theme).row}
+        style={composeStyles<ViewStyle>(
+          controlStylesOf(theme).row,
+          controlStylesOf(theme).wide,
+        )}
       >
         <View style={composeStyles<ViewStyle>(styles.control, line.control)}>
           <GestureDetector gesture={drag.gesture}>
@@ -536,8 +563,10 @@ function useHandleDrag({
 }
 
 // The track's colours, the seat's travel and the handle's size and colour,
-// eased to as the state changes. While a drag is under way the seat follows it
-// at once, and once it ends the seat eases from wherever it was let go.
+// eased to as the state changes: the colours over `durationShort2` on the
+// standard curve, and the travel and the size over `durationMedium2` on
+// Kanso's spring. While a drag is under way the seat follows it at once, and
+// once it ends the seat springs from wherever it was let go.
 function useSwitchMotion(
   { fill, handle, rule }: Paint,
   {
@@ -555,6 +584,10 @@ function useSwitchMotion(
   const timing = {
     duration: motion.durationShort2,
     easing: Easing.bezier(...motion.easingStandard),
+  }
+  const spring = {
+    duration: motion.durationMedium2,
+    easing: Easing.bezier(...motion.easingSpringFast),
   }
   // A translation is not mirrored under a right-to-left layout, though the
   // seat's start is, so the seat travels the other way there.
@@ -579,7 +612,7 @@ function useSwitchMotion(
               ? dragged * direction
               : reduceMotion
                 ? rest
-                : withTiming(rest, timing),
+                : withTiming(rest, spring),
         },
       ],
     }
@@ -588,8 +621,8 @@ function useSwitchMotion(
     'worklet'
     return {
       backgroundColor: reduceMotion ? handle : withTiming(handle, timing),
-      height: reduceMotion ? size : withTiming(size, timing),
-      width: reduceMotion ? size : withTiming(size, timing),
+      height: reduceMotion ? size : withTiming(size, spring),
+      width: reduceMotion ? size : withTiming(size, spring),
     }
   })
 

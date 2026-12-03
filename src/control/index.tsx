@@ -54,7 +54,7 @@ type ControlMessageProps = {
   readonly id: string
   /**
    * Over the line's own style, for a control wider than the 40dp layer the
-   * line is set past by default: a switch's 52dp track.
+   * line is set past by default: a switch's 52dp track and its 12dp gap.
    */
   readonly style?: StyleProp<ViewStyle>
 }
@@ -72,7 +72,7 @@ const HIDDEN: ViewProps = {
 }
 
 /**
- * The label beside a selection control, set in body large. Renders nothing
+ * The label beside a selection control, set in Kanso's `t-body`. Renders nothing
  * without children, which is what a control labelled some other way, by
  * `aria-label` or a group's label, needs.
  */
@@ -83,7 +83,7 @@ function ControlLabel({
 }: ControlLabelProps) {
   const theme = useTheme()
   const own = controlStylesOf(theme)
-  const role = useTypeRole('bodyLarge')
+  const role = useTypeRole('tBody')
 
   if (children === undefined) {
     return null
@@ -180,7 +180,7 @@ function useControlLine(): ControlLine {
   const { typography } = useTheme()
   const { fontScale } = useWindowDimensions()
   const [drawn, setDrawn] = useState<number | undefined>(undefined)
-  const height = drawn ?? typography.bodyLargeLineHeight * fontScale
+  const height = drawn ?? typography.tBodyLineHeight * fontScale
 
   return {
     control:

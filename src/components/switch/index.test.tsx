@@ -64,8 +64,8 @@ const { theme } = scopeFor('light', {})
 const { colors, motion, radii, spacing, stateLayerOpacity, typography } = theme
 
 const DISABLED_CONTENT = withOpacity(
-  colors.onSurface,
-  stateLayerOpacity.disabledContent,
+  colors.ink,
+  stateLayerOpacity.kansoDisabledContent,
 )
 
 // Where a drag begins across the track, and how far the seat travels from one
@@ -78,7 +78,7 @@ const TRAVEL = 20
 const FRAME = 16
 
 // A theme over one colour, and a style from outside.
-const PRIMARY = { '--kui-color-primary': '#0b57d0' }
+const INK = { '--kui-color-ink': '#0b57d0' }
 const OFFSET = { marginTop: 4 }
 
 async function advance(milliseconds: number) {
@@ -217,10 +217,10 @@ function seatAt(): unknown {
     : undefined
 }
 
-// The whole switch once its eases have run: the track's fill and rule, the
-// handle and the seat.
+// The whole switch once its eases have run, the handle's spring the longest:
+// the track's fill and rule, the handle and the seat.
 async function settled() {
-  await advance(motion.durationShort2)
+  await advance(motion.durationMedium2)
   const track = getAnimatedStyle(parts().track)
   return {
     fill: same(track.backgroundColor),
@@ -580,9 +580,9 @@ describe('Switch', () => {
       expect(seatAt()).toBe(12)
       await held.move(BEGIN + 40)
       expect(seatAt()).toBe(TRAVEL)
-      await advance(motion.durationShort2)
+      await advance(motion.durationMedium2)
       expect(handleOf()).toEqual({
-        color: same(colors.onSurfaceVariant),
+        color: same(colors.inkMuted),
         size: [28, 28],
       })
 
@@ -590,7 +590,7 @@ describe('Switch', () => {
 
       expect(switchOf()).toBeChecked()
       expect(await settled()).toMatchObject({
-        handle: { color: same(colors.onPrimary), size: [24, 24] },
+        handle: { color: same(colors.onInk), size: [22, 22] },
         seat: TRAVEL,
       })
     })
@@ -699,11 +699,11 @@ describe('Switch', () => {
   })
 
   describe('appearance', () => {
-    it('draws an off switch as an outlined track with a small outline handle', async () => {
+    it('draws an off switch as a sunken track in an outline edge, with a small outline handle', async () => {
       await render(<Switch icon>Label</Switch>)
 
       expect(await settled()).toEqual({
-        fill: same(colors.surfaceContainerHighest),
+        fill: same(colors.surfaceSunken),
         handle: { color: same(colors.outline), size: [16, 16] },
         rule: same(colors.outline),
         seat: 0,
@@ -712,13 +712,13 @@ describe('Switch', () => {
       expect(parts().glyph).toBeUndefined()
     })
 
-    it('fills an on switch with primary, its handle on primary at the far end', async () => {
+    it('fills an on switch with ink, its 22dp handle on ink at the far end', async () => {
       await render(<Switch defaultSelected>Label</Switch>)
 
       expect(await settled()).toEqual({
-        fill: same(colors.primary),
-        handle: { color: same(colors.onPrimary), size: [24, 24] },
-        rule: same(colors.primary),
+        fill: same(colors.ink),
+        handle: { color: same(colors.onInk), size: [22, 22] },
+        rule: same(colors.ink),
         seat: TRAVEL,
       })
       expect(parts().glyph).toBeUndefined()
@@ -733,7 +733,7 @@ describe('Switch', () => {
 
       expect(pathOf(parts().glyph)).toBe(checkPath)
       expect(parts().glyph?.props).toMatchObject({
-        color: colors.onPrimaryContainer,
+        color: colors.ink,
         height: 16,
         width: 16,
       })
@@ -746,12 +746,15 @@ describe('Switch', () => {
       expect((await settled()).seat).toBe(-TRAVEL)
     })
 
-    it('grows the handle and deepens it while pressed', async () => {
+    // An off handle turns ink muted under its state layer, which darkens
+    // the track round it, so the handle holds 3:1 against that ground; an
+    // on handle keeps its on ink.
+    it('grows the handle while pressed, turning an off one ink muted', async () => {
       await render(<Switch>Label</Switch>)
 
       await fireEvent(switchOf(), 'pressIn', { nativeEvent: {} })
       expect((await settled()).handle).toEqual({
-        color: same(colors.onSurfaceVariant),
+        color: same(colors.inkMuted),
         size: [28, 28],
       })
 
@@ -759,36 +762,61 @@ describe('Switch', () => {
       await screen.rerender(<Switch isSelected>Label</Switch>)
       await fireEvent(switchOf(), 'pressIn', { nativeEvent: {} })
       expect((await settled()).handle).toEqual({
-        color: same(colors.primaryContainer),
+        color: same(colors.onInk),
         size: [28, 28],
       })
     })
 
-    it('deepens the handle without growing it while hovered or focused', async () => {
+    it('turns an off handle ink muted without growing it while hovered or focused', async () => {
       await render(<Switch>Label</Switch>)
 
       await fireEvent(switchOf(), 'hoverIn', {})
       expect((await settled()).handle).toEqual({
-        color: same(colors.onSurfaceVariant),
+        color: same(colors.inkMuted),
         size: [16, 16],
       })
       await fireEvent(switchOf(), 'hoverOut', {})
       expect((await settled()).handle.color).toBe(same(colors.outline))
 
       await fireEvent(switchOf(), 'focus', {})
-      expect((await settled()).handle.color).toBe(same(colors.onSurfaceVariant))
+      expect((await settled()).handle.color).toBe(same(colors.inkMuted))
     })
 
-    it('rings the track for focus from a key', async () => {
+    it("rings the track in Kanso's focus ring for focus from a key", async () => {
       await render(<Switch>Label</Switch>)
 
       await fireEvent(switchOf(), 'focus', {})
 
       expect(styleOf(parts().track)).toMatchObject({
         borderRadius: radii.pill,
-        outlineColor: colors.primary,
+        outlineColor: colors.focusRing,
+        outlineOffset: 2,
         outlineStyle: 'solid',
         outlineWidth: 2,
+      })
+    })
+
+    // Kanso gives a switch no error state, so an invalid one takes Kanso's
+    // error colour on its edge, and on its handle while off.
+    it('takes critical on its edge, and on an off handle, while invalid', async () => {
+      await render(<Switch error="Turn it on.">Label</Switch>)
+
+      expect(await settled()).toMatchObject({
+        fill: same(colors.surfaceSunken),
+        handle: { color: same(colors.critical) },
+        rule: same(colors.critical),
+      })
+
+      await screen.rerender(
+        <Switch error="Turn it on." isSelected>
+          Label
+        </Switch>,
+      )
+
+      expect(await settled()).toMatchObject({
+        fill: same(colors.ink),
+        handle: { color: same(colors.onInk) },
+        rule: same(colors.critical),
       })
     })
 
@@ -800,16 +828,9 @@ describe('Switch', () => {
       )
 
       expect(await settled()).toMatchObject({
-        fill: same(
-          withOpacity(
-            colors.surfaceContainerHighest,
-            stateLayerOpacity.disabledContainer,
-          ),
-        ),
+        fill: withOpacity(colors.surfaceSunken, 0),
         handle: { color: same(DISABLED_CONTENT), size: [16, 16] },
-        rule: same(
-          withOpacity(colors.onSurface, stateLayerOpacity.disabledContainer),
-        ),
+        rule: same(DISABLED_CONTENT),
       })
       expect(styleOf(screen.getByText('Label')).color).toBe(DISABLED_CONTENT)
 
@@ -819,16 +840,12 @@ describe('Switch', () => {
         </Switch>,
       )
 
-      const fill = withOpacity(
-        colors.onSurface,
-        stateLayerOpacity.disabledContainer,
-      )
       expect(await settled()).toMatchObject({
-        fill: same(fill),
-        handle: { color: same(colors.surface), size: [24, 24] },
-        rule: same(withOpacity(fill, 0)),
+        fill: withOpacity(colors.ink, 0),
+        handle: { color: same(DISABLED_CONTENT), size: [22, 22] },
+        rule: same(DISABLED_CONTENT),
       })
-      expect(parts().glyph?.props.color).toBe(DISABLED_CONTENT)
+      expect(parts().glyph?.props.color).toBe(colors.kansoSurface)
     })
 
     it('keeps the handle at rest under a pointer or a press while read-only', async () => {
@@ -843,7 +860,7 @@ describe('Switch', () => {
       })
     })
 
-    it('eases to the on switch over the short duration once pressed', async () => {
+    it('eases to the on switch, the handle on its spring, once pressed', async () => {
       await render(<Switch>Label</Switch>)
       await advance(motion.durationShort2)
 
@@ -851,18 +868,16 @@ describe('Switch', () => {
       await advance(motion.durationShort2 / 2)
 
       const track = getAnimatedStyle(parts().track)
-      expect(same(track.backgroundColor)).not.toBe(same(colors.primary))
-      expect(same(track.backgroundColor)).not.toBe(
-        same(colors.surfaceContainerHighest),
-      )
+      expect(same(track.backgroundColor)).not.toBe(same(colors.ink))
+      expect(same(track.backgroundColor)).not.toBe(same(colors.surfaceSunken))
       expect(seatAt()).toBeGreaterThan(0)
       expect(seatAt()).toBeLessThan(TRAVEL)
-      expect(handleOf().color).not.toBe(same(colors.onPrimary))
+      expect(handleOf().color).not.toBe(same(colors.onInk))
       expect(handleOf().color).not.toBe(same(colors.outline))
 
       expect(await settled()).toMatchObject({
-        fill: same(colors.primary),
-        handle: { color: same(colors.onPrimary) },
+        fill: same(colors.ink),
+        handle: { color: same(colors.onInk) },
         seat: TRAVEL,
       })
     })
@@ -875,18 +890,18 @@ describe('Switch', () => {
       await advance(0)
 
       expect(same(getAnimatedStyle(parts().track).backgroundColor)).toBe(
-        same(colors.primary),
+        same(colors.ink),
       )
       expect(seatAt()).toBe(TRAVEL)
       expect(handleOf()).toEqual({
-        color: same(colors.onPrimary),
-        size: [24, 24],
+        color: same(colors.onInk),
+        size: [22, 22],
       })
     })
 
     it('reads its colours from the theme around it', async () => {
       await render(
-        <ThemeScope theme={PRIMARY}>
+        <ThemeScope theme={INK}>
           <Switch defaultSelected>Label</Switch>
         </ThemeScope>,
       )
@@ -894,9 +909,9 @@ describe('Switch', () => {
       expect((await settled()).fill).toBe(same('#0b57d0'))
     })
 
-    // On primary container and on primary differ in both schemes, but the
-    // dark one is where the icon's role is read against a dark handle.
-    it('draws the icon in on primary container in the dark scheme', async () => {
+    // Ink and on ink swap in the dark scheme, where an icon drawn in the
+    // handle's own colour would vanish.
+    it('draws the icon in ink in the dark scheme', async () => {
       const dark = scopeFor('dark', {}).theme.colors
       await render(
         <ThemeScope scheme="dark">
@@ -906,15 +921,15 @@ describe('Switch', () => {
         </ThemeScope>,
       )
 
-      expect(parts().glyph?.props.color).toBe(dark.onPrimaryContainer)
+      expect(parts().glyph?.props.color).toBe(dark.ink)
     })
   })
 
   describe('the state layer', () => {
     it.each([
-      { color: colors.onSurface, name: 'an off switch', props: {} },
+      { color: colors.ink, name: 'an off switch', props: {} },
       {
-        color: colors.primary,
+        color: colors.ink,
         name: 'an on switch',
         props: { isSelected: true },
       },
@@ -926,13 +941,13 @@ describe('Switch', () => {
         await fireEvent(switchOf(), 'hoverIn', {})
         expect(styleOf(parts().layer)).toMatchObject({
           backgroundColor: color,
-          opacity: stateLayerOpacity.hover,
+          opacity: stateLayerOpacity.kansoHover,
         })
 
         await fireEvent(switchOf(), 'pressIn', { nativeEvent: {} })
         expect(styleOf(parts().layer)).toMatchObject({
           backgroundColor: color,
-          opacity: stateLayerOpacity.pressed,
+          opacity: stateLayerOpacity.kansoPressed,
         })
       },
     )
@@ -1003,19 +1018,19 @@ describe('Switch', () => {
       })
     })
 
-    it('sets the label in body large, its first line centred on the track', async () => {
+    it("sets the label in Kanso's body, 12dp from the track, its first line centred on it", async () => {
       await render(<Switch>Label</Switch>)
-      await laidOutLine(typography.bodyLargeLineHeight)
+      await laidOutLine(typography.tBodyLineHeight)
 
       expect(styleOf(switchOf())).toMatchObject({
-        columnGap: spacing.sm,
+        columnGap: spacing.kansoMd,
         flexDirection: 'row',
         minHeight: 40,
       })
       expect(styleOf(screen.getByText('Label'))).toMatchObject({
-        color: colors.onSurface,
-        fontSize: typography.bodyLargeSize,
-        paddingVertical: (40 - typography.bodyLargeLineHeight) / 2,
+        color: colors.ink,
+        fontSize: typography.tBodySize,
+        paddingVertical: (40 - typography.tBodyLineHeight) / 2,
       })
     })
 
@@ -1026,7 +1041,7 @@ describe('Switch', () => {
         includeHiddenElements: true,
       })
       expect(styleOf(child(line.parent))).toEqual({
-        marginStart: 52 + spacing.sm,
+        marginStart: 52 + spacing.kansoMd,
         marginTop: spacing.xs,
       })
     })

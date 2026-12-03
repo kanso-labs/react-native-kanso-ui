@@ -243,6 +243,75 @@ Material Design's standard toggle does.
 | Button's `variant="elevated"`                        | Kanso's raised surface                 | `variant="tonal"` or `variant="outlined"`                  |
 | Link's `underline="hover"`, `"none"`                 | As before                              | The default underline; `tone="inherit"` for a quieter link |
 
+### Upgrading to Kanso's selection family
+
+Checkbox, CheckboxGroup, RadioGroup, Switch, Chip, ChipGroup, SegmentedButton
+and Slider take Kanso's look: its colours, type, focus ring, boundaries and
+state layers, over Material Design's shape morphs, springs and ripples. Every
+name and prop still compiles, but these change what a call site draws:
+
+- **A selected or checked control is ink in every product.** A checked box, a
+  chosen radio, a switch that is on and a selected chip fill with `ink`, and a
+  chosen segment lifts onto `kanso-surface` inside an `outline` edge. Only a
+  slider's filled track takes the product's accent.
+- **SegmentedButton draws no check.** The chosen segment's cues are its lifted
+  surface and its label turning `ink` at weight 600. `showSelectedIcon` now
+  defaults to `false`; `true` still draws the check and warns in development.
+- **SegmentedButton sits in a sunken track**, `surface-sunken` with 4dp of
+  padding and 2dp between 36dp pill segments, where it was a 40dp outlined row
+  of joined segments. Its segments stay one width, the widest label's.
+- **Slider has one size.** A 6dp track in a 48dp row, with a 24dp thumb that
+  grows to 28dp while dragged. The value is always shown at the end of a head
+  row beside the label, and the indicator that rose over the thumb while it
+  moved is gone.
+- **A chip keeps its width when selected.** A selectable chip without an icon
+  holds the check's room as padding while unselected, so it is wider at rest
+  than before. Chips are 32dp pills, 8dp apart in a ChipGroup.
+- **A switch's thumb is 22dp once on**, where it was 24dp, and it slides and
+  grows on Kanso's spring. A switch that is off darkens its thumb to `ink-muted`
+  while it is hovered, focused, pressed or dragged, so the thumb holds 3:1
+  against the state layer drawn over its track.
+- **Group labels are Kanso's legend**, 13dp at weight 500 in `ink-muted`, on
+  CheckboxGroup, RadioGroup, ChipGroup and Slider, and a control's own label is
+  15dp in `ink`, 12dp from the control.
+- **An invalid checkbox or switch is `critical`**, Kanso's error colour, where
+  it was `error`. An invalid group's legend and the message under any member are
+  still `error`, as the fields' are.
+
+**`--kui-*` overrides aimed at the family need Kanso's names.** As for the
+actions family above, an override of a Material Design property still reaches
+every family that has not moved and silently stops reaching this one. Override
+the property on the right for the family:
+
+| No longer reaches the family                                                                                                                                                                                                                                                                         | Override instead                                                                                                                                               |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--kui-color-primary`, `--kui-color-on-primary`, `--kui-color-primary-container`, `--kui-color-on-primary-container`, `--kui-color-on-surface`, `--kui-color-on-surface-variant`, for a checked box, a chosen radio, a switch that is on with its thumb and the thumb's icon, a thumb and the labels | `--kui-color-ink`, `--kui-color-on-ink`, `--kui-color-ink-muted`                                                                                               |
+| `--kui-color-secondary-container`, `--kui-color-on-secondary-container`, `--kui-color-secondary`, `--kui-color-on-secondary`, for a selected chip and a chosen segment                                                                                                                               | `--kui-color-ink`, `--kui-color-on-ink`, `--kui-color-kanso-surface`                                                                                           |
+| `--kui-color-primary`, `--kui-color-secondary-container`, `--kui-color-inverse-surface`, `--kui-color-inverse-on-surface`, for a slider's track and value                                                                                                                                            | `--kui-color-accent`, `--kui-color-on-accent`, `--kui-color-container`, `--kui-color-ink`                                                                      |
+| `--kui-color-surface-container-highest`, `--kui-color-surface-container-low`, `--kui-color-surface`, for a switch's track, an elevated chip and the controls' fill                                                                                                                                   | `--kui-color-surface-sunken`, `--kui-color-kanso-surface`                                                                                                      |
+| `--kui-color-outline`, `--kui-color-outline-variant`                                                                                                                                                                                                                                                 | `--kui-color-outline` still applies; `--kui-color-outline-variant` no longer does                                                                              |
+| `--kui-color-error`, `--kui-color-on-error`, for an invalid box, its tick and an invalid switch                                                                                                                                                                                                      | `--kui-color-critical`, `--kui-color-on-critical`. `--kui-color-error` still colours the family's legend and message, which the fields share                   |
+| `--kui-color-secondary`, as the focus ring                                                                                                                                                                                                                                                           | `--kui-color-focus-ring`                                                                                                                                       |
+| `--kui-radius-*`                                                                                                                                                                                                                                                                                     | `--kui-radius-kanso-*`                                                                                                                                         |
+| `--kui-spacing-*`                                                                                                                                                                                                                                                                                    | `--kui-spacing-kanso-*`                                                                                                                                        |
+| `--kui-sizing-control-*`                                                                                                                                                                                                                                                                             | `--kui-sizing-kanso-control-*`                                                                                                                                 |
+| `--kui-shadow-elevation*`                                                                                                                                                                                                                                                                            | `--kui-shadow-kanso-1`                                                                                                                                         |
+| `--kui-typography-label-large-*`, `-body-large-*`, `-body-medium-*`                                                                                                                                                                                                                                  | `--kui-typography-t-body-*`, `--kui-typography-t-body-small-*`, `--kui-typography-t-label-*`, `--kui-typography-weight-*`, `--kui-typography-font-family-mono` |
+| `--kui-state-layer-opacity-*`                                                                                                                                                                                                                                                                        | `--kui-state-layer-opacity-kanso-*`                                                                                                                            |
+
+TokenField's tokens draw the chip as they did before, until the fields move.
+
+**Deprecated, and kept working until a later breaking release:**
+
+| Deprecated                                   | What it draws now                                           | Use instead                                                       |
+| -------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------- |
+| RadioGroup's `orientation="horizontal"`      | The radios along a line, with a development warning         | No `orientation`, or a SegmentedButton for a short row of choices |
+| Chip's `elevated`                            | The outlined chip, with a development warning               | No `elevated`                                                     |
+| Chip's `variant="suggestion"`                | The assist chip, with a development warning                 | `variant="assist"`                                                |
+| SegmentedButton's `showSelectedIcon`         | The check before a chosen label, with a development warning | No `showSelectedIcon`                                             |
+| Slider's `size="sm"`, `"md"`, `"lg"`, `"xl"` | `xs`, the one size, with a development warning              | No `size`                                                         |
+| Slider's `icon`                              | Nothing, with a development warning                         | Name what the slider sets in `label`                              |
+
 ### Upgrading to a product's own colour
 
 From 0.20.0 the library carries no product's colours. `ThemeScope`'s `product`

@@ -32,13 +32,16 @@ import { useTypeRole } from '../../typography/roles'
 // and invalid as a whole, and its label and that line are the field chrome's,
 // so a group reads like the fields beside it.
 //
-// The group is a column: its label in label large, the checkboxes, and the
-// line under them, 4dp apart, with the line a further 4dp down, as web's
-// field chrome sets them out and RadioGroup does here. The label is on
-// surface variant, error while the group has one, and on surface at the
-// disabled opacity while disabled, with the required mark a field's label
-// carries. The line is not inset, since a group has no box to line it up
-// with.
+// The group is a column: its label, the checkboxes, and the line under them,
+// 4dp apart, with the line a further 4dp down, as web's field chrome sets
+// them out and RadioGroup does here. The label is Kanso's legend
+// (`k-group__legend`), `t-label`, 13 on 18 at weight 500, in `ink-muted`,
+// with the required mark a field's label carries. While the group has an
+// error the label is error, and while it is disabled on surface at the
+// disabled opacity, Material Design's colours, as web's are: they are the
+// field chrome's, which the fields share, and move with them, as does the
+// line under the group. The line is not inset, since a group has no box to
+// line it up with.
 //
 // The value is React Stately's, as web's is React Aria's, and the group hands
 // it to its checkboxes through src/control/group, as RadioGroup hands its
@@ -134,8 +137,9 @@ const stylesOf = themedStyles(({ colors, spacing, stateLayerOpacity }) =>
       flexDirection: 'column',
       rowGap: TARGET_SIZE - LAYER_SIZE,
     },
+    // Kanso's legend (`k-group__legend`): `t-label` in `ink-muted`.
     label: {
-      color: colors.onSurfaceVariant,
+      color: colors.inkMuted,
     },
     labelDisabled: {
       color: withOpacity(colors.onSurface, stateLayerOpacity.disabledContent),
@@ -228,7 +232,7 @@ function CheckboxGroup({
   })
   const labelId = useId()
   const messageId = useId()
-  const labelRole = useTypeRole('labelLarge')
+  const labelRole = useTypeRole('tLabel')
   const messageRole = useTypeRole('bodySmall')
   const insideForm = useInsideForm()
   const { fontScale } = useWindowDimensions()

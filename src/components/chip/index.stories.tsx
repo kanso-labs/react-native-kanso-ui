@@ -113,10 +113,6 @@ const Assist: Story = {
   args: { icon: DOT, variant: 'assist' },
 }
 
-const Suggestion: Story = {
-  args: { variant: 'suggestion' },
-}
-
 // Its own story because the interaction is the point: a snapshot can only show
 // which chip is selected at rest, and what matters is that picking one clears
 // the last. Each state on its own is a prop away on Default.
@@ -124,6 +120,6 @@ const Controlled: Story = {
   render: () => <SingleSelect />,
 }
 
-export { Assist, Controlled, Default, Suggestion, WithIcon }
+export { Assist, Controlled, Default, WithIcon }
 
 export default meta

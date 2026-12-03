@@ -30,11 +30,11 @@ import { AnimatedPressable, toggleState } from '../../button'
 import {
   ChipLabel,
   measureThen,
-  paintOf,
   targetOf,
+  tokenPaintOf,
   useEasedColors,
 } from '../../chip'
-import { stylesOf } from '../../chip/styles'
+import { tokenStylesOf } from '../../chip/styles'
 import {
   describedBy,
   FieldBox,
@@ -54,7 +54,8 @@ import { useTypeRole } from '../../typography/roles'
 // field whose value is text with pills in it, such as a tag input, a mention
 // field or a structured search box. The box, label, supporting line and error
 // are the field chrome in src/field, shared with every other field, and the
-// pill is src/chip's, shared with Chip and ChipGroup's chip, as on web.
+// pill is src/chip's token, as on web: the input chip as it was before Chip
+// and ChipGroup moved to Kanso, since a token moves with the fields.
 //
 // The value is React Stately's `TokenFieldValue`, a list of text and token
 // segments rather than a string, and the field does not wrap it. What counts
@@ -486,10 +487,8 @@ function TokenPill({
   // sized for a pill of no width.
   const [width, setWidth] = useState(TARGET_SIZE)
   const editable = !isDisabled && !isReadOnly
-  const paint = paintOf(theme, {
-    assist: false,
+  const paint = tokenPaintOf(theme, {
     disabled: isDisabled,
-    elevated: false,
     selected: isSelected,
   })
   const eased = useEasedColors(paint)
@@ -510,19 +509,21 @@ function TokenPill({
       {...feedback.handlers}
       aria-label={text}
       disabled={isDisabled}
-      hitSlop={targetOf(width, theme)}
+      hitSlop={targetOf(width, theme.spacing.sm)}
       onLayout={measureThen(setWidth, undefined)}
       onPress={
         editable ? toggleOf(editor, index, isSelected, control) : undefined
       }
       style={composeStyles<AnimatedStyle<ViewStyle>>(
-        stylesOf(theme).pill,
+        tokenStylesOf(theme).pill,
         eased.container,
         feedback.ring,
       )}
     >
       {feedback.layer}
-      <ChipLabel color={eased.label}>{children}</ChipLabel>
+      <ChipLabel color={eased.label} token>
+        {children}
+      </ChipLabel>
     </AnimatedPressable>
   )
 }
