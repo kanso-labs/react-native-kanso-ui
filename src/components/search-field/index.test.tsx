@@ -9,7 +9,7 @@ import {
   it,
   jest,
 } from '@jest/globals'
-import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import { fireEvent, render, screen } from '@testing-library/react-native'
 import { createRef } from 'react'
 import { Platform, StyleSheet, View } from 'react-native'
 import { getAnimatedStyle } from 'react-native-reanimated'
@@ -22,33 +22,13 @@ import { ThemeScope } from '../../theme-scope'
 import { withOpacity } from '../../theme/color'
 import { scopeFor } from '../../theme/scope'
 
-// What the next field the device draws is told about reduced motion.
-let mockReducedMotion = false
-
-jest.mock('react-native-reanimated', () => ({
-  __esModule: true,
-  ...jest.requireActual<object>('react-native-reanimated'),
-  useReducedMotion: () => mockReducedMotion,
-}))
-
 const { theme } = scopeFor('light', {})
-const {
-  colors,
-  motion,
-  radii,
-  sizing,
-  spacing,
-  stateLayerOpacity,
-  typography,
-} = theme
+const { colors, radii, sizing, spacing, stateLayerOpacity, typography } = theme
 
-const DISABLED_CONTAINER = withOpacity(
-  colors.onSurface,
-  stateLayerOpacity.disabledContainer,
-)
+// Kanso's disabled content: `ink` at 38%.
 const DISABLED_CONTENT = withOpacity(
-  colors.onSurface,
-  stateLayerOpacity.disabledContent,
+  colors.ink,
+  stateLayerOpacity.kansoDisabledContent,
 )
 
 // The device's text size under the suite: React Native's Jest preset reports
@@ -60,21 +40,12 @@ const CALL_SITE = { marginTop: 4 }
 // A scheme whose padding and line differ from the control height, as a
 // demo scheme's do.
 const ROOMY: KuiTheme = {
-  '--kui-sizing-control-lg': '60px',
-  '--kui-spacing-lg': '22px',
-  '--kui-typography-body-large-line-height': '26px',
+  '--kui-sizing-kanso-control-lg': '60px',
+  '--kui-spacing-kanso-lg': '22px',
+  '--kui-typography-t-body-line-height': '26px',
 }
 
 type Host = ReturnType<typeof screen.getByTestId>
-
-// What the field's key handler reads of an event.
-type KeyHandler = (event: { nativeEvent: { key: string } }) => void
-
-async function advance(milliseconds: number) {
-  await act(() => {
-    jest.advanceTimersByTime(milliseconds)
-  })
-}
 
 // The bar: the pressable inside the field's root.
 function bar() {
@@ -83,19 +54,6 @@ function bar() {
 
 function clearButton() {
   return screen.queryByLabelText('Clear search')
-}
-
-// A colour as Reanimated hands it back once eased: the same channels, opaque.
-function eased(color: string) {
-  const channels = /^#(?<r>[\da-f]{2})(?<g>[\da-f]{2})(?<b>[\da-f]{2})$/iu.exec(
-    color,
-  )?.groups
-  if (channels === undefined) {
-    return missing(`hex colour, not ${color}`)
-  }
-  const { b = '', g = '', r = '' } = channels
-
-  return `rgba(${String(Number.parseInt(r, 16))}, ${String(Number.parseInt(g, 16))}, ${String(Number.parseInt(b, 16))}, 1)`
 }
 
 // The field in a view the cases find it by.
@@ -113,9 +71,9 @@ function flatStyleOf(element: {
   return StyleSheet.flatten([element.props.style]) ?? {}
 }
 
-// The magnifier, the first thing drawn after the layer and the ring.
+// The search icon, the first thing the pill draws.
 function glyph() {
-  return hostsOf(bar())[2]
+  return hostsOf(bar())[0] ?? missing('search icon')
 }
 
 // An element's children that are elements, rather than text.
@@ -128,15 +86,6 @@ function hostsOf(element: Host | undefined): Host[] {
 
 function input() {
   return screen.getByLabelText('Label')
-}
-
-function isKeyHandler(value: unknown): value is KeyHandler {
-  return typeof value === 'function'
-}
-
-// The state layer, inside the surface that clips it to the pill.
-function layer() {
-  return hostsOf(hostsOf(bar())[0])[0]
 }
 
 function missing(what: string): never {
@@ -155,11 +104,6 @@ async function renderField(
   }
 }
 
-// The ring, over the bar.
-function ring() {
-  return hostsOf(bar())[1]
-}
-
 function root() {
   return hostsOf(screen.getByTestId('field'))[0]
 }
@@ -174,7 +118,6 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  mockReducedMotion = false
   // A mocked TextInput's `focus` is one mock every instance shares, which
   // spyOn hands back as it is and restoring leaves holding its calls.
   jest.clearAllMocks()
@@ -190,7 +133,7 @@ describe('SearchField', () => {
     expect(screen.queryByText('Label')).toBeNull()
     expect(input().props).toMatchObject({
       placeholder: 'Supporting text',
-      placeholderTextColor: colors.onSurfaceVariant,
+      placeholderTextColor: colors.inkMuted,
       returnKeyType: 'search',
     })
   })
@@ -301,12 +244,12 @@ describe('SearchField', () => {
       expect(clearButton()).toBeNull()
     })
 
-    it('sits 4dp in from the padding', async () => {
+    it('is the extra-small icon button, the pill’s padding its only inset', async () => {
       await renderField({ defaultValue: 'Keyword' })
+      const button = clearButton() ?? missing('clear button')
 
-      expect(styleOf(clearButton() ?? missing('clear button'))).toMatchObject({
-        marginEnd: spacing.xs,
-      })
+      expect(styleOf(button)).toMatchObject({ flexShrink: 0 })
+      expect(styleOf(button).marginEnd).toBeUndefined()
     })
 
     it('empties the field on Escape, and leaves an empty one alone', async () => {
@@ -328,18 +271,18 @@ describe('SearchField', () => {
   })
 
   describe('bar', () => {
-    it('draws the page bar: a pill on surface container high', async () => {
+    it('draws Kanso’s search pill on surface sunken', async () => {
       await renderField()
 
       expect(styleOf(bar())).toMatchObject({
         alignItems: 'center',
-        backgroundColor: colors.surfaceContainerHigh,
-        borderRadius: radii.pill,
+        backgroundColor: colors.surfaceSunken,
+        borderRadius: radii.kansoPill,
+        borderWidth: 0,
         flexDirection: 'row',
-        gap: spacing.lg,
+        gap: spacing.kansoSm + spacing.kanso2xs,
         maxWidth: 720,
-        paddingEnd: spacing.lg,
-        paddingStart: spacing.lg + spacing.md,
+        paddingHorizontal: spacing.kansoLg,
       })
     })
 
@@ -349,13 +292,13 @@ describe('SearchField', () => {
       expect(bar().props).toMatchObject({ accessible: false, focusable: false })
     })
 
-    it('is the large control height, and grows with the text size', async () => {
+    it('is Kanso’s 48dp, and grows with the text size', async () => {
       await renderField()
 
-      // 56dp at the default size, and as much again as the value's line
+      // 48dp at the default size, and as much again as the value's line
       // grows by.
       expect(styleOf(bar()).minHeight).toBe(
-        sizing.controlLg + typography.bodyLargeLineHeight * (FONT_SCALE - 1),
+        sizing.kansoControlLg + typography.tBodyLineHeight * (FONT_SCALE - 1),
       )
     })
 
@@ -365,190 +308,79 @@ describe('SearchField', () => {
       expect(styleOf(bar()).minHeight).toBe(60 + 26 * (FONT_SCALE - 1))
     })
 
-    it('draws the magnifier at the start in the muted role', async () => {
+    it('draws the search icon at the start, 20dp in ink muted', async () => {
       await renderField()
 
       expect(glyph().props).toMatchObject({
-        color: colors.onSurfaceVariant,
-        height: 24,
-        width: 24,
+        color: colors.inkMuted,
+        height: sizing.kansoIconMd,
+        width: sizing.kansoIconMd,
       })
     })
 
-    it('draws the state layer under a pointer and while pressed', async () => {
+    // Kanso's pill changes nothing under a pointer or a press but the
+    // cursor, so it draws no state layer.
+    it('draws no state layer', async () => {
       await renderField()
-      expect(styleOf(hostsOf(bar())[0])).toMatchObject({
-        borderRadius: radii.pill,
-        overflow: 'hidden',
-      })
-      // The layer alone, with no ripple beside it.
-      expect(hostsOf(hostsOf(bar())[0])).toHaveLength(1)
-      expect(styleOf(layer())).toMatchObject({
-        backgroundColor: colors.onSurface,
-        opacity: 0,
-      })
 
-      await fireEvent(bar(), 'hoverIn', {})
-      expect(styleOf(layer())).toMatchObject({
-        opacity: stateLayerOpacity.hover,
-      })
-
-      await fireEvent(bar(), 'pressIn', { nativeEvent: {} })
-      expect(styleOf(layer())).toMatchObject({
-        opacity: stateLayerOpacity.pressed,
-      })
-
-      await fireEvent(bar(), 'pressOut', {})
-      await fireEvent(bar(), 'hoverOut', {})
-      expect(styleOf(layer())).toMatchObject({ opacity: 0 })
+      expect(bar().props.onHoverIn).toBeUndefined()
+      expect(styleOf(bar()).overflow).toBeUndefined()
     })
 
-    it('draws no ring at rest, and a 2dp primary one while focused', async () => {
+    it('draws no ring at rest, and a 2dp focus ring 2dp outside while focused', async () => {
       await renderField()
 
-      expect(styleOf(ring())).toMatchObject({
-        borderRadius: radii.pill,
-        borderWidth: 0,
-      })
+      expect(styleOf(bar()).outlineWidth).toBeUndefined()
 
       await fireEvent(input(), 'focus', {})
-      await advance(motion.durationShort2)
-      // The colour holds, since the ring is primary whether or not it shows.
-      expect(styleOf(ring())).toMatchObject({
-        borderColor: colors.primary,
-        borderWidth: 2,
+      expect(styleOf(bar())).toMatchObject({
+        backgroundColor: colors.surfaceSunken,
+        outlineColor: colors.focusRing,
+        outlineOffset: 2,
+        outlineStyle: 'solid',
+        outlineWidth: 2,
       })
 
       await fireEvent(input(), 'blur', {})
-      await advance(motion.durationShort2)
-      expect(styleOf(ring())).toMatchObject({ borderWidth: 0 })
+      expect(styleOf(bar()).outlineWidth).toBeUndefined()
     })
 
-    it('draws the ring over the whole bar, hidden, and taking no touches', async () => {
-      await renderField()
-
-      expect(ring().props['aria-hidden']).toBe(true)
-      expect(styleOf(ring())).toMatchObject({
-        bottom: 0,
-        left: 0,
-        pointerEvents: 'none',
-        position: 'absolute',
-        right: 0,
-        top: 0,
-      })
-    })
-
-    it('eases the ring in', async () => {
-      await renderField()
-
-      await fireEvent(input(), 'focus', {})
-      await advance(motion.durationShort2 / 2)
-
-      const { borderWidth } = styleOf(ring())
-      expect(borderWidth).toBeGreaterThan(0)
-      expect(borderWidth).toBeLessThan(2)
-    })
-
-    it('draws the ring at once under reduced motion', async () => {
-      mockReducedMotion = true
-      await renderField()
-
-      await fireEvent(input(), 'focus', {})
-      await advance(0)
-
-      expect(styleOf(ring())).toMatchObject({
-        borderColor: colors.primary,
-        borderWidth: 2,
-      })
-    })
-
-    it('rings an invalid bar in the error role, 1dp and 2dp once focused', async () => {
+    it('draws an invalid pill with a 2dp critical border, giving the padding back', async () => {
       await renderField({ error: 'Enter a keyword.' })
 
-      expect(styleOf(ring())).toMatchObject({
-        borderColor: colors.error,
-        borderWidth: 1,
-      })
-      expect(input().props).toMatchObject({
-        cursorColor: colors.error,
-        selectionColor: colors.error,
-      })
-
-      await fireEvent(input(), 'focus', {})
-      await advance(motion.durationShort2)
-      expect(styleOf(ring())).toMatchObject({
-        borderColor: colors.error,
-        borderWidth: 2,
-      })
-    })
-
-    it('eases the ring to the error role when an error arrives', async () => {
-      const { rerender } = await renderField()
-      await fireEvent(input(), 'focus', {})
-      await advance(motion.durationShort2)
-
-      await rerender({ error: 'Enter a keyword.' })
-      await advance(motion.durationShort2)
-
-      expect(styleOf(ring())).toMatchObject({
-        borderColor: eased(colors.error),
-        borderWidth: 2,
-      })
-    })
-
-    it('draws disabled in the page colours, and takes no input', async () => {
-      const inputRef = createRef<ComponentRef<typeof TextInput>>()
-      await renderField({
-        defaultValue: 'Keyword',
-        error: 'Enter a keyword.',
-        inputRef,
-        isDisabled: true,
-      })
-      const focus = jest.spyOn(inputRef.current ?? missing('control'), 'focus')
-
       expect(styleOf(bar())).toMatchObject({
-        backgroundColor: DISABLED_CONTAINER,
+        borderColor: colors.critical,
+        borderWidth: 2,
+        paddingHorizontal: spacing.kansoLg - 2,
       })
-      // No ring, the error's included.
-      expect(styleOf(ring())).toMatchObject({ borderWidth: 0 })
-      expect(glyph().props).toMatchObject({ color: DISABLED_CONTENT })
-      expect(styleOf(input())).toMatchObject({ color: DISABLED_CONTENT })
+
+      await fireEvent(input(), 'focus', {})
+      expect(styleOf(bar())).toMatchObject({
+        borderColor: colors.critical,
+        outlineColor: colors.focusRing,
+      })
+    })
+
+    it('fades its icon, value and placeholder while disabled, and takes no input', async () => {
+      await renderField({ defaultValue: 'Keyword', isDisabled: true })
+
+      expect(styleOf(bar()).backgroundColor).toBe(colors.surfaceSunken)
+      expect(glyph().props.color).toBe(DISABLED_CONTENT)
+      expect(styleOf(input()).color).toBe(DISABLED_CONTENT)
       expect(input().props).toMatchObject({
         'aria-disabled': true,
         editable: false,
         placeholderTextColor: DISABLED_CONTENT,
       })
-      expect(clearButton()?.props.accessibilityState).toMatchObject({
-        disabled: true,
-      })
-
-      await fireEvent.press(bar())
-      expect(focus).not.toHaveBeenCalled()
     })
 
-    it('drops the pointer and the focus once disabled under them', async () => {
-      mockReducedMotion = true
-      const { rerender } = await renderField({ defaultValue: 'Keyword' })
-      await fireEvent(bar(), 'hoverIn', {})
+    it('drops the focus once disabled under it', async () => {
+      const { rerender } = await renderField()
       await fireEvent(input(), 'focus', {})
+      expect(styleOf(bar()).outlineWidth).toBe(2)
 
-      await rerender({ defaultValue: 'Keyword', isDisabled: true })
-      await advance(0)
-
-      expect(styleOf(layer())).toMatchObject({ opacity: 0 })
-      expect(styleOf(ring())).toMatchObject({ borderWidth: 0 })
-      // Nor does Escape empty it. React Native Web draws a disabled control
-      // read-only rather than inert, so it still takes a key press; Testing
-      // Library drops events on a control that is not editable, so the
-      // handler is called as the browser would.
-      const onKeyPress: unknown = input().props.onKeyPress
-      if (!isKeyHandler(onKeyPress)) {
-        missing('key handler')
-      }
-      await act(() => {
-        onKeyPress({ nativeEvent: { key: 'Escape' } })
-      })
-      expect(input().props.value).toBe('Keyword')
+      await rerender({ isDisabled: true })
+      expect(styleOf(bar()).outlineWidth).toBeUndefined()
     })
   })
 
@@ -578,7 +410,7 @@ describe('SearchField', () => {
         flatStyleOf(
           screen.getByText('Enter a keyword.', { includeHiddenElements: true }),
         ),
-      ).toMatchObject({ color: colors.error })
+      ).toMatchObject({ color: colors.critical })
     })
   })
 

@@ -209,13 +209,6 @@ function isMockedView(value: unknown): value is MockedView {
   )
 }
 
-// The size the label is drawn at, with what Reanimated drives on top.
-function labelSize() {
-  const label = shownText('Label')
-
-  return { ...styleOf(label), ...getAnimatedStyle(label) }.fontSize
-}
-
 // Reports the panel's size, which is what places it.
 async function laidOut(width = 320, height = 168) {
   await fireEvent(panel(), 'layout', {
@@ -380,70 +373,56 @@ describe('Select', () => {
       expect(expanded()).toBe(true)
     })
 
-    it('shows the placeholder, out of sight until the label floats', async () => {
+    it('shows the placeholder in ink muted from the start', async () => {
       await renderSelect()
 
-      // Hidden by its opacity, which Android honours where it draws a
-      // transparent colour in black, in the muted role it floats in.
       expect(styleOf(shownText('Select an item'))).toMatchObject({
-        color: colors.onSurfaceVariant,
-        opacity: 0,
-      })
-
-      await screen.rerender(
-        <ThemeScope>
-          <Select
-            floatingLabel={false}
-            label="Label"
-            options={THREE_OPTIONS}
-            testID="select"
-          />
-        </ThemeScope>,
-      )
-
-      expect(styleOf(shownText('Select an item'))).toMatchObject({
-        color: colors.onSurfaceVariant,
+        color: colors.inkMuted,
       })
       expect(styleOf(shownText('Select an item'))).not.toHaveProperty('opacity')
     })
 
-    it('floats its label while the list is open, and rests it once it closes', async () => {
+    it('keeps its label above the box, open, chosen or focused', async () => {
       await renderSelect()
+      const above = {
+        color: colors.inkMuted,
+        fontSize: typography.tLabelSize,
+      }
 
-      expect(labelSize()).toBe(typography.bodyLargeSize)
-
-      await fireEvent.press(box())
-      await advance(motion.durationShort3)
-
-      expect(labelSize()).toBe(typography.bodySmallSize)
-      expect(styleOf(shownText('Select an item')).color).toBe(
-        colors.onSurfaceVariant,
-      )
-
-      await fireEvent.press(box())
-      await advance(motion.durationShort3)
-
-      expect(labelSize()).toBe(typography.bodyLargeSize)
-    })
-
-    it('floats its label while something is chosen', async () => {
-      await renderSelect({ defaultValue: 'second' })
-
-      expect(labelSize()).toBe(typography.bodySmallSize)
-    })
-
-    it('floats its label while the box has focus', async () => {
-      await renderSelect()
+      expect(styleOf(shownText('Label'))).toMatchObject(above)
 
       await fireEvent(box(), 'focus')
+      expect(styleOf(shownText('Label'))).toMatchObject(above)
+
+      await fireEvent.press(box())
       await advance(motion.durationShort3)
+      expect(styleOf(shownText('Label'))).toMatchObject(above)
 
-      expect(labelSize()).toBe(typography.bodySmallSize)
-
-      await fireEvent(box(), 'blur')
+      await choose('Second item')
       await advance(motion.durationShort3)
+      expect(styleOf(shownText('Label'))).toMatchObject(above)
+    })
 
-      expect(labelSize()).toBe(typography.bodyLargeSize)
+    it('draws the same with the deprecated floatingLabel and variant', async () => {
+      jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+      await renderSelect()
+      const plain = styleOf(box())
+
+      await screen.rerender(
+        <ThemeScope>
+          <Select
+            // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop under test
+            floatingLabel={false}
+            label="Label"
+            options={THREE_OPTIONS}
+            testID="select"
+            // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop under test
+            variant="outlined"
+          />
+        </ThemeScope>,
+      )
+
+      expect(styleOf(box())).toStrictEqual(plain)
     })
 
     it('shows the placeholder it is given', async () => {
@@ -468,10 +447,10 @@ describe('Select', () => {
       expect(shownText('Element wählen')).toBeTruthy()
     })
 
-    it('shows the chosen option in the on-surface role', async () => {
+    it('shows the chosen option in ink', async () => {
       await renderSelect({ defaultValue: 'second' })
 
-      expect(styleOf(shownText('Second item')).color).toBe(colors.onSurface)
+      expect(styleOf(shownText('Second item')).color).toBe(colors.ink)
       expect(screen.getByRole('button', { name: 'Label Second item' })).toBe(
         box(),
       )
@@ -784,13 +763,13 @@ describe('Select', () => {
       })
     })
 
-    it('is drawn on surface container low, with the extra-small corner and the second elevation', async () => {
+    it('is drawn on kanso surface, with Kanso’s 12dp corner and its second shadow', async () => {
       await renderSelect({ defaultOpen: true })
 
       expect(styleOf(panel())).toMatchObject({
-        backgroundColor: colors.surfaceContainerLow,
-        borderRadius: radii.xs,
-        boxShadow: shadows.elevation2,
+        backgroundColor: colors.kansoSurface,
+        borderRadius: radii.kansoMd,
+        boxShadow: shadows.kanso2,
         overflow: 'hidden',
       })
     })

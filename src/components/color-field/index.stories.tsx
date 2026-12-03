@@ -57,12 +57,6 @@ const WithSwatch: Story = {
   },
 }
 
-const Outlined: Story = {
-  args: {
-    variant: 'outlined',
-  },
-}
-
 // Its own story because a channel field holds a number rather than a colour,
 // which is a different thing to look at.
 const Channel: Story = {
@@ -79,6 +73,6 @@ const WithError: Story = {
   },
 }
 
-export { Channel, Default, Outlined, WithError, WithSwatch }
+export { Channel, Default, WithError, WithSwatch }
 
 export default meta

@@ -463,6 +463,7 @@ function Switch({
         description={description}
         error={error}
         id={messageId}
+        isDisabled={isDisabled}
         style={own.messages}
       />
     </GestureHandlerRootView>

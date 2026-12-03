@@ -423,6 +423,7 @@ export type {
   FileDropItem,
   TextDropItem,
 } from './drop'
+// oxlint-disable-next-line typescript/no-deprecated -- kept exported until a later breaking release removes it
 export type { FieldVariant } from './field'
 export type { PickedFile } from './files'
 export { useIconStyle } from './glyphs/icon-style'

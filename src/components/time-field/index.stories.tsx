@@ -47,12 +47,6 @@ const Empty: Story = {
   },
 }
 
-const Outlined: Story = {
-  args: {
-    variant: 'outlined',
-  },
-}
-
 // Its own story because seconds change how many segments the field has.
 const WithSeconds: Story = {
   args: {
@@ -87,13 +81,6 @@ const TwelveOrTwentyFourHours: Story = {
   ),
 }
 
-export {
-  Default,
-  Empty,
-  Outlined,
-  TwelveOrTwentyFourHours,
-  WithError,
-  WithSeconds,
-}
+export { Default, Empty, TwelveOrTwentyFourHours, WithError, WithSeconds }
 
 export default meta

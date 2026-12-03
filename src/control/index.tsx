@@ -15,6 +15,7 @@ import {
   View,
 } from 'react-native'
 
+import { FieldMessageText } from '../field'
 import { useTheme } from '../theme/scope'
 import { composeStyles } from '../theme/styles'
 import { useTypeRole } from '../typography/roles'
@@ -52,6 +53,11 @@ type ControlMessageProps = {
   readonly error?: string | undefined
   /** The id the control names the message by under React Native Web. */
   readonly id: string
+  /**
+   * Whether the control is disabled, which fades the hint with the label.
+   * @default false
+   */
+  readonly isDisabled?: boolean
   /**
    * Over the line's own style, for a control wider than the 40dp layer the
    * line is set past by default: a switch's 52dp track and its 12dp gap.
@@ -114,11 +120,11 @@ function ControlMessage({
   description,
   error,
   id,
+  isDisabled = false,
   style,
 }: ControlMessageProps) {
   const theme = useTheme()
   const own = controlStylesOf(theme)
-  const role = useTypeRole('bodySmall')
   const message = messageOf(description, error)
 
   if (message === undefined) {
@@ -130,16 +136,13 @@ function ControlMessage({
       {...(Platform.OS === 'web' ? undefined : HIDDEN)}
       style={composeStyles<ViewStyle>(own.messages, style)}
     >
-      <NativeText
+      <FieldMessageText
         id={id}
-        style={composeStyles<TextStyle>(
-          role,
-          own.message,
-          error === undefined ? undefined : own.messageError,
-        )}
+        isDisabled={isDisabled}
+        isError={error !== undefined}
       >
         {message}
-      </NativeText>
+      </FieldMessageText>
     </View>
   )
 }

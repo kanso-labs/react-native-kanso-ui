@@ -11,10 +11,17 @@ import { useId, useRef, useState } from 'react'
 import { Text, View } from 'react-native'
 
 import type { SegmentsHandle } from '.'
+// oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop names the deprecated type
 import type { FieldVariant } from '../field'
 
 import { DateSegments } from '.'
-import { describedBy, FieldBox, FieldMessage, FieldSegments } from '../field'
+import {
+  describedBy,
+  FieldBox,
+  FieldMessage,
+  FieldSegments,
+  warnFieldDeprecations,
+} from '../field'
 import { useFieldValidation } from '../form'
 import { GROUP } from '../group'
 import { messagesFor } from '../i18n'
@@ -60,6 +67,8 @@ type FieldLineProps = SegmentedFieldProps & {
 type SegmentedFieldProps = {
   /** The box, which a picker measures to place its calendar under. */
   readonly box?: Ref<HostInstance>
+  /** The field's name, which a deprecation warning names it by. */
+  readonly component: string
   readonly description?: string
   /** A range's end, whose segments follow the separator. */
   readonly end?: DateFieldState
@@ -70,6 +79,7 @@ type SegmentedFieldProps = {
   readonly error?: string
   /** What React Stately's validation of the value says, in its words. */
   readonly errors: readonly string[]
+  /** @deprecated Kanso's label sits above the field in every state. */
   readonly floatingLabel?: boolean
   /**
    * What the segments are read as holding, after their own names: the date
@@ -98,6 +108,8 @@ type SegmentedFieldProps = {
   readonly submitted: string
   readonly testID?: string
   readonly trailingIcon?: ReactNode
+  /** @deprecated Kanso has one field, a bordered box. */
+  // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop names the deprecated type
   readonly variant?: FieldVariant
 }
 
@@ -127,6 +139,7 @@ function backToStart({ control }: FieldLineProps) {
 function FieldLine(line: FieldLineProps) {
   const {
     box,
+    component,
     control,
     description,
     end,
@@ -135,7 +148,8 @@ function FieldLine(line: FieldLineProps) {
     endSubmitted = '',
     error,
     errors,
-    floatingLabel = true,
+    // oxlint-disable-next-line typescript/no-deprecated -- read to warn
+    floatingLabel,
     focused,
     holding,
     isDisabled,
@@ -153,12 +167,13 @@ function FieldLine(line: FieldLineProps) {
     submitted,
     testID,
     trailingIcon,
-    variant = 'filled',
+    // oxlint-disable-next-line typescript/no-deprecated -- read to warn
+    variant,
   } = line
   const id = useId()
   const theme = useTheme()
   const own = segmentStylesOf(theme)
-  const role = useTypeRole('bodyLarge')
+  const role = useTypeRole('tBody')
   const words = messagesFor(locale).segments
   const validation = useFieldValidation({
     alongside: end === undefined ? undefined : [endName, endSubmitted],
@@ -178,6 +193,8 @@ function FieldLine(line: FieldLineProps) {
   const arrived = arrivedOf(line)
   const left = leftOf(line, validation.onBlur)
 
+  warnFieldDeprecations(component, floatingLabel, variant)
+
   return (
     <View
       {...GROUP}
@@ -189,17 +206,16 @@ function FieldLine(line: FieldLineProps) {
     >
       <FieldBox
         control={focused ? undefined : control}
-        floatingLabel={floatingLabel}
         isDisabled={isDisabled}
         isFocused={focused}
         isInvalid={shownError !== undefined}
-        isPopulated
+        isReadOnly={isReadOnly}
         isRequired={isRequired}
         label={label}
         leading={leadingIcon}
+        lines={end !== undefined}
         ref={box}
         trailing={trailingIcon}
-        variant={variant}
       >
         {end === undefined ? (
           <DateSegments
@@ -255,7 +271,12 @@ function FieldLine(line: FieldLineProps) {
           </FieldSegments>
         )}
       </FieldBox>
-      <FieldMessage description={description} error={shownError} id={id} />
+      <FieldMessage
+        description={description}
+        error={shownError}
+        id={id}
+        isDisabled={isDisabled}
+      />
     </View>
   )
 }
@@ -293,8 +314,7 @@ function onToEnd({ endControl }: FieldLineProps) {
 
 /**
  * A field of segments from React Stately's date field state, in the text
- * field's box: the label floated from the start, since the segments always
- * show, and the error what `error` says, else what `errors` says, in React
+ * field's box under its label, and the error what `error` says, else what `errors` says, in React
  * Stately's order and its words. Given an `end` it draws a range.
  */
 function SegmentedField(props: SegmentedFieldProps) {

@@ -59,12 +59,6 @@ const Disabled: Story = {
   },
 }
 
-const Outlined: Story = {
-  args: {
-    variant: 'outlined',
-  },
-}
-
 const WithCharacterCount: Story = {
   args: {
     characterCount: true,
@@ -85,7 +79,6 @@ export {
   Disabled,
   Empty,
   FixedRows,
-  Outlined,
   WithCharacterCount,
   WithDescription,
   WithError,

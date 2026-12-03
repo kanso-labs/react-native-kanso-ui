@@ -818,13 +818,13 @@ function SegmentLine(line: SegmentLineProps) {
   const id = useId()
   const theme = useTheme()
   const own = segmentStylesOf(theme)
-  const role = useTypeRole('bodyLarge')
+  const role = useTypeRole('tBody')
   const { fontScale } = useWindowDimensions()
   // A segment is only as big as its digits, 13dp wide and a line tall, and
   // once the field has focus the box passes no press on, so each reaches up
   // and down to the field line's 48dp. Not across, since the segments sit
   // flush and a press beside one belongs to the next.
-  const reach = hitSlop(theme.typography.bodyLargeLineHeight * fontScale)
+  const reach = hitSlop(theme.typography.tBodyLineHeight * fontScale)
   const messages = messagesFor(locale)
   const words = messages.segments
   const first = state.segments.find((segment) => typedInto(drawing, segment))

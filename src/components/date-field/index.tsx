@@ -8,6 +8,7 @@ import type {
 import { createCalendar } from '@internationalized/date'
 import { useDateFieldState } from 'react-stately/useDateFieldState'
 
+// oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop names the deprecated type
 import type { FieldVariant } from '../../field'
 
 import { useLocaleOf } from '../../i18n/provider'
@@ -32,10 +33,10 @@ import { SegmentedField } from '../../segments/field'
 // `granularity` of `minute` adds two more, so the segments are drawn from
 // the state, never written out.
 //
-// **A segment not yet filled is muted, and the label floats from the start.**
-// Each segment shows its own placeholder, `mm`, `dd` and `yyyy` in English,
-// in the muted role, so a half-typed date reads as half-typed, and the label
-// sits above them even while the field is empty rather than over them.
+// **A segment not yet filled is muted.** Each segment shows its own
+// placeholder, `mm`, `dd` and `yyyy` in English, in `ink-muted`, so a
+// half-typed date reads as half-typed. The label sits above the box, as every
+// field's does, so the placeholders never sit under it.
 //
 // **A focused segment is a filled shape rather than a caret**, in primary,
 // since nothing else says which of the segments is being typed.
@@ -73,11 +74,11 @@ type DateFieldProps<T extends DateValue = DateValue> = Pick<
    */
   readonly error?: string
   /**
-   * Whether the label floats into the box's top, as the text fields page
-   * draws a field holding a value. The segments always show, their
-   * placeholders while empty, so it floats from the start. `false` keeps it
-   * small at the top.
-   * @default true
+   * Whether the label floated in Material Design's text field. Kanso's label
+   * sits above the box in every state, so this changes nothing and warns in
+   * development.
+   * @deprecated Kanso's label sits above the field in every state; leave the
+   * prop out.
    */
   readonly floatingLabel?: boolean
   /**
@@ -86,13 +87,14 @@ type DateFieldProps<T extends DateValue = DateValue> = Pick<
    */
   readonly isDisabled?: boolean
   /**
-   * Shows the value and takes focus, but takes no input.
+   * Shows the value and takes focus, but takes no input, on the
+   * `surface-sunken` box.
    * @default false
    */
   readonly isReadOnly?: boolean
   /**
-   * Marks the label with an asterisk, as the text fields page marks a field
-   * that must be filled.
+   * Ends the label in an asterisk, as Kanso's field marks one that must be
+   * filled.
    * @default false
    */
   readonly isRequired?: boolean
@@ -103,9 +105,9 @@ type DateFieldProps<T extends DateValue = DateValue> = Pick<
    */
   readonly label: string
   /**
-   * An icon at the start of the box, before the label and the segments: the
-   * page's 24dp leading icon, in the muted role. The slot hands it that
-   * colour and size through `useIconStyle()`.
+   * An icon at the start of the box, before the segments: Kanso's 20dp
+   * icon, in `ink-muted`. The slot hands it that colour and size through
+   * `useIconStyle()`.
    */
   readonly leadingIcon?: ReactNode
   /**
@@ -130,18 +132,18 @@ type DateFieldProps<T extends DateValue = DateValue> = Pick<
   readonly style?: StyleProp<ViewStyle>
   readonly testID?: string
   /**
-   * An icon at the end of the box, after the segments: the page's 24dp
-   * trailing icon, in the muted role and the error role while the field has
-   * an error. The slot hands it that colour and size through
+   * An icon at the end of the box, after the segments: Kanso's 20dp icon,
+   * in `ink`. The slot hands it that colour and size through
    * `useIconStyle()`.
    */
   readonly trailingIcon?: ReactNode
   /**
-   * The filled box, or the outlined one: no fill, an outline that thickens
-   * and takes the primary role while focused, and the label cutting it, the
-   * text fields page's two fields.
-   * @default 'filled'
+   * Which of Material Design's two text fields to draw. Kanso has one, a
+   * bordered box, which both values draw, so this changes nothing and warns
+   * in development.
+   * @deprecated Kanso has one field, a bordered box; leave the prop out.
    */
+  // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop names the deprecated type
   readonly variant?: FieldVariant
 }
 
@@ -189,6 +191,7 @@ function DateField<T extends DateValue = DateValue>({
   return (
     <SegmentedField
       {...props}
+      component="DateField"
       errors={state.realtimeValidation.validationErrors}
       isDisabled={isDisabled}
       isEmpty={state.value === null}

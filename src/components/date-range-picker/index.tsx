@@ -14,6 +14,7 @@ import { useRef, useState } from 'react'
 import { useDateFieldState } from 'react-stately/useDateFieldState'
 import { useDateRangePickerState } from 'react-stately/useDateRangePickerState'
 
+// oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop names the deprecated type
 import type { FieldVariant } from '../../field'
 
 import { messagesFor } from '../../i18n'
@@ -97,11 +98,11 @@ type DateRangePickerProps<T extends DateValue = DateValue> = Pick<
    */
   readonly error?: string
   /**
-   * Whether the label floats into the box's top, as the text fields page
-   * draws a field holding a value. The segments always show, their
-   * placeholders while empty, so it floats from the start. `false` keeps it
-   * small at the top.
-   * @default true
+   * Whether the label floated in Material Design's text field. Kanso's label
+   * sits above the box in every state, so this changes nothing and warns in
+   * development.
+   * @deprecated Kanso's label sits above the field in every state; leave the
+   * prop out.
    */
   readonly floatingLabel?: boolean
   /**
@@ -117,8 +118,8 @@ type DateRangePickerProps<T extends DateValue = DateValue> = Pick<
    */
   readonly isReadOnly?: boolean
   /**
-   * Marks the label with an asterisk, as the text fields page marks a field
-   * that must be filled. Inside a `Form` that validates natively, both dates
+   * Ends the label in an asterisk, as Kanso's field marks one that must be
+   * filled. Inside a `Form` that validates natively, both dates
    * must be.
    * @default false
    */
@@ -130,9 +131,9 @@ type DateRangePickerProps<T extends DateValue = DateValue> = Pick<
    */
   readonly label: string
   /**
-   * An icon at the start of the box, before the label and the segments: the
-   * page's 24dp leading icon, in the muted role. The slot hands it that
-   * colour and size through `useIconStyle()`.
+   * An icon at the start of the box, before the segments: Kanso's 20dp
+   * icon, in `ink-muted`. The slot hands it that colour and size through
+   * `useIconStyle()`.
    */
   readonly leadingIcon?: ReactNode
   /**
@@ -170,9 +171,12 @@ type DateRangePickerProps<T extends DateValue = DateValue> = Pick<
    */
   readonly triggerLabel?: string
   /**
-   * The filled box, or the outlined one, as the text fields page draws them.
-   * @default 'filled'
+   * Which of Material Design's two text fields to draw. Kanso has one, a
+   * bordered box, which both values draw, so this changes nothing and warns
+   * in development.
+   * @deprecated Kanso has one field, a bordered box; leave the prop out.
    */
+  // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop names the deprecated type
   readonly variant?: FieldVariant
   /**
    * How much of the calendar shows at once: `{ months: 2 }` draws two
@@ -330,6 +334,7 @@ function DateRangePicker<T extends DateValue = DateValue>({
       <SegmentedField
         {...props}
         box={box}
+        component="DateRangePicker"
         end={end}
         endName={endName}
         endSubmitted={state.value.end?.toString() ?? ''}

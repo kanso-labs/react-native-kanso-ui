@@ -53,14 +53,6 @@ const Empty: Story = {
   },
 }
 
-// The label held small at the top whatever the field holds.
-const FixedLabel: Story = {
-  args: {
-    defaultValue: '',
-    floatingLabel: false,
-  },
-}
-
 const WithDescription: Story = {
   args: {
     description: 'Supporting line',
@@ -81,19 +73,6 @@ const Numeric: Story = {
   args: {
     defaultValue: '01234.56',
     numeric: true,
-  },
-}
-
-const Outlined: Story = {
-  args: {
-    variant: 'outlined',
-  },
-}
-
-const OutlinedEmpty: Story = {
-  args: {
-    defaultValue: '',
-    variant: 'outlined',
   },
 }
 
@@ -125,6 +104,22 @@ const Disabled: Story = {
   },
 }
 
+// Kanso's read-only field: the value on the sunken surface, focusable and
+// selectable, taking no typing.
+const ReadOnly: Story = {
+  args: {
+    isReadOnly: true,
+  },
+}
+
+// An example value in the empty box, under the label, which stays above it.
+const WithPlaceholder: Story = {
+  args: {
+    defaultValue: '',
+    placeholder: 'Placeholder',
+  },
+}
+
 function Column({ children }: { readonly children: ReactNode }) {
   const styles = columnsOf(useTheme())
 
@@ -137,9 +132,8 @@ function Columns({ children }: { readonly children: ReactNode }) {
   return <View style={styles.columns}>{children}</View>
 }
 
-// A label is one line of the box, as the value is. One with no room ends in an
-// ellipsis where the column does, before a trailing icon when there is one, and
-// an outlined box opens its notch only as far as the label goes.
+// A label above the box wraps rather than being cut off, so a long or
+// translated one stays whole, with or without a trailing icon in the box.
 const LongLabels: Story = {
   render: () => (
     <Columns>
@@ -153,17 +147,6 @@ const LongLabels: Story = {
           trailingIcon={TRAILING_ICON}
         />
       </Column>
-      <Column>
-        <TextField defaultValue="" label={LONG_LABEL} variant="outlined" />
-      </Column>
-      <Column>
-        <TextField
-          defaultValue="Value"
-          label={LONG_LABEL}
-          trailingIcon={TRAILING_ICON}
-          variant="outlined"
-        />
-      </Column>
     </Columns>
   ),
 }
@@ -172,15 +155,14 @@ export {
   Default,
   Disabled,
   Empty,
-  FixedLabel,
   LongLabels,
   Numeric,
-  Outlined,
-  OutlinedEmpty,
+  ReadOnly,
   WithCharacterCount,
   WithDescription,
   WithError,
   WithIcons,
+  WithPlaceholder,
   WithPrefixAndSuffix,
 }
 

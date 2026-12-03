@@ -31,7 +31,6 @@ import {
   StyleSheet,
   View,
 } from 'react-native'
-import { getAnimatedStyle } from 'react-native-reanimated'
 
 import type { DateRangePickerProps } from '.'
 
@@ -127,24 +126,11 @@ function dateNamed(name: string) {
   return screen.getByRole('button', { name })
 }
 
-// The label as the box draws it, its eased colour included.
-function drawnLabel(): Record<string, unknown> {
+// The box: drawn after the label, in the view holding the two.
+function drawnBox() {
   const label = screen.getByText(/^Label\*?$/u, { includeHiddenElements: true })
-  return { ...styleOf(label), ...getAnimatedStyle(label) }
-}
 
-// A colour as Reanimated writes one it has eased to: `#rrggbb` comes out as
-// `rgba(r, g, b, 1)`.
-function eased(color: string) {
-  const channels = /^#(?<r>[\da-f]{2})(?<g>[\da-f]{2})(?<b>[\da-f]{2})$/iu.exec(
-    color,
-  )?.groups
-
-  return channels === undefined
-    ? color
-    : `rgba(${[channels.r, channels.g, channels.b]
-        .map((channel) => String(Number.parseInt(channel, 16)))
-        .join(', ')}, 1)`
+  return child(label.parent?.children.at(1))
 }
 
 // Whom focus was sent to, in turn, by role and name: a view says both through
@@ -491,13 +477,15 @@ describe('DateRangePicker', () => {
       })
     })
 
-    it('clears the label once for both dates, on the line around them', async () => {
+    // The label sits above the box, so neither the line around the dates
+    // nor a date's own clears one inside it.
+    it('lays both dates on one line inside the box, clearing no label', async () => {
       await renderPicker()
 
       const line = child(segmentOf('month').parent ?? undefined).parent
       const own = child(segmentOf('month').parent ?? undefined)
 
-      expect(styleOf(child(line ?? undefined)).marginTop).toBeGreaterThan(0)
+      expect(styleOf(child(line ?? undefined)).marginTop).toBeUndefined()
       expect(styleOf(own).marginTop).toBeUndefined()
     })
 
@@ -616,28 +604,32 @@ describe('DateRangePicker', () => {
       await fireEvent(input('start'), 'focus')
       await advance(motion.durationShort3)
 
-      expect(drawnLabel()).toMatchObject({ color: eased(colors.primary) })
+      const focused = {
+        borderColor: colors.ink,
+        outlineColor: colors.focusRing,
+        outlineWidth: 2,
+      }
+      expect(styleOf(drawnBox())).toMatchObject(focused)
 
       await fireEvent(input('start'), 'blur')
       await fireEvent(input('end'), 'focus')
       await advance(motion.durationShort3)
 
-      expect(drawnLabel()).toMatchObject({ color: eased(colors.primary) })
+      expect(styleOf(drawnBox())).toMatchObject(focused)
 
       await fireEvent(input('end'), 'blur')
       await advance(0)
       await advance(motion.durationShort3)
 
-      expect(drawnLabel()).toMatchObject({
-        color: eased(colors.onSurfaceVariant),
-      })
+      expect(styleOf(drawnBox())).toMatchObject({ borderColor: colors.outline })
+      expect(styleOf(drawnBox()).outlineWidth).toBeUndefined()
     })
 
     it('leaves focus where it is when the box is pressed while a date has it', async () => {
       await renderPicker()
       await fireEvent.press(segmentOf('day', 'End'))
       await fireEvent(input('end'), 'focus')
-      await fireEvent.press(child(screen.getByTestId('picker').children.at(0)))
+      await fireEvent.press(drawnBox())
 
       expect(active()).toEqual(['day, End Date, Label'])
     })

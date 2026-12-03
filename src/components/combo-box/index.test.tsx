@@ -210,11 +210,12 @@ function isMockedView(value: unknown): value is MockedView {
   )
 }
 
-// The size the label is drawn at, with what Reanimated drives on top.
-function labelSize() {
-  const label = shownText('Label')
+// The label's colour and size, which Kanso draws above the box in `t-label`
+// and `ink-muted` in every state.
+function labelLook() {
+  const { color, fontSize } = styleOf(shownText('Label'))
 
-  return { ...styleOf(label), ...getAnimatedStyle(label) }.fontSize
+  return { color, fontSize }
 }
 
 // Reports the panel's size, which is what places it.
@@ -387,15 +388,21 @@ describe('ComboBox', () => {
       expect(expanded()).toBe(true)
     })
 
-    it('floats its label on what is typed', async () => {
+    it('keeps its label above the box as it is typed into', async () => {
       await renderComboBox({ menuTrigger: 'manual' })
 
-      expect(labelSize()).toBe(typography.bodyLargeSize)
+      expect(labelLook()).toEqual({
+        color: colors.inkMuted,
+        fontSize: typography.tLabelSize,
+      })
 
       await fireEvent.changeText(input(), 'Sec')
       await advance(motion.durationShort3)
 
-      expect(labelSize()).toBe(typography.bodySmallSize)
+      expect(labelLook()).toEqual({
+        color: colors.inkMuted,
+        fontSize: typography.tLabelSize,
+      })
     })
 
     // React Aria leaves the input in reach on web too, since it is still
@@ -411,13 +418,16 @@ describe('ComboBox', () => {
       expect(chevron()).toBeExpanded()
     })
 
-    it('floats its label while the list is open', async () => {
+    it('keeps its label above the box while the list is open', async () => {
       await renderComboBox()
 
       await fireEvent.press(chevron())
       await advance(motion.durationShort3)
 
-      expect(labelSize()).toBe(typography.bodySmallSize)
+      expect(labelLook()).toEqual({
+        color: colors.inkMuted,
+        fontSize: typography.tLabelSize,
+      })
     })
 
     it('starts with the chosen option’s text in the input', async () => {
@@ -443,7 +453,7 @@ describe('ComboBox', () => {
       )
 
       expect(input().props.accessibilityHint).toBe('Enter a value.')
-      expect(styleOf(shownText('Enter a value.')).color).toBe(colors.error)
+      expect(styleOf(shownText('Enter a value.')).color).toBe(colors.critical)
     })
 
     it('lands style and ref on the field, and inputRef and testID on the input', async () => {
@@ -679,7 +689,7 @@ describe('ComboBox', () => {
       const chosen = shownText('First item and Third item')
 
       expect(chosen.props.numberOfLines).toBe(1)
-      expect(styleOf(chosen).color).toBe(colors.onSurface)
+      expect(styleOf(chosen).color).toBe(colors.ink)
       expect(input().props.accessibilityHint).toBe('First item and Third item')
       expect(input().props.value).toBe('')
     })
@@ -731,14 +741,14 @@ describe('ComboBox', () => {
 
       expect(chosen.props.numberOfLines).toBe(1)
       expect(styleOf(chosen)).toMatchObject({
-        fontSize: 2 * typography.bodyLargeSize,
-        letterSpacing: 2 * typography.bodyLargeTracking,
+        fontSize: 2 * typography.tBodySize,
+        letterSpacing: 2 * typography.tBodyTracking,
       })
       expect(typeof options === 'string' ? {} : styleOf(options)).toMatchObject(
         {
-          fontSize: typography.bodyLargeSize,
-          letterSpacing: typography.bodyLargeTracking,
-          lineHeight: typography.bodyLargeLineHeight,
+          fontSize: typography.tBodySize,
+          letterSpacing: typography.tBodyTracking,
+          lineHeight: typography.tBodyLineHeight,
         },
       )
     })
@@ -755,8 +765,8 @@ describe('ComboBox', () => {
 
       expect(chosen.children).toEqual(['First item and Third item'])
       expect(styleOf(chosen)).toMatchObject({
-        fontSize: typography.bodyLargeSize,
-        letterSpacing: typography.bodyLargeTracking,
+        fontSize: typography.tBodySize,
+        letterSpacing: typography.tBodyTracking,
       })
     })
 
@@ -772,25 +782,28 @@ describe('ComboBox', () => {
       expect(styleOf(input())).toMatchObject({
         flexBasis: 0,
         flexGrow: 1,
-        minWidth: 3 * typography.bodyLargeSize,
+        minWidth: 3 * typography.tBodySize,
       })
     })
 
-    it('floats its label over the chosen options', async () => {
+    it('keeps its label above the chosen options', async () => {
       await renderComboBox<'multiple'>({
         defaultValue: FIRST_AND_THIRD,
         selectionMode: 'multiple',
       })
       await advance(motion.durationShort3)
 
-      expect(labelSize()).toBe(typography.bodySmallSize)
+      expect(labelLook()).toEqual({
+        color: colors.inkMuted,
+        fontSize: typography.tLabelSize,
+      })
     })
 
     it('draws no line before the input while nothing is chosen', async () => {
       await renderComboBox<'multiple'>({ selectionMode: 'multiple' })
 
       expect(input().props.accessibilityHint).toBeUndefined()
-      expect(labelSize()).toBe(typography.bodyLargeSize)
+      expect(queryShown(/item/u)).toBeNull()
     })
   })
 
@@ -840,19 +853,19 @@ describe('ComboBox', () => {
       expect(chevronAngle()).toBe(-180)
     })
 
-    it('reaches the 48dp target from its 24dp icon', async () => {
+    it('reaches the 48dp target from Kanso’s 20dp icon', async () => {
       await renderComboBox()
 
       expect(styleOf(chevron())).toMatchObject({
-        borderRadius: radii.circle,
-        height: 24,
-        width: 24,
+        borderRadius: radii.kansoPill,
+        height: sizing.kansoIconMd,
+        width: sizing.kansoIconMd,
       })
       expect(chevron().props.hitSlop).toEqual({
-        bottom: 12,
-        left: 12,
-        right: 12,
-        top: 12,
+        bottom: 14,
+        left: 14,
+        right: 14,
+        top: 14,
       })
     })
   })
@@ -882,15 +895,15 @@ describe('ComboBox', () => {
       expect(styleOf(panel())).toMatchObject({ top: 464 })
     })
 
-    it('is drawn on surface container low, with the extra-small corner and the second elevation', async () => {
+    it('is drawn on kanso surface, with Kanso’s 12dp corner and its second shadow', async () => {
       await renderComboBox()
 
       await type('ir')
 
       expect(styleOf(panel())).toMatchObject({
-        backgroundColor: colors.surfaceContainerLow,
-        borderRadius: radii.xs,
-        boxShadow: shadows.elevation2,
+        backgroundColor: colors.kansoSurface,
+        borderRadius: radii.kansoMd,
+        boxShadow: shadows.kanso2,
         overflow: 'hidden',
       })
     })

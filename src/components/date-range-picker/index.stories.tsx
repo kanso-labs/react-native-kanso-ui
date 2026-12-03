@@ -66,12 +66,6 @@ const Empty: Story = {
   },
 }
 
-const Outlined: Story = {
-  args: {
-    variant: 'outlined',
-  },
-}
-
 // Its own story because the band across the chosen days is the half a closed
 // picker cannot show. Docked under the field from the medium window size up,
 // and centred over a scrim below it, which the device Storybook shows on a
@@ -112,14 +106,6 @@ const WithMinValue: Story = {
   parameters: FRAMED,
 }
 
-export {
-  Default,
-  Empty,
-  Open,
-  OpenTwoMonths,
-  Outlined,
-  WithError,
-  WithMinValue,
-}
+export { Default, Empty, Open, OpenTwoMonths, WithError, WithMinValue }
 
 export default meta

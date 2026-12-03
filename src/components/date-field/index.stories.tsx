@@ -49,14 +49,6 @@ const Empty: Story = {
   },
 }
 
-// Its own story because the outlined box is a different shape, not a
-// different state.
-const Outlined: Story = {
-  args: {
-    variant: 'outlined',
-  },
-}
-
 // Its own story because time segments change how many segments the field
 // has, which is what `granularity` is for.
 const WithTime: Story = {
@@ -108,7 +100,6 @@ export {
   Disabled,
   Empty,
   Locales,
-  Outlined,
   WithDescription,
   WithError,
   WithTime,

@@ -47,7 +47,7 @@ type MockedView = {
 }
 
 const { theme } = scopeFor('light', {})
-const { colors, motion, stateLayerOpacity, typography } = theme
+const { colors, motion, spacing, stateLayerOpacity, typography } = theme
 
 const DISABLED_CONTENT = withOpacity(
   colors.onSurface,
@@ -91,25 +91,32 @@ async function advance(milliseconds: number) {
   })
 }
 
+// The box: drawn after the label, in the view holding the two.
+function drawnBox() {
+  const label = screen.getByText(/^Label\*?$/u, { includeHiddenElements: true })
+  const box = label.parent?.children.at(1)
+
+  if (box === undefined || typeof box === 'string') {
+    return missing('box')
+  }
+  return box
+}
+
+// The box in a field's root: after the label, in the view holding the two.
+function drawnBoxOf(root: ReturnType<typeof segmentOf>) {
+  const box = firstHostOf(root, 'field').children.at(1)
+
+  if (box === undefined || typeof box === 'string') {
+    return missing('box')
+  }
+  return box
+}
+
 // What the label is drawn as, with what Reanimated drives on top: the box's
 // own label, which is hidden from screen readers, since each segment says it.
 function drawnLabel(): Record<string, unknown> {
   const label = screen.getByText(/^Label\*?$/u, { includeHiddenElements: true })
   return { ...styleOf(label), ...getAnimatedStyle(label) }
-}
-
-// A colour as Reanimated writes one it has eased to: `#rrggbb` comes out as
-// `rgba(r, g, b, 1)`.
-function eased(color: string) {
-  const channels = /^#(?<r>[\da-f]{2})(?<g>[\da-f]{2})(?<b>[\da-f]{2})$/iu.exec(
-    color,
-  )?.groups
-
-  return channels === undefined
-    ? color
-    : `rgba(${[channels.r, channels.g, channels.b]
-        .map((channel) => String(Number.parseInt(channel, 16)))
-        .join(', ')}, 1)`
 }
 
 // The first of an element's children that is an element rather than text.
@@ -841,7 +848,7 @@ describe('DateField', () => {
       )
       const root = firstHostOf(screen.getByTestId('field'), 'root')
 
-      await fireEvent.press(firstHostOf(root, 'box'))
+      await fireEvent.press(drawnBoxOf(root))
 
       expect(focus).toHaveBeenCalledTimes(1)
       expect(active()).toBe(segmentOf('month'))
@@ -858,7 +865,7 @@ describe('DateField', () => {
       await fireEvent(input(), 'focus')
       expect(active()).toBe(segmentOf('year'))
 
-      await fireEvent.press(firstHostOf(root, 'box'))
+      await fireEvent.press(drawnBoxOf(root))
 
       expect(active()).toBe(segmentOf('year'))
     })
@@ -885,15 +892,18 @@ describe('DateField', () => {
       try {
         await renderField()
 
-        // Half of what a 24dp line of body large leaves of 48dp.
+        // Half of what a 20dp line of t-body leaves of Kanso's 48dp.
+        const reach = (48 - typography.tBodyLineHeight) / 2
         expect(segmentOf('day').props.hitSlop).toEqual({
-          bottom: 12,
+          bottom: reach,
           left: 0,
           right: 0,
-          top: 12,
+          top: reach,
         })
       } finally {
-        Dimensions.set({ screen: initial, window: initial })
+        await act(() => {
+          Dimensions.set({ screen: initial, window: initial })
+        })
       }
     })
 
@@ -913,22 +923,14 @@ describe('DateField', () => {
       expect(screen.getByLabelText('year, Label')).toBeOnTheScreen()
     })
 
-    it('floats the label over the placeholders, or keeps it small at the top', async () => {
+    it('draws its label above the box, in t-label and ink muted', async () => {
       await renderField()
-      expect(drawnLabel()).toMatchObject({
-        fontSize: typography.bodySmallSize,
-        letterSpacing: typography.bodySmallTracking,
-        top: 0,
-      })
 
-      await screen.rerender(
-        <DateField floatingLabel={false} label="Label" locale="en-US" />,
-      )
-      await advance(motion.durationShort3)
       expect(drawnLabel()).toMatchObject({
-        fontSize: typography.labelMediumSize,
-        letterSpacing: typography.labelMediumTracking,
-        top: 0,
+        color: colors.inkMuted,
+        fontSize: typography.tLabelSize,
+        letterSpacing: typography.tLabelTracking,
+        marginBottom: spacing.kansoXs + spacing.kanso2xs,
       })
     })
 
@@ -938,20 +940,28 @@ describe('DateField', () => {
       await fireEvent.press(segmentOf('month'))
       await fireEvent(input(), 'focus')
       await advance(motion.durationShort3)
-      expect(drawnLabel()).toMatchObject({ color: eased(colors.primary) })
+      expect(styleOf(drawnBox())).toMatchObject({
+        borderColor: colors.ink,
+        outlineColor: colors.focusRing,
+        outlineWidth: 2,
+      })
+      expect(drawnLabel()).toMatchObject({ color: colors.inkMuted })
 
       await fireEvent(input(), 'blur')
       await advance(motion.durationShort3)
-      expect(drawnLabel()).toMatchObject({
-        color: eased(colors.onSurfaceVariant),
-      })
+      expect(styleOf(drawnBox())).toMatchObject({ borderColor: colors.outline })
+      expect(styleOf(drawnBox()).outlineWidth).toBeUndefined()
     })
 
-    it('draws itself in error under one', async () => {
+    it('draws itself in error under one, the label left as it is', async () => {
       await renderField({ error: 'Supporting line' })
       await advance(motion.durationShort3)
 
-      expect(drawnLabel()).toMatchObject({ color: eased(colors.error) })
+      expect(styleOf(drawnBox())).toMatchObject({
+        borderColor: colors.critical,
+        borderWidth: 2,
+      })
+      expect(drawnLabel()).toMatchObject({ color: colors.inkMuted })
     })
   })
 

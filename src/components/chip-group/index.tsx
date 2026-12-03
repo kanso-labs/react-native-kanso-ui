@@ -41,6 +41,7 @@ import {
   RULE_WIDTH,
   stylesOf,
 } from '../../chip/styles'
+import { FieldMessageText } from '../../field'
 import { CloseGlyph } from '../../glyphs'
 import { GROUP } from '../../group'
 import { useMessages } from '../../i18n/provider'
@@ -92,10 +93,10 @@ import { useTypeRole } from '../../typography/roles'
 //
 // The label, the line under the chips and the gaps between them are the
 // field chrome's, as RadioGroup draws them: the label is Kanso's legend,
-// `t-label` in `ink-muted`, or error while the group has one; the chips 8dp
-// apart and wrapping, from the start edge, so from the right under a
-// right-to-left layout; and the line under them in body small, 4dp further
-// down. The row keeps a chip's height while it is empty, so removing the last
+// `t-label` in `ink-muted`, or `critical` while the group has one; the chips
+// 8dp apart and wrapping, from the start edge, so from the right under a
+// right-to-left layout; and the line under them the field chrome's message,
+// `t-caption`, or the error after Kanso's `error` icon, 4dp further down. The row keeps a chip's height while it is empty, so removing the last
 // chip leaves what sits under the group where it was.
 //
 // Two departures from web. Arrow keys do not move between the chips, and
@@ -255,7 +256,7 @@ const groupStylesOf = themedStyles(
         color: colors.inkMuted,
       },
       labelError: {
-        color: colors.error,
+        color: colors.critical,
       },
       // The chips, 8dp apart and wrapping rather than running off the end,
       // since a set is read all at once. A chip's height while empty.
@@ -265,12 +266,6 @@ const groupStylesOf = themedStyles(
         flexWrap: 'wrap',
         gap: spacing.kansoSm,
         minHeight: sizing.kansoControlSm,
-      },
-      message: {
-        color: colors.onSurfaceVariant,
-      },
-      messageError: {
-        color: colors.error,
       },
       messageLine: {
         marginTop: spacing.xs,
@@ -363,7 +358,6 @@ function ChipGroup<T extends object = object>({
   const labelId = useId()
   const messageId = useId()
   const labelRole = useTypeRole('tLabel')
-  const messageRole = useTypeRole('bodySmall')
 
   const own = groupStylesOf(theme)
   const invalid = error !== undefined
@@ -404,16 +398,9 @@ function ChipGroup<T extends object = object>({
       </View>
       {message === undefined ? null : (
         <View style={own.messageLine}>
-          <NativeText
-            id={messageId}
-            style={composeStyles<TextStyle>(
-              messageRole,
-              own.message,
-              invalid ? own.messageError : undefined,
-            )}
-          >
+          <FieldMessageText id={messageId} isError={invalid}>
             {message}
-          </NativeText>
+          </FieldMessageText>
         </View>
       )}
     </View>

@@ -16,11 +16,10 @@ import {
   jest,
 } from '@jest/globals'
 import { composeStories } from '@storybook/react'
-import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import { fireEvent, render, screen } from '@testing-library/react-native'
 import { createRef } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { getAnimatedStyle } from 'react-native-reanimated'
-import { parseColor } from 'react-stately'
 
 import type { ColorFieldProps } from '.'
 
@@ -35,7 +34,7 @@ import * as stories from './index.stories'
 
 const { WithSwatch } = composeStories(stories, preview)
 const { theme } = scopeFor('light', {})
-const { colors, motion, typography } = theme
+const { colors, typography } = theme
 
 const PURPLE = '#6750A4'
 const GREEN = '#386A20'
@@ -48,41 +47,18 @@ const TRAILING = <View testID="trailing" />
 
 type Host = ReturnType<typeof screen.getByTestId>
 
-async function advance(milliseconds: number) {
-  await act(() => {
-    jest.advanceTimersByTime(milliseconds)
-  })
-}
-
 async function blur() {
   await fireEvent(input(), 'blur', {})
 }
 
-// The box: the pressable inside the field's root.
+// The box: the pressable under the label, in the field's root.
 function box() {
-  return hostsOf(hostsOf(screen.getByTestId('field'))[0])[0]
+  return hostsOf(fieldOfRoot())[1]
 }
 
 // A spy for the colour the field reports.
 function changes() {
   return jest.fn<(value: Color | null) => void>()
-}
-
-// The label and the control's column, the last thing a box with no icons
-// draws.
-function column() {
-  return hostsOf(box()).at(-1)
-}
-
-// A colour as Reanimated writes one it has eased to: `#rrggbb` comes out as
-// `rgba(r, g, b, 1)`.
-function eased(color: string) {
-  const rgb = parseColor(color).toFormat('rgb')
-  const channels = (['red', 'green', 'blue'] as const).map((channel) =>
-    String(rgb.getChannelValue(channel)),
-  )
-
-  return `rgba(${channels.join(', ')}, 1)`
 }
 
 // The field in a view the cases find it by.
@@ -92,6 +68,11 @@ function fieldOf(props: Partial<ColorFieldProps>): ReactElement {
       <ColorField label="Label" {...props} />
     </View>
   )
+}
+
+// The label above the box and the box, in the field's root.
+function fieldOfRoot() {
+  return hostsOf(hostsOf(screen.getByTestId('field'))[0])[0]
 }
 
 function hexOf(color: Color | null | undefined) {
@@ -114,9 +95,10 @@ function input() {
   )
 }
 
-// The label as it is drawn, which is hidden from screen readers.
+// The label as it is drawn above the box, which is hidden from screen
+// readers.
 function label() {
-  return hostsOf(hostsOf(column())[0])[0]
+  return hostsOf(fieldOfRoot())[0]
 }
 
 // The last colour the field reported.
@@ -477,22 +459,30 @@ describe('ColorField', () => {
       expect(screen.getByTestId('trailing')).toBeTruthy()
     })
 
-    it('draws the filled box, or the outlined one', async () => {
+    it('draws Kanso’s box, whatever the deprecated variant says', async () => {
+      jest.spyOn(console, 'warn').mockImplementation(() => undefined)
       const { rerender } = await renderField({ defaultValue: PURPLE })
-      expect(styleOf(box())).toMatchObject({
-        backgroundColor: colors.surfaceContainerHighest,
+      const plain = styleOf(box())
+      expect(plain).toMatchObject({
+        backgroundColor: colors.kansoSurface,
+        borderColor: colors.outline,
+        borderWidth: 1,
       })
 
+      // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop under test
       await rerender({ defaultValue: PURPLE, variant: 'outlined' })
-      expect(styleOf(box())).toMatchObject({ backgroundColor: 'transparent' })
+      expect(styleOf(box())).toStrictEqual(plain)
     })
 
     it('shows the box focused while the control has focus', async () => {
       await renderField({ defaultValue: PURPLE })
 
       await fireEvent(input(), 'focus', {})
-      await advance(motion.durationShort3)
-      expect(styleOf(label())).toMatchObject({ color: eased(colors.primary) })
+      expect(styleOf(box())).toMatchObject({
+        borderColor: colors.ink,
+        outlineColor: colors.focusRing,
+        outlineWidth: 2,
+      })
     })
 
     it('hands the chrome its description, its error and its states', async () => {
@@ -512,27 +502,25 @@ describe('ColorField', () => {
         description: 'Supporting line',
         error: 'Enter a colour.',
       })
-      await advance(motion.durationShort3)
       expect(input().props.accessibilityHint).toBe('Enter a colour.')
       // Drawn under the box, and hidden there, since the control reads it.
       expect(
         screen.getAllByText('Enter a colour.', { includeHiddenElements: true }),
       ).toHaveLength(1)
-      expect(styleOf(label())).toMatchObject({ color: eased(colors.error) })
+      expect(styleOf(box())).toMatchObject({
+        borderColor: colors.critical,
+        borderWidth: 2,
+      })
+      expect(styleOf(label())).toMatchObject({ color: colors.inkMuted })
     })
 
-    it('floats the label over a colour, and rests it in an empty box', async () => {
+    it('keeps the label above the box, holding a colour or not', async () => {
+      const above = { color: colors.inkMuted, fontSize: typography.tLabelSize }
       const { rerender } = await renderField({ defaultValue: PURPLE })
-      expect(styleOf(label())).toMatchObject({
-        fontSize: typography.bodySmallSize,
-        top: 0,
-      })
+      expect(styleOf(label())).toMatchObject(above)
 
       await rerender({ channel: 'red', defaultValue: null })
-      await advance(motion.durationShort3)
-      expect(styleOf(label())).toMatchObject({
-        fontSize: typography.bodyLargeSize,
-      })
+      expect(styleOf(label())).toMatchObject(above)
     })
 
     it.each<[string, Partial<ColorFieldProps>]>([

@@ -12,7 +12,8 @@ import { useFontFamily } from './fonts'
  * The type scale on Material Design's typography pages, the display, headline,
  * title, body and label roles at large, medium and small, and the Kanso styles
  * the families that have moved to Kanso's look set their text in: `t-body`,
- * `t-body-small`, `t-body-strong`, `t-label` and `t-label-strong`.
+ * `t-body-small`, `t-body-strong`, `t-caption`, `t-label` and
+ * `t-label-strong`.
  */
 type TypeRole =
   | 'bodyLarge'
@@ -30,6 +31,7 @@ type TypeRole =
   | 'tBody'
   | 'tBodySmall'
   | 'tBodyStrong'
+  | 'tCaption'
   | 'titleLarge'
   | 'titleMedium'
   | 'titleSmall'
@@ -101,6 +103,7 @@ const stylesOf = themedStyles(({ typography }) =>
     tBody: roleStyle(typography, 'tBody'),
     tBodySmall: roleStyle(typography, 'tBodySmall'),
     tBodyStrong: roleStyle(typography, 'tBodyStrong'),
+    tCaption: roleStyle(typography, 'tCaption'),
     titleLarge: roleStyle(typography, 'titleLarge'),
     titleMedium: roleStyle(typography, 'titleMedium'),
     titleSmall: roleStyle(typography, 'titleSmall'),

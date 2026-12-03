@@ -50,13 +50,14 @@ const segmentStylesOf = themedStyles(
       },
       // A segment holding a value, and the time zone a field shows after its
       // time, which is part of the value rather than punctuation.
+      // `ink`, as every field's value is.
       text: {
-        color: colors.onSurface,
+        color: colors.ink,
       },
-      // Faded with the rest of the field, literals included, at the opacity
-      // every disabled control here takes.
+      // Faded with the rest of the field, literals included, to Kanso's
+      // disabled `ink` at 38%, as every field's content fades.
       textDisabled: {
-        color: withOpacity(colors.onSurface, stateLayerOpacity.disabledContent),
+        color: withOpacity(colors.ink, stateLayerOpacity.kansoDisabledContent),
       },
       textFocused: {
         color: colors.onPrimary,
@@ -64,8 +65,9 @@ const segmentStylesOf = themedStyles(
       // A segment with nothing in it yet, showing its own placeholder, and a
       // literal, the slash or the colon the locale puts between two segments,
       // both of which a half-typed date reads past.
+      // `ink-muted`, as every field's placeholder is.
       textMuted: {
-        color: colors.onSurfaceVariant,
+        color: colors.inkMuted,
       },
     }),
 )

@@ -17,7 +17,7 @@ import type { ValidationResult } from '../../form'
 
 import { LAYER_SIZE, messageOf } from '../../control'
 import { CheckboxGroupContext, createMembers } from '../../control/group'
-import { useErrorAnnouncement } from '../../field'
+import { FieldMessageText, useErrorAnnouncement } from '../../field'
 import { useFieldValidation, useInsideForm } from '../../form'
 import { GROUP } from '../../group'
 import { TARGET_SIZE } from '../../press'
@@ -37,10 +37,10 @@ import { useTypeRole } from '../../typography/roles'
 // them out and RadioGroup does here. The label is Kanso's legend
 // (`k-group__legend`), `t-label`, 13 on 18 at weight 500, in `ink-muted`,
 // with the required mark a field's label carries. While the group has an
-// error the label is error, and while it is disabled on surface at the
-// disabled opacity, Material Design's colours, as web's are: they are the
-// field chrome's, which the fields share, and move with them, as does the
-// line under the group. The line is not inset, since a group has no box to
+// error the label is `critical`, and while it is disabled `ink` at Kanso's
+// 38%, the field chrome's colours, as web's are, and the line under the group
+// is the field chrome's message: `t-caption` in `ink-muted`, faded with the
+// label, or the error in `critical` after Kanso's `error` icon. The line is not inset, since a group has no box to
 // line it up with.
 //
 // The value is React Stately's, as web's is React Aria's, and the group hands
@@ -142,16 +142,10 @@ const stylesOf = themedStyles(({ colors, spacing, stateLayerOpacity }) =>
       color: colors.inkMuted,
     },
     labelDisabled: {
-      color: withOpacity(colors.onSurface, stateLayerOpacity.disabledContent),
+      color: withOpacity(colors.ink, stateLayerOpacity.kansoDisabledContent),
     },
     labelError: {
-      color: colors.error,
-    },
-    message: {
-      color: colors.onSurfaceVariant,
-    },
-    messageError: {
-      color: colors.error,
+      color: colors.critical,
     },
     messageLine: {
       marginTop: spacing.xs,
@@ -233,7 +227,6 @@ function CheckboxGroup({
   const labelId = useId()
   const messageId = useId()
   const labelRole = useTypeRole('tLabel')
-  const messageRole = useTypeRole('bodySmall')
   const insideForm = useInsideForm()
   const { fontScale } = useWindowDimensions()
 
@@ -243,11 +236,6 @@ function CheckboxGroup({
   const message = messageOf(description, shown)
   const holdsLine = insideForm || message !== undefined
   const context = contextOf(state, members, validation, invalid)
-  const messageStyle = composeStyles<TextStyle>(
-    messageRole,
-    own.message,
-    invalid ? own.messageError : undefined,
-  )
 
   useErrorAnnouncement(shown)
 
@@ -279,7 +267,7 @@ function CheckboxGroup({
         style={composeStyles<ViewStyle>(
           own.messageLine,
           holdsLine
-            ? minHeightOf(theme.typography.bodySmallLineHeight * fontScale)
+            ? minHeightOf(theme.typography.tCaptionLineHeight * fontScale)
             : own.messageLineCollapsed,
         )}
       >
@@ -289,15 +277,15 @@ function CheckboxGroup({
           style={invalid && shown !== '' ? undefined : own.outOfFlow}
         >
           {invalid && shown !== '' ? (
-            <NativeText id={messageId} style={messageStyle}>
+            <FieldMessageText id={messageId} isError>
               {shown}
-            </NativeText>
+            </FieldMessageText>
           ) : null}
         </View>
         {invalid || description === undefined ? null : (
-          <NativeText id={messageId} style={messageStyle}>
+          <FieldMessageText id={messageId} isDisabled={isDisabled}>
             {description}
-          </NativeText>
+          </FieldMessageText>
         )}
       </View>
     </View>

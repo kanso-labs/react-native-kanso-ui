@@ -275,8 +275,8 @@ name and prop still compiles, but these change what a call site draws:
   CheckboxGroup, RadioGroup, ChipGroup and Slider, and a control's own label is
   15dp in `ink`, 12dp from the control.
 - **An invalid checkbox or switch is `critical`**, Kanso's error colour, where
-  it was `error`. An invalid group's legend and the message under any member are
-  still `error`, as the fields' are.
+  it was `error`. An invalid group's legend and the message under any member
+  follow the fields, as the next section says.
 
 **`--kui-*` overrides aimed at the family need Kanso's names.** As for the
 actions family above, an override of a Material Design property still reaches
@@ -290,7 +290,7 @@ the property on the right for the family:
 | `--kui-color-primary`, `--kui-color-secondary-container`, `--kui-color-on-secondary-container`, `--kui-color-inverse-surface`, `--kui-color-inverse-on-surface`, for a slider's track, its stops and its value                                                                                       | `--kui-color-accent`, `--kui-color-on-accent`, `--kui-color-container`, `--kui-color-ink`                                                                                                        |
 | `--kui-color-surface-container-highest`, `--kui-color-surface-container-low`, `--kui-color-surface`, for a switch's track, an elevated chip and the controls' fill                                                                                                                                   | `--kui-color-surface-sunken`, `--kui-color-kanso-surface`                                                                                                                                        |
 | `--kui-color-outline`, `--kui-color-outline-variant`                                                                                                                                                                                                                                                 | `--kui-color-outline` still applies; `--kui-color-outline-variant` no longer does                                                                                                                |
-| `--kui-color-error`, `--kui-color-on-error`, for an invalid box, its tick and an invalid switch                                                                                                                                                                                                      | `--kui-color-critical`, `--kui-color-on-critical`. `--kui-color-error` still colours the family's legend and message, which the fields share                                                     |
+| `--kui-color-error`, `--kui-color-on-error`, for an invalid box, its tick and an invalid switch                                                                                                                                                                                                      | `--kui-color-critical`, `--kui-color-on-critical`, which also colours the family's legend and message once the fields move                                                                       |
 | `--kui-color-primary`, as every member's focus ring, and `--kui-color-secondary`, as the Slider's                                                                                                                                                                                                    | `--kui-color-focus-ring`                                                                                                                                                                         |
 | `--kui-radius-sm`, for a chip's corners, and `--kui-radius-pill`, for a segment and a slider's track                                                                                                                                                                                                 | `--kui-radius-kanso-*`. `--kui-radius-circle` still rounds the state layers, a radio's ring, a switch's handle, a slider's thumb and the remove button, and `--kui-radius-pill` a switch's track |
 | `--kui-spacing-sm`, `--kui-spacing-md`, `--kui-spacing-lg`                                                                                                                                                                                                                                           | `--kui-spacing-kanso-*`. `--kui-spacing-xs` still sets a group's row gap and the space above its message, and `--kui-spacing-md` and `--kui-spacing-lg` still lay out a horizontal RadioGroup    |
@@ -299,7 +299,7 @@ the property on the right for the family:
 | `--kui-typography-label-large-*`, `-body-large-*`, `-body-medium-*`                                                                                                                                                                                                                                  | `--kui-typography-t-body-*`, `--kui-typography-t-body-small-*`, `--kui-typography-t-label-*`, `--kui-typography-weight-*`, `--kui-typography-font-family-mono`                                   |
 | `--kui-state-layer-opacity-*`                                                                                                                                                                                                                                                                        | `--kui-state-layer-opacity-kanso-*`                                                                                                                                                              |
 
-TokenField's tokens draw the chip as they did before, until the fields move.
+TokenField's tokens draw the chip as they did before.
 
 **Deprecated, and kept working until a later breaking release:**
 
@@ -311,6 +311,83 @@ TokenField's tokens draw the chip as they did before, until the fields move.
 | SegmentedButton's `showSelectedIcon`         | The check before a chosen label, with a development warning | No `showSelectedIcon`                                             |
 | Slider's `size="sm"`, `"md"`, `"lg"`, `"xl"` | `xs`, the one size, with a development warning              | No `size`                                                         |
 | Slider's `icon`                              | Nothing, with a development warning                         | Name what the slider sets in `label`                              |
+
+### Upgrading to Kanso's inputs family
+
+The field chrome, the label, the box and the line under it, and TextField,
+TextArea, NumberField, SearchField, Select, ComboBox and Autocomplete take
+Kanso's look: its colours, type, focus ring and boundaries. The field draws no
+transitions, as Kanso's draws none; only Select's and ComboBox's chevron still
+turns, on Material Design's motion. DateField, TimeField, ColorField,
+TokenField, DatePicker, DateRangePicker and TimePicker take the chrome alone;
+their segments' focus, tokens, triggers, calendars and dials draw as they did
+before. Every name and prop still compiles, but these change what a call site
+draws:
+
+- **The label sits above the box**, 13dp at weight 500 in `ink-muted`, and wraps
+  rather than being cut short. It no longer floats into the box, so a field is
+  the label's line taller than before; an empty field shows its `placeholder`
+  from the start, and TextField and TextArea now take one.
+- **The box is one bordered box**, 48dp tall on `kanso-surface` with a 1dp
+  `outline` border and a 12dp corner, where it was 56dp, filled or outlined.
+  TextArea is at least 96dp.
+- **Focus draws an `ink` border and a 2dp `focus-ring` outline** 1dp outside the
+  box. A pointer or a press over the box draws nothing.
+- **An invalid field is `critical`**: a 2dp border, and the message after
+  Kanso's 16dp `error` icon, at weight 500. The label stays `ink-muted`.
+- **Read-only fills the box with `surface-sunken`**, and disabled fades the
+  border to `ink` at 12% and the content to `ink` at 38%: the label, the value
+  or the placeholder, the icons and the description alike.
+- **Icons are 20dp**, `ink-muted` at the start and `ink` at the end, 12dp from
+  the box's edge.
+- **NumberField's stacked steppers sit inside the box's end**, 32 by 23dp, an
+  `ink` glyph over Kanso's 8% and 12% layers. Each takes its press over at least
+  24 by 24dp through `hitSlop`, short of Kanso's 48dp because two 48dp targets
+  in one 46dp column would overlap; `steppers="horizontal"` keeps the whole
+  48dp.
+- **SearchField is Kanso's pill**: 48dp on `surface-sunken`, the 20dp search
+  icon 16dp in, a 2dp `focus-ring` outline 2dp outside it while focused, and
+  Clear search as the extra-small icon button. Kanso draws no 3:1 boundary round
+  the pill; with Android's high-contrast text, iOS's darker system colours or a
+  browser's forced colours on, it takes a 1dp `ink` border.
+- **Select's and ComboBox's lists open on `kanso-surface`** with Kanso's 12dp
+  corner and `kanso-2` shadow. Their rows are ListBox's and are unchanged.
+  ComboBox's toggle is the 20dp chevron, its 48dp target kept clear of the typed
+  text.
+- **A focused field at either end of a Dialog's body keeps its ring**: the body
+  keeps 4dp of room inside its scrolling where a header or a footer meets it.
+- **The selection family's legend and message follow the fields.** An invalid
+  group's legend and the message under any checkbox, switch, radio group or chip
+  group are `critical`, where they were `error`, and the message is `t-caption`
+  opening on Kanso's `error` icon. A disabled legend is `ink` at 38%, where it
+  was `on-surface` at 38%, and a disabled control's description fades with its
+  label.
+
+**`--kui-*` overrides aimed at the family need Kanso's names.** As for the
+families above, an override of a Material Design property still reaches every
+family that has not moved and silently stops reaching this one:
+
+| No longer reaches the family                                                                                                                                                   | Override instead                                                                                                                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--kui-color-primary`, for the focused indicator and label, the caret, and the focus ring of NumberField's steppers and ComboBox's toggle                                      | `--kui-color-ink` for the focused border and the caret, `--kui-color-focus-ring` for every ring                                                                                                          |
+| `--kui-color-on-surface`, `--kui-color-on-surface-variant`, for the value, the label, the icons, the help line, the segments and a disabled legend                             | `--kui-color-ink`, `--kui-color-ink-muted`                                                                                                                                                               |
+| `--kui-color-error`, for an invalid field, its message and icon, and the selection family's invalid legend and message                                                         | `--kui-color-critical`                                                                                                                                                                                   |
+| `--kui-color-surface-container-highest`, `--kui-color-surface-container-high`, for the filled box and the search bar                                                           | `--kui-color-kanso-surface`, `--kui-color-surface-sunken`                                                                                                                                                |
+| `--kui-color-surface-container-low`, for the list Select and ComboBox open                                                                                                     | `--kui-color-kanso-surface`                                                                                                                                                                              |
+| `--kui-color-outline`, for the outlined box                                                                                                                                    | `--kui-color-outline` still applies, as every box's border                                                                                                                                               |
+| `--kui-radius-xs`, `--kui-radius-pill`, `--kui-radius-circle`, for the box, the list, the search bar and ComboBox's toggle                                                     | `--kui-radius-kanso-md`, `--kui-radius-kanso-pill`. `--kui-radius-xs` still rounds a focused date or time segment                                                                                        |
+| `--kui-spacing-*`                                                                                                                                                              | `--kui-spacing-kanso-*`. `--kui-spacing-xs`, `-xxs` and `-sm` still space the segments and a token field's pills, and `--kui-sizing-control-xs` still sets a token field's line                          |
+| `--kui-sizing-control-*`, `--kui-sizing-icon-*`                                                                                                                                | `--kui-sizing-kanso-control-lg`, `--kui-sizing-kanso-icon-md`, `--kui-sizing-kanso-icon-sm`                                                                                                              |
+| `--kui-shadow-elevation*`, for the list's shadow                                                                                                                               | `--kui-shadow-kanso-2`                                                                                                                                                                                   |
+| `--kui-typography-body-large-*`, `-body-small-*`, for the value, the label, the segments and the help line                                                                     | `--kui-typography-t-body-*`, `--kui-typography-t-label-*`, `--kui-typography-t-caption-*`                                                                                                                |
+| `--kui-state-layer-opacity-*`: `-hover`, `-pressed`, `-disabled-container` and `-disabled-content`, for the steppers, the search bar, ComboBox's toggle and the disabled field | `--kui-state-layer-opacity-kanso-*`. The box itself draws no layer. `--kui-color-primary` and `--kui-color-on-primary` still fill a focused date or time segment, and every picker's dialog is unchanged |
+
+**Deprecated, and kept working until a later breaking release:**
+
+| Deprecated                                      | What it draws now                                   | Use instead        |
+| ----------------------------------------------- | --------------------------------------------------- | ------------------ |
+| Every field's `floatingLabel`                   | The label above the box, with a development warning | No `floatingLabel` |
+| Every field's `variant`, `filled` or `outlined` | Kanso's bordered box, with a development warning    | No `variant`       |
 
 ### Upgrading to a product's own colour
 

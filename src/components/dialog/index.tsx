@@ -390,6 +390,30 @@ function actionsInHeader({ basic, crowded, parts }: DialogLayout) {
   return !basic && parts.header > 0 && !crowded
 }
 
+// The room a focus ring needs outside its control: the widest one the
+// library draws, Kanso's search pill's, is 2dp wide at an offset of 2dp. The
+// body scrolls, so it clips whatever reaches past its padding, and a focused
+// field first in a body under a header had the top of its ring cut off. The
+// body keeps this much padding at an end another part carries, and in a
+// basic dialog takes the same back as a negative margin, so nothing moves.
+// Full screen, the header and the action bar are painted bars the body's
+// scrolled content would run over, so there the body keeps the room inside
+// its own height. A literal, since it is the ring's own geometry and no
+// theme's.
+const RING_ROOM = 4
+
+// The body's margin: pulled into the header's and the footer's padding by
+// `RING_ROOM` where those carry its end in a basic dialog.
+function bodyMarginOf(layout: DialogLayout): ViewStyle {
+  const { basic, parts } = layout
+
+  return {
+    marginBottom:
+      basic && parts.footer > 0 && !actionsInHeader(layout) ? -RING_ROOM : 0,
+    marginTop: basic && parts.header > 0 ? -RING_ROOM : 0,
+  }
+}
+
 // The body's padding. The page's 24dp all round is spent by whichever part
 // is at each end, so the body takes the top of it when no header is there
 // and the bottom when no footer is below it. Full screen, it keeps 24dp
@@ -405,9 +429,9 @@ function bodyPaddingOf(
   return {
     gap: spacing.lg,
     paddingBottom:
-      parts.footer > 0 && !actionsInHeader(layout) ? 0 : spacing.xl,
+      parts.footer > 0 && !actionsInHeader(layout) ? RING_ROOM : spacing.xl,
     paddingHorizontal: spacing.xl,
-    paddingTop: basic && parts.header > 0 ? 0 : spacing.xl,
+    paddingTop: basic && parts.header > 0 ? RING_ROOM : spacing.xl,
   }
 }
 
@@ -534,6 +558,7 @@ function DialogBody({
         bodyPaddingOf(layout, spacing),
         contentContainerStyle,
       )}
+      style={composeStyles<ViewStyle>(bodyMarginOf(layout), props.style)}
     >
       {typeof children === 'string' ? (
         <NativeText style={composeStyles<TextStyle>(text, styles.bodyText)}>

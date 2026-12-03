@@ -8,18 +8,19 @@ import type { AutocompleteValue } from '../../autocomplete'
 import { AutocompleteContext, containsIn } from '../../autocomplete'
 import { useLocaleOf } from '../../i18n/provider'
 
-// kanso-ui's Autocomplete, from the search page's search with suggestions: a
-// SearchField over a List, where typing narrows the rows the list shows. It
-// draws nothing of its own, as web's draws nothing: the bar is SearchField's,
-// the rows are List's, and where the two sit is the page's business. So it
+// kanso-ui's Autocomplete, a search with suggestions: a SearchField over a
+// List, where typing narrows the rows the list shows. It draws nothing of its
+// own, as web's draws nothing: the pill is SearchField's, Kanso's search
+// pill, the rows are List's, and where the two sit is the page's business. So it
 // takes no `style`, since there is nothing for one to land on.
 //
 // Three things are worth knowing, and the last two differ from web's.
 //
 // **Filtering is on by default,** as on web: `filter` falls back to a match
 // anywhere in a row's text, compared by an `Intl.Collator` in the
-// `I18nProvider`'s locale, or the device's outside one, at base sensitivity, so case and accents are ignored, which is what
-// web's falls back to as well.
+// `I18nProvider`'s locale, or the device's outside one, at base
+// sensitivity, so case and accents are ignored, which is what web's falls
+// back to as well.
 //
 // **There is no virtual focus.** Web keeps the keyboard in the input while
 // the arrow keys move through the list. A touch screen has no arrow keys, so

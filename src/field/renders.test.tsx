@@ -3,8 +3,6 @@ import type { ComponentType, ReactElement } from 'react'
 import { beforeEach, describe, expect, it, jest } from '@jest/globals'
 import { fireEvent, render, screen } from '@testing-library/react-native'
 
-import type { FieldVariant } from '.'
-
 import { SearchField } from '../components/search-field'
 import { TextArea } from '../components/text-area'
 import { TextField } from '../components/text-field'
@@ -56,7 +54,6 @@ jest.mock('../components/icon-button', () => {
 type Field = ComponentType<{
   readonly characterCount?: boolean
   readonly label: string
-  readonly variant?: FieldVariant
 }>
 
 const FIELDS: [string, Field][] = [
@@ -95,45 +92,35 @@ beforeEach(() => {
 })
 
 describe('typing into a field', () => {
-  // The box's label and rule follow focus, so focusing the field renders the
-  // box. The first character renders it once more, since the box is told the
-  // field now holds something; the characters after that change nothing it
-  // draws. Before, the control was handed to the box as its children, a new
-  // element on every keystroke, since the value is one of its props, and the
-  // box rendered once per character.
+  // The box's border and ring follow focus, so focusing the field renders
+  // the box; nothing the box draws follows the value, so no character renders
+  // it at all. Before, the control was handed to the box as its children, a
+  // new element on every keystroke, since the value is one of its props, and
+  // the box rendered once per character.
   describe.each(FIELDS)('%s', (_, Field) => {
-    it.each(['filled', 'outlined'] as const)(
-      'renders the %s box as focus arrives, and not as characters do',
-      async (variant) => {
-        await show(<Field label="Label" variant={variant} />)
+    it('renders the box as focus arrives, and not as characters do', async () => {
+      await show(<Field label="Label" />)
 
-        startCounting()
-        await fireEvent(input(), 'focus', {})
-        expect(count('FieldBox')).toBe(1)
+      startCounting()
+      await fireEvent(input(), 'focus', {})
+      // Pinned so the count below cannot pass on a box that never renders.
+      expect(count('FieldBox')).toBe(1)
 
-        startCounting()
-        await type('a')
-        expect(count('FieldBox')).toBe(1)
+      startCounting()
+      await type('a', 'ab', 'abc', 'abcd')
 
-        startCounting()
-        await type('ab', 'abc', 'abcd')
+      expect(input().props.value).toBe('abcd')
+      expect(count('FieldBox')).toBe(0)
+    })
 
-        expect(input().props.value).toBe('abcd')
-        expect(count('FieldBox')).toBe(0)
-      },
-    )
-
-    // What the box draws does follow the value where focus does not hide it:
-    // an empty, unfocused field holds its label on the value's line, and a
-    // value arriving floats it. Pinned so the test above cannot pass on a box
-    // that never renders at all.
-    it('renders the box when a value arrives in an unfocused field', async () => {
+    it('renders no box as a value arrives in an unfocused field', async () => {
       await show(<Field label="Label" />)
 
       startCounting()
       await type('a')
 
-      expect(count('FieldBox')).toBe(1)
+      expect(input().props.value).toBe('a')
+      expect(count('FieldBox')).toBe(0)
     })
 
     // The line under the field draws the count alone of what typing changes,

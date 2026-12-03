@@ -71,12 +71,6 @@ const OpenInput: Story = {
   parameters: FRAMED,
 }
 
-const Outlined: Story = {
-  args: {
-    variant: 'outlined',
-  },
-}
-
 // A twenty-four hour clock: the day's second half on the dial's inner ring,
 // and no period selector.
 const TwentyFourHours: Story = {
@@ -94,6 +88,6 @@ const WithError: Story = {
   },
 }
 
-export { Default, Empty, Open, OpenInput, Outlined, TwentyFourHours, WithError }
+export { Default, Empty, Open, OpenInput, TwentyFourHours, WithError }
 
 export default meta

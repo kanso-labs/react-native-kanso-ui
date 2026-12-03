@@ -557,9 +557,10 @@ describe('Form', () => {
       for (const index of [0, 1, 2]) {
         const line = flatStyleOf(lineOf(index))
         expect(line).not.toHaveProperty('position')
+        // Kanso's 6dp under the box, and a line of `t-caption`.
         expect(line).toMatchObject({
-          marginTop: theme.spacing.xs,
-          minHeight: theme.typography.bodySmallLineHeight * FONT_SCALE,
+          marginTop: theme.spacing.kansoXs + theme.spacing.kanso2xs,
+          minHeight: theme.typography.tCaptionLineHeight * FONT_SCALE,
         })
       }
     })
@@ -738,9 +739,10 @@ describe('Form', () => {
 
       await submit()
 
-      expect(screen.getByText(REQUIRED).parent?.props['aria-live']).toBe(
-        'polite',
-      )
+      // Around the error's row: its icon, then the words.
+      expect(
+        screen.getByText(REQUIRED).parent?.parent?.props['aria-live'],
+      ).toBe('polite')
     })
 
     it('shows every blocking field’s error and focuses the first, as drawn', async () => {

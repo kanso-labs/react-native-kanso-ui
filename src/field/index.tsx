@@ -4,12 +4,10 @@ import type {
   LayoutChangeEvent,
   StyleProp,
   TextInputProps,
-  TextLayoutEvent,
   TextStyle,
   ViewProps,
   ViewStyle,
 } from 'react-native'
-import type { AnimatedStyle, DerivedValue } from 'react-native-reanimated'
 
 import {
   createContext,
@@ -30,93 +28,66 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native'
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useDerivedValue,
-  useReducedMotion,
-  withTiming,
-} from 'react-native-reanimated'
 
 import type { Focusable } from '../form'
-import type { IconStep, IconStyle } from '../glyphs/icon-style'
+import type { IconStyle, KansoIconStep } from '../glyphs/icon-style'
 import type { ResolvedTheme } from '../theme/scope'
 
 import { useInsideForm } from '../form'
+import { ErrorGlyph } from '../glyphs'
 import { IconStyleContext } from '../glyphs/icon-style'
 import { limitFor } from '../i18n'
 import { useLocaleOf, useMessages } from '../i18n/provider'
 import { formatCount } from '../number/count'
-import { usePressFeedback } from '../press'
 import { withOpacity } from '../theme/color'
 import { useTheme } from '../theme/scope'
 import { composeStyles } from '../theme/styles'
 import { useFontFamily } from '../typography/fonts'
-import { useTypeRole } from '../typography/roles'
-import { fieldStylesOf } from './styles'
+import { nativeWeight, useTypeRole } from '../typography/roles'
+import { BORDER, BORDER_ERROR, fieldStylesOf } from './styles'
 
-// The chrome every field shares, as on web: the box with its label, the
-// control inside it, and the line of supporting text under it. Each field is
-// the parts it renders inside a root of its own, and these are not exported
-// from the package.
+// The chrome every field shares, as on web: the label above the box, the box
+// with the control inside it, and the line of supporting text under it.
+// Each field is the parts it renders inside a root of its own, and these are
+// not exported from the package.
 //
-// The text fields page draws two boxes. The filled one carries surface
-// container highest with an active indicator along its bottom, 1dp in the
-// outline role at rest and 2dp in primary while focused, and its label floats
-// within it. The outlined one has no fill and a 1dp outline all round that
-// thickens the same way, and its label floats up onto the outline, cutting a
-// notch in it.
+// **It is Kanso's field**, `k-field`, as its TextField and Select pages draw
+// it and web's src/field draws it: the label above the box in `t-label` and
+// `ink-muted`, always visible and wrapping rather than cut short; one box, 48dp
+// on `kanso-surface` with a 1dp `outline` border and Kanso's `radius-md`; the
+// value in `t-body` and `ink`, the placeholder in `ink-muted`; and the line
+// under the box in `t-caption`, the hint in `ink-muted` or the error in
+// `critical`, after Kanso's `error` icon. The metrics are in ./styles.ts.
 //
-// **An outlined box keeps room above it for the floated label**, which
-// straddles the outline: half the label's line, 8dp at the default text size
-// and growing with it, as Compose's outlined field pads its top. Without it
-// the label hangs out of the field, and at a large text size reaches the
-// field above. Web's outlined box keeps no such room.
+// **The states are the page's.** Hover changes nothing, since a pointer over
+// the box changes only the cursor on web. Focus is an `ink` border and a 2dp
+// `focus-ring` ring 1dp outside the box, on every focus, since typing goes
+// there. An error is a 2dp `critical` border with the message and its icon,
+// never the colour alone: the border's width, the icon's shape and the words
+// each say it without the red. The label stays `ink-muted`. Disabled fades
+// the label, the value or the placeholder, the icons and the description to
+// `ink` at Kanso's 38%, and the border to `ink` at 12%. Read-only, which
+// Kanso's pages leave out, draws the box on `surface-sunken`, as web's does.
 //
-// **The label floats by changing its type and its place**, eased by
-// Reanimated over `durationShort3` on the standard curve, as web transitions
-// them: body large on the value's line while the field is empty and
-// unfocused, body small at the top once it is focused or holds a value.
-// `floatingLabel={false}` keeps it small at the top in label medium, as web's
-// fixed label is. Under reduced motion it moves at once.
+// **None of it moves.** Kanso's field has no motion, so the box, the label and
+// the line under it change between states at once, and reduced motion has
+// nothing to take away.
 //
 // **The box grows with the device's text size.** Its height is a floor rather
-// than a height, the padding above and below plus the lines it holds, and the
-// lines are the type tokens' line heights at the device's font scale, which
-// is what React Native draws the text at. So the 56dp the page gives is the
-// floor at the default text size, and a larger one makes the box taller
-// rather than running the value out of it.
+// than a height: Kanso's 48dp less the value's line, plus that line at the
+// device's font scale, which is what React Native draws the text at. A larger
+// text size makes the box taller rather than running the value out of it.
 //
-// **The outline is drawn from views**, since there is no fieldset to cut it:
-// three pieces in a row, the stretch before the label, the notch under it,
-// which draws only the bottom of the outline, and the stretch after it. The
-// notch is the label's width in its floated type, measured from a copy of it
-// out of sight, as web's legend holds one. Before the label floats it is
-// closed, and the two stretches meet.
-//
-// **A pointer over the filled box draws the state layer**, the one every
-// control draws through `usePressFeedback`, on surface at the hover opacity,
-// and turns the indicator on surface, as the page's hovered state does; one
-// over the outlined box turns the outline on surface. Web's filled box draws
-// neither. Focus wins over hover, and an error takes the
-// error role, or on error container under a pointer.
-//
-// **Disabled is the page's colour at an opacity, translucent**: the filled
-// container and the rule are on surface at the `disabledContainer` opacity,
-// and the label, the value and the icons on surface at `disabledContent`,
-// over whatever the field sits on rather than mixed over the surface role as
-// web's are.
+// **Every field hands the box its states itself**, `isDisabled` among them,
+// rather than the box reading them off a context only some fields fill, which
+// is how three of web's fields stopped fading their disabled labels.
 
-// What a control needs to know about the box around it: how the label is
-// drawn, whether the control clears it, and the states it takes its colours
-// from.
+// What a control needs to know about the box around it: the states it takes
+// its colours from.
 type BoxControl = {
   readonly disabled: boolean
-  readonly floated: boolean
   readonly invalid: boolean
-  readonly label: 'fixed' | 'floating' | 'none'
   readonly required: boolean
-  readonly underLabel: boolean
 }
 
 type DescribedBy = Pick<ViewProps, 'accessibilityHint'> & {
@@ -131,36 +102,41 @@ type FieldBoxProps = {
    */
   readonly control?: RefObject<Focusable | null>
   /**
-   * What the box holds after the label and the control's column, drawn as
-   * it is rather than in an icon's slot, for a part laid out against the
-   * box's own edges: a number field's steppers. The column, and the label
-   * in it, end where this starts, 16dp before it.
+   * What the box holds after the control's column, drawn as it is rather
+   * than in an icon's slot, for a part laid out against the box's own
+   * edges: a number field's steppers. The column ends where this starts,
+   * 12dp before it.
    */
   readonly end?: ReactNode
-  /**
-   * Whether the label sits in the empty box and floats to the top once the
-   * field is focused or holds a value. `false` keeps it small at the top.
-   * @default true
-   */
-  readonly floatingLabel?: boolean
   /** @default false */
   readonly isDisabled?: boolean
-  /** Whether the control has focus, which the box draws. */
+  /** Whether the field has focus, which the box draws. */
   readonly isFocused?: boolean
   /** @default false */
   readonly isInvalid?: boolean
-  /** Whether the control holds anything, which floats the label. */
-  readonly isPopulated?: boolean
   /**
-   * Marks the label with an asterisk, as the text fields page marks a field
-   * that must be filled.
+   * Whether the field can be focused and read but not changed, which draws
+   * the box on `surface-sunken`.
+   * @default false
+   */
+  readonly isReadOnly?: boolean
+  /**
+   * Ends the label in an asterisk, as Kanso's field marks one that must be
+   * filled.
    * @default false
    */
   readonly isRequired?: boolean
-  /** What the field is for. */
+  /** What the field is for, drawn above the box. */
   readonly label: string
-  /** An icon at the start of the box, before the label and the control. */
+  /** An icon at the start of the box, before the control. */
   readonly leading?: ReactNode
+  /**
+   * Whether the box takes its height from the control inside it, from
+   * Kanso's 48dp, holding it at the top: a token field's or a date range's.
+   * `'area'` is a text area's, 96dp at least, as Kanso's page gives it.
+   * @default false
+   */
+  readonly lines?: 'area' | boolean
   /**
    * The box itself, which a field opening a list from it measures to place
    * the list.
@@ -174,8 +150,6 @@ type FieldBoxProps = {
    * a press anywhere on the box runs, in place of a `control` to focus.
    */
   readonly trigger?: FieldTriggerProps
-  /** @default 'filled' */
-  readonly variant?: FieldVariant
 }
 
 /**
@@ -208,7 +182,7 @@ type FieldInputProps = Omit<
   readonly autosize?: boolean
   /**
    * The options a field holding several has chosen, written as one list,
-   * drawn before the control on its line in the value's own role and cut
+   * drawn before the control on its line in the value's own type and cut
    * short with an ellipsis where the line runs out. The control keeps three
    * characters' width beside them at the least, so there is always
    * somewhere to type, and is described by them first.
@@ -216,6 +190,13 @@ type FieldInputProps = Omit<
   readonly chosen?: string
   /** What describes the control, after its prefix and suffix. */
   readonly described?: readonly FieldDescriptionPart[]
+  /**
+   * Room kept clear at the end of the control's line, where a button in the
+   * trailing slot reaches its press target over it, so the text never runs
+   * under that target.
+   * @default 0
+   */
+  readonly endRoom?: number
   /**
    * Whether the control holds several lines rather than one, the return key
    * starting a new one.
@@ -227,7 +208,7 @@ type FieldInputProps = Omit<
    * @default false
    */
   readonly numeric?: boolean
-  /** Text before the value on its line. */
+  /** Text before the value on its line, in `ink-muted`. */
   readonly prefix?: ReactNode
   readonly ref?: Ref<ComponentRef<typeof TextInput>>
   /**
@@ -236,7 +217,7 @@ type FieldInputProps = Omit<
    * @default 1
    */
   readonly rows?: number
-  /** Text after the value on its line. */
+  /** Text after the value on its line, in `ink-muted`. */
   readonly suffix?: ReactNode
 }
 
@@ -254,16 +235,33 @@ type FieldMessageProps = {
   readonly error?: string | undefined
   /** The field's id, as handed to {@link describedBy}. */
   readonly id: string
+  /**
+   * Whether the field is disabled, which fades the hint and the count with
+   * the rest of the field.
+   * @default false
+   */
+  readonly isDisabled?: boolean
   /** How many characters the control holds. */
   readonly length?: number
   readonly maxLength?: number | undefined
 }
 
-type FieldState = {
-  readonly disabled: boolean
-  readonly focused: boolean
-  readonly hovered: boolean
-  readonly invalid: boolean
+type FieldMessageTextProps = {
+  /** The words. */
+  readonly children: ReactNode
+  /** The id a control names the words by under React Native Web. */
+  readonly id?: string
+  /**
+   * Fades a hint with a disabled control. An error keeps its colour.
+   * @default false
+   */
+  readonly isDisabled?: boolean
+  /**
+   * Draws the words as the error: `critical` at weight 500, after Kanso's
+   * `error` icon.
+   * @default false
+   */
+  readonly isError?: boolean
 }
 
 type FieldStatesProps = {
@@ -274,12 +272,6 @@ type FieldStatesProps = {
   readonly isInvalid?: boolean
   /** @default false */
   readonly isRequired?: boolean
-}
-
-type FieldStrokeProps = StrokeMotion & {
-  /** Every side of the view, or the top alone. */
-  readonly sides: 'all' | 'top'
-  readonly style: StyleProp<ViewStyle>
 }
 
 /**
@@ -304,52 +296,34 @@ type FieldValueProps = {
   readonly children?: ReactNode
   /**
    * Whether nothing has been chosen, so what is drawn is the placeholder,
-   * in the muted role, and under a label at rest on its line not at all.
+   * in `ink-muted`.
    * @default false
    */
   readonly isPlaceholder?: boolean
 }
 
 /**
- * The filled box, or the outlined one: no fill, an outline that thickens and
- * takes the primary role while focused, and the label cutting it once it
- * floats, the text fields page's two fields.
+ * Which of Material Design's two text fields a field drew, filled or
+ * outlined. Kanso has one field, a bordered box, which both values draw.
+ * @deprecated Kanso has one field, a bordered box; leave the prop out.
  */
 type FieldVariant = 'filled' | 'outlined'
 
-// Where the label is and what type it is in, at rest or floated.
-type LabelPlace = {
-  readonly fontSize: number
-  readonly letterSpacing: number
-  readonly lineHeight: number
-  readonly top: number
-}
-
 // The control's state as React Native Web hands it to a browser, which reads
 // `aria-invalid` and `aria-required` off the input. React Native has neither.
-// A rule's colour and width as they ease.
-type StrokeMotion = {
-  readonly color: DerivedValue<string>
-  readonly width: DerivedValue<number>
-}
-
 type WebState = {
   readonly 'aria-invalid'?: true
   readonly 'aria-required'?: true
 }
 
-// The page's 24dp icon, the icon scale's large step, which the box's outline
-// is laid out around.
-const ICON_SIZE = 'iconLg' satisfies IconStep
+// Kanso's 20dp field icon, which the box's icon slots hand what they hold.
+const ICON_SIZE = 'kansoIconMd' satisfies KansoIconStep
 
-// A control outside any box has no label over it.
+// A control outside any box.
 const OUTSIDE_BOX: BoxControl = {
   disabled: false,
-  floated: true,
   invalid: false,
-  label: 'none',
   required: false,
-  underLabel: false,
 }
 
 const BoxContext = createContext<BoxControl>(OUTSIDE_BOX)
@@ -359,8 +333,7 @@ const BoxContext = createContext<BoxControl>(OUTSIDE_BOX)
 const InputContext = createContext<FieldInputProps | null>(null)
 
 // Whether a FieldSegments sits on the line of another, as a date range
-// picker's two dates sit on the one line it draws, which clears the label
-// once for both.
+// picker's two dates sit on the one line it draws.
 const SegmentsLineContext = createContext(false)
 
 const NO_PARTS: readonly FieldDescriptionPart[] = []
@@ -404,227 +377,160 @@ function describedBy(
 }
 
 /**
- * The box a control sits in, filled or outlined, with its label. Pressed
- * anywhere, it focuses its control, or runs its `trigger` where the box is
- * the control itself. The states it draws are handed to it, since the field
+ * Kanso's disabled content: `ink` at its 38%, translucent over whatever the
+ * field sits on, as every family on Kanso fades a control's content.
+ */
+function disabledContentOf({ colors, stateLayerOpacity }: ResolvedTheme) {
+  return withOpacity(colors.ink, stateLayerOpacity.kansoDisabledContent)
+}
+
+/**
+ * The label above the box and the box a control sits in. Pressed anywhere,
+ * the box focuses its control, or runs its `trigger` where the box is the
+ * control itself. The states it draws are handed to it, since the field
  * around it is what knows them.
  */
 function FieldBox({
   children,
   control,
   end,
-  floatingLabel = true,
   isDisabled = false,
   isFocused = false,
   isInvalid = false,
-  isPopulated = false,
+  isReadOnly = false,
   isRequired = false,
   label,
   leading,
+  lines = false,
   ref,
   trailing,
   trigger,
-  variant = 'filled',
 }: FieldBoxProps) {
   const theme = useTheme()
   const styles = fieldStylesOf(theme)
   const { fontScale } = useWindowDimensions()
   const messages = useMessages()
-  const [notch, setNotch] = useState(0)
-  const { colors, radii, spacing, stateLayerOpacity, typography } = theme
-  // The hover layer alone: a text field's box takes no pressed or focus
-  // layer, since the indicator and the label are what mark its focus.
-  const feedback = usePressFeedback({
-    color: colors.onSurface,
-    corners: {
-      borderTopEndRadius: radii.xs,
-      borderTopStartRadius: radii.xs,
-    },
-    disabled: isDisabled,
-    disableRipple: true,
-  })
-  const outlined = variant === 'outlined'
-  const floated = !floatingLabel || isFocused || isPopulated
-  const state: FieldState = {
-    disabled: isDisabled,
-    focused: isFocused,
-    hovered: feedback.hovered,
-    invalid: isInvalid,
-  }
-  const rule = useRuleMotion(theme, state)
+  const { colors, sizing, typography } = theme
   const boxControl = useMemo(
-    () =>
-      boxControlOf(
-        floatingLabel,
-        floated,
-        isDisabled,
-        isInvalid,
-        isRequired,
-        !outlined,
-      ),
-    [floatingLabel, floated, isDisabled, isInvalid, isRequired, outlined],
+    () => ({
+      disabled: isDisabled,
+      invalid: isInvalid,
+      required: isRequired,
+    }),
+    [isDisabled, isInvalid, isRequired],
   )
-  const disabledContent = withOpacity(
-    colors.onSurface,
-    stateLayerOpacity.disabledContent,
-  )
+  const faded = disabledContentOf(theme)
+  const area = lines === 'area'
+  const focused = isFocused && !isDisabled
+  const slot = heightOf(typography.tBodyLineHeight * fontScale)
 
   return (
-    <Pressable
-      {...(trigger === undefined
-        ? NOT_A_CONTROL
-        : triggerOf(trigger, isRequired, messages.required))}
-      disabled={isDisabled}
-      onHoverIn={feedback.handlers.onHoverIn}
-      onHoverOut={feedback.handlers.onHoverOut}
-      onPress={trigger?.onPress ?? focusOf(control)}
-      ref={ref}
-      style={composeStyles<ViewStyle>(
-        styles.box,
-        trigger === undefined ? undefined : styles.boxTrigger,
-        leading === undefined ? undefined : styles.boxLeading,
-        trailing === undefined ? undefined : styles.boxTrailing,
-        outlined ? styles.boxOutlined : undefined,
-        outlined
-          ? marginTopOf((typography.bodySmallLineHeight * fontScale) / 2)
-          : undefined,
-        isDisabled && !outlined ? styles.boxDisabled : undefined,
-        minHeightOf(
-          outlined
-            ? 2 * spacing.lg + typography.bodyLargeLineHeight * fontScale
-            : 2 * spacing.sm +
-                (typography.bodySmallLineHeight +
-                  typography.bodyLargeLineHeight) *
-                  fontScale,
-        ),
-      )}
-    >
-      {outlined ? (
-        <View aria-hidden style={styles.outline}>
+    <View style={styles.field}>
+      <FieldLabel isDisabled={isDisabled} isRequired={isRequired}>
+        {label}
+      </FieldLabel>
+      <Pressable
+        {...(trigger === undefined
+          ? NOT_A_CONTROL
+          : triggerOf(trigger, isRequired, messages.required))}
+        disabled={isDisabled}
+        onPress={trigger?.onPress ?? focusOf(control)}
+        ref={ref}
+        style={composeStyles<ViewStyle>(
+          styles.box,
+          trigger === undefined ? undefined : styles.boxTrigger,
+          isInvalid ? styles.boxError : undefined,
+          leadingPaddingOf(styles, leading, isInvalid),
+          trailingPaddingOf(styles, trailing, isInvalid),
+          lines === false ? undefined : styles.boxLines,
+          area ? styles.boxArea : undefined,
+          area && isInvalid ? styles.boxAreaError : undefined,
+          isReadOnly ? styles.boxReadOnly : undefined,
+          focused ? styles.boxFocused : undefined,
+          // An error's border wins over the focused one; the ring stays.
+          focused && isInvalid ? borderColorOf(colors.critical) : undefined,
+          isDisabled ? styles.boxDisabled : undefined,
+          minHeightOf(
+            area
+              ? 2 * sizing.kansoControlLg
+              : sizing.kansoControlLg +
+                  typography.tBodyLineHeight * (fontScale - 1),
+          ),
+        )}
+      >
+        {leading === undefined ? null : (
           <View
             style={composeStyles<ViewStyle>(
-              styles.outlineStart,
-              widthOf(outlineInset(theme, leading)),
+              styles.icon,
+              styles.iconLeading,
+              lines === false ? undefined : styles.iconLines,
+              slot,
             )}
           >
-            <FieldStroke
-              color={rule.color}
-              sides="all"
-              style={styles.outlineStartBox}
-              width={rule.width}
-            />
+            <IconStyleContext
+              value={iconStyleOf(
+                isDisabled ? faded : colors.inkMuted,
+                theme.sizing,
+              )}
+            >
+              {leading}
+            </IconStyleContext>
           </View>
-          <View
-            style={composeStyles<ViewStyle>(
-              styles.outlineNotch,
-              widthOf(floated ? notch : 0),
-            )}
-          >
-            <FieldStroke
-              color={rule.color}
-              sides="all"
-              style={styles.outlineNotchBox}
-              width={rule.width}
-            />
-          </View>
-          <View
-            style={composeStyles<ViewStyle>(
-              styles.outlineEnd,
-              minWidthOf(outlineInset(theme, trailing)),
-            )}
-          >
-            <FieldStroke
-              color={rule.color}
-              sides="all"
-              style={styles.outlineEndBox}
-              width={rule.width}
-            />
-          </View>
-        </View>
-      ) : (
-        <>
-          {feedback.layer}
-          <FieldStroke
-            color={rule.color}
-            sides="top"
-            style={styles.indicator}
-            width={rule.width}
-          />
-        </>
-      )}
-      {leading === undefined ? null : (
+        )}
         <View
           style={composeStyles<ViewStyle>(
-            styles.icon,
-            outlined ? styles.iconOutlined : undefined,
+            styles.column,
+            lines === false ? undefined : styles.columnLines,
           )}
         >
-          <IconStyleContext
-            value={iconStyleOf(
-              isDisabled ? disabledContent : colors.onSurfaceVariant,
-              theme.sizing,
+          <BoxContext value={boxControl}>{children}</BoxContext>
+        </View>
+        {end}
+        {trailing === undefined ? null : (
+          <View
+            style={composeStyles<ViewStyle>(
+              styles.icon,
+              styles.iconTrailing,
+              lines === false ? undefined : styles.iconLines,
+              slot,
             )}
           >
-            {leading}
-          </IconStyleContext>
-        </View>
-      )}
-      <View style={styles.column}>
-        <BoxLabel
-          floated={floated}
-          floatingLabel={floatingLabel}
-          isDisabled={isDisabled}
-          isFocused={isFocused}
-          isInvalid={isInvalid}
-          isRequired={isRequired}
-          variant={variant}
-        >
-          {label}
-        </BoxLabel>
-        {outlined ? (
-          <NotchMeasure
-            floatingLabel={floatingLabel}
-            isRequired={isRequired}
-            onMeasure={setNotch}
-          >
-            {label}
-          </NotchMeasure>
-        ) : null}
-        <BoxContext value={boxControl}>{children}</BoxContext>
-      </View>
-      {end}
-      {trailing === undefined ? null : (
-        <View
-          style={composeStyles<ViewStyle>(
-            styles.icon,
-            outlined ? styles.iconOutlined : undefined,
-          )}
-        >
-          <IconStyleContext
-            value={iconStyleOf(
-              isDisabled
-                ? disabledContent
-                : isInvalid
-                  ? colors.error
-                  : colors.onSurfaceVariant,
-              theme.sizing,
-            )}
-          >
-            {trailing}
-          </IconStyleContext>
-        </View>
-      )}
-    </Pressable>
+            <IconStyleContext
+              value={iconStyleOf(isDisabled ? faded : colors.ink, theme.sizing)}
+            >
+              {trailing}
+            </IconStyleContext>
+          </View>
+        )}
+      </Pressable>
+    </View>
   )
 }
 
 /**
+ * The padding inside the box at rest or with an error, for a part laid out
+ * against the box's own edges, as a number field's stacked steppers are:
+ * `block` above and below the value's line, `inline` at either end, and the
+ * `border` they sit inside.
+ */
+function fieldBoxInsets(
+  { sizing, spacing, typography }: ResolvedTheme,
+  invalid: boolean,
+) {
+  const border = invalid ? BORDER_ERROR : BORDER
+
+  return {
+    block: (sizing.kansoControlLg - typography.tBodyLineHeight) / 2 - border,
+    border,
+    inline: spacing.kansoMd + spacing.kanso2xs - border,
+  }
+}
+
+/**
  * A field's text control, in a {@link FieldBox}, or in {@link FieldStates}
- * inside a container of a field's own. In a box it clears the label at the
- * top where the box is filled, and shows a prefix and a suffix only while the
- * label has floated, since at rest the label sits on their line. It takes the
- * error role for its caret while the field has an error, and draws a
- * placeholder in the muted role.
+ * inside a container of a field's own. It draws the value in `t-body` and
+ * `ink`, a placeholder in `ink-muted`, and both at Kanso's 38% while the
+ * field is disabled.
  *
  * iOS and Android have no required state to report, so there a required
  * field's control says so after its name, "Label, required", and React
@@ -638,7 +544,7 @@ function FieldBox({
  * than read a second time, and under React Native Web through
  * `aria-describedby`, which drops the hint and points at those texts.
  *
- * `multiline` makes it a text area, `rows` lines of body large tall at the
+ * `multiline` makes it a text area, `rows` lines of `t-body` tall at the
  * least, its text from the top. iOS and Android grow a multi-line input with
  * what it holds by themselves, so a height floor is all `autosize` asks of
  * them, and `autosize={false}` sets the height instead, which they scroll
@@ -651,6 +557,7 @@ function FieldInput({
   autosize = true,
   chosen = '',
   described = NO_PARTS,
+  endRoom = 0,
   multiline = false,
   numeric = false,
   prefix,
@@ -662,33 +569,30 @@ function FieldInput({
   const theme = useTheme()
   const styles = fieldStylesOf(theme)
   const { fontScale } = useWindowDimensions()
-  const role = useTypeRole('bodyLarge')
+  const role = useTypeRole('tBody')
   const mono = useFontFamily(theme.typography.fontFamilyMono)
   const messages = useMessages()
   const id = useId()
-  const { colors, stateLayerOpacity, typography } = theme
-  const content = box.disabled
-    ? withOpacity(colors.onSurface, stateLayerOpacity.disabledContent)
-    : colors.onSurface
-  const caret = box.invalid ? colors.error : colors.primary
-  const muted = box.disabled
-    ? withOpacity(colors.onSurface, stateLayerOpacity.disabledContent)
-    : colors.onSurfaceVariant
+  const { colors, typography } = theme
+  const content = box.disabled ? disabledContentOf(theme) : colors.ink
+  const muted = box.disabled ? disabledContentOf(theme) : colors.inkMuted
+  const caret = box.invalid ? colors.critical : colors.ink
   const affixed = prefix !== undefined || suffix !== undefined
   const holdsChosen = chosen !== ''
-  const clearance = box.underLabel
-    ? marginTopOf(typography.bodySmallLineHeight * fontScale)
-    : undefined
-  const affixStyle = composeStyles<TextStyle>(role, colorOf(muted))
+  const affixStyle = composeStyles<TextStyle>(
+    role,
+    styles.affix,
+    box.disabled ? colorOf(muted) : undefined,
+  )
   // A line as the platform draws it. Android scales a large text size's line
   // height by less than the text size, so a line reckoned from the token
   // times the scale was a third taller than the line drawn at 200%, and a
   // text area showed a line more than it asked for. A multi-line control on
-  // iOS and Android measures one line drawn in its role, and is sized from
+  // iOS and Android measures one line drawn in its type, and is sized from
   // that once it has.
   const [drawnLine, setDrawnLine] = useState<number | undefined>(undefined)
   const measures = multiline && Platform.OS !== 'web'
-  const line = drawnLine ?? typography.bodyLargeLineHeight * fontScale
+  const line = drawnLine ?? typography.tBodyLineHeight * fontScale
   const lines = line * (multiline ? rows : 1)
   const copied = multiline && autosize && Platform.OS === 'web'
   const extent = multiline && !autosize ? heightOf(lines) : minHeightOf(lines)
@@ -713,7 +617,15 @@ function FieldInput({
       cursorColor={caret}
       multiline={multiline}
       placeholderTextColor={muted}
-      selectionColor={caret}
+      // Android paints the selection's highlight in this colour, over the
+      // text, so it takes the caret's colour at the highlight's opacity
+      // there, with the handles in the caret's own.
+      selectionColor={
+        Platform.OS === 'android'
+          ? withOpacity(caret, SELECTION_OPACITY)
+          : caret
+      }
+      selectionHandleColor={caret}
       style={composeStyles<TextStyle>(
         role,
         multiline || Platform.OS !== 'ios' ? undefined : UNSPACED,
@@ -723,9 +635,9 @@ function FieldInput({
         multiline ? styles.inputMultiline : undefined,
         copied ? styles.inputOverCopy : extent,
         holdsChosen
-          ? beside(CHOSEN_ROOM * typography.bodyLargeSize * fontScale)
+          ? beside(CHOSEN_ROOM * typography.tBodySize * fontScale)
           : undefined,
-        affixed || copied || holdsChosen ? undefined : clearance,
+        endRoom === 0 ? undefined : paddingEndOf(endRoom),
       )}
       underlineColorAndroid="transparent"
     />
@@ -735,7 +647,7 @@ function FieldInput({
     // The space keeps a final line break a line of the copy, as the control
     // draws one.
     return (
-      <View style={composeStyles<ViewStyle>(styles.copied, clearance)}>
+      <View style={styles.copied}>
         <NativeText
           aria-hidden
           style={composeStyles<TextStyle>(role, styles.copy, extent)}
@@ -773,7 +685,6 @@ function FieldInput({
       style={composeStyles<ViewStyle>(
         styles.affixLine,
         multiline || Platform.OS === 'web' ? undefined : CENTRED,
-        clearance,
       )}
     >
       {holdsChosen ? (
@@ -798,13 +709,13 @@ function FieldInput({
         </NativeText>
       ) : null}
       {prefix === undefined ? null : (
-        <Affix floated={box.floated} id={`${id}-prefix`} style={affixStyle}>
+        <Affix id={`${id}-prefix`} style={affixStyle}>
           {prefix}
         </Affix>
       )}
       {control}
       {suffix === undefined ? null : (
-        <Affix floated={box.floated} id={`${id}-suffix`} style={affixStyle}>
+        <Affix id={`${id}-suffix`} style={affixStyle}>
           {suffix}
         </Affix>
       )}
@@ -830,6 +741,41 @@ function FieldInputScope({
   ...props
 }: FieldInputProps & { readonly children?: ReactNode }) {
   return <InputContext value={props}>{children}</InputContext>
+}
+
+/**
+ * A field's label above its box, `k-field__label`: `t-label` in `ink-muted`,
+ * wrapping rather than cut short, ending in an asterisk where the field must
+ * be filled, and at Kanso's 38% while the field is disabled. An error leaves
+ * it as it is: the box's border and the message say the error. Hidden from
+ * screen readers, since the control is named by the same words.
+ */
+function FieldLabel({
+  children,
+  isDisabled = false,
+  isRequired = false,
+}: {
+  readonly children: string
+  readonly isDisabled?: boolean
+  readonly isRequired?: boolean
+}) {
+  const theme = useTheme()
+  const styles = fieldStylesOf(theme)
+  const role = useTypeRole('tLabel')
+
+  return (
+    <NativeText
+      aria-hidden
+      style={composeStyles<TextStyle>(
+        role,
+        styles.label,
+        isDisabled ? colorOf(disabledContentOf(theme)) : undefined,
+      )}
+    >
+      {children}
+      {isRequired ? REQUIRED_MARK : null}
+    </NativeText>
+  )
 }
 
 /**
@@ -859,12 +805,13 @@ function FieldMessage({
   description,
   error,
   id,
+  isDisabled = false,
   length = 0,
   maxLength,
 }: FieldMessageProps) {
   const theme = useTheme()
   const styles = fieldStylesOf(theme)
-  const role = useTypeRole('bodySmall')
+  const role = useTypeRole('tCaption')
   const { fontScale } = useWindowDimensions()
   const ids = idsOf(id)
   const invalid = error !== undefined
@@ -874,12 +821,6 @@ function FieldMessage({
   const collapsed =
     !invalid && description === undefined && !characterCount && !insideForm
   const { colors, typography } = theme
-  const messageStyle = composeStyles<TextStyle>(
-    role,
-    colorOf(invalid ? colors.error : colors.onSurfaceVariant),
-    SHRINKS,
-  )
-  const lineStyle = composeStyles<TextStyle>(messageStyle, FILLS)
 
   useErrorAnnouncement(error)
 
@@ -889,7 +830,7 @@ function FieldMessage({
         styles.messageLine,
         collapsed
           ? styles.messageLineCollapsed
-          : minHeightOf(typography.bodySmallLineHeight * fontScale),
+          : minHeightOf(typography.tCaptionLineHeight * fontScale),
       )}
     >
       <View
@@ -899,19 +840,17 @@ function FieldMessage({
         style={invalid && error !== '' ? FILLS : OUT_OF_FLOW}
       >
         {invalid && error !== '' ? (
-          <NativeText id={ids.error} style={messageStyle}>
+          <FieldMessageText id={ids.error} isError>
             {error}
-          </NativeText>
+          </FieldMessageText>
         ) : null}
       </View>
       {invalid || description === undefined ? null : (
-        <NativeText
-          {...(Platform.OS === 'web' ? undefined : HIDDEN)}
-          id={ids.description}
-          style={lineStyle}
-        >
-          {description}
-        </NativeText>
+        <View {...(Platform.OS === 'web' ? undefined : HIDDEN)} style={FILLS}>
+          <FieldMessageText id={ids.description} isDisabled={isDisabled}>
+            {description}
+          </FieldMessageText>
+        </View>
       )}
       {limit === undefined || Platform.OS !== 'web' ? null : (
         <NativeText id={ids.limit} style={NOT_DRAWN}>
@@ -921,7 +860,11 @@ function FieldMessage({
       {characterCount ? (
         <NativeText
           aria-hidden
-          style={composeStyles<TextStyle>(messageStyle, styles.counter)}
+          style={composeStyles<TextStyle>(
+            role,
+            colorOf(isDisabled ? disabledContentOf(theme) : colors.inkMuted),
+            styles.counter,
+          )}
         >
           {countOf(length, maxLength, locale)}
         </NativeText>
@@ -931,10 +874,65 @@ function FieldMessage({
 }
 
 /**
+ * The words of a line under a field or a group of controls, Kanso's
+ * `k-field__help`: a hint in `t-caption` and `ink-muted`, at Kanso's 38%
+ * beside a disabled control, or the error, `k-field--error .k-field__help`,
+ * in `critical` at weight 500 after Kanso's 16dp `error` icon, 4dp apart. The
+ * selection family's groups and controls draw their lines through it too,
+ * so every line under a control reads alike.
+ */
+function FieldMessageText({
+  children,
+  id,
+  isDisabled = false,
+  isError = false,
+}: FieldMessageTextProps) {
+  const theme = useTheme()
+  const styles = fieldStylesOf(theme)
+  const role = useTypeRole('tCaption')
+  const { colors, sizing, typography } = theme
+
+  if (!isError) {
+    return (
+      <NativeText
+        id={id}
+        style={composeStyles<TextStyle>(
+          role,
+          colorOf(isDisabled ? disabledContentOf(theme) : colors.inkMuted),
+          FILLS,
+        )}
+      >
+        {children}
+      </NativeText>
+    )
+  }
+
+  return (
+    <View style={styles.errorRow}>
+      <ErrorGlyph
+        color={colors.critical}
+        size={sizing.kansoIconSm}
+        style={styles.errorIcon}
+      />
+      <NativeText
+        id={id}
+        style={composeStyles<TextStyle>(
+          role,
+          colorOf(colors.critical),
+          weightOf(typography.tLabelWeight),
+          FILLS,
+        )}
+      >
+        {children}
+      </NativeText>
+    </View>
+  )
+}
+
+/**
  * A date or a time's segments on the value's line of a {@link FieldBox}, in
- * a row, clearing the label at the top where the box is filled, as a control
- * does: web's `FieldSegments`. One inside another is a row on the outer
- * one's line, which has already cleared the label.
+ * a row: web's `FieldSegments`. One inside another is a row on the outer
+ * one's line.
  *
  * `direction` lays the row out in the order a locale writes its parts in,
  * which a browser's bidirectional algorithm gives web's inline segments and
@@ -948,11 +946,9 @@ function FieldSegments({
   readonly children?: ReactNode
   readonly direction?: 'ltr' | 'rtl'
 }) {
-  const box = use(BoxContext)
   const onLine = use(SegmentsLineContext)
   const theme = useTheme()
   const styles = fieldStylesOf(theme)
-  const { fontScale } = useWindowDimensions()
 
   return (
     <View
@@ -960,9 +956,6 @@ function FieldSegments({
         styles.segments,
         rowDirectionOf(direction),
         onLine ? styles.segmentsOfOne : undefined,
-        box.underLabel && !onLine
-          ? marginTopOf(theme.typography.bodySmallLineHeight * fontScale)
-          : undefined,
       )}
     >
       <SegmentsLineContext value>{children}</SegmentsLineContext>
@@ -972,7 +965,7 @@ function FieldSegments({
 
 /**
  * Hands a control outside a box the states it is drawn in, for a field that
- * draws a container of its own around the control, as SearchField's bar is.
+ * draws a container of its own around the control, as SearchField's pill is.
  * The control takes its colours and the state a screen reader reads from
  * these, as it does from the box around it.
  */
@@ -984,7 +977,6 @@ function FieldStates({
 }: FieldStatesProps) {
   const states = useMemo(
     () => ({
-      ...OUTSIDE_BOX,
       disabled: isDisabled,
       invalid: isInvalid,
       required: isRequired,
@@ -997,48 +989,30 @@ function FieldStates({
 
 /**
  * A field's value where it was chosen rather than typed, on the value's line
- * of a {@link FieldBox} whose `trigger` makes the box the control: body
- * large, one line cut short with an ellipsis, clearing the label at the top
- * as a control does. Hidden from a screen reader, which reads the value in
- * the trigger's name.
+ * of a {@link FieldBox} whose `trigger` makes the box the control: `t-body`
+ * in `ink`, one line cut short with an ellipsis. Hidden from a screen
+ * reader, which reads the value in the trigger's name.
  *
- * `isPlaceholder` says nothing has been chosen, which takes the muted role;
- * under a floating label at rest it is not drawn until the label floats,
- * exactly as an input's placeholder is, so the two never overlap.
- *
- * On web the value opens with a space, which a browser drops at the start
- * of the line. It keeps the label and the value two words in the box's text,
- * which axe reads as one string with nothing between its parts, and holds to
- * the trigger's name, as WCAG's label in name asks; without it the label
- * runs into the value's first word.
+ * `isPlaceholder` says nothing has been chosen, which takes `ink-muted`.
+ * Both fade to Kanso's 38% while the box is disabled.
  */
 function FieldValue({ children, isPlaceholder = false }: FieldValueProps) {
   const box = use(BoxContext)
   const theme = useTheme()
-  const { fontScale } = useWindowDimensions()
-  const role = useTypeRole('bodyLarge')
-  const { colors, stateLayerOpacity, typography } = theme
-  const styles = fieldStylesOf(theme)
+  const role = useTypeRole('tBody')
+  const { colors } = theme
   const color = box.disabled
-    ? withOpacity(colors.onSurface, stateLayerOpacity.disabledContent)
+    ? disabledContentOf(theme)
     : isPlaceholder
-      ? colors.onSurfaceVariant
-      : colors.onSurface
+      ? colors.inkMuted
+      : colors.ink
 
   return (
     <NativeText
       aria-hidden
       numberOfLines={1}
-      style={composeStyles<TextStyle>(
-        role,
-        colorOf(color),
-        isPlaceholder && !box.floated ? styles.unseen : undefined,
-        box.underLabel
-          ? marginTopOf(typography.bodySmallLineHeight * fontScale)
-          : undefined,
-      )}
+      style={composeStyles<TextStyle>(role, colorOf(color))}
     >
-      {Platform.OS === 'web' ? ' ' : null}
       {children}
     </NativeText>
   )
@@ -1046,30 +1020,13 @@ function FieldValue({ children, isPlaceholder = false }: FieldValueProps) {
 
 /**
  * What a field holds on lines that wrap, on the value's line of a
- * {@link FieldBox}: a token field's pills, with its control after them. It
- * clears the label at the top where the box is filled, once for every line,
- * as a control does, and the control inside takes the box's states without
- * clearing it again.
+ * {@link FieldBox}: a token field's pills, with its control after them.
  */
 function FieldWrap({ children }: { readonly children?: ReactNode }) {
-  const box = use(BoxContext)
   const theme = useTheme()
   const styles = fieldStylesOf(theme)
-  const { fontScale } = useWindowDimensions()
-  const inside = useMemo(() => ({ ...box, underLabel: false }), [box])
 
-  return (
-    <View
-      style={composeStyles<ViewStyle>(
-        styles.wrap,
-        box.underLabel
-          ? marginTopOf(theme.typography.bodySmallLineHeight * fontScale)
-          : undefined,
-      )}
-    >
-      <BoxContext value={inside}>{children}</BoxContext>
-    </View>
-  )
+  return <View style={styles.wrap}>{children}</View>
 }
 
 /**
@@ -1151,8 +1108,8 @@ const NOT_DRAWN: TextStyle = { display: 'none' }
 const OUT_OF_FLOW: ViewStyle = { position: 'absolute' }
 
 // The error or the description, which takes what the line has free. Android
-// lays a line out again once React Native has measured it, and with body
-// small's tracking it can need a fraction of a pixel more than the measure
+// lays a line out again once React Native has measured it, and with a
+// type's tracking it can need a fraction of a pixel more than the measure
 // gave: a short line measured to its own width then lost its last letter to a
 // second line out of sight, "ja-JP" drawn as "ja-J". Given the room the line
 // leaves, the text is laid out wider than it needs, and draws whole. It starts
@@ -1163,10 +1120,10 @@ const SHRINKS: TextStyle = { flexShrink: 1 }
 
 // What a one-line control on iOS draws its value without: the type's line
 // height. iOS puts a line's room beyond its font's above the glyphs rather
-// than either side of them, so body large's 24dp line drew the value 4.7dp
-// below a prefix and a suffix, which are text and drawn centred in the same
-// line, measured on an iPhone. The control keeps the line as its least
-// height, and iOS centres one line down the control.
+// than either side of them, so a line drew the value below a prefix and a
+// suffix, which are text and drawn centred in the same line, measured on an
+// iPhone. The control keeps the line as its least height, and iOS centres
+// one line down the control.
 const UNSPACED: TextStyle = { lineHeight: undefined }
 
 // How a one-line control on iOS and Android lines up with the text beside
@@ -1184,45 +1141,36 @@ const CENTRED: ViewStyle = { alignItems: 'center' }
 // them, in its own type's size, web's 3em.
 const CHOSEN_ROOM = 3
 
+// The opacity Android's selection highlight is drawn at over the text, so
+// the text stays readable through it, as the platform's own highlight is.
+const SELECTION_OPACITY = 0.3
+
+// The asterisk after a required field's label, which is how Kanso's field
+// marks one. In the label rather than beside it, so it takes the label's
+// colour with it.
+const REQUIRED_MARK = '*'
+
 /**
- * A prefix or a suffix, faded in once the label has floated and out when it
- * comes back to rest, over the label's own `durationShort3`. On iOS and
- * Android it is hidden from VoiceOver and TalkBack, which hear it in the
- * control's hint.
+ * A prefix or a suffix, `ink-muted` on the value's line. On iOS and Android it
+ * is hidden from VoiceOver and TalkBack, which hear it in the control's hint.
  */
 function Affix({
   children,
-  floated,
   id,
   style,
 }: {
   readonly children: ReactNode
-  readonly floated: boolean
   readonly id: string
   readonly style: StyleProp<TextStyle>
 }) {
-  const { motion } = useTheme()
-  const reduceMotion = useReducedMotion()
-  const opacity = floated ? 1 : 0
-  const timing = {
-    duration: motion.durationShort3,
-    easing: Easing.bezier(...motion.easingStandard),
-  }
-  const fade = useAnimatedStyle(() => {
-    'worklet'
-    return {
-      opacity: reduceMotion ? opacity : withTiming(opacity, timing),
-    }
-  })
-
   return (
-    <Animated.Text
+    <NativeText
       {...(Platform.OS === 'web' ? undefined : HIDDEN)}
       id={id}
-      style={composeStyles<AnimatedStyle<TextStyle>>(style, fade)}
+      style={style}
     >
       {children}
-    </Animated.Text>
+    </NativeText>
   )
 }
 
@@ -1254,125 +1202,8 @@ function beside(room: number): TextStyle {
   return { flexBasis: 0, minWidth: room }
 }
 
-function boxControlOf(
-  floatingLabel: boolean,
-  floated: boolean,
-  disabled: boolean,
-  invalid: boolean,
-  required: boolean,
-  underLabel: boolean,
-): BoxControl {
-  return {
-    disabled,
-    floated,
-    invalid,
-    label: floatingLabel ? 'floating' : 'fixed',
-    required,
-    underLabel,
-  }
-}
-
-/**
- * The box's label: one line, cut short with an ellipsis, moving between its
- * resting place and its floated one. Hidden from screen readers, since the
- * control is named by the same words.
- */
-function BoxLabel({
-  children,
-  floated,
-  floatingLabel,
-  isDisabled,
-  isFocused,
-  isInvalid,
-  isRequired,
-  variant,
-}: {
-  readonly children: string
-  readonly floated: boolean
-  readonly floatingLabel: boolean
-  readonly isDisabled: boolean
-  readonly isFocused: boolean
-  readonly isInvalid: boolean
-  readonly isRequired: boolean
-  readonly variant: FieldVariant
-}) {
-  const theme = useTheme()
-  const styles = fieldStylesOf(theme)
-  const { fontScale } = useWindowDimensions()
-  const reduceMotion = useReducedMotion()
-  const large = useTypeRole('bodyLarge')
-  const small = useTypeRole(floatingLabel ? 'bodySmall' : 'labelMedium')
-  const { colors, motion, spacing, stateLayerOpacity, typography } = theme
-  const outlined = variant === 'outlined'
-  const smallRole = floatingLabel ? 'bodySmall' : 'labelMedium'
-  const place: LabelPlace = floated
-    ? {
-        fontSize: typography[`${smallRole}Size`],
-        letterSpacing: typography[`${smallRole}Tracking`],
-        lineHeight: typography[`${smallRole}LineHeight`],
-        top: outlined
-          ? -(
-              spacing.lg +
-              (typography[`${smallRole}LineHeight`] * fontScale) / 2
-            )
-          : 0,
-      }
-    : {
-        fontSize: typography.bodyLargeSize,
-        letterSpacing: typography.bodyLargeTracking,
-        lineHeight: typography.bodyLargeLineHeight,
-        top: outlined ? 0 : (typography.bodySmallLineHeight * fontScale) / 2,
-      }
-  const color = isDisabled
-    ? withOpacity(colors.onSurface, stateLayerOpacity.disabledContent)
-    : isInvalid
-      ? colors.error
-      : isFocused
-        ? colors.primary
-        : colors.onSurfaceVariant
-  const timing = {
-    duration: motion.durationShort3,
-    easing: Easing.bezier(...motion.easingStandard),
-  }
-
-  const motionStyle = useAnimatedStyle(() => {
-    'worklet'
-    return {
-      color: reduceMotion ? color : withTiming(color, timing),
-      fontSize: reduceMotion
-        ? place.fontSize
-        : withTiming(place.fontSize, timing),
-      letterSpacing: reduceMotion
-        ? place.letterSpacing
-        : withTiming(place.letterSpacing, timing),
-      lineHeight: reduceMotion
-        ? place.lineHeight
-        : withTiming(place.lineHeight, timing),
-      top: reduceMotion ? place.top : withTiming(place.top, timing),
-    }
-  })
-
-  return (
-    <View
-      aria-hidden
-      style={composeStyles<ViewStyle>(
-        styles.label,
-        outlined ? styles.labelOutlined : undefined,
-      )}
-    >
-      <Animated.Text
-        numberOfLines={1}
-        style={composeStyles<AnimatedStyle<TextStyle>>(
-          floated ? small : large,
-          outlined ? styles.labelTextOutlined : undefined,
-          motionStyle,
-        )}
-      >
-        {children}
-        {isRequired ? REQUIRED_MARK : null}
-      </Animated.Text>
-    </View>
-  )
+function borderColorOf(borderColor: string): ViewStyle {
+  return { borderColor }
 }
 
 function colorOf(color: string): TextStyle {
@@ -1412,13 +1243,13 @@ function descriptionOf(
 
 /**
  * The type of the chosen options' own view on Android, which its ellipsis
- * alone is measured in: body large at the device's text size. React Native
+ * alone is measured in: `t-body` at the device's text size. React Native
  * hands a Text's view its size unscaled, and Android keeps a line cut short
  * the room for its ellipsis measured in the view's own size while drawing
  * it in the size of the text, so at twice the text size the ellipsis drew
  * twice as wide as the room it was kept and lost its last dot past the
  * view's edge, "First item, ..". Scaled, the room kept is the room drawn in.
- * The options themselves sit in a Text inside, in body large, which React
+ * The options themselves sit in a Text inside, in `t-body`, which React
  * Native scales as it scales any text.
  */
 function ellipsisTypeOf(
@@ -1426,8 +1257,8 @@ function ellipsisTypeOf(
   fontScale: number,
 ): TextStyle {
   return {
-    fontSize: typography.bodyLargeSize * fontScale,
-    letterSpacing: typography.bodyLargeTracking * fontScale,
+    fontSize: typography.tBodySize * fontScale,
+    letterSpacing: typography.tBodyTracking * fontScale,
   }
 }
 
@@ -1463,6 +1294,20 @@ function idsOf(id: string) {
   }
 }
 
+// The padding at the box's start beside a leading icon, at rest or inside an
+// error's border.
+function leadingPaddingOf(
+  styles: ReturnType<typeof fieldStylesOf>,
+  leading: ReactNode,
+  invalid: boolean,
+) {
+  if (leading === undefined) {
+    return undefined
+  }
+
+  return invalid ? styles.boxLeadingError : styles.boxLeading
+}
+
 /**
  * The limit in words where there is one: the field's own, or the library's
  * in `locale`.
@@ -1479,135 +1324,16 @@ function limitOf(
   return label ?? limitFor(maxLength, locale)
 }
 
-function marginTopOf(marginTop: number): ViewStyle {
-  return { marginTop }
-}
-
 function minHeightOf(minHeight: number): ViewStyle {
   return { minHeight }
-}
-
-function minWidthOf(minWidth: number): ViewStyle {
-  return { minWidth }
-}
-
-/**
- * The label's text in its floated type, out of sight, measured for the
- * outlined box's notch. On iOS and Android it is measured by the line it
- * draws: a Text cut short with an ellipsis fills the width it is given
- * rather than the width it draws, so a notch measured from its box ran on
- * past the ellipsis. React Native Web reports no lines, and there the text's
- * box is what it draws.
- */
-function NotchMeasure({
-  children,
-  floatingLabel,
-  isRequired,
-  onMeasure,
-}: {
-  readonly children: string
-  readonly floatingLabel: boolean
-  readonly isRequired: boolean
-  readonly onMeasure: (width: number) => void
-}) {
-  const theme = useTheme()
-  const styles = fieldStylesOf(theme)
-  const small = useTypeRole(floatingLabel ? 'bodySmall' : 'labelMedium')
-
-  return (
-    <View
-      aria-hidden
-      style={composeStyles<ViewStyle>(
-        styles.label,
-        styles.labelOutlined,
-        styles.notchMeasure,
-      )}
-    >
-      <NativeText
-        numberOfLines={1}
-        {...(Platform.OS === 'web'
-          ? { onLayout: widthTo(onMeasure) }
-          : { onTextLayout: lineWidthTo(onMeasure, theme.spacing.xs) })}
-        style={composeStyles<TextStyle>(small, styles.labelTextOutlined)}
-      >
-        {children}
-        {isRequired ? REQUIRED_MARK : null}
-      </NativeText>
-    </View>
-  )
 }
 
 function numericOf(fontFamily: string | undefined): TextStyle {
   return { fontFamily, fontVariant: ['tabular-nums'] }
 }
 
-// How far an outline stretch reaches along the box before the label's place
-// begins or after it ends: the box's padding at that end, and past an icon
-// the page's 12dp, the icon and its 16dp, less the notch's own 4dp beside the
-// label.
-function outlineInset(
-  { sizing, spacing }: ResolvedTheme,
-  icon: ReactNode,
-): number {
-  return (
-    (icon === undefined
-      ? spacing.lg
-      : spacing.md + sizing[ICON_SIZE] + spacing.lg) - spacing.xs
-  )
-}
-
-// A row laid out in `direction`. Where that is not the layout's, the row's
-// first part sits at its far side, so its parts are packed toward the end of
-// the row, which is the layout's start.
-function rowDirectionOf(
-  direction: 'ltr' | 'rtl' | undefined,
-): undefined | ViewStyle {
-  if (direction === undefined) {
-    return undefined
-  }
-
-  return direction === (I18nManager.isRTL ? 'rtl' : 'ltr')
-    ? { direction }
-    : { direction, justifyContent: 'flex-end' }
-}
-
-// The asterisk after a required field's label, which is how the text fields
-// page marks one. In the label rather than beside it, so it floats and takes
-// the label's colour with it.
-const REQUIRED_MARK = '*'
-
-/**
- * One view drawing a field's rule in its eased colour and width, from
- * {@link useStrokeMotion}: on every side, for the outlined box's outline,
- * which the piece around it clips, and a bar's ring, or on the top alone,
- * for the filled box's indicator.
- */
-function FieldStroke({ color, sides, style, width }: FieldStrokeProps) {
-  const stroke = useAnimatedStyle(() => {
-    'worklet'
-    return sides === 'all'
-      ? { borderColor: color.get(), borderWidth: width.get() }
-      : { borderColor: color.get(), borderTopWidth: width.get() }
-  })
-
-  return (
-    <Animated.View
-      aria-hidden
-      style={composeStyles<AnimatedStyle<ViewStyle>>(style, stroke)}
-    />
-  )
-}
-
-// A text layout handler handing the widest line it drew, and `padding` either
-// side of it, to `onMeasure`.
-function lineWidthTo(onMeasure: (width: number) => void, padding: number) {
-  return (event: TextLayoutEvent) => {
-    const widest = Math.max(
-      0,
-      ...event.nativeEvent.lines.map((line) => line.width),
-    )
-    onMeasure(widest + 2 * padding)
-  }
+function paddingEndOf(paddingEnd: number): TextStyle {
+  return { paddingEnd }
 }
 
 /**
@@ -1625,6 +1351,35 @@ function requiredName<Name extends string | undefined>(
   return required && Platform.OS !== 'web' && name !== undefined
     ? `${name}, ${word}`
     : name
+}
+
+// A row laid out in `direction`. Where that is not the layout's, the row's
+// first part sits at its far side, so its parts are packed toward the end of
+// the row, which is the layout's start.
+function rowDirectionOf(
+  direction: 'ltr' | 'rtl' | undefined,
+): undefined | ViewStyle {
+  if (direction === undefined) {
+    return undefined
+  }
+
+  return direction === (I18nManager.isRTL ? 'rtl' : 'ltr')
+    ? { direction }
+    : { direction, justifyContent: 'flex-end' }
+}
+
+// The padding at the box's end beside a trailing icon, at rest or inside an
+// error's border.
+function trailingPaddingOf(
+  styles: ReturnType<typeof fieldStylesOf>,
+  trailing: ReactNode,
+  invalid: boolean,
+) {
+  if (trailing === undefined) {
+    return undefined
+  }
+
+  return invalid ? styles.boxTrailingError : styles.boxTrailing
 }
 
 /**
@@ -1666,53 +1421,6 @@ function useErrorAnnouncement(error: string | undefined) {
   }, [error])
 }
 
-/**
- * The rule the box draws, the filled box's indicator or the outlined box's
- * outline: its colour and its width by state.
- */
-function useRuleMotion(theme: ResolvedTheme, state: FieldState) {
-  const { colors, stateLayerOpacity } = theme
-  const width = !state.disabled && state.focused ? 2 : 1
-  const color = state.disabled
-    ? withOpacity(colors.onSurface, stateLayerOpacity.disabledContainer)
-    : state.focused
-      ? state.invalid
-        ? colors.error
-        : colors.primary
-      : state.hovered
-        ? state.invalid
-          ? colors.onErrorContainer
-          : colors.onSurface
-        : state.invalid
-          ? colors.error
-          : colors.outline
-
-  return useStrokeMotion(color, width)
-}
-
-/**
- * A rule's colour and width, eased to each new pair over `durationShort2` as
- * web transitions them, and moved at once under reduced motion. Hand the
- * result to {@link FieldStroke}.
- */
-function useStrokeMotion(color: string, width: number): StrokeMotion {
-  const { motion } = useTheme()
-  const reduceMotion = useReducedMotion()
-  const timing = {
-    duration: motion.durationShort2,
-    easing: Easing.bezier(...motion.easingStandard),
-  }
-
-  return {
-    color: useDerivedValue<string>(() =>
-      reduceMotion ? color : withTiming(color, timing),
-    ),
-    width: useDerivedValue<number>(() =>
-      reduceMotion ? width : withTiming(width, timing),
-    ),
-  }
-}
-
 function webStateOf(box: BoxControl): undefined | WebState {
   if (Platform.OS !== 'web') {
     return undefined
@@ -1724,44 +1432,45 @@ function webStateOf(box: BoxControl): undefined | WebState {
   }
 }
 
-function widthOf(width: number): ViewStyle {
-  return { width }
-}
-
-function widthTo(onMeasure: (width: number) => void) {
-  return (event: LayoutChangeEvent) => {
-    onMeasure(event.nativeEvent.layout.width)
-  }
+// Kanso's error weight, `t-label`'s 500, since `t-caption` has no stronger
+// step.
+function weightOf(weight: number): TextStyle {
+  return { fontWeight: nativeWeight(weight) }
 }
 
 export { FieldChevron } from './chevron'
+export { useIncreasedContrast } from './contrast'
+export { warnFieldDeprecations } from './deprecated'
 
 export {
   describedBy,
   descriptionOf,
+  disabledContentOf,
   FieldBox,
+  fieldBoxInsets,
   FieldInput,
   FieldInputScope,
+  FieldLabel,
   FieldMessage,
+  FieldMessageText,
   FieldSegments,
   FieldStates,
-  FieldStroke,
   FieldValue,
   FieldWrap,
   requiredName,
   ScopedFieldInput,
   useErrorAnnouncement,
   useFieldFocus,
-  useStrokeMotion,
 }
 export type {
   FieldBoxProps,
   FieldDescriptionPart,
   FieldInputProps,
   FieldMessageProps,
+  FieldMessageTextProps,
   FieldStatesProps,
-  FieldStrokeProps,
   FieldTriggerProps,
   FieldValueProps,
+  // oxlint-disable-next-line typescript/no-deprecated -- the deprecated props' type, exported until they go
   FieldVariant,
 }

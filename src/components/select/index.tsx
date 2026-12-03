@@ -26,6 +26,7 @@ import {
   FieldChevron,
   FieldMessage,
   FieldValue,
+  warnFieldDeprecations,
 } from '../../field'
 import { useFieldValidation } from '../../form'
 import { listFor } from '../../i18n'
@@ -42,36 +43,43 @@ import {
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 
-// kanso-ui's Select, the menus page's exposed dropdown menu: a field that
-// opens a list rather than taking a keystroke. Everything above the list is
-// the field chrome in src/field, the box, the label, the supporting line and
-// the error every field here draws, and the list is ListBox's, through
-// src/collection, on the surface every anchored panel here draws, placed by
-// src/overlay. What is here is React Stately's select state around the two,
-// and the things that are this component's own, which are web's.
+// kanso-ui's Select, Kanso's select: a field that opens a list rather than
+// taking a keystroke. Everything above the list is Kanso's field, the chrome
+// in src/field: the label above, the 48dp box with its 1dp `outline` border,
+// the supporting line and the error every field here draws, with Kanso's
+// 20dp chevron at the end in `ink`. The list is ListBox's, through
+// src/collection, on Kanso's menu surface, `kanso-surface` with the
+// `radius-md` corner and `shadow-kanso-2`, placed by src/overlay. What is
+// here is React Stately's select state around the two, and the things that
+// are this component's own, which are web's.
+//
+// **The list is React Stately's, not the platform's**, as web's is React
+// Aria's, and that is a departure from Kanso's page, which draws a native
+// `<select>` so the platform's picker opens. It is what lets an option hold
+// more than a line of text, lets the list take the field's width and the
+// theme's tokens, and keeps a Select inside a `Form` validating as every
+// other field does.
 //
 // **The whole box opens the list.** The box is the control, a button a
-// screen reader reads as the label and then the value, so its padding, its
-// label and its icons all open the list, as the page draws it and as web's
-// does. Web's names its button the other way round, the value first, but its
-// label sits outside the button; here the label is inside it, drawn before
-// the value, and a name that reads what the box draws in the order it draws
-// it is what WCAG's label in name asks for.
+// screen reader reads as the label and then the value, so its padding and
+// its icons all open the list, as web's does. Web's names its button the
+// value first, its label being outside it; here the name reads the label and
+// then the value, the order the field draws them in, which is what WCAG's
+// label in name asks for. The box keeps its focus ring while the list is
+// open, since the field still has focus.
 //
-// **The chevron turns.** The page's trailing icon points down while the list
-// is closed and up while it is open, turned on the step the list arrives on,
-// as src/field's chevron turns for every field that opens a list.
+// **The chevron turns.** It points down while the list is closed and up
+// while it is open, turned on the step the list arrives on, Material
+// Design's turn, which Kanso keeps, as src/field's chevron turns for every
+// field that opens a list.
 //
 // **The list is the field's width**, under the field, and above it where the
 // window has no room below. It grows from the edge facing the field, as
-// every anchored panel here does, on surface container low with the
-// extra-small corner and the second elevation. A press outside it closes it,
-// as do Android's back gesture and VoiceOver's escape gesture.
+// every anchored panel here does. A press outside it closes it, as do
+// Android's back gesture and VoiceOver's escape gesture.
 //
-// **The options are menu rows,** as Menu's items are: Material Design draws
-// an exposed dropdown menu as a menu, so they are 48dp at the menu's 12dp
-// inset, in label large, with the chosen one on tertiary container, and a
-// section's header sits at the same inset.
+// **The options are menu rows,** as Menu's items are, so they are 48dp at
+// the menu's 12dp inset, and a section's header sits at the same inset.
 //
 // **A screen reader is sent to the chosen option as the list opens**, or to
 // the first option that takes a press where nothing is chosen, and back to
@@ -130,10 +138,11 @@ type SelectProps<M extends SelectionMode = 'single'> = {
    */
   readonly error?: string
   /**
-   * Whether the label sits in the empty box and floats to the top once the
-   * list is open or something is chosen. `false` keeps it small at the top
-   * in every state.
-   * @default true
+   * Whether the label floated in Material Design's text field. Kanso's label
+   * sits above the box in every state, so this changes nothing and warns in
+   * development.
+   * @deprecated Kanso's label sits above the field in every state; leave the
+   * prop out.
    */
   readonly floatingLabel?: boolean
   /**
@@ -144,8 +153,8 @@ type SelectProps<M extends SelectionMode = 'single'> = {
   /** Whether the list is open, when the call site holds it. */
   readonly isOpen?: boolean
   /**
-   * Marks the label with an asterisk, as the text fields page marks a field
-   * that must be filled. Inside a `native` form, a field left empty holds
+   * Ends the label in an asterisk, as Kanso's field marks one that must be
+   * filled. Inside a `native` form, a field left empty holds
    * the form back.
    * @default false
    */
@@ -157,9 +166,9 @@ type SelectProps<M extends SelectionMode = 'single'> = {
    */
   readonly label: string
   /**
-   * An icon at the start of the box, before the label and the value: the
-   * page's 24dp leading icon, in the muted role. The slot hands it that
-   * colour and size through `useIconStyle()`.
+   * An icon at the start of the box, before the value: Kanso's 20dp
+   * icon, in `ink-muted`. The slot hands it that colour and size through
+   * `useIconStyle()`.
    */
   readonly leadingIcon?: ReactNode
   /**
@@ -214,9 +223,12 @@ type SelectProps<M extends SelectionMode = 'single'> = {
   /** What is chosen, when the call site holds it. */
   readonly value?: ValueType<M>
   /**
-   * The filled box, or the outlined one, as the text fields page draws them.
-   * @default 'filled'
+   * Which of Material Design's two text fields to draw. Kanso has one, a
+   * bordered box, which both values draw, so this changes nothing and warns
+   * in development.
+   * @deprecated Kanso has one field, a bordered box; leave the prop out.
    */
+  // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop names the deprecated type
   readonly variant?: FieldVariant
 }
 
@@ -225,13 +237,12 @@ const SHRINKS: ViewStyle = { flexGrow: 0 }
 
 const stylesOf = themedStyles(({ colors, radii, shadows }: ResolvedTheme) =>
   StyleSheet.create({
-    // The menus page's list surface: surface container low, the
-    // extra-small corner and the second elevation, clipping its rows to
-    // the corner.
+    // Kanso's menu surface: `kanso-surface`, the `radius-md` corner and
+    // `shadow-kanso-2`, clipping its rows to the corner.
     list: {
-      backgroundColor: colors.surfaceContainerLow,
-      borderRadius: radii.xs,
-      boxShadow: shadows.elevation2,
+      backgroundColor: colors.kansoSurface,
+      borderRadius: radii.kansoMd,
+      boxShadow: shadows.kanso2,
       overflow: 'hidden',
     },
   }),
@@ -281,7 +292,8 @@ function Select<M extends SelectionMode = 'single'>({
   description,
   disabledKeys,
   error,
-  floatingLabel = true,
+  // oxlint-disable-next-line typescript/no-deprecated -- read to warn
+  floatingLabel,
   isDisabled = false,
   isOpen,
   isRequired = false,
@@ -299,7 +311,8 @@ function Select<M extends SelectionMode = 'single'>({
   testID,
   validate,
   value,
-  variant = 'filled',
+  // oxlint-disable-next-line typescript/no-deprecated -- read to warn
+  variant,
 }: SelectProps<M>) {
   const id = useId()
   const box = useRef<HostInstance>(null)
@@ -346,6 +359,8 @@ function Select<M extends SelectionMode = 'single'>({
   })
   const shownError = validation.error
   const isPlaceholder = state.selectedItems.length === 0
+  warnFieldDeprecations('Select', floatingLabel, variant)
+
   const shown = isPlaceholder
     ? (placeholder ?? messages.selectPlaceholder)
     : listFor(
@@ -356,14 +371,11 @@ function Select<M extends SelectionMode = 'single'>({
   return (
     <View ref={ref} style={style}>
       <FieldBox
-        floatingLabel={floatingLabel}
         isDisabled={isDisabled}
         // The list takes the reader away from the box while it is open, so
-        // the box is told it is focused then, or its label would fall back
-        // onto the placeholder.
+        // the box is told it is focused then, and keeps its ring.
         isFocused={state.isOpen || focused}
         isInvalid={shownError !== undefined}
-        isPopulated={!isPlaceholder}
         isRequired={isRequired}
         label={label}
         leading={leadingIcon}
@@ -375,11 +387,15 @@ function Select<M extends SelectionMode = 'single'>({
           setFocused,
           testID,
         })}
-        variant={variant}
       >
         <FieldValue isPlaceholder={isPlaceholder}>{shown}</FieldValue>
       </FieldBox>
-      <FieldMessage description={description} error={shownError} id={id} />
+      <FieldMessage
+        description={description}
+        error={shownError}
+        id={id}
+        isDisabled={isDisabled}
+      />
       <SelectPopup anchor={box} label={label} state={state} />
     </View>
   )
