@@ -32,6 +32,9 @@ const LOCALES = [
   'hi-IN',
   'ja-JP',
   'my-MM',
+  // Arabic digits with a full stop for the decimal separator, which a comma
+  // typed for Arabic's own separator must not stand in for.
+  'sd-PK',
   'sv-SE',
 ]
 
@@ -48,6 +51,7 @@ const FORMATS: readonly NumberFormatOptions[] = [
   { maximumFractionDigits: 0 },
   { useGrouping: false },
   { signDisplay: 'always' },
+  { maximumFractionDigits: 0, signDisplay: 'always', style: 'percent' },
 ]
 
 const VALUES = [12_345.67, -12_345.67, 0, 1, -1, 0.5, 1_000_000, 2, 0.1]
@@ -58,6 +62,11 @@ const TYPED = [
   '',
   '-',
   '+',
+  // Separators with no numeral, which name no numbering system.
+  '.',
+  ',',
+  '-.',
+  '+,',
   '1',
   '1,',
   '1.',
@@ -83,6 +92,8 @@ const TYPED = [
   '٣٫٥',
   '٣,٥',
   '١٢٬٣٤٥',
+  '١٬٢٣٤.٥',
+  '١,٢٣٤،٥',
   '۵۰',
   '१२३',
   '১২৩',

@@ -127,7 +127,15 @@ class NumberParser {
    * that does not name it.
    */
   getNumberingSystem(value: string): string | undefined {
-    return numberParserFor(this.locale, this.options, value).numberingSystem
+    const parser = numberParserFor(this.locale, this.options, value)
+
+    // A value with no numeral and no decimal separator, such as a percent
+    // sign alone, names no numbering system, so it reads in the format's own.
+    if (!parser.namesNumberingSystem(value)) {
+      return parserOf(this.locale, this.options).numberingSystem
+    }
+
+    return parser.numberingSystem
   }
 
   /**
@@ -211,6 +219,18 @@ class NumberParserImpl {
     return rest.length === 0
   }
 
+  // Whether the value has a numeral or a decimal separator of this parser's
+  // numbering system, which is what tells the system apart.
+  namesNumberingSystem(value: string) {
+    const { decimal, numeral } = this.symbols
+    const plain = this.sanitize(value)
+
+    return (
+      plain.search(numeral) !== -1 ||
+      (decimal !== undefined && plain.includes(decimal))
+    )
+  }
+
   parse(value: string): number {
     const groupAllowed = Boolean(this.formatter.resolvedOptions().useGrouping)
     const { decimal, group, index, minusSign, numeral } = this.symbols
@@ -221,6 +241,14 @@ class NumberParserImpl {
     } else if (group !== undefined) {
       plain = plain.replaceAll(group, '')
     }
+
+    // A full stop left once the groups are gone, in a locale whose decimal
+    // separator it is not, is no decimal point, though `Number` would read
+    // it as one: French 1.234 is no number.
+    if (decimal !== '.' && plain.includes('.')) {
+      return Number.NaN
+    }
+
     if (decimal !== undefined) {
       plain = plain.replace(decimal, '.')
     }
@@ -286,11 +314,11 @@ class NumberParserImpl {
 
     // Arabic's decimal separator is on few keyboards, which type a comma or
     // the Arabic comma instead, and a full stop for its group separator.
-    if (this.numberingSystem === 'arab') {
-      if (decimal !== undefined) {
-        rest = rest.replaceAll(',', decimal)
-        rest = rest.replaceAll('،', decimal)
-      }
+    // Only where the separator is Arabic's own: a locale writing Arabic
+    // digits with another, such as Sindhi's full stop, keeps its meaning.
+    if (this.numberingSystem === 'arab' && decimal === '٫') {
+      rest = rest.replaceAll(',', decimal)
+      rest = rest.replaceAll('،', decimal)
       if (group !== undefined && groupAllowed) {
         rest = rest.replaceAll('.', group)
       }
