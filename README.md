@@ -506,6 +506,17 @@ their own rather than references to `accent`, so a `theme` that overrides
 `--kui-color-accent` on a product scope moves the accent and leaves those as the
 product set them. Override them too, or put the colour in the palette.
 
+### Upgrading to kanso-ui-core 0.7.0
+
+deps!: update @kanso-labs/kanso-ui-core to 0.7.0 (#952)
+
+`defineProductTheme` throws a `ProductThemeError` for a palette whose
+`spotlightTonal` leaves `onSpotlight` below 4.5:1 under the hover or pressed
+state layer. Leave `spotlightTonal` out of the palette, in light and in dark, to
+have it worked out: as much of `onSpotlight` mixed into `spotlight`, up to
+Kanso's 16%, as keeps `onSpotlight` at 4.5:1 under the pressed layer. Or pick
+one that holds 4.5:1 under the pressed layer.
+
 ## Peer dependencies
 
 Beside `react` and `react-native`, the package needs `react-native-reanimated`,
