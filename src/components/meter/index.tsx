@@ -54,9 +54,12 @@ import { nativeWeight, useTypeRole } from '../../typography/roles'
 //   the fill's own content colour where it crosses the fill, and in `ink`
 //   where it falls on the empty track, so it always shows. A target at the
 //   value itself would put the marker across the fill's end, half on each,
-//   where neither colour holds 3:1 against both; it is drawn wholly on the
-//   track there instead, in `ink`, or wholly on the fill, in its content
-//   colour, when the fill is full.
+//   where neither colour holds 3:1 against both; it is drawn wholly inside
+//   the fill's end there instead, in the fill's content colour, which holds
+//   against the fill it lies on. Drawn on the track beside the fill, in
+//   `ink`, it would abut an `ink` or `accent` fill of its own colour and
+//   read as the fill running 2dp further. A target at an empty meter's
+//   start has no fill to lie in, and is drawn on the track, in `ink`.
 //
 // `negative` and `positive` are kept from before the move, as on web: a
 // measurement can be good or bad where progress is not, and the call site
@@ -326,7 +329,7 @@ function markerOf(
   colors: { readonly fill: string; readonly track: string },
   forced: boolean,
 ): ViewStyle {
-  const onFill = share === filled ? share === 100 : share < filled
+  const onFill = share === filled ? filled > 0 : share < filled
   const color = onFill ? colors.fill : colors.track
   const marginStart = share === filled ? (onFill ? -MARKER : 0) : -MARKER / 2
   const start: DimensionValue = `${share}%`

@@ -447,16 +447,28 @@ describe.each(SCHEMES)(
           .map((node) => look(node))
           .filter((style) => style.width === 2 && style.start !== undefined)
 
-        // A target at the value lies wholly on the track, and one at a full
-        // value wholly on the fill, so each is drawn against one ground.
+        // A target at the value lies wholly inside the fill's end, a full
+        // one included, so each is drawn against one ground.
         expect(
           markers.map((style) => [style.backgroundColor, style.marginStart]),
         ).toEqual([
           [colors.onInk, -1],
           [colors.ink, -1],
-          [colors.ink, 0],
+          [colors.onAccent, -2],
           [colors.onAccent, -2],
         ])
+        // Against the fill each marker on it touches, not only against the
+        // track: a marker at the value in `ink` beside an `ink` or `accent`
+        // fill is 1:1 against it, which this would have caught.
+        for (const [style, fill] of [
+          [markers[0], colors.ink],
+          [markers[2], colors.accent],
+          [markers[3], colors.accent],
+        ] as const) {
+          expect(
+            contrastOf(style.backgroundColor, fill),
+          ).toBeGreaterThanOrEqual(3)
+        }
         expect(contrastOf(colors.onInk, colors.ink)).toBeGreaterThanOrEqual(3)
         expect(
           contrastOf(colors.onAccent, colors.accent),

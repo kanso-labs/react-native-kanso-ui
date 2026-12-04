@@ -375,15 +375,27 @@ describe('Meter', () => {
     })
 
     // Centred there, the marker would lie half on the fill and half on the
-    // track, and neither colour holds 3:1 against both.
-    it('draws a target at the value wholly on the track, in ink', async () => {
+    // track, and neither colour holds 3:1 against both. On the track beside
+    // the fill, in ink, it would abut a fill of its own colour.
+    it('draws a target at the value wholly inside the fill’s end, in its content colour', async () => {
       await render(<Meter label="Label" target={64} value={64} />)
+      const [, marker] = parts()
+
+      expect(styleOf(marker)).toMatchObject({
+        backgroundColor: colors.onAccent,
+        marginStart: -2,
+        start: '64%',
+      })
+    })
+
+    it('draws a target at an empty meter’s start on the track, in ink', async () => {
+      await render(<Meter label="Label" target={0} value={0} />)
       const [, marker] = parts()
 
       expect(styleOf(marker)).toMatchObject({
         backgroundColor: colors.ink,
         marginStart: 0,
-        start: '64%',
+        start: '0%',
       })
     })
 
