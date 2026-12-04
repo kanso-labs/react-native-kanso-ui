@@ -1,39 +1,17 @@
 import type { ComponentRef } from 'react'
-import type { StyleProp, ViewStyle } from 'react-native'
+import type { StyleProp, TextStyle, ViewStyle } from 'react-native'
 import type { TestInstance, TestNode } from 'test-renderer'
 
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  jest,
-} from '@jest/globals'
-import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import { afterEach, describe, expect, it, jest } from '@jest/globals'
+import { render, screen } from '@testing-library/react-native'
 import { createRef } from 'react'
-import { StyleSheet, View } from 'react-native'
-import { getAnimatedStyle } from 'react-native-reanimated'
+import { Platform, StyleSheet, View } from 'react-native'
 
 import { Meter } from '.'
 import { scopeFor } from '../../theme/scope'
 
-// What the next meter the device draws is told about reduced motion.
-let mockReducedMotion = false
-
-jest.mock('react-native-reanimated', () => ({
-  __esModule: true,
-  ...jest.requireActual<object>('react-native-reanimated'),
-  useReducedMotion: () => mockReducedMotion,
-}))
-
 const { theme } = scopeFor('light', {})
-const { colors, motion } = theme
-
-// The row a line is laid out in. What the stop and the gap before it take
-// from it leaves 300 for the active indicator, the gap after it and the track.
-const WIDTH = 308
-const ROOM = 300
+const { colors } = theme
 
 const BYTES = {
   notation: 'compact',
@@ -43,12 +21,6 @@ const BYTES = {
 
 const OFFSET = { marginTop: 4 }
 
-async function advance(milliseconds: number) {
-  await act(() => {
-    jest.advanceTimersByTime(milliseconds)
-  })
-}
-
 function child(node: TestNode | undefined): TestInstance {
   if (node === undefined || typeof node === 'string') {
     throw new TypeError('expected a view')
@@ -56,69 +28,50 @@ function child(node: TestNode | undefined): TestInstance {
   return node
 }
 
-function fillOf(element: TestInstance) {
-  return styleOf(element).backgroundColor
-}
-
-// Lays the line out at `width`, which is what it draws to.
-async function layOut(width = WIDTH) {
-  await fireEvent(line(), 'layout', {
-    nativeEvent: { layout: { height: 4, width, x: 0, y: 0 } },
-  })
-  // A style drawn to the new width follows on the next frame.
-  await advance(0)
-}
-
-// The row the line is measured in.
-function line() {
-  const [measured] = meter().queryAll(
-    (node) => typeof node.props.onLayout === 'function',
-  )
-  return child(measured)
-}
-
-// The three parts of the line, in order along it.
-function lineParts() {
-  const row = child(line().children.at(0))
-  return {
-    active: child(row.children.at(0)),
-    stop: child(row.children.at(2)),
-    track: child(row.children.at(1)),
-  }
-}
-
 function meter() {
-  return screen.getByRole('meter')
+  return screen.getByRole('progressbar')
+}
+
+// The parts laid along the track: the fill and the marker, or the segments.
+function parts() {
+  return track().children.map((node) => child(node))
 }
 
 function styleOf(element: {
-  props: { style?: StyleProp<ViewStyle> }
-}): ViewStyle {
+  props: { style?: StyleProp<TextStyle & ViewStyle> }
+}): TextStyle & ViewStyle {
   return StyleSheet.flatten([element.props.style]) ?? {}
 }
 
-beforeEach(() => {
-  jest.useFakeTimers()
-})
+// The track: the row under the head that the fill or the segments are laid
+// in, the one with the segments' 2dp between its parts.
+function track(): TestInstance {
+  const [found] = meter().queryAll(
+    (node) =>
+      typeof node.type === 'string' &&
+      styleOf(node).flexDirection === 'row' &&
+      styleOf(node).gap === 2,
+  )
+  return child(found)
+}
 
 afterEach(() => {
-  mockReducedMotion = false
-  jest.useRealTimers()
+  jest.restoreAllMocks()
 })
 
 describe('Meter', () => {
   describe('semantics', () => {
-    it('is announced as a meter named by its label', async () => {
+    it('is announced as a progress bar named by its label, as Kanso asks', async () => {
       await render(<Meter label="Label" value={40} />)
 
-      expect(screen.getByRole('meter', { name: 'Label' })).toBeTruthy()
-      expect(screen.queryByRole('progressbar')).toBeNull()
+      expect(screen.getByRole('progressbar', { name: 'Label' })).toBeTruthy()
+      expect(screen.queryByRole('meter')).toBeNull()
     })
 
     it('takes its name from aria-label when nothing shows one', async () => {
       await render(<Meter aria-label="Label" value={40} />)
 
-      expect(screen.getByRole('meter', { name: 'Label' })).toBeTruthy()
+      expect(screen.getByRole('progressbar', { name: 'Label' })).toBeTruthy()
     })
 
     it('carries its range and its value as a percentage', async () => {
@@ -150,6 +103,56 @@ describe('Meter', () => {
         'aria-valuenow': 0,
         'aria-valuetext': '0%',
       })
+    })
+
+    it('reads a segmented meter as the count done out of the total', async () => {
+      await render(<Meter label="Label" maxValue={4} segments={4} value={2} />)
+
+      expect(meter().props['aria-valuetext']).toBe('2/4')
+      expect(screen.getByText('2/4')).toBeTruthy()
+    })
+
+    it("keeps a segmented meter's valueLabel", async () => {
+      await render(
+        <Meter
+          label="Label"
+          maxValue={4}
+          segments={4}
+          value={2}
+          valueLabel="2 of 4 done"
+        />,
+      )
+
+      expect(meter().props['aria-valuetext']).toBe('2 of 4 done')
+    })
+
+    it('is described by its caption on iOS and Android, as its hint', async () => {
+      await render(<Meter caption="Target 50%" label="Label" value={64} />)
+
+      expect(meter().props.accessibilityHint).toBe('Target 50%')
+      expect(meter().props['aria-describedby']).toBeUndefined()
+    })
+
+    it('is described by its caption under React Native Web, by its id', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
+      await render(<Meter caption="Target 50%" label="Label" value={64} />)
+      const caption = screen.getByText('Target 50%')
+
+      expect(caption.props.nativeID).toBeDefined()
+      expect(meter().props['aria-describedby']).toBe(caption.props.nativeID)
+      expect(meter().props.accessibilityHint).toBeUndefined()
+    })
+
+    it('hides the glyph a tone draws from a screen reader', async () => {
+      await render(<Meter label="Label" tone="negative" value={94} />)
+      const glyphs = screen.UNSAFE_root.findAll(
+        (node) => node.type === 'RNSVGSvgView',
+      )
+
+      expect(glyphs.length).toBeGreaterThan(0)
+      for (const glyph of glyphs) {
+        expect(glyph.props['aria-hidden']).toBe(true)
+      }
     })
   })
 
@@ -184,16 +187,6 @@ describe('Meter', () => {
       expect(meter().props['aria-valuetext']).toBe(written)
     })
 
-    it('writes a percentage in the locale', async () => {
-      await render(<Meter label="Label" locale="de-DE" value={40} />)
-
-      expect(
-        screen.getByText(
-          new Intl.NumberFormat('de-DE', { style: 'percent' }).format(0.4),
-        ),
-      ).toBeTruthy()
-    })
-
     it('says the value in words given a valueLabel', async () => {
       await render(<Meter label="Label" value={4} valueLabel="Fourth item" />)
 
@@ -205,84 +198,194 @@ describe('Meter', () => {
       await render(<Meter aria-label="Label" showValue={false} value={40} />)
 
       expect(meter().children).toHaveLength(1)
-      expect(meter().children.at(0)).toBe(line())
+      expect(meter().children.at(0)).toBe(track())
     })
   })
 
   describe('appearance', () => {
-    it('draws primary over secondary container, with the stop in primary', async () => {
+    it("sets the label in t-label and ink-muted, and the value in mono's tabular figures in ink", async () => {
       await render(<Meter label="Label" value={40} />)
-      const { active, stop, track } = lineParts()
+      const label = styleOf(screen.getByText('Label'))
+      const value = styleOf(screen.getByText('40%'))
+      const { typography } = theme
 
-      expect(fillOf(active)).toBe(colors.primary)
-      expect(fillOf(track)).toBe(colors.secondaryContainer)
-      expect(fillOf(stop)).toBe(colors.primary)
-    })
-
-    it.each(['negative', 'positive'] as const)(
-      'recolours the active and stop indicators alone under %s',
-      async (tone) => {
-        await render(<Meter label="Label" tone={tone} value={40} />)
-        const { active, stop, track } = lineParts()
-
-        expect(fillOf(active)).toBe(colors[tone])
-        expect(fillOf(stop)).toBe(colors[tone])
-        expect(fillOf(track)).toBe(colors.secondaryContainer)
-      },
-    )
-  })
-
-  describe('geometry', () => {
-    it('gives the active indicator its share of what the stop and the gap before it leave', async () => {
-      await render(<Meter label="Label" value={40} />)
-      await layOut()
-
-      expect(getAnimatedStyle(lineParts().active).width).toBe(ROOM * 0.4)
-    })
-
-    // Full, the active indicator ends the page's 4 before the stop, with no
-    // gap kept for a track that has no room left.
-    it('ends a full line 4 before the stop', async () => {
-      await render(<Meter label="Label" value={100} />)
-      await layOut()
-      const { active, stop } = lineParts()
-
-      expect(styleOf(stop).marginStart).toBe(4)
-      expect(getAnimatedStyle(active)).toMatchObject({
-        marginEnd: 0,
-        width: ROOM,
+      expect(label).toMatchObject({
+        color: colors.inkMuted,
+        fontSize: typography.tLabelSize,
+        lineHeight: typography.tLabelLineHeight,
+      })
+      expect(value).toMatchObject({
+        color: colors.ink,
+        fontSize: typography.tBodySmallSize,
+        fontVariant: ['tabular-nums'],
+        fontWeight: '500',
+        lineHeight: typography.tBodySmallLineHeight,
       })
     })
 
-    it('stretches the line across the meter', async () => {
+    it('fills a 4dp container track with 2dp corners in accent from its start', async () => {
+      await render(<Meter label="Label" value={40} />)
+      const [fill] = parts()
+
+      expect(styleOf(track())).toMatchObject({
+        backgroundColor: colors.container,
+        borderRadius: 2,
+        height: 4,
+        overflow: 'hidden',
+      })
+      expect(styleOf(fill)).toMatchObject({
+        backgroundColor: colors.accent,
+        width: '40%',
+      })
+      expect(parts()).toHaveLength(1)
+    })
+
+    it('stands 6dp under its head row', async () => {
       await render(<Meter label="Label" value={40} />)
 
-      expect(styleOf(line()).alignSelf).toBe('stretch')
+      expect(styleOf(meter()).gap).toBe(6)
     })
 
-    it('eases to a new value over the medium duration', async () => {
-      const { rerender } = await render(<Meter label="Label" value={40} />)
-      await layOut()
-      await rerender(<Meter label="Label" value={80} />)
-      await advance(motion.durationMedium1 / 2)
-      const midway = getAnimatedStyle(lineParts().active).width
+    it.each([
+      ['ink', 'ink'],
+      ['negative', 'negative'],
+      ['positive', 'positive'],
+    ] as const)('fills in %s', async (tone, role) => {
+      await render(<Meter label="Label" tone={tone} value={40} />)
 
-      expect(midway).toBeGreaterThan(ROOM * 0.4)
-      expect(midway).toBeLessThan(ROOM * 0.8)
-
-      await advance(motion.durationMedium1)
-
-      expect(getAnimatedStyle(lineParts().active).width).toBe(ROOM * 0.8)
+      expect(styleOf(parts()[0]).backgroundColor).toBe(colors[role])
     })
 
-    it('moves to a new value at once under reduced motion', async () => {
-      mockReducedMotion = true
-      const { rerender } = await render(<Meter label="Label" value={40} />)
-      await layOut()
-      await rerender(<Meter label="Label" value={80} />)
-      await advance(0)
+    it('draws the thick meter 8dp with 4dp corners', async () => {
+      await render(<Meter label="Label" size="lg" value={40} />)
 
-      expect(getAnimatedStyle(lineParts().active).width).toBe(ROOM * 0.8)
+      expect(styleOf(track())).toMatchObject({ borderRadius: 4, height: 8 })
+    })
+
+    it('draws one segment per item, the done ones in the tone', async () => {
+      await render(<Meter label="Label" maxValue={4} segments={4} value={2} />)
+      const fills = parts().map((part) => styleOf(part).backgroundColor)
+
+      expect(fills).toStrictEqual([
+        colors.accent,
+        colors.accent,
+        colors.container,
+        colors.container,
+      ])
+      expect(styleOf(track()).backgroundColor).toBeUndefined()
+    })
+
+    it('draws no more than eight segments', async () => {
+      await render(<Meter label="Label" segments={12} value={50} />)
+
+      expect(parts()).toHaveLength(8)
+    })
+
+    it('hatches the late segments after the done ones, and turns the caption caution', async () => {
+      await render(
+        <Meter
+          caption="1 late"
+          label="Label"
+          late={1}
+          maxValue={4}
+          segments={4}
+          value={2}
+        />,
+      )
+      const [, , late, rest] = parts()
+
+      expect(late.findAll((node) => node.type === 'RNSVGPattern')).toHaveLength(
+        1,
+      )
+      expect(styleOf(late).backgroundColor).toBeUndefined()
+      expect(styleOf(rest).backgroundColor).toBe(colors.container)
+      expect(
+        rest.findAll((node) => node.type === 'RNSVGPattern'),
+      ).toHaveLength(0)
+      expect(styleOf(screen.getByText('1 late'))).toMatchObject({
+        color: colors.caution,
+        fontWeight: '700',
+      })
+    })
+
+    it('draws its caption in t-caption and ink-muted otherwise', async () => {
+      await render(<Meter caption="Supporting line" label="Label" value={40} />)
+
+      expect(styleOf(screen.getByText('Supporting line'))).toMatchObject({
+        color: colors.inkMuted,
+        fontSize: theme.typography.tCaptionSize,
+      })
+    })
+
+    it("marks the target in the fill's content colour where it crosses the fill", async () => {
+      await render(<Meter label="Label" target={50} tone="ink" value={64} />)
+      const [, marker] = parts()
+
+      expect(styleOf(marker)).toMatchObject({
+        backgroundColor: colors.onInk,
+        start: '50%',
+        width: 2,
+      })
+    })
+
+    it('marks the target in ink where it falls on the empty track', async () => {
+      await render(<Meter label="Label" target={80} value={64} />)
+      const [, marker] = parts()
+
+      expect(styleOf(marker)).toMatchObject({
+        backgroundColor: colors.ink,
+        start: '80%',
+      })
+    })
+
+    it('draws no marker on a segmented meter', async () => {
+      await render(
+        <Meter label="Label" maxValue={4} segments={4} target={2} value={2} />,
+      )
+
+      expect(parts()).toHaveLength(4)
+    })
+
+    it.each(['negative', 'positive'] as const)(
+      'draws a glyph before the value under %s, in its colour',
+      async (tone) => {
+        await render(<Meter label="Label" tone={tone} value={40} />)
+        const [glyph] = screen.UNSAFE_root.findAll(
+          (node) => node.type === 'RNSVGSvgView',
+        )
+
+        expect(glyph.props.color).toBe(colors[tone])
+        expect(glyph.props.width).toBe(theme.sizing.kansoIconSm)
+      },
+    )
+
+    it('draws no glyph under accent or ink', async () => {
+      await render(<Meter label="Label" tone="ink" value={40} />)
+
+      expect(
+        screen.UNSAFE_root.findAll((node) => node.type === 'RNSVGSvgView'),
+      ).toHaveLength(0)
+    })
+
+    it('does not move to a new value, as Kanso asks', async () => {
+      const { rerender } = await render(<Meter label="Label" value={40} />)
+      await rerender(<Meter label="Label" value={80} />)
+
+      expect(styleOf(parts()[0]).width).toBe('80%')
+    })
+  })
+
+  describe('deprecations', () => {
+    it('draws tone="primary" as the accent, with a warning in development', async () => {
+      const warn = jest
+        .spyOn(console, 'warn')
+        .mockImplementation(() => undefined)
+      await render(<Meter label="Label" tone="primary" value={40} />)
+
+      expect(styleOf(parts()[0]).backgroundColor).toBe(colors.accent)
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining(`Meter's tone="primary" is deprecated`),
+      )
     })
   })
 
