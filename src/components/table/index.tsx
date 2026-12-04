@@ -182,6 +182,10 @@ import { Checkbox } from '../checkbox'
 // over the header row, after its columns, so each is above the column it
 // reaches into.
 
+// The rows' role while they are named: a region a keyboard can reach and a
+// screen reader announces by the table's name.
+const REGION = { role: 'region' } as const
+
 // Kanso's header row, 40dp, the page's own figure, which no token carries.
 const HEADER_HEIGHT = 40
 
@@ -1794,8 +1798,9 @@ function stepOf(table: TableValue, key: Key) {
  * box the table is drawn in, and `ref`, `aria-label`, `testID` and the
  * scroll props on the `FlatList` that holds the rows.
  *
- * The rows take focus while they run past the table's height, as web's grid
- * is a tab stop, so a keyboard can scroll them whatever they hold, and the
+ * The rows take focus whenever they may scroll, as a region named by the
+ * table's `aria-label`, `aria-labelledby` or `caption`, as web's grid is a
+ * tab stop, so a keyboard can scroll them whatever they hold, and the
  * sideways scroll does while the columns are wider than the table; a call
  * site's own `focusable` still wins for the rows.
  */
@@ -1967,17 +1972,6 @@ function TableRow<T extends object = object>(_props: TableRowProps<T>): null {
 
 TableRow.getCollectionNode = rowNode
 
-// Keeps the rows' height as it changes, and hands it on to the call site.
-function contentTo(
-  set: (height: number) => void,
-  then: ScrollViewProps['onContentSizeChange'],
-) {
-  return (width: number, height: number) => {
-    set(height)
-    then?.(width, height)
-  }
-}
-
 /**
  * The longest of a column's words by their letters, each once, which are the
  * ones measured for its minimum.
@@ -2001,18 +1995,6 @@ function minimumTo(set: TableViewProps['onMinimums'], key: Key) {
         ? minimums
         : new Map(minimums).set(key, width),
     )
-  }
-}
-
-// Keeps the height the rows scroll in as it is laid out, and hands the
-// layout on to the call site.
-function roomTo(
-  set: (height: number) => void,
-  then: ScrollViewProps['onLayout'],
-) {
-  return (event: LayoutChangeEvent) => {
-    set(event.nativeEvent.layout.height)
-    then?.(event)
   }
 }
 
@@ -2085,10 +2067,14 @@ function TableView({
     captioned &&
     props['aria-label'] === undefined &&
     props['aria-labelledby'] === undefined
+  // Whether the rows have a name to be announced by as a region: the call
+  // site's, or the caption's. A region with no name is one axe refuses.
+  const isNamed =
+    named ||
+    props['aria-label'] !== undefined ||
+    props['aria-labelledby'] !== undefined
   const fade = useScrollEdges()
   const fadeProps = useScrollFadeProps()
-  const [content, setContent] = useState(0)
-  const [room, setRoom] = useState(0)
   const { columns } = state.collection
   const total = columns.reduce(
     (sum, column) => sum + layout.getColumnWidth(column.key),
@@ -2168,10 +2154,14 @@ function TableView({
       <View style={composeStyles<ViewStyle>(styles.grid, { width: total })}>
         {stickyHeader ? <HeaderRow /> : null}
         <FlatList
-          // A keyboard stop while the rows run past the room they have, so
-          // the arrow keys scroll them whatever they hold, which axe's
-          // scrollable-region-focusable asks of it under React Native Web.
-          focusable={content > room}
+          // A keyboard stop, named by the table, whenever the rows may
+          // scroll, as web's grid is a tab stop, so the arrow keys scroll them
+          // whatever they hold. From the first render rather than once layout
+          // measures them past their room: axe's scrollable-region-focusable
+          // read a table that had not been laid out yet as a region it could
+          // scroll and not reach. A call site's own `focusable` still wins.
+          focusable={props.scrollEnabled !== false}
+          {...(isNamed ? REGION : undefined)}
           {...props}
           data={rows}
           keyExtractor={keyOf}
@@ -2180,12 +2170,12 @@ function TableView({
           }
           ListFooterComponent={TableEnd}
           ListHeaderComponent={stickyHeader ? undefined : HeaderRow}
-          onContentSizeChange={contentTo(setContent, onContentSizeChange)}
+          onContentSizeChange={onContentSizeChange}
           onEndReached={
             loadMore === undefined ? undefined : loadMoreOf(loadMore)
           }
           onEndReachedThreshold={loadMore?.scrollOffset ?? 1}
-          onLayout={roomTo(setRoom, onLayout)}
+          onLayout={onLayout}
           ref={ref}
           renderItem={renderRow}
           {...(named

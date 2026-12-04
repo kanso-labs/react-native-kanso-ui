@@ -2087,31 +2087,57 @@ describe('Table', () => {
       expect(styleOf(list()).marginTop).toBeUndefined()
     })
 
-    it('takes focus while its rows run past the room they have', async () => {
+    // From the first render, so a page checked before the table is laid out
+    // finds a region it can scroll and reach.
+    it('takes focus as a region named by the table, from the first render', async () => {
       const onContentSizeChange = jest.fn()
       const onLayout = jest.fn()
       await render(
         <Basic onContentSizeChange={onContentSizeChange} onLayout={onLayout} />,
       )
 
-      expect(list().props.focusable).toBe(false)
+      expect(list().props).toMatchObject({
+        'aria-label': 'Label',
+        focusable: true,
+        role: 'region',
+      })
 
       await fireEvent(list(), 'layout', ROOM)
       await fireEvent(list(), 'contentSizeChange', WIDTH, 300)
 
-      expect(list().props.focusable).toBe(true)
       expect(onLayout).toHaveBeenCalledWith(ROOM)
       expect(onContentSizeChange).toHaveBeenCalledWith(WIDTH, 300)
+    })
 
-      await fireEvent(list(), 'contentSizeChange', WIDTH, 200)
+    it('takes no focus while it does not scroll', async () => {
+      await render(<Basic scrollEnabled={false} />)
 
       expect(list().props.focusable).toBe(false)
     })
 
+    it('is no region while it has no name', async () => {
+      await render(
+        <Table>
+          <Table.Header>
+            <Table.Column id="colName" isRowHeader>
+              Label
+            </Table.Column>
+          </Table.Header>
+          <Table.Body>
+            <Table.Row id="first">
+              <Table.Cell>First item</Table.Cell>
+            </Table.Row>
+          </Table.Body>
+        </Table>,
+      )
+
+      expect(
+        screen.root?.queryAll((node) => node.props.role === 'region') ?? [],
+      ).toHaveLength(0)
+    })
+
     it('keeps a call site’s own focusable', async () => {
       await render(<Basic focusable={false} />)
-      await fireEvent(list(), 'layout', ROOM)
-      await fireEvent(list(), 'contentSizeChange', WIDTH, 300)
 
       expect(list().props.focusable).toBe(false)
     })
