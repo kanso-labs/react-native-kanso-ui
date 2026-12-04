@@ -31,6 +31,10 @@ const containers: HTMLElement[] = []
 const FIRST = ['first']
 const NONE: string[] = []
 
+// A badge stretches across a column it sits in on its own, so a call site
+// placing one there holds it at its own width.
+const AT_OWN_WIDTH = { alignSelf: 'flex-start' } as const
+
 afterEach(() => {
   for (const container of containers.splice(0)) {
     container.remove()
@@ -187,7 +191,7 @@ describe("the content family's layout", () => {
 
   it("hangs a badge's count over its icon without widening it", async () => {
     const container = await mounted('badge', () => (
-      <Badge count={3} testID="badge">
+      <Badge count={3} style={AT_OWN_WIDTH} testID="badge">
         <PersonGlyph testID="icon" />
       </Badge>
     ))
