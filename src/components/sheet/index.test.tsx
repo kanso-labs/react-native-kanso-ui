@@ -77,9 +77,9 @@ const INSETS: EdgeInsets = { bottom: 34, left: 12, right: 8, top: 47 }
 // than the home indicator's inset.
 const KEYBOARD = 300
 
-// How long the sheet takes to arrive, and to leave: the longer of the panel's
+// How long the sheet takes to arrive, Kanso's medium, and to leave: the longer of the panel's
 // exit and the scrim's fade.
-const ENTER = motion.durationMedium1
+const ENTER = motion.durationMedium2
 const EXIT = Math.max(motion.durationShort2, motion.durationShort3)
 
 async function advance(milliseconds: number) {
@@ -401,10 +401,10 @@ describe('Sheet', () => {
         right: 0,
       })
       expect(styleOf(screen.getByTestId('panel'))).toMatchObject({
-        backgroundColor: colors.surfaceContainerLow,
-        borderTopLeftRadius: radii.xl,
-        borderTopRightRadius: radii.xl,
-        boxShadow: shadows.elevation1,
+        backgroundColor: colors.kansoSurface,
+        borderTopLeftRadius: radii.kanso3xl,
+        borderTopRightRadius: radii.kanso3xl,
+        boxShadow: shadows.kanso3,
         maxHeight: HEIGHT - 72,
         width: '100%',
       })
@@ -446,6 +446,7 @@ describe('Sheet', () => {
       expect(styleOf(screen.getByTestId('panel')).maxHeight).toBe(HEIGHT - 90)
     })
 
+    // Kanso's handle: a 36 by 4dp bar in `outline`, 10dp below the top edge.
     it('draws the handle as a mark when it has one height', async () => {
       await renderSheet({}, { defaultOpen: true })
       await layOut(SHORT)
@@ -456,15 +457,12 @@ describe('Sheet', () => {
 
       expect(handle.props['aria-hidden']).toBe(true)
       expect(handle.props.role).toBeUndefined()
-      expect(styleOf(handle)).toMatchObject({
-        paddingHorizontal: 8,
-        paddingVertical: 22,
-      })
+      expect(styleOf(handle)).toMatchObject({ paddingTop: 10 })
       expect(styleOf(child(handle.children[0]))).toMatchObject({
-        backgroundColor: colors.onSurfaceVariant,
-        borderRadius: radii.pill,
+        backgroundColor: colors.outline,
+        borderRadius: 2,
         height: 4,
-        width: 32,
+        width: 36,
       })
     })
   })
@@ -474,21 +472,22 @@ describe('Sheet', () => {
       resize(MEDIUM)
     })
 
-    it('runs the height of a medium window along its end edge', async () => {
+    it('runs the height of a medium window along its end edge, 360dp wide', async () => {
       await renderSheet({}, { defaultOpen: true })
 
       expect(styleOf(root())).toMatchObject({
         bottom: 0,
         end: 0,
+        maxWidth: MEDIUM - spacing.kanso3xl,
         position: 'absolute',
         top: 0,
-        width: 400,
+        width: 360,
       })
       expect(styleOf(screen.getByTestId('panel'))).toMatchObject({
-        backgroundColor: colors.surfaceContainerLow,
-        borderBottomStartRadius: radii.lg,
-        borderTopStartRadius: radii.lg,
-        boxShadow: shadows.elevation1,
+        backgroundColor: colors.kansoSurface,
+        borderBottomStartRadius: radii.kanso3xl,
+        borderTopStartRadius: radii.kanso3xl,
+        boxShadow: shadows.kanso3,
       })
     })
 
@@ -529,7 +528,7 @@ describe('Sheet', () => {
 
       expect(transformOf(screen.getByTestId('panel'))).toEqual({
         opacity: 0,
-        translateX: 400,
+        translateX: 360,
         translateY: undefined,
       })
 
@@ -545,7 +544,7 @@ describe('Sheet', () => {
       jest.replaceProperty(I18nManager, 'isRTL', true)
       await renderSheet({}, { defaultOpen: true, insets: INSETS })
 
-      expect(transformOf(screen.getByTestId('panel')).translateX).toBe(-400)
+      expect(transformOf(screen.getByTestId('panel')).translateX).toBe(-360)
       expect(styleOf(screen.getByTestId('panel'))).toMatchObject({
         paddingEnd: INSETS.left,
         paddingStart: 0,
@@ -580,35 +579,57 @@ describe('Sheet', () => {
       await renderSheet({}, { defaultOpen: true })
 
       expect(textStyleOf(screen.getByText('Headline'))).toMatchObject({
-        color: colors.onSurfaceVariant,
-        fontSize: typography.titleLargeSize,
+        color: colors.ink,
+        fontSize: typography.tSectionSize,
       })
     })
 
-    it('rules the header off from the body and the actions from it', async () => {
+    // Kanso's task sheet: a title row 16dp under the handle, 20dp in from
+    // the sides, with no hairlines, and actions that span the row, stacked
+    // 8dp apart, 24dp above the bottom edge.
+    it('draws a title row and actions that span it, with no hairlines', async () => {
+      await renderSheet({}, { defaultOpen: true })
+
+      const header = styleOf(screen.getByTestId('header'))
+      const footer = styleOf(screen.getByTestId('footer'))
+
+      expect(header).toMatchObject({
+        flexDirection: 'row',
+        gap: spacing.kansoSm,
+        paddingBottom: 0,
+        paddingHorizontal: spacing.kansoXl,
+        paddingTop: spacing.kansoLg,
+      })
+      expect(footer).toMatchObject({
+        alignItems: 'stretch',
+        flexDirection: 'column',
+        gap: spacing.kansoSm,
+        paddingBottom: spacing.kanso2xl,
+        paddingHorizontal: spacing.kansoXl,
+      })
+      expect(header.borderBottomWidth).toBeUndefined()
+      expect(footer.borderTopWidth).toBeUndefined()
+    })
+
+    it('pads the side sheet’s title row and actions 24dp', async () => {
+      resize(MEDIUM)
       await renderSheet({}, { defaultOpen: true })
 
       expect(styleOf(screen.getByTestId('header'))).toMatchObject({
-        borderBottomColor: colors.outlineVariant,
-        borderBottomWidth: 1,
-        paddingHorizontal: spacing.xl,
-        paddingVertical: spacing.sm,
+        paddingHorizontal: spacing.kanso2xl,
+        paddingTop: spacing.kanso2xl,
       })
-      expect(styleOf(screen.getByTestId('footer'))).toMatchObject({
-        borderTopColor: colors.outlineVariant,
-        borderTopWidth: 1,
-        flexWrap: 'wrap',
-        justifyContent: 'flex-start',
-        minHeight: 72,
-      })
+      expect(styleOf(screen.getByTestId('footer')).paddingHorizontal).toBe(
+        spacing.kanso2xl,
+      )
     })
 
-    it('draws a string body in body medium on on-surface variant', async () => {
+    it('draws a string body in t-body on ink-muted', async () => {
       await renderSheet({}, { defaultOpen: true })
 
       expect(textStyleOf(screen.getByText('Supporting text'))).toMatchObject({
-        color: colors.onSurfaceVariant,
-        fontSize: typography.bodyMediumSize,
+        color: colors.inkMuted,
+        fontSize: typography.tBodySize,
       })
     })
 
@@ -681,22 +702,50 @@ describe('Sheet', () => {
       expect(screen.queryByTestId('panel')).toBeNull()
     })
 
-    it('arrives and leaves at once under reduced motion', async () => {
+    // Kanso's page: under reduced motion a sheet fades rather than travels.
+    it('fades in and out where it rests under reduced motion', async () => {
       mockReducedMotion = true
       await renderSheet({}, { defaultOpen: true })
       await layOut(SHORT)
       await advance(0)
 
       expect(offset()).toBe(0)
-
-      await fireEvent.press(screen.getByText('Cancel'))
-      await advance(0)
-
-      expect(offset()).toBe(SHORT)
+      expect(getAnimatedStyle(screen.getByTestId('panel')).opacity).toBe(0)
 
       await advance(motion.durationShort2)
 
+      expect(offset()).toBe(0)
+      expect(getAnimatedStyle(screen.getByTestId('panel')).opacity).toBe(1)
+
+      await fireEvent.press(screen.getByText('Cancel'))
+      await advance(motion.durationShort2 / 2)
+
+      expect(offset()).toBe(0)
+      expect(
+        getAnimatedStyle(screen.getByTestId('panel')).opacity,
+      ).toBeLessThan(1)
+
+      await advance(EXIT)
+
       expect(screen.queryByTestId('panel')).toBeNull()
+    })
+
+    it('fades the side sheet in without sliding it under reduced motion', async () => {
+      mockReducedMotion = true
+      resize(MEDIUM)
+      await renderSheet({}, { defaultOpen: true })
+
+      expect(transformOf(screen.getByTestId('panel'))).toMatchObject({
+        opacity: 0,
+        translateX: 0,
+      })
+
+      await advance(motion.durationShort2)
+
+      expect(transformOf(screen.getByTestId('panel'))).toMatchObject({
+        opacity: 1,
+        translateX: 0,
+      })
     })
 
     it('opens at its first height each time', async () => {

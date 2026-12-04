@@ -45,6 +45,7 @@ import type { ModalOpenProps, ModalTrigger } from '../../modal'
 import type { ResolvedTheme } from '../../theme/scope'
 
 import { ButtonSlotContext } from '../../button/slots'
+import { useForcedColors } from '../../field/contrast'
 import { useWindowSizeClass } from '../../hooks/useWindowSizeClass'
 import {
   insetsOf,
@@ -56,6 +57,7 @@ import {
   useModalTrigger,
   useTitleName,
 } from '../../modal'
+import { scrollNodeOf } from '../../modal/initial-focus'
 import { useKeyboardInset } from '../../overlay/keyboard'
 import { roomOf } from '../../picker'
 import { refsOf } from '../../ref'
@@ -63,17 +65,29 @@ import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 import { useTypeRole } from '../../typography/roles'
 
-// The dialogs spec page's two dialogs, as kanso-ui's Dialog draws them: one
-// component, since the page pairs them by window size rather than offering a
-// choice. In a medium window or wider it is the basic dialog, a container on
-// surface container high with the 28dp corner, between 280 and 560dp wide,
-// centred over the scrim 24dp inside the device's safe area, with 24dp of
-// padding all round, 16dp between the headline and the body and 24dp between
-// the body and the actions. In a compact window, below 600dp, the same dialog
-// fills the window as the page's full-screen dialog: square corners and a
-// 56dp header over a divider, inside the device's safe area, which leads with
-// the close button, follows it with the headline in title large, and ends in
-// the confirming action as a text button, with no action bar below the body.
+// Kanso's Dialog, as kanso-ui's draws it: one question that needs an answer
+// before the person goes on. A `surface` container with Kanso's 28dp corner
+// (`radius-3xl`) and its highest shadow (`shadow-3`), between 280 and 400dp
+// wide, centred over the scrim 16dp inside the device's safe area, with 24dp
+// of padding all round (`space-2xl`). The title is the question, in the voice
+// face at 26/32 and weight 300; the body says what will happen, in
+// `ink-muted` at 15/22; and the actions sit at the end of the row, 8dp apart,
+// Cancel first and the confirming action last. 16dp separate the three
+// (`space-lg`).
+//
+// The buttons are the call site's, and they are the library's Button: Cancel
+// a `text` button, and the confirming action the ink one, `filled`, or
+// `critical` for a destructive action, which says what it does in words, so
+// it never rests on its colour alone.
+//
+// **Kanso keeps the full-screen dialog.** Kanso's page draws one dialog. A
+// dialog of the default role keeps the full-screen form Material Design pairs
+// with it in a compact window, below 600dp, as the expressive form for a task
+// that needs the room, in Kanso's colours and type, as kanso-ui does: the
+// `surface` fill, square corners, and a 56dp header over a `divider`
+// hairline, inside the device's safe area, which leads with the close button,
+// follows it with the title at `t-section`, 22/28, and ends in the confirming
+// action as a text button, with no action bar below the body.
 //
 // The full-screen header is drawn from the same parts as the basic dialog, so
 // a call site writes the dialog once. Whatever the header holds besides its
@@ -119,14 +133,12 @@ import { useTypeRole } from '../../typography/roles'
 // The `Modal` therefore hosts overlays of its own, so a snackbar or a popover
 // raised from inside the dialog draws above it rather than under it.
 //
-// **It animates out as well as in**, from the motion tokens: the panel scales
-// up from 90% on the emphasised decelerating curve, or rises 3% of the window
-// when it fills it, and leaves on the emphasised accelerating one, while the
-// scrim fades on the standard curve. Web only animates in, since React Aria
-// keeps a closing surface mounted only while a CSS animation runs; here the
-// dialog stays mounted until its exit has run. Under reduced motion the
-// panel appears and leaves at once, and the scrim still fades, which is what
-// says the dialog came and went.
+// **It animates out as well as in**: the scrim fades and the dialog rises
+// 16dp as it fades in, over Kanso's medium duration on its entering curve,
+// and leaves the same way back. Web only animates in, since React Aria keeps
+// a closing surface mounted only while a CSS animation runs; here the dialog
+// stays mounted until its exit has run. Under reduced motion it only fades,
+// as Kanso's page asks.
 //
 // **A press on the scrim closes it**, unless `isDismissable` is false, and
 // Android's back gesture and VoiceOver's escape gesture close it, unless
@@ -136,21 +148,36 @@ import { useTypeRole } from '../../typography/roles'
 // `slot="close"` inside the content closes it, through src/button's
 // slots.ts.
 //
-// **Focus moves into the dialog and back.** On iOS and Android the screen
-// reader is sent to the headline once the dialog shows, and back to the
-// button that opened it once it has gone. React Native Web's `Modal` traps
-// focus and restores it itself, and is the dialog element there, so on web it
-// takes the dialog's name and the panel takes no role of its own. That
-// `Modal` sets its role itself, so an alert dialog is announced as a dialog
-// in the web Storybook; kanso-ui, the library for web apps, keeps the role.
+// **Focus moves into the dialog and back.** On the web, keyboard focus goes
+// to Cancel in an alert dialog, and to the first control in the body, then
+// in the footer, in a dialog of the default role, never to a destructive
+// action: a `critical` Button marks itself to the dialog, since React Native
+// has no `data-critical` attribute to read. src/modal's initial-focus.ts sets
+// the rules out. React Native Web's `Modal` keeps focus inside and returns it
+// to the opener. On iOS and Android the screen reader is sent to the
+// headline once the dialog shows, which is the start of the question and
+// never an action, and back to the button that opened it once it has gone;
+// React Native moves no keyboard focus by itself. On the web React Native
+// Web's `Modal` is the dialog element, so it takes the dialog's name and the
+// panel takes no role of its own. That `Modal` sets its role itself, so an
+// alert dialog is announced as a dialog in the web Storybook; kanso-ui, the
+// library for web apps, keeps the role.
 
-// The panel's width bounds, the page's, and how far it travels as it
-// arrives: it scales up from 90% as the basic dialog, or rises 3% of the
-// window as the full-screen one, as web's keyframes have it.
+// The panel's width bounds, Kanso's: up to 400dp, and at least 280.
 const MIN_WIDTH = 280
-const MAX_WIDTH = 560
-const SCALE_FROM = 0.9
-const RISE_FROM = 0.03
+const MAX_WIDTH = 400
+
+// The title's size and line and the body's line, from Kanso's `bundle.css`
+// (`k-dialog__title` and `k-dialog__body`), which no type style holds; the
+// face, weight and tracking are `t-section`'s and the body's size `t-body`'s,
+// so a theme that changes those reaches the dialog. Literals, as web's are.
+const TITLE_SIZE = 26
+const TITLE_LINE = 32
+const BODY_LINE = 22
+
+// The panel on the web, which focus can be placed on when nothing in it takes
+// focus, though Tab never stops there.
+const PANEL_WEB = { tabIndex: -1 } as const
 
 const NO_PARTS: Readonly<Record<DialogPart, number>> = {
   footer: 0,
@@ -163,32 +190,37 @@ const WORD_END = /[\p{L}\p{N}]$/u
 const WORD_START = /^[\p{L}\p{N}]/u
 
 const stylesOf = themedStyles(
-  ({ colors, radii, shadows, sizing, spacing }: ResolvedTheme) =>
-    StyleSheet.create({
-      // The page's 24dp between the body and the actions, and 8dp between
-      // the buttons. Actions that do not fit on one row wrap onto another,
-      // still at the trailing edge.
+  ({ colors, radii, shadows, sizing, spacing }: ResolvedTheme) => {
+    const reach = headlineReachOf(sizing)
+
+    return StyleSheet.create({
+      // Kanso's 16dp between the body and the actions, 24dp under them, and
+      // 8dp between the buttons, at the end of the row. Actions that do not
+      // fit on one row wrap onto another, still at the trailing edge.
       actions: {
         alignItems: 'center',
         flexDirection: 'row',
         flexShrink: 0,
         flexWrap: 'wrap',
-        gap: spacing.sm,
+        gap: spacing.kansoSm,
         justifyContent: 'flex-end',
-        padding: spacing.xl,
+        paddingBottom: spacing.kanso2xl,
+        paddingHorizontal: spacing.kanso2xl,
+        paddingTop: spacing.kansoLg,
       },
       // Full screen, in a dialog with no header to take them, or whose header
       // would break the headline inside a word beside them, the actions are a
-      // bottom action bar: 56dp at least, over a divider, so an action whose
-      // label wraps grows the bar rather than meeting the divider.
+      // bottom action bar: 56dp at least, over a `divider` hairline, so an
+      // action whose label wraps grows the bar rather than meeting the line.
       actionsFull: {
-        borderTopColor: colors.outlineVariant,
+        borderTopColor: colors.divider,
         borderTopWidth: 1,
         minHeight: sizing.rowSm,
-        paddingVertical: spacing.xs,
+        paddingBottom: spacing.kansoXs,
+        paddingTop: spacing.kansoXs,
       },
       // The actions full screen, drawn at the header's trailing end after the
-      // headline, 8dp apart as in the basic dialog, and never narrower than
+      // headline, 8dp apart as in the centred dialog, and never narrower than
       // they are, since the headline is the part of that row that gives way,
       // short of breaking inside a word, where the actions leave the header
       // for the bottom bar. The header's own padding is their inset from the
@@ -197,25 +229,27 @@ const stylesOf = themedStyles(
         alignItems: 'center',
         flexDirection: 'row',
         flexShrink: 0,
-        gap: spacing.sm,
+        gap: spacing.kansoSm,
       },
-      // The text a body is handed as a string, in the page's body medium on
-      // on-surface variant, which is what web's body sets for its text.
+      // The text a body is handed as a string: Kanso's `k-dialog__body`, in
+      // `ink-muted` at `t-body`'s 15dp on a 22dp line.
       bodyText: {
-        color: colors.onSurfaceVariant,
+        color: colors.inkMuted,
+        lineHeight: BODY_LINE,
       },
       // Both dialogs' container, whose corner, where it has one, clips the
       // body's scroll.
       container: {
-        backgroundColor: colors.surfaceContainerHigh,
+        backgroundColor: colors.kansoSurface,
         overflow: 'hidden',
       },
-      // The basic dialog's container, centred over the scrim and only as
-      // tall as the room the scrim's padding leaves, so the body scrolls
-      // rather than running off the screen.
+      // The centred dialog's container: Kanso's 28dp corner and `shadow-3`,
+      // between 280 and 400dp wide, and only as tall as the room the scrim's
+      // padding leaves, so the body scrolls rather than running off the
+      // screen.
       containerBasic: {
-        borderRadius: radii.xl,
-        boxShadow: shadows.elevation3,
+        borderRadius: radii.kanso3xl,
+        boxShadow: shadows.kanso3,
         maxHeight: '100%',
         maxWidth: MAX_WIDTH,
         minWidth: MIN_WIDTH,
@@ -226,30 +260,48 @@ const stylesOf = themedStyles(
       containerFull: {
         flex: 1,
       },
-      // The page's 24dp above the headline and 16dp between it and the body,
+      // The centred dialog's edge under forced colours on the web, where the
+      // fill and the shadow are painted over and the dialog would be the
+      // page's own colour over the page's own colour. The mode recolours it,
+      // as web's `CanvasText` border. Full screen no edge meets the page.
+      forcedEdge: {
+        borderColor: colors.ink,
+        borderWidth: 1,
+      },
+      // Kanso's 24dp above the headline and 16dp between it and the body,
       // with the headline beside whatever else the header holds, a close
-      // button for one.
+      // button for one, 8dp apart.
+      //
+      // **The headline sets the row, not the tallest control beside it.** The
+      // headline's line is 32dp where a close button is 40, so a button beside
+      // it grew the row by 8 and the headline sat 28 below the top and 20
+      // above the body. So the headline reaches past its line by half a
+      // standard control's extra height, 4dp either side, and the header takes
+      // the same off each end of its padding, as web's does: a header holding
+      // only the headline measures as it would without, and one with a
+      // standard button beside it measures the same, the button centred on
+      // the headline's line.
       header: {
         alignItems: 'center',
         flexDirection: 'row',
         flexShrink: 0,
-        gap: spacing.md,
+        gap: spacing.kansoSm,
         justifyContent: 'space-between',
-        paddingBottom: spacing.lg,
-        paddingHorizontal: spacing.xl,
-        paddingTop: spacing.xl,
+        paddingBottom: spacing.kansoLg - reach,
+        paddingHorizontal: spacing.kanso2xl,
+        paddingTop: spacing.kanso2xl - reach,
       },
-      // Full screen, the header is the page's own 56dp bar, at least, under
-      // a divider.
+      // Full screen, the header is a 56dp bar, at least, over a `divider`
+      // hairline, which already holds a standard button.
       headerFull: {
-        borderBottomColor: colors.outlineVariant,
+        borderBottomColor: colors.divider,
         borderBottomWidth: 1,
         minHeight: sizing.rowSm,
-        paddingBottom: spacing.xs,
-        paddingTop: spacing.xs,
+        paddingBottom: spacing.kansoXs,
+        paddingTop: spacing.kansoXs,
       },
       // The scrim centres the container, which is what makes the dialog a
-      // dialog rather than a sheet, 24dp inside the safe area, or above the
+      // dialog rather than a sheet, 16dp inside the safe area, or above the
       // keyboard while one is up. Full screen it has no room to give. It
       // takes no touches itself, so a press around the container reaches the
       // scrim under it.
@@ -272,18 +324,37 @@ const stylesOf = themedStyles(
       measuring: {
         opacity: 0,
       },
-      // The headline gives way to whatever shares its row.
-      title: {
-        color: colors.onSurface,
-        flexShrink: 1,
+      // The panel on the web, which takes focus itself when nothing in it
+      // can, and draws no ring for it: the dialog's own edge says where it
+      // is. React Native Web's focusable view keeps the browser's ring
+      // otherwise.
+      panelWeb: {
+        outlineStyle: 'solid',
+        outlineWidth: 0,
       },
-      // Full screen it takes the room between the close button and the
-      // actions, so its text starts beside the close button and the actions
-      // sit at the trailing end.
+      // The question, in `ink`, at Kanso's `t-section` face and weight. It
+      // gives way to whatever shares its row.
+      title: {
+        color: colors.ink,
+        flexShrink: 1,
+        minWidth: 0,
+      },
+      // The centred dialog's headline: `k-dialog__title`'s 26dp on a 32dp
+      // line, reaching past its line by what the header takes off its
+      // padding.
+      titleBasic: {
+        fontSize: TITLE_SIZE,
+        lineHeight: TITLE_LINE,
+        paddingVertical: reach,
+      },
+      // Full screen it takes `t-section`'s own 22/28 and the room between the
+      // close button and the actions, so its text starts beside the close
+      // button and the actions sit at the trailing end.
       titleFull: {
         flexGrow: 1,
       },
-    }),
+    })
+  },
 )
 
 // What the content's parts read: which of the two dialogs is drawn, which
@@ -304,6 +375,10 @@ type DialogLayout = {
   readonly register: (part: DialogPart) => () => void
   /** Hands the header the footer's actions, to draw full screen. */
   readonly setActions: (actions: ReactNode) => void
+  /** Keeps the body's node, which initial focus reads on the web. */
+  readonly setBody: (node: unknown) => void
+  /** Keeps the footer's node, which initial focus reads on the web. */
+  readonly setFooter: (node: unknown) => void
   /** Keeps the headline's text, which names the dialog. */
   readonly setName: (name: string | undefined) => void
   readonly setTitle: (node: HostInstance | null) => void
@@ -339,8 +414,9 @@ type DialogContentProps = DialogOpenProps &
     /**
      * Whether a press on the scrim, outside the container, closes the
      * dialog. Android's back gesture is `isKeyboardDismissDisabled`'s, and
-     * this says nothing about it, so a dialog that has to be answered from
-     * one of its actions turns off both.
+     * this says nothing about it. Kanso's page has the scrim, Escape and the
+     * back gesture cancel a dialog, a destructive one included, so leave both
+     * on unless the dialog cannot be cancelled at all.
      * @default true
      */
     readonly isDismissable?: boolean
@@ -390,36 +466,44 @@ function actionsInHeader({ basic, crowded, parts }: DialogLayout) {
   return !basic && parts.header > 0 && !crowded
 }
 
-// The room a focus ring needs outside its control: the widest one the
-// library draws, Kanso's search pill's, is 2dp wide at an offset of 2dp. The
-// body scrolls, so it clips whatever reaches past its padding, and a focused
-// field first in a body under a header had the top of its ring cut off. The
-// body keeps this much padding at an end another part carries, and in a
-// basic dialog takes the same back as a negative margin, so nothing moves.
-// Full screen, the header and the action bar are painted bars the body's
-// scrolled content would run over, so there the body keeps the room inside
-// its own height. A literal, since it is the ring's own geometry and no
+// The room a focus ring needs outside its control: Kanso's ring is 2dp wide
+// at an offset of 2dp. The body scrolls, so it clips whatever reaches past
+// its padding, and a focused field first in a body under a header had the
+// top of its ring cut off, so the body keeps this much padding at an end
+// another part carries. A literal, since it is the ring's own geometry and no
 // theme's.
 const RING_ROOM = 4
 
-// The body's margin: pulled into the header's and the footer's padding by
-// `RING_ROOM` where those carry its end in a basic dialog.
-function bodyMarginOf(layout: DialogLayout): ViewStyle {
+/**
+ * The body's margin. **Its edge moves only while its content runs past it**,
+ * as web's does. The header and the footer carry Kanso's 16dp gaps, and the
+ * body keeps `RING_ROOM` inside its edge at an end either carries. At rest,
+ * with nothing to scroll, it takes the same back as a negative margin, so its
+ * first and last lines are Kanso's 16dp from the headline's line and from the
+ * actions. While it scrolls the margin goes, so the edge it clips at is 16dp
+ * from either and scrolled text runs no nearer; its lines start 4dp further
+ * in. Full screen the header is a bar over a hairline, and the body keeps
+ * 24dp of its own under it, so only its bottom end moves.
+ */
+function bodyMarginOf(layout: DialogLayout, scrolling: boolean): ViewStyle {
   const { basic, parts } = layout
 
+  if (scrolling) {
+    return { marginBottom: 0, marginTop: 0 }
+  }
+
   return {
-    marginBottom:
-      basic && parts.footer > 0 && !actionsInHeader(layout) ? -RING_ROOM : 0,
+    marginBottom: parts.footer > 0 && !actionsInHeader(layout) ? -RING_ROOM : 0,
     marginTop: basic && parts.header > 0 ? -RING_ROOM : 0,
   }
 }
 
-// The body's padding. The page's 24dp all round is spent by whichever part
-// is at each end, so the body takes the top of it when no header is there
-// and the bottom when no footer is below it. Full screen, it keeps 24dp
-// under the header's divider as well, which is the content padding the page
-// gives the full-screen dialog; and the footer is drawn in the header there,
-// which leaves the body at the bottom end with the 24dp of it.
+// The body's padding. Kanso's 24dp all round is spent by whichever part is
+// at each end, so the body takes the top of it when no header is there and
+// the bottom when no footer is below it, and keeps `RING_ROOM` at an end a
+// part carries. Full screen, it keeps 24dp under the header's hairline as
+// well, the inset its sides already have; and the footer is drawn in the
+// header there, which leaves the body at the bottom end with the 24dp of it.
 function bodyPaddingOf(
   layout: DialogLayout,
   spacing: ResolvedTheme['spacing'],
@@ -427,11 +511,20 @@ function bodyPaddingOf(
   const { basic, parts } = layout
 
   return {
-    gap: spacing.lg,
+    gap: spacing.kansoLg,
     paddingBottom:
-      parts.footer > 0 && !actionsInHeader(layout) ? RING_ROOM : spacing.xl,
-    paddingHorizontal: spacing.xl,
-    paddingTop: basic && parts.header > 0 ? RING_ROOM : spacing.xl,
+      parts.footer > 0 && !actionsInHeader(layout)
+        ? RING_ROOM
+        : spacing.kanso2xl,
+    paddingHorizontal: spacing.kanso2xl,
+    paddingTop: basic && parts.header > 0 ? RING_ROOM : spacing.kanso2xl,
+  }
+}
+
+// The body's ref, which hands the layout the node it scrolls.
+function bodyRefOf(setBody: (node: unknown) => void) {
+  return (view: ComponentRef<typeof ScrollView> | null) => {
+    setBody(scrollNodeOf(view))
   }
 }
 
@@ -449,11 +542,14 @@ function breaksWord(lines: TextLayoutEvent['nativeEvent']['lines']) {
 }
 
 /**
- * A modal dialog centred over the screen, and the same dialog filling the
- * window in a compact window, the dialogs spec page's basic and full-screen
- * dialogs, paired by window size as the page pairs them. An alert dialog
- * stays the basic one at every width. Pass `isOpen` with `onOpenChange` to
- * hold the open state, or `defaultOpen` to let it keep its own.
+ * Kanso's dialog, one question centred over the screen, and the same dialog
+ * filling the window in a compact window, the full-screen form Material
+ * Design pairs with it, as kanso-ui draws both. An alert dialog stays the
+ * centred one at every width. Cancel goes first, as a `text` Button, and the
+ * confirming action last, as the `filled` ink Button, or `critical` for a
+ * destructive one, whose label says what it does. Pass `isOpen` with
+ * `onOpenChange` to hold the open state, or `defaultOpen` to let it keep its
+ * own.
  *
  * Full screen, the header leads with its close button and ends in the
  * footer's actions, and there is no action bar: the full-screen dialog's
@@ -505,8 +601,8 @@ function Dialog({ children, defaultOpen, isOpen, onOpenChange }: DialogProps) {
 
 /**
  * What the dialog shows, as a body that scrolls when its content runs past
- * the room it has. A string is drawn in the page's body medium on on-surface
- * variant; anything else draws itself. `style`, `ref` and `testID` land on
+ * the room it has. A string is drawn in Kanso's `t-body` on `ink-muted`, on
+ * a 22dp line; anything else draws itself. `style`, `ref` and `testID` land on
  * the `ScrollView`.
  *
  * A body its content runs past, or not yet measured, takes focus, as web's is
@@ -523,7 +619,7 @@ function DialogBody({
   const layout = useLayout('Dialog.Body')
   const theme = useTheme()
   const styles = stylesOf(theme)
-  const text = useTypeRole('bodyMedium')
+  const text = useTypeRole('tBody')
   const { spacing } = theme
   const [content, setContent] = useState<null | number>(null)
   const [room, setRoom] = useState<null | number>(null)
@@ -547,6 +643,7 @@ function DialogBody({
   // region that takes no focus is what axe's scrollable-region-focusable
   // fails.
   const reachable = content === null || room === null || content > room
+  const scrolling = content !== null && room !== null && content > room
 
   return (
     <ScrollView
@@ -558,7 +655,11 @@ function DialogBody({
         bodyPaddingOf(layout, spacing),
         contentContainerStyle,
       )}
-      style={composeStyles<ViewStyle>(bodyMarginOf(layout), props.style)}
+      ref={refsOf(bodyRefOf(layout.setBody), props.ref)}
+      style={composeStyles<ViewStyle>(
+        bodyMarginOf(layout, scrolling),
+        props.style,
+      )}
     >
       {typeof children === 'string' ? (
         <NativeText style={composeStyles<TextStyle>(text, styles.bodyText)}>
@@ -587,6 +688,7 @@ function DialogContent({
   isKeyboardDismissDisabled = false,
   isOpen,
   onOpenChange,
+  ref,
   role = 'dialog',
   style,
   ...props
@@ -608,6 +710,10 @@ function DialogContent({
   const [title, setTitle] = useState<HostInstance | null>(null)
   const [name, setName] = useState<string | undefined>(undefined)
   const [actions, setActions] = useState<ReactNode>(null)
+  const [body, setBody] = useState<unknown>(null)
+  const [footer, setFooter] = useState<unknown>(null)
+  const [panel, setPanel] = useState<unknown>(null)
+  const forced = useForcedColors()
   const { fontScale, width } = useWindowDimensions()
   const [fit, setFit] = useState<HeadlineFit | null>(null)
   const measured =
@@ -637,8 +743,12 @@ function DialogContent({
     },
     [actions, fontScale, measured, measures, name, width],
   )
-  const motion = useDialogMotion(state.isOpen, present, setPresent, basic)
+  const motion = useDialogMotion(state.isOpen, present, setPresent)
   const keyboard = useKeyboardInset(present)
+  const focus = useMemo(
+    () => ({ body, footer, handle: null, panel, ready: panel !== null, role }),
+    [body, footer, panel, role],
+  )
   const layout = useMemo<DialogLayout>(
     () => ({
       basic,
@@ -648,6 +758,8 @@ function DialogContent({
       parts,
       register,
       setActions,
+      setBody,
+      setFooter,
       setName,
       setTitle,
       titleId,
@@ -672,6 +784,7 @@ function DialogContent({
 
   return (
     <ModalWindow
+      focus={focus}
       isKeyboardDismissDisabled={isKeyboardDismissDisabled}
       labelledBy={labelledBy}
       onClose={close}
@@ -684,8 +797,9 @@ function DialogContent({
           styles.layout,
           basic
             ? insetsOf({
-                ...roomOf(insets, theme.spacing.xl),
-                bottom: Math.max(insets.bottom, keyboard) + theme.spacing.xl,
+                ...roomOf(insets, theme.spacing.kansoLg),
+                bottom:
+                  Math.max(insets.bottom, keyboard) + theme.spacing.kansoLg,
               })
             : styles.layoutFull,
         )}
@@ -693,10 +807,14 @@ function DialogContent({
         <Animated.View
           {...panelRoleOf(role, labelledBy, name)}
           onAccessibilityEscape={isKeyboardDismissDisabled ? undefined : close}
+          {...(Platform.OS === 'web' ? PANEL_WEB : undefined)}
           {...props}
+          ref={refsOf(setPanel, ref)}
           style={composeStyles<AnimatedStyle<ViewStyle>>(
             styles.container,
             basic ? styles.containerBasic : styles.containerFull,
+            basic && forced ? styles.forcedEdge : undefined,
+            Platform.OS === 'web' ? styles.panelWeb : undefined,
             basic
               ? undefined
               : {
@@ -721,7 +839,7 @@ function DialogContent({
 /**
  * The dialog's actions, at the trailing edge and wrapping onto another row
  * when they do not fit on one. Full screen they are drawn at the trailing end
- * of `Dialog.Header`, where the page's full-screen dialog has its confirming
+ * of `Dialog.Header`, where the full-screen dialog has its confirming
  * action; in a dialog with no header, or on iOS and Android where they would
  * break the headline inside a word, they are a bottom action bar instead.
  * `style`, `ref` and `testID` land on its view, wherever it is drawn.
@@ -729,12 +847,13 @@ function DialogContent({
 function DialogFooter({ style, ...props }: DialogPartProps) {
   const layout = useLayout('Dialog.Footer')
   const styles = stylesOf(useTheme())
-  const { basic, register, setActions } = layout
+  const { basic, register, setActions, setFooter } = layout
   const inHeader = actionsInHeader(layout)
   const footer = useMemo(
     () => (
       <View
         {...props}
+        ref={refsOf(setFooter, props.ref)}
         style={composeStyles<ViewStyle>(
           inHeader ? styles.actionsInHeader : styles.actions,
           basic || inHeader ? undefined : styles.actionsFull,
@@ -742,7 +861,7 @@ function DialogFooter({ style, ...props }: DialogPartProps) {
         )}
       />
     ),
-    [basic, inHeader, props, style, styles],
+    [basic, inHeader, props, setFooter, style, styles],
   )
 
   useLayoutEffect(() => register('footer'), [register])
@@ -763,7 +882,7 @@ function DialogFooter({ style, ...props }: DialogPartProps) {
 
 /**
  * The dialog's header: its `Dialog.Title`, and anything beside it, such as a
- * close button. Full screen it is the page's header bar, leading with what it
+ * close button. Full screen it is the 56dp header bar, leading with what it
  * holds besides the title and ending in the footer's actions. `style`, `ref`
  * and `testID` land on its view.
  */
@@ -801,14 +920,15 @@ function DialogHeader({ children, style, ...props }: DialogPartProps) {
 
 /**
  * Names the dialog: the container is labelled by it, and a screen reader is
- * sent to it once the dialog shows. In headline small as the basic dialog,
- * and title large as the full-screen one, where it shares a 56dp bar.
+ * sent to it once the dialog shows. In Kanso's voice face, `t-section`, in
+ * `ink`: at 26/32 as the centred dialog, and at `t-section`'s own 22/28 as
+ * the full-screen one, where it shares a 56dp bar.
  * `style`, `ref` and `testID` land on React Native's own Text.
  */
 function DialogTitle({ onTextLayout, ref, style, ...props }: DialogTitleProps) {
   const layout = useLayout('Dialog.Title')
   const styles = stylesOf(useTheme())
-  const role = useTypeRole(layout.basic ? 'headlineSmall' : 'titleLarge')
+  const role = useTypeRole('tSection')
   const { onHeadlineLines, register, setName, setTitle } = layout
 
   useLayoutEffect(() => register('title'), [register])
@@ -824,11 +944,20 @@ function DialogTitle({ onTextLayout, ref, style, ...props }: DialogTitleProps) {
       style={composeStyles<TextStyle>(
         role,
         styles.title,
-        layout.basic ? undefined : styles.titleFull,
+        layout.basic ? styles.titleBasic : styles.titleFull,
         style,
       )}
     />
   )
+}
+
+/**
+ * How far the centred dialog's headline reaches past its 32dp line, above
+ * and below: half of what that line lacks of a standard control's 40dp, 4dp
+ * at the default tokens. The header takes the same off its padding.
+ */
+function headlineReachOf(sizing: ResolvedTheme['sizing']) {
+  return Math.max(0, (sizing.kansoControlMd - TITLE_LINE) / 2)
 }
 
 // Whether a header's child is its headline, which the full-screen header
@@ -854,22 +983,24 @@ function linesThen(
 
 /**
  * The scrim's and the panel's motion, and the timer that unmounts the dialog
- * once its exit has run. The panel arrives over the medium duration on the
- * emphasised decelerating curve and leaves over the short one on the
- * accelerating curve, and the scrim fades over the short one on the standard
- * curve, both ways. Under reduced motion the panel arrives and leaves at once.
+ * once its exit has run. As Kanso's page has it, the scrim fades in and the
+ * dialog rises 16dp as it fades in, over Kanso's medium duration, 300ms, on
+ * its entering curve, centred or full screen alike. It leaves the same way
+ * back over the short duration on the accelerating curve, which web, where
+ * React Aria keeps a closing surface mounted only while a CSS animation runs,
+ * does not draw. Under reduced motion the dialog does not move and only
+ * fades, both ways, as Kanso's page asks.
  */
 function useDialogMotion(
   isOpen: boolean,
   present: boolean,
   setPresent: (present: boolean) => void,
-  basic: boolean,
 ) {
-  const { motion } = useTheme()
+  const { motion, spacing } = useTheme()
   const reduceMotion = useReducedMotion()
-  const { height } = useWindowDimensions()
   const panel = useSharedValue(0)
   const scrim = useSharedValue(0)
+  const rise = reduceMotion ? 0 : spacing.kansoLg
 
   useEffect(() => {
     const fade = {
@@ -880,12 +1011,10 @@ function useDialogMotion(
     if (isOpen) {
       scrim.set(withTiming(1, fade))
       panel.set(
-        reduceMotion
-          ? 1
-          : withTiming(1, {
-              duration: motion.durationMedium1,
-              easing: Easing.bezier(...motion.easingEmphasizedDecelerate),
-            }),
+        withTiming(1, {
+          duration: motion.durationMedium2,
+          easing: Easing.bezier(...motion.easingEmphasizedDecelerate),
+        }),
       )
       return undefined
     }
@@ -896,41 +1025,32 @@ function useDialogMotion(
 
     scrim.set(withTiming(0, fade))
     panel.set(
-      reduceMotion
-        ? 0
-        : withTiming(0, {
-            duration: motion.durationShort3,
-            easing: Easing.bezier(...motion.easingEmphasizedAccelerate),
-          }),
+      withTiming(0, {
+        duration: motion.durationShort3,
+        easing: Easing.bezier(...motion.easingEmphasizedAccelerate),
+      }),
     )
     const timer = setTimeout(
       () => {
         setPresent(false)
       },
-      reduceMotion
-        ? motion.durationShort2
-        : Math.max(motion.durationShort2, motion.durationShort3),
+      Math.max(motion.durationShort2, motion.durationShort3),
     )
 
     return () => {
       clearTimeout(timer)
     }
-  }, [isOpen, motion, panel, present, reduceMotion, scrim, setPresent])
+  }, [isOpen, motion, panel, present, scrim, setPresent])
 
   return {
     panel: useAnimatedStyle(() => {
       'worklet'
       const shown = panel.get()
 
-      return basic
-        ? {
-            opacity: shown,
-            transform: [{ scale: SCALE_FROM + (1 - SCALE_FROM) * shown }],
-          }
-        : {
-            opacity: shown,
-            transform: [{ translateY: (1 - shown) * RISE_FROM * height }],
-          }
+      return {
+        opacity: shown,
+        transform: [{ translateY: (1 - shown) * rise }],
+      }
     }),
     scrim: useAnimatedStyle(() => {
       'worklet'

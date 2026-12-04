@@ -19,12 +19,14 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useState,
 } from 'react'
 import {
   I18nManager,
   Text as NativeText,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -51,6 +53,7 @@ import type { ModalOpenProps, ModalTrigger } from '../../modal'
 import type { ResolvedTheme } from '../../theme/scope'
 
 import { ButtonSlotContext } from '../../button/slots'
+import { useForcedColors } from '../../field/contrast'
 import { useWindowSizeClass } from '../../hooks/useWindowSizeClass'
 import { useMessages } from '../../i18n/provider'
 import {
@@ -62,6 +65,7 @@ import {
   useModalTrigger,
   useTitleName,
 } from '../../modal'
+import { scrollNodeOf } from '../../modal/initial-focus'
 import { useKeyboardInset } from '../../overlay/keyboard'
 import { usePressFeedback } from '../../press'
 import { refsOf } from '../../ref'
@@ -69,18 +73,27 @@ import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 import { useTypeRole } from '../../typography/roles'
 
-// The bottom sheets and side sheets spec pages' modal sheets, as kanso-ui's
-// Sheet draws them: one component, which is a bottom sheet in a compact
-// window, below 600dp, and a side sheet from the medium window up. Both sit on
-// surface container low at the first elevation level, over the scrim. The
-// bottom sheet spans the window, with the 28dp corner on its top two corners,
-// and stops 72dp short of the window's top, the page's top margin, so a long
-// body scrolls. The side sheet is 400dp wide and as tall as the window, along
-// the end edge, with the 16dp corner on its two start corners, and turns over
-// with the layout under right-to-left.
+// Kanso's Sheet, as kanso-ui's draws it: a short task over the screen, which
+// is a bottom sheet in a compact window, below 600dp, and a side sheet from
+// the medium window up. Both are Kanso's `surface` with `shadow-3`, over the
+// scrim. The bottom sheet spans the window, with Kanso's 28dp corner on its
+// top two corners and 20dp at its sides, takes only the height it needs, and
+// stops 72dp short of the window's top, so a long body scrolls. The side
+// sheet is 360dp wide, never wider than the window less 32dp, and as tall as
+// the window, along the end edge, with the 28dp corner on its two start
+// corners and 24dp all round, and turns over with the layout under
+// right-to-left.
 //
-// **The bottom sheet drags**, which web's does not: the spec page draws a
-// sheet that is dragged between heights and swiped down to go, and web
+// Inside, Kanso's parts sit 16dp apart with no hairlines between them: the
+// handle, a 36 by 4dp bar in `outline` 10dp below the bottom sheet's top
+// edge; the title row, the title in the voice face at `t-section` beside a
+// Close icon button, 8dp apart, 16dp under the handle or 24dp under the side
+// sheet's top edge; the body; and the actions, each spanning the row, so
+// Kanso's one main action does, with a second stacked 8dp below it, and 24dp
+// under the last.
+//
+// **The bottom sheet drags**, which web's does not: Kanso's page has it
+// follow the finger and close when let go past half its height, and web
 // records leaving it out as a departure that native need not repeat. A sheet
 // taller than half the window opens at half its height, as Android's modal
 // bottom sheet does, and is dragged up to the whole of it and back; one no
@@ -98,11 +111,14 @@ import { useTypeRole } from '../../typography/roles'
 //
 // **The handle is a control where the sheet has two heights**, as Android's
 // drag handle is: a press moves the sheet to the other one, and it says which
-// it is at as expanded or collapsed. It takes the press feedback every control
-// does, over a 48dp target, and is named "Drag handle" in the `I18nProvider`'s
-// locale, or the device's outside one, unless `aria-label` says otherwise. A sheet with one height has nothing for
-// it to do, and draws it as web does, as a mark the screen reader skips. The
-// side sheet draws no handle.
+// it is at as expanded or collapsed. It takes Kanso's state layers and focus
+// ring over a 48dp target, and is named "Drag handle" in the `I18nProvider`'s
+// locale, or the device's outside one, unless `aria-label` says otherwise. A
+// sheet with one height has nothing for it to do, and draws it as web does,
+// as a mark the screen reader skips. The side sheet draws no handle.
+//
+// **A drag is never the only way to close it** (WCAG 2.5.7): Close, the
+// scrim, Escape on the web and Android's back gesture close it too.
 //
 // **It is drawn in a React Native `Modal`**, through src/modal, as `Dialog`
 // is, so it keeps the `ThemeScope` around it, hosts its own overlays, and
@@ -110,14 +126,23 @@ import { useTypeRole } from '../../typography/roles'
 // sheet's own panel is a Gesture Handler root, which Android needs for a
 // gesture inside a `Modal`'s window.
 //
-// **It animates out as well as in**, from the motion tokens: it arrives from
-// its edge over the medium duration on the emphasised decelerating curve and
-// leaves over the short one on the accelerating curve, while the scrim fades
-// on the standard one. Web only animates in, since React Aria keeps a closing
-// surface mounted only while a CSS animation runs. The side sheet fades as it
-// travels, as web's does; the bottom sheet does not, since its position is
-// also the drag's. Under reduced motion the sheet appears and leaves at once,
-// and the scrim still fades.
+// **It animates out as well as in**: it slides in from its edge over Kanso's
+// medium duration on its entering curve and leaves over the short one on the
+// accelerating curve, while the scrim fades on the standard one. Web only
+// animates in, since React Aria keeps a closing surface mounted only while a
+// CSS animation runs. The side sheet fades as it travels, as web's does; the
+// bottom sheet does not, since its position is also the drag's. Under
+// reduced motion it does not travel and fades in and out instead, as Kanso's
+// page asks.
+//
+// **Focus moves into it and back.** On the web, keyboard focus goes to the
+// first control in the body, or else the first in the footer that is not
+// destructive, as long as it is on screen: a collapsed bottom sheet passes
+// over a control below its fold and focuses its handle instead, which WCAG
+// 2.4.11 asks. src/modal's initial-focus.ts sets the rules out. On iOS and
+// Android the screen reader is sent to the title once the sheet shows, which
+// is at its top and on screen at either height, and back to the button that
+// opened it once it has gone.
 //
 // **Its content sits inside the safe area** while its fill runs on under it:
 // the bottom sheet's above the home indicator and inside the side insets of a
@@ -132,10 +157,10 @@ import { useTypeRole } from '../../typography/roles'
 // react-native-keyboard-controller, which src/overlay/keyboard.ts reads where
 // the app installs it.
 
-// The side sheet's width, web's and the side sheets page's.
-const SIDE_WIDTH = 400
+// The side sheet's width, Kanso's, never wider than the window less 32dp.
+const SIDE_WIDTH = 360
 
-// The bottom sheet's top margin once whole, the page's 72dp.
+// The bottom sheet's top margin once whole, 72dp, web's.
 const TOP_MARGIN = 72
 
 // How much of the window a sheet with two heights shows at the lower one.
@@ -150,91 +175,120 @@ const DRAG_SLOP = 8
 // takes the same speed as the one that hides it.
 const FLING = 500
 
-// The handle's bar and the room above and below it, web's 32 by 4 with 22dp
-// either side, which with 8dp at its ends makes the 48dp target.
-const BAR_WIDTH = 32
+// Kanso's handle, `k-sheet__handle`: a 36 by 4dp bar with 2dp corners, 10dp
+// below the bottom sheet's top edge. Where the sheet has two heights it is a
+// button around the bar at Kanso's 48dp target, with the bar at its centre.
+// Literals, as web's are: the handle's geometry is Kanso's own and no
+// theme's.
+const BAR_WIDTH = 36
 const BAR_HEIGHT = 4
-const BAR_SPACE = 22
-const BAR_SIDE = 8
+const BAR_CORNER = 2
+const BAR_TOP = 10
+const HANDLE_TARGET = 48
+
+// The room a focus ring needs outside its control, as Dialog.Body keeps it.
+const RING_ROOM = 4
+
+// The handle button's focus ring, drawn inside its edge, since the panel
+// clips what lies past its own top edge and the button starts there.
+const INSET_RING = { outlineOffset: -2 } as const
+
+// The panel on the web, which focus can be placed on when nothing in it takes
+// focus, though Tab never stops there.
+const PANEL_WEB = { tabIndex: -1 } as const
 
 const stylesOf = themedStyles(
   ({ colors, radii, shadows, spacing }: ResolvedTheme) =>
     StyleSheet.create({
-      // The handle's bar, on on-surface variant.
+      // The handle's bar, in `outline`, which holds 3:1 against the surface
+      // as a boundary does.
       bar: {
-        backgroundColor: colors.onSurfaceVariant,
-        borderRadius: radii.pill,
+        backgroundColor: colors.outline,
+        borderRadius: BAR_CORNER,
         height: BAR_HEIGHT,
         width: BAR_WIDTH,
       },
-      // The body's padding, web's: 24dp at the sides, 16dp at either end
-      // and between whatever it holds.
-      body: {
-        gap: spacing.lg,
-        paddingHorizontal: spacing.xl,
-        paddingVertical: spacing.lg,
-      },
-      // The text a body is handed as a string, in body medium on on-surface
-      // variant, as the stories on web set theirs.
+      // The text a body is handed as a string, in Kanso's `t-body` on
+      // `ink-muted`, as a sheet's field labels and supporting lines are.
       bodyText: {
-        color: colors.onSurfaceVariant,
+        color: colors.inkMuted,
       },
-      // Both sheets' container, whose corners clip the body's scroll.
+      // Both sheets' container: Kanso's `surface` with `shadow-3`, whose
+      // corners clip the body's scroll.
       container: {
-        backgroundColor: colors.surfaceContainerLow,
-        boxShadow: shadows.elevation1,
+        backgroundColor: colors.kansoSurface,
+        boxShadow: shadows.kanso3,
         overflow: 'hidden',
       },
-      // The bottom sheet's container: the window's width, rounded on top.
+      // The bottom sheet's container: the window's width, with Kanso's 28dp
+      // corner along its top.
       containerBottom: {
-        borderTopLeftRadius: radii.xl,
-        borderTopRightRadius: radii.xl,
+        borderTopLeftRadius: radii.kanso3xl,
+        borderTopRightRadius: radii.kanso3xl,
         width: '100%',
       },
-      // The side sheet's container, as tall as the window and rounded on the
-      // corners that face the screen it covers.
+      // The side sheet's container, as tall as the window and rounded with
+      // the same 28dp on the corners that face the screen it covers.
       containerSide: {
-        borderBottomStartRadius: radii.lg,
-        borderTopStartRadius: radii.lg,
+        borderBottomStartRadius: radii.kanso3xl,
+        borderTopStartRadius: radii.kanso3xl,
         flex: 1,
       },
-      // The actions, web's: leading, wrapping onto another row when they do
-      // not fit on one, over a divider, in a bar 72dp tall at least.
+      // Kanso's one main action spans the row. More than one stack 8dp apart,
+      // each spanning it too, rather than sharing a row, 24dp above the
+      // panel's bottom edge, as web's do.
       footer: {
-        alignItems: 'center',
-        borderTopColor: colors.outlineVariant,
-        borderTopWidth: 1,
-        flexDirection: 'row',
+        alignItems: 'stretch',
+        flexDirection: 'column',
         flexShrink: 0,
-        flexWrap: 'wrap',
-        gap: spacing.sm,
-        justifyContent: 'flex-start',
-        minHeight: 72,
-        paddingBottom: spacing.xl,
-        paddingHorizontal: spacing.xl,
-        paddingTop: spacing.lg,
+        gap: spacing.kansoSm,
+        paddingBottom: spacing.kanso2xl,
+        paddingTop: 0,
       },
-      // The handle's 48dp target, centred along the sheet's top edge.
+      // The bottom sheet's top edge under forced colours on the web, where
+      // the fill and the shadow are painted over: a border on the edge that
+      // faces the content. The mode recolours it, as web's `CanvasText`.
+      forcedBottom: {
+        borderTopColor: colors.ink,
+        borderTopWidth: 1,
+      },
+      forcedSide: {
+        borderStartColor: colors.ink,
+        borderStartWidth: 1,
+      },
+      // The decorative handle: the bar 10dp below the top edge, centred.
       handle: {
         alignItems: 'center',
         alignSelf: 'center',
-        borderRadius: radii.pill,
         flexShrink: 0,
-        paddingHorizontal: BAR_SIDE,
-        paddingVertical: BAR_SPACE,
+        paddingTop: BAR_TOP,
       },
-      // The headline and whatever shares its row, a close button for one,
-      // over a divider.
+      // The handle of a sheet with two heights: a 48dp button around the bar,
+      // which takes the row's height, so the bar sits at its centre.
+      handleButton: {
+        alignItems: 'center',
+        alignSelf: 'center',
+        borderRadius: radii.kansoPill,
+        flexShrink: 0,
+        height: HANDLE_TARGET,
+        justifyContent: 'center',
+        width: HANDLE_TARGET,
+      },
+      // Kanso's title row: the title and the Close button, 8dp apart, with no
+      // hairline under it.
       header: {
         alignItems: 'center',
-        borderBottomColor: colors.outlineVariant,
-        borderBottomWidth: 1,
         flexDirection: 'row',
         flexShrink: 0,
-        gap: spacing.md,
+        gap: spacing.kansoSm,
         justifyContent: 'space-between',
-        paddingHorizontal: spacing.xl,
-        paddingVertical: spacing.sm,
+        paddingBottom: 0,
+      },
+      // The panel on the web, which takes focus itself when nothing in it
+      // can, and draws no ring for it: the sheet's own edge says where it is.
+      panelWeb: {
+        outlineStyle: 'solid',
+        outlineWidth: 0,
       },
       // Where each sheet sits in the window. The panel is a Gesture Handler
       // root of its own, the size of the sheet, so a press beside it reaches
@@ -248,14 +302,14 @@ const stylesOf = themedStyles(
       rootSide: {
         bottom: 0,
         end: 0,
-        maxWidth: '100%',
         position: 'absolute',
         top: 0,
         width: SIDE_WIDTH,
       },
-      // The headline gives way to whatever shares its row.
+      // The task, in `ink`, in Kanso's voice face at `t-section`. It gives
+      // way to whatever shares its row.
       title: {
-        color: colors.onSurfaceVariant,
+        color: colors.ink,
         flexShrink: 1,
         minWidth: 0,
       },
@@ -267,17 +321,37 @@ const stylesOf = themedStyles(
 type SheetLayout = {
   readonly bottom: boolean
   readonly expanded: boolean
+  /** How many `Sheet.Footer`s are drawn, which the body's end reads. */
+  readonly footers: number
   // Gesture Handler 3 deprecates its gesture builder, and this type, for hooks
   // that version 2 does not have, and the peer range admits both, so the sheet
   // keeps the builder while it does.
   // oxlint-disable-next-line typescript/no-deprecated -- see above
   readonly pan: GestureType
+  /** Counts a footer in while it is drawn. */
+  readonly registerFooter: () => () => void
+  /** Keep the body's, the footer's and the handle's nodes, for focus. */
+  readonly setBody: (node: unknown) => void
+  readonly setFooter: (node: unknown) => void
+  readonly setHandle: (node: unknown) => void
   /** Keeps the headline's text, which names the sheet. */
   readonly setName: (name: string | undefined) => void
   readonly setTitle: (node: HostInstance | null) => void
   readonly titleId: string
   /** What a press on the handle does, where the sheet has two heights. */
   readonly toggle: (() => void) | undefined
+}
+
+/**
+ * The sheet's inset from its sides, Kanso's: 20dp on the bottom sheet, and
+ * 24dp on the side sheet, which also has 24dp above its title row, where the
+ * bottom sheet has 16dp under its handle.
+ */
+function edgesOf(bottom: boolean, spacing: ResolvedTheme['spacing']) {
+  return {
+    side: bottom ? spacing.kansoXl : spacing.kanso2xl,
+    top: bottom ? spacing.kansoLg : spacing.kanso2xl,
+  }
 }
 
 const SheetLayoutContext = createContext<null | SheetLayout>(null)
@@ -364,6 +438,55 @@ type Stops = {
   readonly settles: readonly number[]
 }
 
+/**
+ * The body's margin. **It follows Dialog's rule: its clip edge is Kanso's
+ * 16dp from the part beside it while its content runs past it.** It clips at
+ * its own edge, so a gap kept in its padding is no gap to scrolled text,
+ * which ran to the bottom of the title row. While it scrolls the gap moves out
+ * to a margin, and the padding keeps a focus ring's room inside the edge. At
+ * rest nothing is scrolled past the edge, and the gap stays in the padding.
+ * The bottom end is the panel's edge where no footer follows, and keeps its
+ * 24dp in the padding either way.
+ */
+function bodyMarginOf(
+  layout: SheetLayout,
+  spacing: ResolvedTheme['spacing'],
+  scrolling: boolean,
+): ViewStyle {
+  return {
+    marginBottom: scrolling && layout.footers > 0 ? spacing.kansoLg : 0,
+    marginTop: scrolling ? spacing.kansoLg : 0,
+  }
+}
+
+/**
+ * The body's padding: Kanso's 16dp gap between the parts, at the sheet's
+ * side inset, and the 24dp the actions would have had under them where it is
+ * last in the panel. While it scrolls, the gap is its margin instead, and
+ * the padding keeps a focus ring's room; see `bodyMarginOf`.
+ */
+function bodyPaddingOf(
+  layout: SheetLayout,
+  spacing: ResolvedTheme['spacing'],
+  scrolling: boolean,
+): ViewStyle {
+  const gap = scrolling ? RING_ROOM : spacing.kansoLg
+
+  return {
+    gap: spacing.kansoLg,
+    paddingBottom: layout.footers > 0 ? gap : spacing.kanso2xl,
+    paddingHorizontal: edgesOf(layout.bottom, spacing).side,
+    paddingTop: gap,
+  }
+}
+
+// The body's ref, which hands the layout the node it scrolls.
+function bodyRefOf(setBody: (node: unknown) => void) {
+  return (view: ComponentRef<typeof ScrollView> | null) => {
+    setBody(scrollNodeOf(view))
+  }
+}
+
 // The bottom sheet's room and padding: no taller than the window less the top
 // margin, or less the status bar where that is the taller, and its content
 // above the home indicator, or above the keyboard while one is up, and inside
@@ -405,10 +528,10 @@ function settleOf(at: number, velocity: number, settles: readonly number[]) {
 }
 
 /**
- * A modal sheet along an edge of the screen, the bottom sheets and side sheets
- * spec pages' modal sheets, paired by window size as kanso-ui's are: a bottom
- * sheet in a compact window, dragged between heights and swiped down to go,
- * and a side sheet along the end edge from the medium window up. Pass
+ * Kanso's sheet, a short task along an edge of the screen, paired by window
+ * size as kanso-ui's are: a bottom sheet in a compact window, dragged between
+ * heights and swiped down to go, and a side sheet along the end edge from the
+ * medium window up. Pass
  * `isOpen` with `onOpenChange` to hold the open state, or `defaultOpen` to let
  * it keep its own.
  *
@@ -450,7 +573,7 @@ function Sheet({ children, defaultOpen, isOpen, onOpenChange }: SheetProps) {
 
 /**
  * What the sheet shows, as a body that scrolls when its content runs past the
- * room it has. A string is drawn in body medium on on-surface variant;
+ * room it has. A string is drawn in Kanso's `t-body` on `ink-muted`;
  * anything else draws itself. `style`, `ref` and `testID` land on the
  * `ScrollView`.
  *
@@ -468,8 +591,9 @@ function SheetBody({
   ...props
 }: SheetBodyProps) {
   const layout = useLayout('Sheet.Body')
-  const styles = stylesOf(useTheme())
-  const text = useTypeRole('bodyMedium')
+  const theme = useTheme()
+  const styles = stylesOf(theme)
+  const text = useTypeRole('tBody')
   const [content, setContent] = useState<null | number>(null)
   const [room, setRoom] = useState<null | number>(null)
   const measureContent = useCallback(
@@ -504,10 +628,15 @@ function SheetBody({
         onLayout={measureRoom}
         {...props}
         contentContainerStyle={composeStyles<ViewStyle>(
-          styles.body,
+          bodyPaddingOf(layout, theme.spacing, scrolls && overflows),
           contentContainerStyle,
         )}
+        ref={refsOf(bodyRefOf(layout.setBody), props.ref)}
         scrollEnabled={scrolls}
+        style={composeStyles<ViewStyle>(
+          bodyMarginOf(layout, theme.spacing, scrolls && overflows),
+          props.style,
+        )}
       >
         {typeof children === 'string' ? (
           <NativeText style={composeStyles<TextStyle>(text, styles.bodyText)}>
@@ -564,23 +693,36 @@ function SheetContent({
 }
 
 /**
- * The sheet's actions, leading and wrapping onto another row when they do not
- * fit on one, over a divider. On a bottom sheet at half height they are below
+ * The sheet's actions, each spanning the row, so Kanso's one main action
+ * does, with any other stacked 8dp below it. On a bottom sheet at half height they are below
  * the fold until the sheet is raised, so a sheet opened for them takes
  * `initialHeight="whole"` on `Sheet.Content`. `style`, `ref` and `testID`
  * land on its view.
  */
-function SheetFooter({ style, ...props }: SheetPartProps) {
-  useLayout('Sheet.Footer')
-  const styles = stylesOf(useTheme())
+function SheetFooter({ ref, style, ...props }: SheetPartProps) {
+  const layout = useLayout('Sheet.Footer')
+  const theme = useTheme()
+  const styles = stylesOf(theme)
+  const { registerFooter } = layout
+
+  useLayoutEffect(() => registerFooter(), [registerFooter])
 
   return (
-    <View {...props} style={composeStyles<ViewStyle>(styles.footer, style)} />
+    <View
+      {...props}
+      ref={refsOf(layout.setFooter, ref)}
+      style={composeStyles<ViewStyle>(
+        styles.footer,
+        { paddingHorizontal: edgesOf(layout.bottom, theme.spacing).side },
+        style,
+      )}
+    />
   )
 }
 
 /**
- * The bottom sheet's drag handle, a 32 by 4dp bar centred along its top edge.
+ * The bottom sheet's drag handle, Kanso's 36 by 4dp bar in `outline`, 10dp
+ * below its top edge.
  * Where the sheet has two heights it is a button moving it to the other one,
  * named "Drag handle" in the `I18nProvider`'s locale, or the device's outside
  * one, unless `aria-label` says otherwise; elsewhere it is a mark a screen reader skips. A side sheet draws
@@ -588,6 +730,7 @@ function SheetFooter({ style, ...props }: SheetPartProps) {
  */
 function SheetHandle({
   'aria-label': label,
+  ref,
   style,
   ...props
 }: SheetHandleProps) {
@@ -596,8 +739,9 @@ function SheetHandle({
   const styles = stylesOf(theme)
   const { colors, radii } = theme
   const feedback = usePressFeedback({
-    color: colors.onSurfaceVariant,
-    corners: { borderRadius: radii.pill },
+    color: colors.ink,
+    corners: { borderRadius: radii.kansoPill },
+    kanso: true,
   })
   const { toggle } = layout
   const messages = useMessages()
@@ -611,6 +755,7 @@ function SheetHandle({
       <View
         aria-hidden
         {...props}
+        ref={ref}
         style={composeStyles<ViewStyle>(styles.handle, style)}
       >
         <View style={styles.bar} />
@@ -626,7 +771,13 @@ function SheetHandle({
       {...props}
       {...feedback.handlers}
       onPress={toggle}
-      style={composeStyles<ViewStyle>(styles.handle, feedback.ring, style)}
+      ref={refsOf(layout.setHandle, ref)}
+      style={composeStyles<ViewStyle>(
+        styles.handleButton,
+        feedback.ring,
+        feedback.ring === undefined ? undefined : INSET_RING,
+        style,
+      )}
     >
       {feedback.layer}
       <View style={styles.bar} />
@@ -636,26 +787,36 @@ function SheetHandle({
 
 /**
  * The sheet's header: its `Sheet.Title`, and anything beside it, such as a
- * close button, over a divider. `style`, `ref` and `testID` land on its view.
+ * close button, 8dp apart. `style`, `ref` and `testID` land on its view.
  */
 function SheetHeader({ style, ...props }: SheetPartProps) {
-  useLayout('Sheet.Header')
-  const styles = stylesOf(useTheme())
+  const layout = useLayout('Sheet.Header')
+  const theme = useTheme()
+  const styles = stylesOf(theme)
+  const edges = edgesOf(layout.bottom, theme.spacing)
 
   return (
-    <View {...props} style={composeStyles<ViewStyle>(styles.header, style)} />
+    <View
+      {...props}
+      style={composeStyles<ViewStyle>(
+        styles.header,
+        { paddingHorizontal: edges.side, paddingTop: edges.top },
+        style,
+      )}
+    />
   )
 }
 
 /**
  * Names the sheet: the container is labelled by it, and a screen reader is
- * sent to it once the sheet shows. In title large on on-surface variant.
+ * sent to it once the sheet shows. In Kanso's voice face, `t-section`, in
+ * `ink`.
  * `style`, `ref` and `testID` land on React Native's own Text.
  */
 function SheetTitle({ ref, style, ...props }: SheetTitleProps) {
   const layout = useLayout('Sheet.Title')
   const styles = stylesOf(useTheme())
-  const role = useTypeRole('titleLarge')
+  const role = useTypeRole('tSection')
 
   useTitleName(layout.setName, props.children)
 
@@ -682,15 +843,29 @@ function SheetWindow({
   isKeyboardDismissDisabled,
   isOpen,
   onLayout,
+  ref,
   setPresent,
   slots,
   style,
   testID,
   ...props
 }: SheetWindowProps) {
-  const styles = stylesOf(useTheme())
+  const theme = useTheme()
+  const styles = stylesOf(theme)
   const insets = use(SafeAreaInsetsContext) ?? NO_INSETS
-  const { height } = useWindowDimensions()
+  const { height, width } = useWindowDimensions()
+  const forced = useForcedColors()
+  const [footers, setFooters] = useState(0)
+  const [body, setBody] = useState<unknown>(null)
+  const [footer, setFooter] = useState<unknown>(null)
+  const [handle, setHandle] = useState<unknown>(null)
+  const [panel, setPanel] = useState<unknown>(null)
+  const registerFooter = useCallback(() => {
+    setFooters((count) => count + 1)
+    return () => {
+      setFooters((count) => count - 1)
+    }
+  }, [])
   const bottom = useWindowSizeClass() === 'compact'
   const keyboard = useKeyboardInset()
   const titleId = useId()
@@ -732,13 +907,42 @@ function SheetWindow({
     () => ({
       bottom,
       expanded: (settled && !twoHeights) || expanded,
+      footers,
       pan,
+      registerFooter,
+      setBody,
+      setFooter,
+      setHandle,
       setName,
       setTitle,
       titleId,
       toggle: twoHeights ? toggle : undefined,
     }),
-    [bottom, expanded, pan, settled, titleId, toggle, twoHeights],
+    [
+      bottom,
+      expanded,
+      footers,
+      pan,
+      registerFooter,
+      settled,
+      titleId,
+      toggle,
+      twoHeights,
+    ],
+  )
+  // A collapsed bottom sheet shows only its top part, down to where it
+  // rests, and initial focus passes over a control below it.
+  const focus = useMemo(
+    () => ({
+      body,
+      footer,
+      handle,
+      panel,
+      ready: settled,
+      role: 'dialog' as const,
+      shown: full !== null && rest > 0 ? full - rest : undefined,
+    }),
+    [body, footer, full, handle, panel, rest, settled],
   )
   const measure = useCallback(
     (event: LayoutChangeEvent) => {
@@ -751,6 +955,7 @@ function SheetWindow({
 
   return (
     <ModalWindow
+      focus={focus}
       isKeyboardDismissDisabled={isKeyboardDismissDisabled}
       labelledBy={labelledBy}
       onClose={close}
@@ -759,7 +964,12 @@ function SheetWindow({
       title={title}
     >
       <GestureHandlerRootView
-        style={bottom ? styles.rootBottom : styles.rootSide}
+        style={composeStyles<ViewStyle>(
+          bottom ? styles.rootBottom : styles.rootSide,
+          bottom
+            ? undefined
+            : { maxWidth: Math.max(0, width - theme.spacing.kanso3xl) },
+        )}
       >
         <GestureDetector gesture={pan}>
           <Animated.View
@@ -767,11 +977,16 @@ function SheetWindow({
             onAccessibilityEscape={
               isKeyboardDismissDisabled ? undefined : close
             }
+            {...(Platform.OS === 'web' ? PANEL_WEB : undefined)}
             {...props}
             onLayout={measure}
+            ref={refsOf(setPanel, ref)}
             style={composeStyles<AnimatedStyle<ViewStyle>>(
               styles.container,
               bottom ? styles.containerBottom : styles.containerSide,
+              forced && bottom ? styles.forcedBottom : undefined,
+              forced && !bottom ? styles.forcedSide : undefined,
+              Platform.OS === 'web' ? styles.panelWeb : undefined,
               bottom
                 ? bottomBoundsOf(insets, height, keyboard)
                 : sideInsetsOf(insets, keyboard),
@@ -946,10 +1161,14 @@ function useSheetDrag({
 
 /**
  * The scrim's and the panel's motion, and the timer that unmounts the sheet
- * once its exit has run. The bottom sheet's position is how far its panel is
- * moved down, which the drag sets too; it starts below the window and rises
- * to its height once that is measured. The side sheet's is how far it has
- * come in from its edge, which is the end edge, and so the left one under
+ * once its exit has run. As Kanso's page has it, the sheet slides in from its
+ * edge over Kanso's medium duration on its entering curve, and leaves over
+ * the short duration on the accelerating one, while the scrim fades on the
+ * standard curve. Under reduced motion it does not travel and fades in and
+ * out instead. The bottom sheet's position is how far its panel is moved
+ * down, which the drag sets too; it starts below the window and rises to its
+ * height once that is measured. The side sheet's is how far it has come in
+ * from its edge, which is the end edge, and so the left one under
  * right-to-left.
  */
 function useSheetMotion({
@@ -981,7 +1200,7 @@ function useSheetMotion({
       easing: Easing.bezier(...motion.easingStandard),
     }
     const enter = {
-      duration: motion.durationMedium1,
+      duration: motion.durationMedium2,
       easing: Easing.bezier(...motion.easingEmphasizedDecelerate),
     }
     const exit = {
@@ -991,11 +1210,10 @@ function useSheetMotion({
 
     if (isOpen) {
       scrim.set(withTiming(1, fade))
-      if (!bottom) {
-        shown.set(reduceMotion ? 1 : withTiming(1, enter))
-        return undefined
+      if (!bottom || reduceMotion) {
+        shown.set(withTiming(1, reduceMotion ? fade : enter))
       }
-      if (full === null) {
+      if (!bottom || full === null) {
         return undefined
       }
       // It rises from its own height below where it rests, not from the
@@ -1008,19 +1226,18 @@ function useSheetMotion({
     }
 
     scrim.set(withTiming(0, fade))
-    if (bottom) {
-      const gone = full ?? height
-      offset.set(reduceMotion ? gone : withTiming(gone, exit))
+    if (reduceMotion) {
+      shown.set(withTiming(0, fade))
+    } else if (bottom) {
+      offset.set(withTiming(full ?? height, exit))
     } else {
-      shown.set(reduceMotion ? 0 : withTiming(0, exit))
+      shown.set(withTiming(0, exit))
     }
     const timer = setTimeout(
       () => {
         setPresent(false)
       },
-      reduceMotion
-        ? motion.durationShort2
-        : Math.max(motion.durationShort2, motion.durationShort3),
+      Math.max(motion.durationShort2, motion.durationShort3),
     )
 
     return () => {
@@ -1045,13 +1262,22 @@ function useSheetMotion({
     panel: useAnimatedStyle(() => {
       'worklet'
       if (bottom) {
-        return { transform: [{ translateY: offset.get() }] }
+        return {
+          opacity: reduceMotion ? shown.get() : 1,
+          transform: [{ translateY: offset.get() }],
+        }
       }
 
       const progress = shown.get()
       return {
         opacity: progress,
-        transform: [{ translateX: (1 - progress) * SIDE_WIDTH * direction }],
+        transform: [
+          {
+            translateX: reduceMotion
+              ? 0
+              : (1 - progress) * SIDE_WIDTH * direction,
+          },
+        ],
       }
     }),
     scrim: useAnimatedStyle(() => {

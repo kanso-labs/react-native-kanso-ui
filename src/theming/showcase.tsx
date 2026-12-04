@@ -1015,30 +1015,25 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="A dialog is centred over the screen and fills the window below the medium breakpoint. What the page pins is the trigger; the surface, the corner and the scrim behind it are the scheme's."
+        description="One question over the screen, answered before going on. What the page pins is the trigger; the surface, the 28dp corner, the shadow, the scrim and the ink action are the scheme's."
         title="Dialog"
       >
         <View style={styles.row}>
           <Dialog>
             <Button variant="outlined">Open dialog</Button>
-            <Dialog.Content>
+            <Dialog.Content role="alertdialog">
               <Dialog.Header>
-                <Dialog.Title>Headline</Dialog.Title>
-                <IconButton aria-label="Close" slot="close">
-                  {CLOSE}
-                </IconButton>
+                <Dialog.Title>Skip this item?</Dialog.Title>
               </Dialog.Header>
               <Dialog.Body>
-                A dialog is centred over the screen and fills the window below
-                the medium breakpoint, where the page draws its full-screen
-                dialog instead.
+                It shows as skipped. You can add it later.
               </Dialog.Body>
               <Dialog.Footer>
                 <Button slot="close" variant="text">
                   Cancel
                 </Button>
-                <Button slot="close" variant="text">
-                  Confirm
+                <Button slot="close" variant="filled">
+                  Skip item
                 </Button>
               </Dialog.Footer>
             </Dialog.Content>
@@ -1675,7 +1670,7 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="A sheet runs along the end edge from the medium breakpoint up and along the bottom below it. What the page pins is the trigger; the surface, the corners, the dividers and the scrim behind it are the scheme's."
+        description="A short task over the screen, from the bottom on a phone and the side on a wide window. What the page pins is the trigger; the surface, the corner, the handle, the scrim and the ink action are the scheme's."
         title="Sheet"
       >
         <View style={styles.row}>
@@ -1684,20 +1679,17 @@ function Showcase({ name }: ShowcaseProps) {
             <Sheet.Content>
               <Sheet.Handle />
               <Sheet.Header>
-                <Sheet.Title>Headline</Sheet.Title>
+                <Sheet.Title>Add an item</Sheet.Title>
                 <IconButton aria-label="Close" slot="close">
                   {CLOSE}
                 </IconButton>
               </Sheet.Header>
               <Sheet.Body>
-                A sheet runs along the end edge from the medium breakpoint up,
-                and along the bottom below it, where it is dragged by its
-                handle.
+                <TextField label="Label" />
               </Sheet.Body>
               <Sheet.Footer>
-                <Button slot="close">Confirm</Button>
-                <Button slot="close" variant="outlined">
-                  Cancel
+                <Button slot="close" variant="filled">
+                  Add item
                 </Button>
               </Sheet.Footer>
             </Sheet.Content>

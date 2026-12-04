@@ -4,7 +4,6 @@ import { Sheet } from '.'
 import { CloseGlyph } from '../../glyphs'
 import { Button } from '../button'
 import { IconButton } from '../icon-button'
-import { Text } from '../text'
 import { TextField } from '../text-field'
 
 // The library's own close glyph, hoisted so it is one stable element per
@@ -12,11 +11,13 @@ import { TextField } from '../text-field'
 const CLOSE = <CloseGlyph />
 
 // Forty lines of body: more than the bottom sheet has room for, so the story
-// shows what the body does when it runs out.
-const LONG_BODY = Array.from({ length: 40 }, (_, index) => (
-  <Text key={index} tone="muted" variant="bodyMedium">
-    Supporting line
-  </Text>
+// shows what the body does when it runs out. A string, so the body draws it
+// in its own `t-body` on `ink-muted`.
+const LONG_BODY = Array.from({ length: 40 }, () => 'Supporting line').join('\n')
+
+// More fields than a collapsed bottom sheet shows above its fold.
+const FIELDS = Array.from({ length: 8 }, (_, index) => (
+  <TextField key={index} label={`Label ${index + 1}`} />
 ))
 
 // Each story opens its sheet as it renders, so on the Overview page it is
@@ -34,32 +35,24 @@ const meta = {
 
 type Story = StoryObj<typeof meta>
 
-// What four of the stories draw in the sheet; only the window around it
-// differs.
+// Kanso's task sheet, which two of the stories draw; only the window around
+// it differs. The title says the task, the body holds a field, and the one
+// main action spans the row in ink.
 function PanelContents() {
   return (
     <>
       <Sheet.Handle />
       <Sheet.Header>
-        <Sheet.Title>Headline</Sheet.Title>
+        <Sheet.Title>Add an entry</Sheet.Title>
         <IconButton aria-label="Close" slot="close">
           {CLOSE}
         </IconButton>
       </Sheet.Header>
       <Sheet.Body>
-        <Text tone="muted" variant="bodyMedium">
-          Supporting line describing what the sheet is for.
-        </Text>
-        <Text tone="muted" variant="bodyMedium">
-          The body is the only part that scrolls, so the header and footer keep
-          their place however much content sits between them.
-        </Text>
+        <TextField label="Title" />
       </Sheet.Body>
       <Sheet.Footer>
-        <Button slot="close">Confirm</Button>
-        <Button slot="close" variant="outlined">
-          Cancel
-        </Button>
+        <Button slot="close">Add</Button>
       </Sheet.Footer>
     </>
   )
@@ -105,9 +98,6 @@ const LongBody: Story = {
         <Sheet.Body>{LONG_BODY}</Sheet.Body>
         <Sheet.Footer>
           <Button slot="close">Confirm</Button>
-          <Button slot="close" variant="outlined">
-            Cancel
-          </Button>
         </Sheet.Footer>
       </Sheet.Content>
     </Sheet>
@@ -116,7 +106,7 @@ const LongBody: Story = {
 
 // A headline of one word longer than a phone-width header holds, and two
 // actions too long to share a row. The headline breaks inside the word and the
-// close button keeps its place; the actions wrap onto a row each.
+// close button keeps its place; the actions stack, each spanning the row.
 const LongHeadlineAndActions: Story = {
   globals: COMPACT,
   render: () => (
@@ -131,9 +121,7 @@ const LongHeadlineAndActions: Story = {
           </IconButton>
         </Sheet.Header>
         <Sheet.Body>
-          <Text tone="muted" variant="bodyMedium">
-            Supporting line describing what the sheet is for.
-          </Text>
+          Supporting line describing what the sheet is for.
         </Sheet.Body>
         <Sheet.Footer>
           <Button slot="close">First long action label</Button>
@@ -170,9 +158,25 @@ const WholeHeight: Story = {
         </Sheet.Body>
         <Sheet.Footer>
           <Button slot="close">Save</Button>
-          <Button slot="close" variant="outlined">
-            Cancel
-          </Button>
+        </Sheet.Footer>
+      </Sheet.Content>
+    </Sheet>
+  ),
+}
+
+// A form taller than half the window, opened at half its height, with most
+// of its fields below the fold. Its first field is on screen and takes
+// initial focus on the web; one below the fold never would.
+const CollapsedForm: Story = {
+  globals: COMPACT,
+  render: () => (
+    <Sheet defaultOpen>
+      <Button variant="outlined">Open sheet</Button>
+      <Sheet.Content>
+        <Sheet.Handle />
+        <Sheet.Body>{FIELDS}</Sheet.Body>
+        <Sheet.Footer>
+          <Button slot="close">Save</Button>
         </Sheet.Footer>
       </Sheet.Content>
     </Sheet>
@@ -180,4 +184,11 @@ const WholeHeight: Story = {
 }
 
 export default meta
-export { BottomSheet, Default, LongBody, LongHeadlineAndActions, WholeHeight }
+export {
+  BottomSheet,
+  CollapsedForm,
+  Default,
+  LongBody,
+  LongHeadlineAndActions,
+  WholeHeight,
+}

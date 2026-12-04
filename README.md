@@ -554,6 +554,87 @@ no focus ring of its own: InlineAlert's action is Button, whose ring reads
 | Meter's `tone="primary"`             | The `accent` meter, with a development warning     | `tone="accent"` |
 | ProgressIndicator's `tone="primary"` | The `accent` indicator, with a development warning | `tone="accent"` |
 
+### Upgrading to Kanso's Dialog and Sheet
+
+Dialog and Sheet take Kanso's look, as kanso-ui's do. Every name and prop still
+compiles, but these change what a call site draws:
+
+- **Dialog is Kanso's question**: the `surface` fill with Kanso's 28dp corner
+  and `shadow-3`, between 280 and 400dp wide, where it was 560 at most, with
+  16dp of room around it over the scrim, where it had 24. It pads 24 all round
+  and leaves 16 between the title, the body and the actions, where the actions
+  had 24 above them. The title is set in the voice face at 26/32 and
+  `t-section`'s weight, and the body in `ink-muted` at 15/22. It rises 16dp as
+  it fades in over 300ms, and under reduced motion only fades; it used to scale
+  in, and to appear at once under reduced motion. A dialog of the default role
+  still fills the window below 600dp, in Kanso's colours, with its title at
+  `t-section`'s 22/28 and `divider` hairlines.
+- **A dialog's body keeps Kanso's 16dp gaps.** A body whose content fits draws
+  its first and last lines 16dp from the title and from the actions. One that
+  scrolls is clipped 16dp from them, where it was clipped 12dp from them, and
+  its lines sit 4dp further in, the room a focused control's ring needs.
+- **Use the library's buttons for the answers.** Kanso's dialog puts Cancel
+  first as a `text` button and the action last as the ink `filled` button, or
+  `critical` for a destructive one, whose label says what it does. A call site
+  that draws both answers as text buttons still renders, in the colours it asked
+  for.
+- **Sheet is Kanso's task sheet**: the `surface` fill with `shadow-3`. The
+  bottom sheet has Kanso's 28dp corner on its top corners, 20dp at its sides and
+  a 36 by 4dp handle in `outline` 10dp below its top edge, where it had a 32 by
+  4 bar with 22dp above and below; a handle that moves the sheet between its
+  heights is a 48dp button with the bar at its centre. The side sheet is 360dp
+  wide, where it was 400, never wider than the window less 32dp, with the 28dp
+  corner on its inner corners, where it had 16, and 24dp all round. The title
+  row holds the title, in the voice face at `t-section`, and Close, 8dp apart;
+  the parts sit 16dp apart with no hairlines between them; and each action spans
+  the row, so Kanso's one main action does, with a second stacked 8dp below it
+  rather than beside it, and 24dp under the last. Actions used to start at the
+  leading edge of a 72dp bar over a hairline. A sheet's body that scrolls is
+  clipped 16dp from the title row and from the actions. A sheet slides in over
+  300ms, where it took 250, and under reduced motion fades in and out, where it
+  appeared at once.
+- **Focus moves into a dialog or a sheet as it opens on the web.** An alert
+  dialog focuses Cancel, never a `critical` button; a dialog or a sheet focuses
+  the first control in its body, or else the first in its footer that is not
+  `critical`, and passes over a control below a collapsed bottom sheet's fold,
+  focusing its handle instead. With nothing else to focus, the panel takes focus
+  itself. A field's own `autoFocus` still wins. Focus used to stay on the button
+  that opened the surface, since React Native Web's `Modal` tried to focus as it
+  mounted, while still hidden. On iOS and Android the screen reader is still
+  sent to the title as the surface shows, and back to its opener as it goes.
+- **Escape, the scrim and Android's back gesture cancel a dialog**, a
+  destructive one included, as Kanso's page asks. They always did by default;
+  the stories that turned them off for an alert dialog no longer do.
+- **A pending Button or IconButton draws Kanso's 24dp spinner in every size**,
+  where the ring was the label's type size or the icon's. It fits the 32dp `xs`
+  button with 4dp to spare above and below.
+
+**`--kui-*` overrides aimed at a dialog or a sheet need Kanso's names.** As for
+the families above, an override of a Material Design property still reaches
+every component that has not moved and silently stops reaching these two:
+
+| No longer reaches a dialog or a sheet                                                                                 | Override instead                                                                                                                      |
+| --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `--kui-color-surface-container-high` (Dialog), `--kui-color-surface-container-low` (Sheet)                            | `--kui-color-kanso-surface`                                                                                                           |
+| `--kui-color-on-surface`, and `--kui-color-on-surface-variant` for a sheet's title                                    | `--kui-color-ink`                                                                                                                     |
+| `--kui-color-on-surface-variant`, for a body handed as a string and a sheet's handle                                  | `--kui-color-ink-muted` for the body, `--kui-color-outline` for the handle                                                            |
+| `--kui-color-outline-variant`, for the full-screen dialog's hairlines and the sheet's                                 | `--kui-color-divider` for the full-screen dialog; a sheet has none                                                                    |
+| `--kui-color-primary`, for the ring on a sheet's handle button                                                        | `--kui-color-focus-ring`                                                                                                              |
+| `--kui-shadow-elevation3` (Dialog), `--kui-shadow-elevation1` (Sheet)                                                 | `--kui-shadow-kanso-3`                                                                                                                |
+| `--kui-radius-xl` (Dialog and the bottom sheet), `--kui-radius-lg` (the side sheet), `--kui-radius-pill` (the handle) | `--kui-radius-kanso-3xl`; `--kui-radius-kanso-pill` for the handle button, and nothing for the bar, whose 2dp corners are Kanso's own |
+| `--kui-typography-headline-small-*`, `--kui-typography-title-large-*`, for the titles                                 | `--kui-typography-t-section-*`; the centred dialog's 26/32 is Kanso's own, and takes only `-font`, `-weight` and `-tracking`          |
+| `--kui-typography-body-medium-*`, for a body handed as a string                                                       | `--kui-typography-t-body-*`; the dialog's 22dp line is Kanso's own                                                                    |
+| `--kui-spacing-*`                                                                                                     | `--kui-spacing-kanso-*`                                                                                                               |
+| `--kui-motion-duration-medium1`, for a dialog's and a sheet's entry                                                   | `--kui-motion-duration-medium2`, Kanso's medium; the curve is still `--kui-motion-easing-emphasized-decelerate`                       |
+| `--kui-state-layer-opacity-*`, for a sheet's handle button                                                            | `--kui-state-layer-opacity-kanso-*`                                                                                                   |
+
+`--kui-sizing-row-sm` still sets the full-screen dialog's 56dp bars,
+`--kui-motion-duration-medium1` still times a bottom sheet settling after a
+drag, and the exit and the scrim's fade still take
+`--kui-motion-duration-short2` and `-short3`.
+
+Nothing is deprecated: no prop or value of either component changes.
+
 ### Upgrading to a product's own colour
 
 From 0.20.0 the library carries no product's colours. `ThemeScope`'s `product`
@@ -602,6 +683,14 @@ state layer. Leave `spotlightTonal` out of the palette, in light and in dark, to
 have it worked out: as much of `onSpotlight` mixed into `spotlight`, up to
 Kanso's 16%, as keeps `onSpotlight` at 4.5:1 under the pressed layer. Or pick
 one that holds 4.5:1 under the pressed layer.
+
+### Upgrading to kanso-ui-core 0.8.0
+
+`defineProductTheme` throws a `ProductThemeError` for a palette whose
+`accentOnInk` falls below 4.5:1 on `ink` under the 12% pressed state layer, a
+palette it accepted before. Pick an `accentOnInk` that holds 4.5:1 on `ink`
+under the pressed layer, in light and in dark. The Neon and Terminal demo
+schemes take deeper `accent-on-ink` values to hold it.
 
 ## Peer dependencies
 

@@ -56,7 +56,7 @@ jest.mock('react-native-reanimated', () => ({
 }))
 
 const { theme } = scopeFor('light', {})
-const { colors, motion, radii, sizing, spacing, typography } = theme
+const { colors, motion, radii, shadows, sizing, spacing, typography } = theme
 
 const INITIAL = {
   screen: Dimensions.get('screen'),
@@ -732,19 +732,20 @@ describe('Dialog', () => {
   })
 
   describe('the basic dialog', () => {
-    it('is drawn on surface container high with the 28dp corner, 280 to 560dp wide', async () => {
+    it('is drawn on Kanso’s surface with its 28dp corner and shadow-3, 280 to 400dp wide', async () => {
       await renderDialog({}, { defaultOpen: true })
 
       expect(styleOf(screen.getByTestId('panel'))).toMatchObject({
-        backgroundColor: colors.surfaceContainerHigh,
-        borderRadius: radii.xl,
-        maxWidth: 560,
+        backgroundColor: colors.kansoSurface,
+        borderRadius: radii.kanso3xl,
+        boxShadow: shadows.kanso3,
+        maxWidth: 400,
         minWidth: 280,
         overflow: 'hidden',
       })
     })
 
-    it('is centred over the scrim, 24dp from its edges', async () => {
+    it('is centred over the scrim, 16dp from its edges', async () => {
       await renderDialog({}, { defaultOpen: true })
 
       expect(
@@ -752,27 +753,27 @@ describe('Dialog', () => {
       ).toMatchObject({
         alignItems: 'center',
         justifyContent: 'center',
-        paddingBottom: spacing.xl,
-        paddingEnd: spacing.xl,
-        paddingStart: spacing.xl,
-        paddingTop: spacing.xl,
+        paddingBottom: spacing.kansoLg,
+        paddingEnd: spacing.kansoLg,
+        paddingStart: spacing.kansoLg,
+        paddingTop: spacing.kansoLg,
       })
     })
 
-    it('keeps its 24dp inside the safe area, clear of the system bars', async () => {
+    it('keeps its 16dp inside the safe area, clear of the system bars', async () => {
       await renderDialog({}, { defaultOpen: true, insets: INSETS })
 
       expect(
         styleOf(child(screen.getByTestId('panel').parent ?? undefined)),
       ).toMatchObject({
-        paddingBottom: INSETS.bottom + spacing.xl,
-        paddingEnd: INSETS.right + spacing.xl,
-        paddingStart: INSETS.left + spacing.xl,
-        paddingTop: INSETS.top + spacing.xl,
+        paddingBottom: INSETS.bottom + spacing.kansoLg,
+        paddingEnd: INSETS.right + spacing.kansoLg,
+        paddingStart: INSETS.left + spacing.kansoLg,
+        paddingTop: INSETS.top + spacing.kansoLg,
       })
     })
 
-    it('keeps its 24dp above the keyboard rather than above the inset under it', async () => {
+    it('keeps its 16dp above the keyboard rather than above the inset under it', async () => {
       jest.replaceProperty(Platform, 'OS', 'ios')
       await renderDialog({}, { defaultOpen: true, insets: INSETS })
       await keyboardUp()
@@ -780,7 +781,7 @@ describe('Dialog', () => {
       expect(
         styleOf(child(screen.getByTestId('panel').parent ?? undefined))
           .paddingBottom,
-      ).toBe(KEYBOARD + spacing.xl)
+      ).toBe(KEYBOARD + spacing.kansoLg)
 
       await keyboardGone()
     })
@@ -793,14 +794,14 @@ describe('Dialog', () => {
       expect(
         styleOf(child(screen.getByTestId('panel').parent ?? undefined))
           .paddingBottom,
-      ).toBe(spacing.xl + KEYBOARD)
+      ).toBe(spacing.kansoLg + KEYBOARD)
 
       await keyboardGone()
 
       expect(
         styleOf(child(screen.getByTestId('panel').parent ?? undefined))
           .paddingBottom,
-      ).toBe(spacing.xl)
+      ).toBe(spacing.kansoLg)
     })
 
     // The role carries its own opacity, so the scrim draws it as it is.
@@ -810,27 +811,35 @@ describe('Dialog', () => {
       expect(styleOf(scrim()).backgroundColor).toBe(colors.scrim)
     })
 
-    it('draws its title in headline small on on-surface', async () => {
+    it('draws its title in ink, in the voice face at 26/32', async () => {
       await renderDialog({}, { defaultOpen: true })
 
       expect(textStyleOf(screen.getByText('Headline'))).toMatchObject({
-        color: colors.onSurface,
-        fontSize: typography.headlineSmallSize,
+        color: colors.ink,
+        fontSize: 26,
+        lineHeight: 32,
       })
     })
 
-    it('pads the header 24dp above and 16dp below, and the actions 24dp', async () => {
+    // The headline reaches 4dp past its 32dp line either side, to a
+    // standard control's 40, and the header takes the same off its padding,
+    // so the line sits Kanso's 24dp under the top and 16dp over the body.
+    it('pads the header 24dp above and 16dp below its line, and the actions 16dp above and 24dp below', async () => {
       await renderDialog({}, { defaultOpen: true })
 
       expect(styleOf(screen.getByTestId('header'))).toMatchObject({
-        paddingBottom: spacing.lg,
-        paddingHorizontal: spacing.xl,
-        paddingTop: spacing.xl,
+        gap: spacing.kansoSm,
+        paddingBottom: spacing.kansoLg - 4,
+        paddingHorizontal: spacing.kanso2xl,
+        paddingTop: spacing.kanso2xl - 4,
       })
+      expect(textStyleOf(screen.getByText('Headline')).paddingVertical).toBe(4)
       expect(styleOf(screen.getByTestId('footer'))).toMatchObject({
-        gap: spacing.sm,
+        gap: spacing.kansoSm,
         justifyContent: 'flex-end',
-        padding: spacing.xl,
+        paddingBottom: spacing.kanso2xl,
+        paddingHorizontal: spacing.kanso2xl,
+        paddingTop: spacing.kansoLg,
       })
       expect(styleOf(screen.getByTestId('header')).borderBottomWidth).toBe(
         undefined,
@@ -851,12 +860,10 @@ describe('Dialog', () => {
       await renderDialog({ role: 'alertdialog' }, { defaultOpen: true })
 
       expect(styleOf(screen.getByTestId('panel'))).toMatchObject({
-        borderRadius: radii.xl,
-        maxWidth: 560,
+        borderRadius: radii.kanso3xl,
+        maxWidth: 400,
       })
-      expect(textStyleOf(screen.getByText('Headline')).fontSize).toBe(
-        typography.headlineSmallSize,
-      )
+      expect(textStyleOf(screen.getByText('Headline')).fontSize).toBe(26)
     })
   })
 
@@ -871,7 +878,7 @@ describe('Dialog', () => {
       const style = styleOf(screen.getByTestId('panel'))
 
       expect(style).toMatchObject({
-        backgroundColor: colors.surfaceContainerHigh,
+        backgroundColor: colors.kansoSurface,
         flex: 1,
       })
       expect(style.borderRadius).toBe(undefined)
@@ -882,11 +889,11 @@ describe('Dialog', () => {
       ).toMatchObject({ alignItems: 'stretch', padding: 0 })
     })
 
-    it('draws its title in title large', async () => {
+    it('draws its title in t-section', async () => {
       await renderDialog({}, { defaultOpen: true })
 
       expect(textStyleOf(screen.getByText('Headline')).fontSize).toBe(
-        typography.titleLargeSize,
+        typography.tSectionSize,
       )
     })
 
@@ -899,7 +906,7 @@ describe('Dialog', () => {
       const footer = styleOf(screen.getByTestId('footer'))
 
       expect(styleOf(header)).toMatchObject({
-        borderBottomColor: colors.outlineVariant,
+        borderBottomColor: colors.divider,
         borderBottomWidth: 1,
         minHeight: sizing.rowSm,
       })
@@ -955,7 +962,9 @@ describe('Dialog', () => {
         resize(MEDIUM)
       })
 
-      expect(styleOf(screen.getByTestId('panel')).borderRadius).toBe(radii.xl)
+      expect(styleOf(screen.getByTestId('panel')).borderRadius).toBe(
+        radii.kanso3xl,
+      )
     })
   })
 
@@ -996,11 +1005,11 @@ describe('Dialog', () => {
       expect(footer).toMatchObject({
         flexDirection: 'row',
         flexShrink: 0,
-        gap: spacing.sm,
+        gap: spacing.kansoSm,
       })
       expect(footer.padding).toBe(undefined)
       expect(styleOf(screen.getByTestId('header')).paddingHorizontal).toBe(
-        spacing.xl,
+        spacing.kanso2xl,
       )
     })
 
@@ -1083,17 +1092,17 @@ describe('Dialog', () => {
       const panel = screen.getByTestId('panel')
 
       expect(styleOf(screen.getByTestId('footer'))).toMatchObject({
-        borderTopColor: colors.outlineVariant,
+        borderTopColor: colors.divider,
         borderTopWidth: 1,
         minHeight: sizing.rowSm,
       })
       expect(placeIn(panel, screen.getByTestId('footer'))).toBe(
         panel.children.length - 1,
       )
-      // Room for a ring above the bar, inside the body's own height, since
-      // the bar is painted and the scrolled content would run under it.
+      // Room for a ring above the bar, taken back at rest, where nothing is
+      // scrolled under the bar, as web's is.
       expect(bodyStyle().paddingBottom).toBe(RING_ROOM)
-      expect(bodyOuterStyle().marginBottom).toBe(0)
+      expect(bodyOuterStyle().marginBottom).toBe(-RING_ROOM)
     })
 
     // At a large text size the actions would squeeze the headline to a few
@@ -1144,7 +1153,7 @@ describe('Dialog', () => {
           panel.children.length - 1,
         )
         expect(styleOf(screen.getByTestId('footer'))).toMatchObject({
-          borderTopColor: colors.outlineVariant,
+          borderTopColor: colors.divider,
           borderTopWidth: 1,
           minHeight: sizing.rowSm,
         })
@@ -1240,12 +1249,13 @@ describe('Dialog', () => {
   })
 
   describe('the body', () => {
-    it('draws a string in body medium on on-surface variant', async () => {
+    it('draws a string in t-body on ink-muted, on a 22dp line', async () => {
       await renderDialog({}, { defaultOpen: true })
 
       expect(textStyleOf(screen.getByText('Supporting text'))).toMatchObject({
-        color: colors.onSurfaceVariant,
-        fontSize: typography.bodyMediumSize,
+        color: colors.inkMuted,
+        fontSize: typography.tBodySize,
+        lineHeight: 22,
       })
     })
 
@@ -1268,9 +1278,9 @@ describe('Dialog', () => {
       await renderDialog({}, { defaultOpen: true })
 
       expect(bodyStyle()).toMatchObject({
-        gap: spacing.lg,
+        gap: spacing.kansoLg,
         paddingBottom: RING_ROOM,
-        paddingHorizontal: spacing.xl,
+        paddingHorizontal: spacing.kanso2xl,
         paddingTop: RING_ROOM,
       })
       expect(bodyOuterStyle()).toMatchObject({
@@ -1287,8 +1297,8 @@ describe('Dialog', () => {
       )
 
       expect(bodyStyle()).toMatchObject({
-        paddingBottom: spacing.xl,
-        paddingTop: spacing.xl,
+        paddingBottom: spacing.kanso2xl,
+        paddingTop: spacing.kanso2xl,
       })
     })
 
@@ -1299,8 +1309,8 @@ describe('Dialog', () => {
       await renderDialog({}, { defaultOpen: true })
 
       expect(bodyStyle()).toMatchObject({
-        paddingBottom: spacing.xl,
-        paddingTop: spacing.xl,
+        paddingBottom: spacing.kanso2xl,
+        paddingTop: spacing.kanso2xl,
       })
     })
 
@@ -1308,7 +1318,7 @@ describe('Dialog', () => {
       await render(withFooter(true))
       await screen.rerender(withFooter(false))
 
-      expect(bodyStyle().paddingBottom).toBe(spacing.xl)
+      expect(bodyStyle().paddingBottom).toBe(spacing.kanso2xl)
     })
 
     it('takes focus while unmeasured, and once its content runs past its room', async () => {
@@ -1371,34 +1381,40 @@ describe('Dialog', () => {
   })
 
   describe('motion', () => {
-    it('scales the panel up from 90% and fades the scrim in', async () => {
+    it('rises 16dp as it fades in over Kanso’s medium duration, and fades the scrim in', async () => {
       await renderDialog({}, { defaultOpen: true })
 
       expect(getAnimatedStyle(screen.getByTestId('panel'))).toMatchObject({
         opacity: 0,
-        transform: [{ scale: 0.9 }],
+        transform: [{ translateY: spacing.kansoLg }],
       })
       expect(getAnimatedStyle(scrim())).toMatchObject({ opacity: 0 })
 
-      await advance(motion.durationMedium1)
+      await advance(motion.durationMedium2 - 50)
+
+      expect(
+        getAnimatedStyle(screen.getByTestId('panel')).opacity,
+      ).toBeLessThan(1)
+
+      await advance(50)
 
       expect(getAnimatedStyle(screen.getByTestId('panel'))).toMatchObject({
         opacity: 1,
-        transform: [{ scale: 1 }],
+        transform: [{ translateY: 0 }],
       })
       expect(getAnimatedStyle(scrim())).toMatchObject({ opacity: 1 })
     })
 
-    it('raises the full-screen panel 3% of the window', async () => {
+    it('rises 16dp full screen too', async () => {
       resize(COMPACT)
       await renderDialog({}, { defaultOpen: true })
 
       expect(getAnimatedStyle(screen.getByTestId('panel'))).toMatchObject({
         opacity: 0,
-        transform: [{ translateY: 0.03 * INITIAL.window.height }],
+        transform: [{ translateY: spacing.kansoLg }],
       })
 
-      await advance(motion.durationMedium1)
+      await advance(motion.durationMedium2)
 
       expect(getAnimatedStyle(screen.getByTestId('panel'))).toMatchObject({
         opacity: 1,
@@ -1408,7 +1424,7 @@ describe('Dialog', () => {
 
     it('stays drawn until its exit has run', async () => {
       await renderDialog({}, { defaultOpen: true })
-      await advance(motion.durationMedium1)
+      await advance(motion.durationMedium2)
 
       await fireEvent.press(scrim())
       await advance(EXIT - 1)
@@ -1422,7 +1438,7 @@ describe('Dialog', () => {
 
     it('runs the panel out on the short duration', async () => {
       await renderDialog({}, { defaultOpen: true })
-      await advance(motion.durationMedium1)
+      await advance(motion.durationMedium2)
 
       await fireEvent.press(scrim())
       await advance(motion.durationShort3 - 1)
@@ -1436,7 +1452,7 @@ describe('Dialog', () => {
       const onMount = jest.fn()
 
       await render(probed(true, onMount))
-      await advance(motion.durationMedium1)
+      await advance(motion.durationMedium2)
       await screen.rerender(probed(false, onMount))
       await advance(EXIT / 2)
       await screen.rerender(probed(true, onMount))
@@ -1444,7 +1460,7 @@ describe('Dialog', () => {
 
       expect(screen.getByTestId('panel')).toBeTruthy()
 
-      await advance(motion.durationMedium1)
+      await advance(motion.durationMedium2)
 
       expect(getAnimatedStyle(screen.getByTestId('panel'))).toMatchObject({
         opacity: 1,
@@ -1457,31 +1473,40 @@ describe('Dialog', () => {
         mockReducedMotion = true
       })
 
-      it('shows the panel at once, and still fades the scrim', async () => {
+      // Kanso's page: under reduced motion the dialog only fades.
+      it('fades the panel in without moving it, with the scrim', async () => {
         await renderDialog({}, { defaultOpen: true })
         await advance(0)
 
         expect(getAnimatedStyle(screen.getByTestId('panel'))).toMatchObject({
-          opacity: 1,
-          transform: [{ scale: 1 }],
+          opacity: 0,
+          transform: [{ translateY: 0 }],
         })
         expect(getAnimatedStyle(scrim()).opacity).toBe(0)
+
+        await advance(motion.durationMedium2)
+
+        expect(getAnimatedStyle(screen.getByTestId('panel'))).toMatchObject({
+          opacity: 1,
+          transform: [{ translateY: 0 }],
+        })
       })
 
-      it('removes the panel at once, and leaves once the scrim has faded', async () => {
+      it('fades the panel out without moving it, and leaves once it has', async () => {
         await renderDialog({}, { defaultOpen: true })
-        await advance(motion.durationMedium1)
+        await advance(motion.durationMedium2)
 
         await fireEvent.press(scrim())
-        await advance(0)
+        await advance(motion.durationShort3 / 2)
 
-        expect(getAnimatedStyle(screen.getByTestId('panel')).opacity).toBe(0)
+        expect(getAnimatedStyle(screen.getByTestId('panel'))).toMatchObject({
+          transform: [{ translateY: 0 }],
+        })
+        expect(
+          getAnimatedStyle(screen.getByTestId('panel')).opacity,
+        ).toBeGreaterThan(0)
 
-        await advance(motion.durationShort2 - 1)
-
-        expect(screen.getByTestId('panel')).toBeTruthy()
-
-        await advance(1)
+        await advance(EXIT)
 
         expect(screen.queryByTestId('panel')).toBe(null)
       })
