@@ -105,6 +105,12 @@ function styleOf(element: {
   return StyleSheet.flatten([element.props.style]) ?? {}
 }
 
+// Words drawn by a component of the call site's, which the alert cannot
+// read off it.
+function Words({ children }: { readonly children: string }) {
+  return <NativeText>{children}</NativeText>
+}
+
 // The words: the text holding the lead and the detail.
 function words() {
   return screen.getByText(/Check the connection/u, {
@@ -351,6 +357,70 @@ describe('InlineAlert', () => {
       expect(words().props['aria-hidden']).toBeUndefined()
       jest.useRealTimers()
     })
+
+    // The action may hold focus by the time the role changes, and focus
+    // inside an element under aria-hidden is lost to a screen reader.
+    it('hides only the words, not the action, when a web region changes role', async () => {
+      jest.useFakeTimers()
+      jest.replaceProperty(Platform, 'OS', 'web')
+      const { rerender } = await render(
+        <InlineAlert action={RETRY} live testID="alert" title="Late">
+          Check the connection and try again.
+        </InlineAlert>,
+      )
+      await act(() => {
+        jest.runOnlyPendingTimers()
+      })
+      await rerender(
+        <InlineAlert
+          action={RETRY}
+          live
+          testID="alert"
+          title="Late"
+          tone="critical"
+        >
+          Check the connection and try again.
+        </InlineAlert>,
+      )
+
+      expect(words().props['aria-hidden']).toBe(true)
+      expect(partOf(2).props['aria-hidden']).toBeUndefined()
+      jest.useRealTimers()
+    })
+
+    it('warns of nothing for a live alert written as text', async () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      await render(
+        <InlineAlert live title="Late">
+          <NativeText>First item</NativeText> is past its due time.
+        </InlineAlert>,
+      )
+
+      expect(warn).not.toHaveBeenCalled()
+    })
+
+    it('warns once in development of a live alert whose words cannot be read', async () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+
+      const say = spyOn('announceForAccessibilityWithOptions')
+      const { rerender } = await render(
+        <InlineAlert live title="Late">
+          <Words>Supporting line.</Words>
+        </InlineAlert>,
+      )
+      await rerender(
+        <InlineAlert live title="Late" tone="caution">
+          <Words>Supporting line.</Words>
+        </InlineAlert>,
+      )
+
+      expect(say).not.toHaveBeenCalled()
+      expect(
+        warn.mock.calls.filter(([message]) =>
+          String(message).includes("a live InlineAlert's lead or detail"),
+        ),
+      ).toHaveLength(1)
+    })
   })
 
   describe('the action', () => {
@@ -385,7 +455,10 @@ describe('InlineAlert', () => {
     // The button's slop reaches 8dp above and below it, to Kanso's 48dp
     // target; its wrapper is laid out over that reach, so Android hit-tests
     // it inside the wrapper's bounds, and the alert's 12dp padding holds it.
-    it('lays out its 48dp target inside the alert', async () => {
+    // This checks the room laid out for it, not a hit area. Under React
+    // Native Web the target is the 32px button itself, which is Kanso's web
+    // size: 32px on the web, 48 on phones.
+    it('lays out room for its 48dp target inside the alert', async () => {
       await render(
         <InlineAlert action={RETRY} testID="alert">
           Supporting line.
@@ -412,7 +485,51 @@ describe('InlineAlert', () => {
       expect(alert().children).toHaveLength(2)
     })
 
-    it('sends the screen reader to the words when its focused action goes', async () => {
+    // A VoiceOver or TalkBack double-tap is a press and nothing else: no
+    // focus event comes before it.
+    it.each(['ios', 'android'] as const)(
+      'sends the screen reader to the words when a pressed action goes on %s',
+      async (os) => {
+        jest.useFakeTimers()
+        jest.replaceProperty(Platform, 'OS', os)
+        const send = spyOn('sendAccessibilityEvent')
+        const fixed = (
+          <InlineAlert live title="Saved" tone="positive">
+            Check the connection and try again.
+          </InlineAlert>
+        )
+        const { rerender } = await render(
+          <InlineAlert action={RETRY} live title="Failed" tone="critical">
+            Check the connection and try again.
+          </InlineAlert>,
+        )
+        await fireEvent.press(screen.getByRole('button', { name: 'Try again' }))
+        await rerender(fixed)
+
+        // Sent a frame after the commit, not in it.
+        expect(send).not.toHaveBeenCalled()
+
+        await act(() => {
+          jest.runOnlyPendingTimers()
+        })
+
+        expect(send).toHaveBeenCalledTimes(1)
+        expect(send.mock.calls[0][1]).toBe('focus')
+        expect(send.mock.calls[0][0]).not.toBeNull()
+        jest.useRealTimers()
+      },
+    )
+
+    it("still runs the call site's onPress", async () => {
+      const onPress = jest.fn()
+      await render(alertWith({ label: 'Try again', onPress }))
+      await fireEvent.press(screen.getByRole('button', { name: 'Try again' }))
+
+      expect(onPress).toHaveBeenCalledTimes(1)
+    })
+
+    it("sends the screen reader to the words when the keyboard's focused action goes", async () => {
+      jest.useFakeTimers()
       const send = spyOn('sendAccessibilityEvent')
       const { rerender } = await render(
         <InlineAlert action={RETRY} live title="Failed" tone="critical">
@@ -428,10 +545,13 @@ describe('InlineAlert', () => {
           Check the connection and try again.
         </InlineAlert>,
       )
+      await act(() => {
+        jest.runOnlyPendingTimers()
+      })
 
       expect(send).toHaveBeenCalledTimes(1)
       expect(send.mock.calls[0][1]).toBe('focus')
-      expect(send.mock.calls[0][0]).not.toBeNull()
+      jest.useRealTimers()
     })
 
     it('leaves focus alone when the action goes without it', async () => {
@@ -442,6 +562,8 @@ describe('InlineAlert', () => {
         </InlineAlert>,
       )
       const button = screen.getByRole('button', { name: 'Try again' })
+      jest.useFakeTimers()
+      await fireEvent.press(button)
       await fireEvent(button, 'focus')
       await fireEvent(button, 'blur')
       await rerender(
@@ -449,8 +571,12 @@ describe('InlineAlert', () => {
           Supporting line.
         </InlineAlert>,
       )
+      await act(() => {
+        jest.runOnlyPendingTimers()
+      })
 
       expect(send).not.toHaveBeenCalled()
+      jest.useRealTimers()
     })
   })
 

@@ -25,6 +25,7 @@ import {
 } from 'react-native'
 
 import type { ResolvedTheme } from '../../theme/scope'
+import type { EmptyStateAction } from '../empty-state'
 
 import { useForcedColors } from '../../field/contrast'
 import {
@@ -85,11 +86,17 @@ import { Button } from '../button'
 // wrapper's ref is handed `null`, which React does before it takes the
 // element out. That is the ref's `null` rather than a cleanup it returns,
 // since React Native Web's view merges the refs it is given and drops a
-// cleanup. It is read on the web from the document's active element, as web's does, and on iOS and
-// Android from the button's focus events, the keyboard's focus there. Web's
-// alert moves focus to itself; here it moves to the words, which are one
-// element on every platform, so a screen reader on iOS and Android, sent
-// there, reads what the alert now says. On the web the words take
+// cleanup. It is read on the web from the document's active element, as
+// web's does. On iOS and Android no event says where a screen reader's
+// cursor is, so the action counts as holding focus once it is pressed, which
+// a VoiceOver or TalkBack double-tap is, as well as while the keyboard's
+// focus is on it: a press leaves the reader's cursor on the button, and only
+// a blur gives the press up. Web's alert moves focus to itself; here it
+// moves to the words, which are one element on every platform, so a screen
+// reader on iOS and Android, sent there, reads what the alert now says. That
+// is sent a frame after the commit that takes the action out, once the
+// reader has the new layout, so its own answer to the change does not land
+// after the handoff and move the cursor again. On the web the words take
 // `tabIndex={-1}` only for that handoff and give it up with focus, so a click
 // on them otherwise moves focus nowhere. An alert that goes away whole
 // cannot do this for itself, which is why the component's documentation asks
@@ -101,13 +108,20 @@ import { Button } from '../button'
 // changes, and one inserted already filled is not announced reliably, so a
 // live alert mounts its region with the role and its words and action under
 // `aria-hidden`, and lifts that a frame later, as web's does; it does the
-// same whenever its role changes. The words stay on screen throughout, so the
-// box keeps its size; only the accessibility tree waits. The region is
-// `aria-atomic`, so a later change to the lead or the detail alone reads the
-// whole alert. iOS and Android have no live region a reader can rely on for
-// a view that arrives filled, so a live alert there says its words through
-// the screen reader as it arrives, and again when its role or its words
-// change, as Snackbar says its message.
+// same for its words whenever its role changes. The action waits with them
+// only as the region mounts: by a later change it may hold focus, and focus
+// inside an element under `aria-hidden` is lost to a screen reader for that
+// frame. The words stay on screen throughout, so the box keeps its size;
+// only the accessibility tree waits. The region is `aria-atomic`, so a later
+// change to the lead or the detail alone reads the whole alert. iOS and
+// Android have no live region a reader can rely on for a view that arrives
+// filled, so a live alert there says its words through the screen reader as
+// it arrives, and again when its role or its words change, as Snackbar says
+// its message. What it says is read off the lead and the detail, which have
+// to be text for that: strings and numbers, fragments, and React Native's or
+// the library's `Text`. Words drawn by any other component, such as a `Link`
+// or a translation component, cannot be read off it, so such an alert says
+// nothing there, and a development build warns.
 //
 // Under forced colours on the web the fill is painted over, so the container
 // keeps a 1dp border in its place, in `ink`, which the mode recolours, as
@@ -124,14 +138,9 @@ const FORCED_BORDER = 1
 
 type Colors = ResolvedTheme['colors']
 
-type InlineAlertAction = {
-  /** Where the button leads, through the app's router. */
-  readonly href?: string
-  /** What the button says. */
-  readonly label: string
-  /** Run when the button is pressed. */
-  readonly onPress?: () => void
-}
+// The `action` object EmptyState and Snackbar take, the same type rather
+// than a copy, so the two cannot drift.
+type InlineAlertAction = EmptyStateAction
 
 type InlineAlertProps = Omit<ViewProps, 'children' | 'role' | 'style'> & {
   /**
@@ -139,7 +148,13 @@ type InlineAlertProps = Omit<ViewProps, 'children' | 'role' | 'style'> & {
    * at the end of the line, as Snackbar and EmptyState take theirs.
    */
   readonly action?: InlineAlertAction | undefined
-  /** The detail, after the lead: what happened and how to fix it. */
+  /**
+   * The detail, after the lead: what happened and how to fix it. A `live`
+   * alert says its lead and detail on iOS and Android, which reads them as
+   * text: strings and numbers, fragments, and React Native's or the
+   * library's `Text`. Words another component draws, such as a `Link`'s, are
+   * not read there, and a development build warns.
+   */
   readonly children?: ReactNode
   /**
    * An icon in place of the tone's, for a closer one in the same tone. It is
@@ -257,7 +272,8 @@ type WebElement = {
 }
 
 // The action's button, a link when it has an `href`, as EmptyState draws
-// its own.
+// its own. A press counts as focus as well as the keyboard's focus does —
+// see the comment at the top.
 function AlertButton({
   action,
   onFocusChange,
@@ -265,27 +281,25 @@ function AlertButton({
   readonly action: InlineAlertAction
   readonly onFocusChange: (focused: boolean) => void
 }) {
-  const focus = {
+  const own = {
     onBlur: () => {
       onFocusChange(false)
     },
     onFocus: () => {
       onFocusChange(true)
     },
+    onPress: () => {
+      onFocusChange(true)
+      action.onPress?.()
+    },
   }
 
   return action.href === undefined ? (
-    <Button {...focus} onPress={action.onPress} size="xs" variant="filled">
+    <Button {...own} size="xs" variant="filled">
       {action.label}
     </Button>
   ) : (
-    <Button
-      {...focus}
-      href={action.href}
-      onPress={action.onPress}
-      size="xs"
-      variant="filled"
-    >
+    <Button {...own} href={action.href} size="xs" variant="filled">
       {action.label}
     </Button>
   )
@@ -347,8 +361,13 @@ function InlineAlert({
   const [revealedFor, setRevealedFor] = useState<typeof role>(undefined)
   const hidden =
     web && role !== undefined && revealedFor !== role ? true : undefined
+  // The action waits only as the region first mounts — see the comment at
+  // the top.
+  const actionHidden =
+    hidden === true && revealedFor === undefined ? true : undefined
   const [body, setBody] = useState<HostInstance | null>(null)
-  // Whether the button holds the keyboard's focus on iOS and Android, and
+  // Whether the button holds focus on iOS and Android, by the keyboard or a
+  // press, and
   // whether the action held focus as it left — see the comment at the top.
   const actionFocused = useRef(false)
   const actionHadFocus = useRef(false)
@@ -389,34 +408,39 @@ function InlineAlert({
     }
   }, [role, web])
 
+  const native = Platform.OS === 'ios' || Platform.OS === 'android'
+  if (__DEV__ && native && role !== undefined && spoken === undefined) {
+    warnUnreadWords()
+  }
+
   // iOS and Android say a live alert's words as it arrives, and again when
   // its role or its words change.
   useEffect(() => {
-    if (
-      role !== undefined &&
-      spoken !== undefined &&
-      spoken !== '' &&
-      (Platform.OS === 'ios' || Platform.OS === 'android')
-    ) {
+    if (role !== undefined && spoken !== undefined && spoken !== '' && native) {
       AccessibilityInfo.announceForAccessibilityWithOptions(spoken, {
         queue: true,
       })
     }
-  }, [role, spoken])
+  }, [native, role, spoken])
 
   // Focus moves to the alert only when it has fallen to the screen with the
   // action, never away from somewhere a reader has since put it.
   useLayoutEffect(() => {
     if (hasAction || !actionHadFocus.current) {
-      return
+      return undefined
     }
     actionHadFocus.current = false
     const element = webElementOf(body)
     if (element === undefined) {
-      if (body !== null) {
-        AccessibilityInfo.sendAccessibilityEvent(body, 'focus')
+      if (body === null) {
+        return undefined
       }
-      return
+      const frame = requestAnimationFrame(() => {
+        AccessibilityInfo.sendAccessibilityEvent(body, 'focus')
+      })
+      return () => {
+        cancelAnimationFrame(frame)
+      }
     }
     const page = pageFocus()
     if (
@@ -424,7 +448,7 @@ function InlineAlert({
       page.active !== null &&
       page.active !== page.body
     ) {
-      return
+      return undefined
     }
     if (!element.hasAttribute('tabindex')) {
       element.setAttribute('tabindex', '-1')
@@ -437,6 +461,7 @@ function InlineAlert({
       )
     }
     element.focus({ preventScroll: true })
+    return undefined
   }, [body, hasAction])
 
   const iconColor = theme.colors[mark]
@@ -482,13 +507,16 @@ function InlineAlert({
         {children}
       </NativeText>
       {hasAction ? (
-        <View aria-hidden={hidden} ref={actionRef} style={styles.action}>
+        <View aria-hidden={actionHidden} ref={actionRef} style={styles.action}>
           <AlertButton action={action} onFocusChange={onActionFocus} />
         </View>
       ) : null}
     </View>
   )
 }
+
+// Whether `warnUnreadWords` has warned, so it warns once per module.
+let warnedUnreadWords = false
 
 function isEmpty(node: ReactNode) {
   return node === undefined || node === null || typeof node === 'boolean'
@@ -507,6 +535,20 @@ function pageFocus(): undefined | { active: unknown; body: unknown } {
     return undefined
   }
   return { active: page.activeElement, body: page.body }
+}
+
+/**
+ * Warns once in a development build that a live alert's words cannot be read
+ * off its lead and detail, so on iOS and Android it says nothing as it
+ * arrives.
+ */
+function warnUnreadWords() {
+  if (!warnedUnreadWords) {
+    warnedUnreadWords = true
+    console.warn(
+      "react-native-kanso-ui: a live InlineAlert's lead or detail draws words that cannot be read off it, so on iOS and Android it says nothing as it arrives. Write them as text: strings, fragments and Text.",
+    )
+  }
 }
 
 // The element under a view on the web, for focus; nothing on iOS and

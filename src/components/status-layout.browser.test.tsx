@@ -199,7 +199,10 @@ describe("the status family's layout", () => {
     expect([box.width, box.height]).toEqual([side, side])
   })
 
-  it("lays the inline alert's 48dp target out inside the alert", async () => {
+  // This measures the room laid out for the 48dp target on iOS and Android.
+  // React Native Web applies no hitSlop, so on the web the target is the
+  // 32px button, Kanso's web size: 32px on the web, 48 on phones.
+  it("lays out room for the inline alert's 48dp target inside the alert", async () => {
     const container = await mounted('alert-target', () => (
       <InlineAlert action={RETRY} testID="alert" title="Late">
         Supporting line.
