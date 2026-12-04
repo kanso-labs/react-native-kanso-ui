@@ -132,8 +132,9 @@ const MENU_MAX = 280
 const CHECK_SIZE = 'iconLg' satisfies IconStep
 const CHEVRON_SIZE = 'iconMd' satisfies IconStep
 
-// The loading ring at web's 20dp, which leaves the row an item's height.
-const LOADING_DIAMETER = '20px'
+// The loading ring at 24dp, the smallest in Kanso's range of 24 to 40, as
+// the other collections draw it; an item's row holds it with room to spare.
+const LOADING_DIAMETER = '24px'
 
 // React Native Web writes `aria-haspopup` onto the element, which React
 // Native's types do not name.

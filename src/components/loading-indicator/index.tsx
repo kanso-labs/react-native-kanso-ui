@@ -16,24 +16,29 @@ import { shapePath, TURN } from '../../indicator/paths'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 
-// The loading indicator page's indicator, as kanso-ui's LoadingIndicator
-// draws it, at https://m3.material.io/components/loading-indicator/specs: a
-// shape that morphs through a sequence of seven while it turns, for a wait
-// short enough that how long it takes is not worth showing. It is
-// indeterminate: it says that something is happening, and a screen reader
-// hears it as a busy progress bar with no value.
+// Kanso's spinner (`k-spinner`), drawn as Material Design's loading
+// indicator, as kanso-ui's LoadingIndicator draws it, at
+// https://m3.material.io/components/loading-indicator/specs: a shape that
+// morphs through a sequence of seven while it turns, for a wait short enough
+// that how long it takes is not worth showing. Kanso's page names its spinner
+// the Kanso look of this component, and the owner keeps Material Design's
+// shape morphs and springs, so the morph stays and takes Kanso's colours and
+// sizes. It is indeterminate: it says that something is happening, and a
+// screen reader hears it as a busy progress bar with no value.
 //
-// The page's tokens are a 48dp container with a full corner and a 38dp
-// active indicator inside it. Uncontained, the container is transparent and
-// the shape is primary; contained, the container is primary container and
-// the shape on primary container, for an indicator drawn over content rather
-// than beside it.
+// The sizes are Kanso's two spinners: `md`, 40dp, for a region or a section
+// of a screen, and `sm`, 24dp, for a row, a button or a small area. Material
+// Design's 48dp container is past Kanso's range. The shape fills the same
+// share of the box at either size, as the page's 38dp does of its 48.
+// Uncontained, the shape is `accent`, the colour of Kanso's spinner arc, on
+// nothing; contained, it is `accent` on a `container` disc, the colour of the
+// spinner's ring, for an indicator drawn over content rather than beside it.
 //
 // The seven shapes are web's, in the page's order: soft burst, nine-sided
 // cookie, pentagon, pill, sunny, four-sided cookie and oval. Each is the
 // polygon Material's own shape library builds for it, traced as 90 points at
 // 4° steps round its centre and scaled so the widest still fits the 38dp
-// indicator at every angle it turns through. They are web's `clip-path`
+// indicator, 38/48 of the box, at every angle it turns through. They are web's `clip-path`
 // polygons as written, in percentages of the container, which an svg drawn
 // over the container on a 100-unit box reads as they stand. Web interpolates
 // one polygon into the next; here the path is built each frame from the two
@@ -51,22 +56,31 @@ import { composeStyles, themedStyles } from '../../theme/styles'
 // off the beat the quarter turns keep. The quarter turns run on a cycle of
 // their own, four to a full turn, beside the morph's cycle of seven.
 //
-// Under reduced motion it slows rather than stopping, as the progress
-// indicator's ring does and for its reason: an indicator that freezes stops
-// saying the work is going on. The multiplier is the ring's.
+// Under reduced motion it does what Kanso's page asks of its spinner, as
+// web's does: the morph and the springing quarter turns stop, and the shape
+// turns at a steady once every 2.4s, slower than it turns at rest, so it
+// still says the work is going on. An indicator that froze would stop saying
+// it.
 
 type LoadingIndicatorProps = Omit<ViewProps, 'children' | 'style'> & {
   /**
-   * Draws the shape on a circular container in the primary container pair,
-   * for an indicator drawn over content, such as a list being refreshed or an
-   * image being fetched, where a bare shape would have nothing behind it to
-   * read against.
+   * Draws the shape on a `container` disc, for an indicator drawn over
+   * content, such as a list being refreshed or an image being fetched, where
+   * a bare shape would have nothing behind it to read against.
    * @default false
    */
   readonly contained?: boolean
   readonly ref?: Ref<ComponentRef<typeof View>>
+  /**
+   * Kanso's two spinner sizes: `md`, 40dp, for a region or a section of a
+   * screen, and `sm`, 24dp, for a row, a button or a small area.
+   * @default 'md'
+   */
+  readonly size?: LoadingIndicatorSize
   readonly style?: StyleProp<ViewStyle>
 }
+
+type LoadingIndicatorSize = 'md' | 'sm'
 
 const SHAPES = {
   cookie4Sided:
@@ -83,8 +97,12 @@ const SHAPES = {
     'polygon(83% 50%, 82.5% 52.3%, 80.9% 54.3%, 79.3% 56.2%, 77.8% 58%, 76.4% 59.6%, 75.6% 61.4%, 75.4% 63.5%, 75.2% 65.7%, 75% 68.2%, 74.7% 70.8%, 73.7% 72.9%, 71.9% 74.3%, 69.4% 74.9%, 66.9% 75.1%, 64.6% 75.3%, 62.4% 75.4%, 60.5% 75.9%, 58.8% 77.1%, 57.1% 78.6%, 55.3% 80.1%, 53.3% 81.8%, 51.1% 82.9%, 48.9% 82.9%, 46.7% 81.8%, 44.7% 80.1%, 42.9% 78.6%, 41.2% 77.1%, 39.5% 75.9%, 37.6% 75.4%, 35.4% 75.3%, 33.1% 75.1%, 30.6% 74.9%, 28.1% 74.3%, 26.3% 72.9%, 25.3% 70.8%, 25% 68.2%, 24.8% 65.7%, 24.6% 63.5%, 24.4% 61.4%, 23.6% 59.6%, 22.2% 58%, 20.7% 56.2%, 19.1% 54.3%, 17.5% 52.3%, 17% 50%, 17.5% 47.7%, 19.1% 45.7%, 20.7% 43.8%, 22.2% 42%, 23.6% 40.4%, 24.4% 38.6%, 24.6% 36.5%, 24.8% 34.3%, 25% 31.8%, 25.3% 29.2%, 26.3% 27.1%, 28.1% 25.7%, 30.6% 25.1%, 33.1% 24.9%, 35.4% 24.7%, 37.6% 24.6%, 39.5% 24.1%, 41.2% 22.9%, 42.9% 21.4%, 44.7% 19.9%, 46.7% 18.2%, 48.9% 17.1%, 51.1% 17.1%, 53.3% 18.2%, 55.3% 19.9%, 57.1% 21.4%, 58.8% 22.9%, 60.5% 24.1%, 62.4% 24.6%, 64.6% 24.7%, 66.9% 24.9%, 69.4% 25.1%, 71.9% 25.7%, 73.7% 27.1%, 74.7% 29.2%, 75% 31.8%, 75.2% 34.3%, 75.4% 36.5%, 75.6% 38.6%, 76.4% 40.4%, 77.8% 42%, 79.3% 43.8%, 80.9% 45.7%, 82.5% 47.7%)',
 } as const
 
-// The container's side, and the box the shapes' percentages are read on.
-const SIZE = 48
+// The container's side at each size, and the box the shapes' percentages
+// are read on.
+const SIZES = { md: 40, sm: 24 } as const satisfies Record<
+  LoadingIndicatorSize,
+  number
+>
 const BOX = 100
 const CENTRE = BOX / 2
 
@@ -108,8 +126,8 @@ const QUARTERS = 4
 const TURN_CYCLE_MS = MORPH_MS * QUARTERS
 const SPIN_MS = 4666
 
-// What reduced motion slows every animation by.
-const SLOWDOWN = 1.25
+// The steady turn under reduced motion, Kanso's spinner's.
+const REDUCED_TURN_MS = 2400
 
 // The spring, sampled every 25ms of the 650ms interval, as web's `linear()`
 // writes it. It is within half a percent of rest by the end, and the last
@@ -128,15 +146,15 @@ const AnimatedPath = Animated.createAnimatedComponent(Path)
 
 const stylesOf = themedStyles(({ colors, radii }) =>
   StyleSheet.create({
-    contained: { backgroundColor: colors.primaryContainer },
+    contained: { backgroundColor: colors.container },
+    md: { height: SIZES.md, width: SIZES.md },
     root: {
       alignItems: 'center',
-      borderRadius: radii.circle,
+      borderRadius: radii.kansoPill,
       flexShrink: 0,
-      height: SIZE,
       justifyContent: 'center',
-      width: SIZE,
     },
+    sm: { height: SIZES.sm, width: SIZES.sm },
   }),
 )
 
@@ -155,21 +173,25 @@ const stylesOf = themedStyles(({ colors, radii }) =>
  */
 function LoadingIndicator({
   contained = false,
+  size = 'md',
   style,
   ...props
 }: LoadingIndicatorProps) {
   const theme = useTheme()
   const own = stylesOf(theme)
   const reduceMotion = useReducedMotion()
-  const slowdown = reduceMotion ? SLOWDOWN : 1
-  const morph = useLoop(MORPH_CYCLE_MS * slowdown, true)
-  const turn = useLoop(TURN_CYCLE_MS * slowdown, true)
-  const spin = useLoop(Math.round(SPIN_MS * slowdown), true)
+  // Under reduced motion only the spin runs, steadily; see the comment at the
+  // top.
+  const morph = useLoop(MORPH_CYCLE_MS, !reduceMotion)
+  const turn = useLoop(TURN_CYCLE_MS, !reduceMotion)
+  const spin = useLoop(reduceMotion ? REDUCED_TURN_MS : SPIN_MS, true)
+  const side = SIZES[size]
 
   // The shape between the two either side of the morph's clock, turned by
   // the quarter turns gone and the one under way, on top of the spin. A
   // clock that reaches its end is on the last shape's way back to the first,
-  // which is where it starts again.
+  // which is where it starts again. Under reduced motion the clocks of the
+  // morph and the quarter turns stand at their start, the first shape.
   const shape = useAnimatedProps(() => {
     'worklet'
     const morphed = morph.get() * SEQUENCE.length
@@ -199,21 +221,17 @@ function LoadingIndicator({
       {...props}
       style={composeStyles<ViewStyle>(
         own.root,
+        own[size],
         contained ? own.contained : undefined,
         style,
       )}
     >
-      <Svg {...HIDDEN} height={SIZE} viewBox={`0 0 ${BOX} ${BOX}`} width={SIZE}>
-        <AnimatedPath
-          animatedProps={shape}
-          fill={
-            contained ? theme.colors.onPrimaryContainer : theme.colors.primary
-          }
-        />
+      <Svg {...HIDDEN} height={side} viewBox={`0 0 ${BOX} ${BOX}`} width={side}>
+        <AnimatedPath animatedProps={shape} fill={theme.colors.accent} />
       </Svg>
     </View>
   )
 }
 
 export { LoadingIndicator }
-export type { LoadingIndicatorProps }
+export type { LoadingIndicatorProps, LoadingIndicatorSize }

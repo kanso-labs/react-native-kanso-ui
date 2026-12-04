@@ -84,12 +84,11 @@ const ORDER = [
   SHAPES.softBurst,
 ]
 
-// One morph's interval, and the spin's period, at the page's rate and
-// slowed under reduced motion.
+// One morph's interval and the spin's period, and the steady turn Kanso's
+// spinner makes under reduced motion.
 const MORPH_MS = 650
 const SPIN_MS = 4666
-const SLOW_MORPH_MS = MORPH_MS * 1.25
-const SLOW_SPIN_MS = Math.round(SPIN_MS * 1.25)
+const STEADY_SPIN_MS = 2400
 
 async function advance(milliseconds: number) {
   await act(() => {
@@ -191,31 +190,38 @@ describe('LoadingIndicator', () => {
     })
   })
 
-  it('is a 48dp circle with the shape drawn over all of it', async () => {
+  it.each([
+    [undefined, 40],
+    ['md', 40],
+    ['sm', 24],
+  ] as const)(
+    'is a %s circle %ddp across, Kanso’s spinner, with the shape drawn over all of it',
+    async (size, side) => {
+      await render(<LoadingIndicator aria-label="Label" size={size} />)
+
+      expect(styleOf(indicator())).toMatchObject({
+        borderRadius: radii.kansoPill,
+        height: side,
+        width: side,
+      })
+      expect(styleOf(svg())).toMatchObject({ height: side, width: side })
+      expect(svg().props).toMatchObject({ vbHeight: 100, vbWidth: 100 })
+      expect(pointsOf()).toHaveLength(90)
+    },
+  )
+
+  it('draws the shape in accent on nothing', async () => {
     await render(<LoadingIndicator aria-label="Label" />)
 
-    expect(styleOf(indicator())).toMatchObject({
-      borderRadius: radii.circle,
-      height: 48,
-      width: 48,
-    })
-    expect(styleOf(svg())).toMatchObject({ height: 48, width: 48 })
-    expect(svg().props).toMatchObject({ vbHeight: 100, vbWidth: 100 })
-    expect(pointsOf()).toHaveLength(90)
-  })
-
-  it('draws the shape in primary on nothing', async () => {
-    await render(<LoadingIndicator aria-label="Label" />)
-
-    expect(path().fill).toBe(colors.primary)
+    expect(path().fill).toBe(colors.accent)
     expect(styleOf(indicator()).backgroundColor).toBeUndefined()
   })
 
-  it('draws the shape in on primary container on primary container when contained', async () => {
+  it('draws the shape in accent on a container disc when contained', async () => {
     await render(<LoadingIndicator aria-label="Label" contained />)
 
-    expect(path().fill).toBe(colors.onPrimaryContainer)
-    expect(styleOf(indicator()).backgroundColor).toBe(colors.primaryContainer)
+    expect(path().fill).toBe(colors.accent)
+    expect(styleOf(indicator()).backgroundColor).toBe(colors.container)
   })
 
   it('morphs through the seven shapes in order, one every 650ms', async () => {
@@ -272,17 +278,24 @@ describe('LoadingIndicator', () => {
     )
   })
 
-  it('runs a quarter slower under reduced motion rather than stopping', async () => {
+  it('holds its first shape and turns steadily once every 2.4s under reduced motion', async () => {
     mockReducedMotion = true
     await render(<LoadingIndicator aria-label="Label" />)
-    await advance(SLOW_MORPH_MS * 2)
+    const reached: number[][] = []
+    const angles: number[] = []
 
-    expect(reachOf()).toEqual(
-      SHAPES.pentagon.map((each) => expect.closeTo(each, 2)),
-    )
-    expect(angleOf()).toBeCloseTo(
-      180 + ((SLOW_MORPH_MS * 2) / SLOW_SPIN_MS) * DEGREES,
-      1,
+    for (let step = 0; step < 4; step++) {
+      reached.push(reachOf())
+      angles.push(angleOf())
+      // oxlint-disable-next-line no-await-in-loop -- each step reads the frame the one before it left
+      await advance(STEADY_SPIN_MS / 8)
+    }
+
+    for (const reach of reached) {
+      expect(reach).toEqual(SHAPES.softBurst.map((each) => expect.closeTo(each, 2)))
+    }
+    expect(angles).toEqual(
+      [0, 45, 90, 135].map((angle) => expect.closeTo(angle, 1)),
     )
   })
 
@@ -298,7 +311,7 @@ describe('LoadingIndicator', () => {
     )
 
     expect(screen.getByTestId('indicator')).toBe(indicator())
-    expect(styleOf(indicator())).toMatchObject({ margin: 8, width: 48 })
+    expect(styleOf(indicator())).toMatchObject({ margin: 8, width: 40 })
     expect(ref.current).not.toBeNull()
   })
 })

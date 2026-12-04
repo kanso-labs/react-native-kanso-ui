@@ -12,7 +12,7 @@ const meta = {
 
 type Story = StoryObj<typeof meta>
 
-// On its primary container circle, as drawn over content.
+// On its container disc, as drawn over content.
 const Contained: Story = {
   args: {
     contained: true,
@@ -21,6 +21,13 @@ const Contained: Story = {
 
 const Default: Story = {}
 
-export { Contained, Default }
+// Kanso's small spinner, for a row or a button.
+const Small: Story = {
+  args: {
+    size: 'sm',
+  },
+}
+
+export { Contained, Default, Small }
 
 export default meta
