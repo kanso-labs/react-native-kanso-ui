@@ -5,7 +5,7 @@ import { StyleSheet } from 'react-native'
 import type { KuiTheme } from '../../tokens/defaults'
 
 import { EmptyState } from '.'
-import { PersonGlyph, PlusGlyph, SearchGlyph } from '../../glyphs'
+import { PersonGlyph } from '../../glyphs'
 import { ThemeScope } from '../../theme-scope'
 import { Card } from '../card'
 import { Stack } from '../stack'
@@ -24,22 +24,20 @@ const styles = StyleSheet.create({
 const noop = () => {}
 const ADD = { label: 'Label', onPress: noop }
 const PERSON = <PersonGlyph />
-const PLUS = <PlusGlyph />
-const SEARCH = <SearchGlyph />
 
 // A part of an app with colours of its own, as a module's scope hands them:
-// the primary container pair pointed at the tertiary one, so it reads in
-// either scheme.
+// the accent pair pointed at the positive one and the container at the
+// soft accent, so it reads in either scheme.
 const OWN_SCOPE: KuiTheme = {
-  '--kui-color-on-primary-container': 'var(--kui-color-on-tertiary-container)',
-  '--kui-color-primary-container': 'var(--kui-color-tertiary-container)',
+  '--kui-color-accent': 'var(--kui-color-positive)',
+  '--kui-color-container': 'var(--kui-color-accent-soft)',
+  '--kui-color-on-accent': 'var(--kui-color-on-positive)',
 }
 
 const meta = {
   args: {
     action: ADD,
     description: 'Supporting line',
-    icon: PLUS,
     title: 'Headline',
   },
   component: EmptyState,
@@ -74,12 +72,11 @@ const Done: Story = {
 const Status: Story = {
   args: {
     action: ADD,
-    icon: SEARCH,
     kind: 'status',
   },
 }
 
-// Every kind inside a scope with colours of its own, which the marks follow.
+// Every kind inside a scope with colours of its own, which the parts follow.
 const InAScope: Story = {
   render: () => (
     <ThemeScope theme={OWN_SCOPE}>
@@ -87,7 +84,6 @@ const InAScope: Story = {
         <EmptyState
           action={ADD}
           description="Supporting line"
-          icon={PLUS}
           title="Headline"
         />
         <EmptyState description="Supporting line" icon={PERSON} size="inline" />
@@ -95,7 +91,6 @@ const InAScope: Story = {
         <EmptyState
           action={ADD}
           description="Supporting line"
-          icon={SEARCH}
           kind="status"
           title="Headline"
         />

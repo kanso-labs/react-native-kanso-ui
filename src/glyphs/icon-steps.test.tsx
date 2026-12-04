@@ -25,7 +25,7 @@ import {
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { StyleSheet, Text } from 'react-native'
 
-import type { ButtonProps, EmptyStateSize, FabSize, IconButtonProps } from '..'
+import type { ButtonProps, FabSize, IconButtonProps } from '..'
 import type { KuiTheme } from '../tokens/defaults'
 
 import { CheckGlyph } from '.'
@@ -458,7 +458,7 @@ describe('navigation', () => {
 })
 
 describe('feedback', () => {
-  it('draws a snackbar’s failure glyph at the medium step and its close at the large', async () => {
+  it('draws a snackbar’s failure glyph and its close at the medium step', async () => {
     const queue = new Snackbar.Queue()
     await renderRestated(<Snackbar queue={queue} />)
 
@@ -467,27 +467,28 @@ describe('feedback', () => {
     })
 
     expect(glyphSides(errorPath)).toEqual([STEP.md])
-    expect(glyphSides(closePath)).toEqual([STEP.lg])
+    expect(glyphSides(closePath)).toEqual([STEP.md])
   })
 
-  it.each<[EmptyStateSize, number]>([
-    ['inline', STEP.md],
-    ['default', 32],
-  ])(
-    'sizes a first empty state’s icon at %s size at %i',
-    async (size, expected) => {
-      await renderRestated(
-        <EmptyState
-          description="Supporting line"
-          icon={ICON}
-          kind="first"
-          size={size}
-        />,
-      )
+  it('sizes an inline empty state’s icon at the medium step', async () => {
+    await renderRestated(
+      <EmptyState description="Supporting line" icon={ICON} size="inline" />,
+    )
 
-      expect(probed()).toEqual([String(expected)])
-    },
-  )
+    expect(probed()).toEqual([String(STEP.md)])
+  })
+
+  // The column layouts draw the four status marks in place of an icon.
+  it('draws no icon on a first empty state at default size', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {})
+    await renderRestated(
+      <EmptyState description="Supporting line" icon={ICON} kind="first" />,
+    )
+
+    expect(
+      screen.queryAllByTestId('icon', { includeHiddenElements: true }),
+    ).toEqual([])
+  })
 
   it('draws a done empty state’s check at the large step', async () => {
     await renderRestated(

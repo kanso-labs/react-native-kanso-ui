@@ -7,9 +7,15 @@ import type {
 } from 'react-native'
 import type { AnimatedStyle } from 'react-native-reanimated'
 
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Text as NativeText, StyleSheet } from 'react-native'
-import Animated from 'react-native-reanimated'
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated'
 import { useTooltipTriggerState } from 'react-stately/useTooltipTriggerState'
 
 import type { ButtonTooltip } from '../../button/slots'
@@ -18,70 +24,75 @@ import type { ResolvedTheme } from '../../theme/scope'
 
 import { ButtonTooltipContext } from '../../button/slots'
 import { Overlay, useAnchoredPlacement } from '../../overlay'
-import { PANEL_ORIGINS, usePanelMotion } from '../../overlay/panel'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 import { useTypeRole } from '../../typography/roles'
 
-// kanso-ui's Tooltip, the tooltips page's plain tooltip: a container on
-// inverse surface with 8dp of padding at the ends and 4dp above and below,
-// holding a line of supporting text in body small on inverse on surface, so
-// one line is the page's 24dp. The page names a shape token without giving
-// its value, so it takes the extra-small corner, as web's does, and it lies
-// flat: the plain tooltip's tokens give no elevation. A long label wraps at
-// 320dp rather than running the width of the window.
+// Kanso's tooltip, as kanso-ui's Tooltip draws it: a small `ink` label with
+// Kanso's 8dp corner and `shadow-2`, at most 240dp wide, holding
+// `t-caption`, 12/16 at weight 500, in `on-ink`, padded 6dp above and below
+// and 10dp at the ends. It opens 4dp below the control it names, centred,
+// and flips above it where there is no room below. It fades in and out over
+// `duration-short2`; under reduced motion it appears and goes at once. It
+// takes no press and draws no layer under it, so the screen stays usable
+// while it shows.
 //
 // **It is placed by src/overlay's anchored placement**, in the overlay host
-// above the screen: on `side`, `top` unless told otherwise, lined up by
-// `align`, flipped to the opposite side at the edge of the window and kept
-// inside the safe area. It grows and fades in and out from the edge facing
-// the trigger as every anchored panel does, through src/overlay's panel
-// motion. It takes no press and draws no layer under it, so the screen stays
-// usable while it shows.
+// above the screen: on `side`, lined up by `align`, flipped to the opposite
+// side at the edge of the window and kept inside the safe area.
 //
 // **Touch has no hover, so a long press on the trigger opens it**, at the
 // platform's long-press time, React Native's 500ms, as Android's own
 // tooltips open on a long press, and the press then ends without pressing
-// the trigger. `delay` is React Aria's wait for a resting pointer, 1500ms,
-// and a held press made to wait that long read as nothing happening. A
-// pointer resting on the trigger for `delay` opens it as well, an iPad's or
-// an Android mouse's. It closes `closeDelay`
-// after the pointer leaves, or after a held press ends while no pointer is on
-// the trigger, and at once on a press of the trigger unless
+// the trigger. A pointer resting on the trigger for `delay`, Kanso's 500ms,
+// opens it as well, an iPad's or an Android mouse's. It closes `closeDelay`
+// after the pointer leaves, or after a held press ends while no pointer is
+// on the trigger, and at once on a press of the trigger unless
 // `shouldCloseOnPress` is off. `trigger="focus"` leaves the pointer out, so
 // only the held press opens it. The state is React Stately's, the one web's
-// React Aria keeps, so once one tooltip has shown, the next a pointer rests on
-// opens at once, and only one shows at a time.
+// React Aria keeps, so once one tooltip has shown, the next a pointer rests
+// on opens at once, and only one shows at a time.
 //
-// **A screen reader never reaches the surface.** The label is the trigger's
-// accessibility hint instead, read after its name, which is what web's
-// `aria-describedby` gives a reader, and why the label is text.
+// **It is the control's name or its hint, never both**, as Kanso asks: a
+// screen reader reads a name and then a hint, so a label that is both is
+// read twice. `purpose` says which. As the name, the default, the label
+// shows the control's own `aria-label`, which stays what names it, and the
+// label is not handed to the control at all. As a hint, for a shortcut or a
+// word the name does not hold, the label is the control's accessibility
+// hint, read after its name, which is what web's `aria-describedby` gives a
+// reader. A screen reader never reaches the surface itself.
 //
 // **The trigger is a Button, an IconButton, a FAB or a Chip placed directly
 // inside it**, which takes the tooltip through src/button's slots.ts, as a
 // popover's trigger takes the popover. A tooltip and a popover or menu can
 // wrap the same button in either order.
 
-// How long a pointer rests on the trigger, or a press is held on it, before
-// the tooltip opens, and how long it stays once the pointer or the press has
-// gone, React Aria's own defaults, which web's takes.
-const DEFAULT_DELAY = 1500
+// How long a pointer rests on the trigger before the tooltip opens, Kanso's
+// 500ms, and how long it stays once the pointer or the press has gone, React
+// Aria's default, which web's takes.
+const DEFAULT_DELAY = 500
 const DEFAULT_CLOSE_DELAY = 500
 
-// The widest it draws, web's cap.
-const MAX_WIDTH = 320
+// The gap between the trigger and the tooltip, Kanso's 4dp, and the widest it
+// draws, Kanso's 240dp. Kanso's 6dp above and below and 10dp at the ends are
+// literals too, since neither is a spacing step.
+const DEFAULT_SIDE_OFFSET = 4
+const MAX_WIDTH = 240
+const PADDING_BLOCK = 6
+const PADDING_INLINE = 10
 
-const stylesOf = themedStyles(({ colors, radii, spacing }: ResolvedTheme) =>
+const stylesOf = themedStyles(({ colors, radii, shadows }: ResolvedTheme) =>
   StyleSheet.create({
     label: {
-      color: colors.inverseOnSurface,
+      color: colors.onInk,
     },
     surface: {
-      backgroundColor: colors.inverseSurface,
-      borderRadius: radii.xs,
+      backgroundColor: colors.ink,
+      borderRadius: radii.kansoSm,
+      boxShadow: shadows.kanso2,
       maxWidth: MAX_WIDTH,
-      paddingHorizontal: spacing.sm,
-      paddingVertical: spacing.xs,
+      paddingHorizontal: PADDING_INLINE,
+      paddingVertical: PADDING_BLOCK,
       pointerEvents: 'none',
     },
   }),
@@ -127,23 +138,34 @@ type TooltipProps = {
    * How long a pointer rests on the trigger before the tooltip opens, in
    * milliseconds. A press held on it opens it at the platform's long-press
    * time instead.
-   * @default 1500
+   * @default 500
    */
   readonly delay?: number
   /**
-   * Keeps the tooltip from opening, and its label off the trigger's hint.
+   * Keeps the tooltip from opening, and a hint's label off the trigger.
    * @default false
    */
   readonly isDisabled?: boolean
   /** Whether the tooltip is open, when the call site holds the state. */
   readonly isOpen?: boolean
   /**
-   * What the tooltip says. Text, since it is also the trigger's
-   * accessibility hint, which a screen reader reads after its name.
+   * What the tooltip says: one to three words, in sentence case. Text, since
+   * a hint's label is also the trigger's accessibility hint.
    */
   readonly label: string
   /** Called with the new state as the tooltip opens or closes. */
   readonly onOpenChange?: (isOpen: boolean) => void
+  /**
+   * What the label is to the control. `name` is Kanso's tooltip on an
+   * icon-only control: the label shows the control's name, which its
+   * `aria-label` gives, and the control carries no hint, so a screen reader
+   * reads the word once. `hint` is the control's accessibility hint instead,
+   * for a shortcut or a word its name does not hold, and leaves its name to
+   * the control. Never both: a label that is the name and the hint is read
+   * twice.
+   * @default 'name'
+   */
+  readonly purpose?: TooltipPurpose
   readonly ref?: Ref<HostInstance>
   /**
    * Whether a press of the trigger closes the tooltip.
@@ -153,12 +175,12 @@ type TooltipProps = {
   /**
    * Which side of the trigger the tooltip opens on. It flips to the opposite
    * side when there is no room.
-   * @default 'top'
+   * @default 'bottom'
    */
   readonly side?: TooltipSide
   /**
    * The gap between the trigger and the tooltip, in dp.
-   * @default spacing.sm
+   * @default 4
    */
   readonly sideOffset?: number
   readonly style?: StyleProp<ViewStyle>
@@ -170,12 +192,21 @@ type TooltipProps = {
   readonly trigger?: 'focus'
 }
 
+/** What a tooltip's label is to its control: its name, or a hint. */
+type TooltipPurpose = 'hint' | 'name'
+
 /** Which side of the trigger the tooltip opens on. */
 type TooltipSide = OverlaySide
 
 /**
- * A label for the button it wraps, the tooltips spec page's plain tooltip,
- * shown while a press is held on the button or a pointer rests on it.
+ * A small label naming the button it wraps, Kanso's tooltip, shown while a
+ * press is held on the button or a pointer rests on it.
+ *
+ * By default the label is the button's name: on an icon-only button it shows
+ * the button's `aria-label`, so give the two the same words, and nothing is
+ * added to what a screen reader hears. Pass `purpose="hint"` for a tooltip
+ * that adds a shortcut or a word the name does not hold; it is then the
+ * button's accessibility hint, and the button keeps its own name.
  *
  * ```tsx
  * <Tooltip label="Search">
@@ -187,10 +218,9 @@ type TooltipSide = OverlaySide
  *
  * Pass `isOpen` with `onOpenChange` to hold the open state, or `defaultOpen`
  * to let it keep its own, and `delay` and `closeDelay` for how long it waits
- * before it opens and closes. What it says has to repeat what the button
- * already means, since a screen reader hears it as the button's hint and
- * touch only shows it to someone who holds a press: anything with a button
- * in it, or worth reading twice, is a `Popover`.
+ * before it opens and closes. Touch only shows it to someone who holds a
+ * press, so anything with a button in it, or worth reading, is a
+ * `Popover`.
  *
  * `style`, `ref` and `testID` land on the tooltip itself.
  */
@@ -205,10 +235,11 @@ function Tooltip({
   isOpen,
   label,
   onOpenChange,
+  purpose = 'name',
   ref,
   shouldCloseOnPress = true,
-  side = 'top',
-  sideOffset,
+  side = 'bottom',
+  sideOffset = DEFAULT_SIDE_OFFSET,
   style,
   testID,
   trigger,
@@ -233,7 +264,7 @@ function Tooltip({
       isDisabled
         ? null
         : {
-            hint: label,
+            hint: purpose === 'hint' ? label : undefined,
             onHoverIn: pointer
               ? () => {
                   hovered.current = true
@@ -261,7 +292,7 @@ function Tooltip({
             },
             ref: anchor,
           },
-    [isDisabled, label, pointer, shouldCloseOnPress, state],
+    [isDisabled, label, pointer, purpose, shouldCloseOnPress, state],
   )
 
   // Mounted the moment it opens, and kept until its exit has run.
@@ -308,8 +339,9 @@ function TooltipSurface({
   style,
   testID,
 }: SurfaceProps) {
-  const styles = stylesOf(useTheme())
-  const role = useTypeRole('bodySmall')
+  const theme = useTheme()
+  const styles = stylesOf(theme)
+  const role = useTypeRole('tCaption')
   const placement = useAnchoredPlacement({
     align,
     alignOffset,
@@ -317,7 +349,7 @@ function TooltipSurface({
     side,
     sideOffset,
   })
-  const motion = usePanelMotion(isOpen, placement.placed, setPresent)
+  const motion = useFade(isOpen, placement.placed, setPresent, theme.motion)
 
   return (
     <Animated.View
@@ -327,7 +359,6 @@ function TooltipSurface({
       style={composeStyles<AnimatedStyle<ViewStyle>>(
         styles.surface,
         placement.style,
-        { transformOrigin: PANEL_ORIGINS[placement.side] },
         motion,
         style,
       )}
@@ -340,5 +371,46 @@ function TooltipSurface({
   )
 }
 
+// Kanso's fade: in once the tooltip is placed, over `duration-short2` on the
+// standard curve, and out the same way, after which it is unmounted. Under
+// reduced motion it appears and goes at once.
+function useFade(
+  isOpen: boolean,
+  placed: boolean,
+  setPresent: (present: boolean) => void,
+  motion: ResolvedTheme['motion'],
+) {
+  const reduceMotion = useReducedMotion()
+  const shown = useSharedValue(0)
+
+  useEffect(() => {
+    if (isOpen && !placed) {
+      return undefined
+    }
+    const duration = reduceMotion ? 0 : motion.durationShort2
+    const timing = {
+      duration,
+      easing: Easing.bezier(...motion.easingStandard),
+    }
+    if (isOpen) {
+      shown.set(withTiming(1, timing))
+      return undefined
+    }
+    shown.set(withTiming(0, timing))
+    const timer = setTimeout(() => {
+      setPresent(false)
+    }, duration)
+
+    return () => {
+      clearTimeout(timer)
+    }
+  }, [isOpen, motion, placed, reduceMotion, setPresent, shown])
+
+  return useAnimatedStyle(() => {
+    'worklet'
+    return { opacity: shown.get() }
+  })
+}
+
 export { Tooltip }
-export type { TooltipAlign, TooltipProps, TooltipSide }
+export type { TooltipAlign, TooltipProps, TooltipPurpose, TooltipSide }

@@ -25,6 +25,7 @@ import {
 } from '@testing-library/react-native'
 import { createRef, useCallback, useState } from 'react'
 import { Dimensions, StyleSheet, Text, View } from 'react-native'
+import { getAnimatedStyle } from 'react-native-reanimated'
 
 import type { TooltipProps } from '.'
 
@@ -47,7 +48,7 @@ type MockedView = Pick<HostInstance, 'measureInWindow'> & {
 }
 
 const { theme } = scopeFor('light', {})
-const { colors, motion, radii, spacing, typography } = theme
+const { colors, motion, radii, typography } = theme
 
 const INITIAL = {
   screen: Dimensions.get('screen'),
@@ -58,6 +59,7 @@ const INITIAL = {
 // one in the middle of the window and one at its top edge, and the overlay
 // layer, the only other view measured, filling a 400 by 800 window.
 const FRAMES: Readonly<Record<string, Frame>> = {
+  bottom: [180, 750, 40, 40],
   edge: [180, 10, 40, 40],
   trigger: [180, 300, 40, 40],
 }
@@ -229,8 +231,6 @@ afterEach(() => {
 
 describe('Tooltip', () => {
   describe('a held press', () => {
-    // React Aria's 1500ms is a resting pointer's wait, and a held press made
-    // to wait that long read as nothing happening.
     it('opens it at the platform’s long-press time', async () => {
       const user = setUpUser()
       await renderTooltip()
@@ -288,11 +288,11 @@ describe('Tooltip', () => {
   })
 
   describe('a resting pointer', () => {
-    it('opens it once it has rested on the trigger for delay', async () => {
+    it("opens it once it has rested on the trigger for Kanso's 500ms", async () => {
       await renderTooltip()
 
       await fireEvent(trigger(), 'hoverIn')
-      await advance(1499)
+      await advance(499)
 
       expect(shown()).toBe(false)
 
@@ -305,7 +305,7 @@ describe('Tooltip', () => {
       await renderTooltip()
 
       await fireEvent(trigger(), 'hoverIn')
-      await advance(1000)
+      await advance(400)
       await fireEvent(trigger(), 'hoverOut')
       await advance(2000)
 
@@ -384,7 +384,7 @@ describe('Tooltip', () => {
       )
 
       await fireEvent(trigger(), 'hoverIn')
-      await advance(1500)
+      await advance(500)
       await fireEvent(trigger(), 'hoverOut')
       await fireEvent(screen.getByTestId('next'), 'hoverIn')
 
@@ -440,14 +440,14 @@ describe('Tooltip', () => {
   })
 
   describe('placement', () => {
-    it('sits above its trigger, centred on it, spacing.sm away', async () => {
+    it("sits below its trigger, centred on it, Kanso's 4dp away", async () => {
       await renderTooltip({ defaultOpen: true })
       await laidOut()
 
       expect(styleOf(surface())).toMatchObject({
         left: 150,
         position: 'absolute',
-        top: 300 - spacing.sm - 24,
+        top: 300 + 40 + 4,
       })
     })
 
@@ -464,27 +464,35 @@ describe('Tooltip', () => {
       expect(styleOf(surface())).toMatchObject({ left: 184, top: 360 })
     })
 
-    it('grows from the edge facing its trigger', async () => {
-      await renderTooltip({ defaultOpen: true, side: 'right' })
-      await laidOut()
-
-      expect(styleOf(surface()).transformOrigin).toBe('left')
-    })
-
-    it('flips below its trigger at the top of the window', async () => {
+    it('flips above its trigger at the bottom of the window', async () => {
       await render(
         withScope(
           <Tooltip defaultOpen label="Supporting text" testID="tooltip">
-            <Button testID="edge">Label</Button>
+            <Button testID="bottom">Label</Button>
           </Tooltip>,
         ),
       )
       await laidOut()
 
-      expect(styleOf(surface())).toMatchObject({
-        top: 50 + spacing.sm,
-        transformOrigin: 'top',
-      })
+      expect(styleOf(surface())).toMatchObject({ top: 750 - 4 - 24 })
+    })
+
+    it('opens above its trigger with side="top"', async () => {
+      await render(
+        withScope(
+          <Tooltip
+            defaultOpen
+            label="Supporting text"
+            side="top"
+            testID="tooltip"
+          >
+            <Button testID="trigger">Label</Button>
+          </Tooltip>,
+        ),
+      )
+      await laidOut()
+
+      expect(styleOf(surface())).toMatchObject({ top: 300 - 4 - 24 })
     })
 
     it('is hidden until it is placed', async () => {
@@ -492,40 +500,53 @@ describe('Tooltip', () => {
 
       expect(styleOf(surface())).toMatchObject({ opacity: 0 })
     })
+
+    it('fades in over duration-short2 once placed', async () => {
+      await renderTooltip({ defaultOpen: true })
+      await laidOut()
+      await advance(0)
+      await advance(motion.durationShort2 / 2)
+      const midway = getAnimatedStyle(surface()).opacity
+
+      await advance(motion.durationShort2)
+
+      expect(midway).toBeGreaterThan(0)
+      expect(midway).toBeLessThan(1)
+      expect(getAnimatedStyle(surface()).opacity).toBe(1)
+      expect(getAnimatedStyle(surface()).transform).toBeUndefined()
+    })
   })
 
   describe('appearance', () => {
-    it('is the plain tooltip: inverse surface, the extra-small corner, flat', async () => {
-      await renderTooltip({ defaultOpen: true })
-
-      const style = styleOf(surface())
-
-      expect(style).toMatchObject({
-        backgroundColor: colors.inverseSurface,
-        borderRadius: radii.xs,
-      })
-      expect(style.boxShadow).toBe(undefined)
-    })
-
-    it('pads its line 8dp at the ends and 4dp above and below, and wraps at 320dp', async () => {
+    it("is Kanso's tooltip: ink, the 8dp corner, shadow-2", async () => {
       await renderTooltip({ defaultOpen: true })
 
       expect(styleOf(surface())).toMatchObject({
-        maxWidth: 320,
-        paddingHorizontal: spacing.sm,
-        paddingVertical: spacing.xs,
+        backgroundColor: colors.ink,
+        borderRadius: radii.kansoSm,
+        boxShadow: theme.shadows.kanso2,
       })
     })
 
-    it('draws its label in body small on inverse on surface', async () => {
+    it('pads its line 10dp at the ends and 6dp above and below, and wraps at 240dp', async () => {
+      await renderTooltip({ defaultOpen: true })
+
+      expect(styleOf(surface())).toMatchObject({
+        maxWidth: 240,
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+      })
+    })
+
+    it('draws its label in t-caption on on-ink', async () => {
       await renderTooltip({ defaultOpen: true })
 
       expect(
         textStyleOf(screen.getByText('Supporting text', HIDDEN)),
       ).toMatchObject({
-        color: colors.inverseOnSurface,
-        fontSize: typography.bodySmallSize,
-        lineHeight: typography.bodySmallLineHeight,
+        color: colors.onInk,
+        fontSize: typography.tCaptionSize,
+        lineHeight: typography.tCaptionLineHeight,
       })
     })
 
@@ -548,8 +569,34 @@ describe('Tooltip', () => {
       expect(surface().parent?.children).toHaveLength(1)
     })
 
-    it("gives its label to the trigger as the trigger's hint", async () => {
+    // The label is the trigger's name by default, which the trigger's own
+    // `aria-label` already says: handing it over as a hint as well would have
+    // a screen reader read it twice.
+    it("leaves the trigger's hint alone as its name, the default", async () => {
       await renderTooltip()
+
+      expect(hint()).toBe(undefined)
+    })
+
+    it('reads an icon button named by its own label once', async () => {
+      await render(
+        withScope(
+          <Tooltip label="Add">
+            <IconButton aria-label="Add" testID="trigger">
+              {PLUS}
+            </IconButton>
+          </Tooltip>,
+        ),
+      )
+
+      expect(
+        trigger().props.accessibilityLabel ?? trigger().props['aria-label'],
+      ).toBe('Add')
+      expect(hint()).toBe(undefined)
+    })
+
+    it('gives its label to the trigger as the trigger\'s hint with purpose="hint"', async () => {
+      await renderTooltip({ purpose: 'hint' })
 
       expect(hint()).toBe('Supporting text')
     })
@@ -591,7 +638,11 @@ describe('Tooltip', () => {
       ],
     ])("keeps a hint of %s's own", async (_, button) => {
       await render(
-        withScope(<Tooltip label="Supporting text">{button}</Tooltip>),
+        withScope(
+          <Tooltip label="Supporting text" purpose="hint">
+            {button}
+          </Tooltip>,
+        ),
       )
 
       expect(hint()).toBe('Own hint')
@@ -605,6 +656,7 @@ describe('Tooltip', () => {
             delay={100}
             label="Supporting text"
             onOpenChange={onOpenChange}
+            purpose="hint"
           >
             <Chip testID="trigger" variant="assist">
               Label
@@ -659,7 +711,7 @@ describe('Tooltip', () => {
     })
 
     it('gives no hint while disabled', async () => {
-      await renderTooltip({ isDisabled: true })
+      await renderTooltip({ isDisabled: true, purpose: 'hint' })
 
       expect(hint()).toBe(undefined)
     })
@@ -697,6 +749,7 @@ describe('Tooltip', () => {
             closeDelay={300}
             label="Supporting text"
             onOpenChange={onOpenChange}
+            purpose="hint"
           >
             {button}
           </Tooltip>,
@@ -768,7 +821,12 @@ describe('Tooltip', () => {
     it.each([
       [
         'around',
-        <Tooltip key="tooltip" label="Supporting text" testID="tooltip">
+        <Tooltip
+          key="tooltip"
+          label="Supporting text"
+          purpose="hint"
+          testID="tooltip"
+        >
           <Popover>
             <Button testID="trigger">Open</Button>
             <Popover.Content testID="panel">
@@ -780,7 +838,7 @@ describe('Tooltip', () => {
       [
         'inside',
         <Popover key="popover">
-          <Tooltip label="Supporting text" testID="tooltip">
+          <Tooltip label="Supporting text" purpose="hint" testID="tooltip">
             <Button testID="trigger">Open</Button>
           </Tooltip>
           <Popover.Content testID="panel">
