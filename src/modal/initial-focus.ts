@@ -75,19 +75,29 @@ function focusablesIn(root: HTMLElement | null): HTMLElement[] {
 
 /**
  * Where focus goes in a surface that has just been laid out, or nothing where
- * it stays: on a control the call site focused inside it already.
+ * it stays: on a control the call site focused inside it already. `placed` is
+ * where this put focus before, which is no call site's choice, so a surface
+ * whose layout changed under it is placed again.
  */
 function initialFocusOf(
   parts: PanelFocusParts,
   critical: ReadonlySet<unknown>,
   active: Element | null,
+  placed: Element | null = null,
 ): HTMLElement | null {
+  // A surface whose panel has left the document, as one closed mid-frame
+  // has, places nothing.
   const panel = elementOf(parts.panel)
-  if (panel === null) {
+  if (panel === null || !panel.isConnected) {
     return null
   }
 
-  if (active !== null && active !== panel && panel.contains(active)) {
+  if (
+    active !== null &&
+    active !== panel &&
+    active !== placed &&
+    panel.contains(active)
+  ) {
     return null
   }
 
@@ -95,7 +105,14 @@ function initialFocusOf(
   const footer = elementOf(parts.footer)
   const handle = elementOf(parts.handle)
   const panelBox = panel.getBoundingClientRect()
-  const shownBottom = panelBox.top + (parts.shown ?? panelBox.height)
+  // The part of the panel that shows once it rests, and never past the
+  // window's bottom edge: a sheet still settling may not yet have the height
+  // it rests at, and a control below the window is off screen whatever the
+  // panel's measurements say.
+  const shownBottom = Math.min(
+    panelBox.top + (parts.shown ?? panelBox.height),
+    window.innerHeight,
+  )
 
   // On screen: inside the part of the panel that shows once it rests, and
   // inside the body's own box where the body scrolls past it.
@@ -134,19 +151,21 @@ function initialFocusOf(
 
 /**
  * Moves focus into a surface that has just been laid out on the web, by the
- * rules above. Never scrolls the page or the body to reach the control.
+ * rules above, and hands back where it went. Never scrolls the page or the
+ * body to reach the control.
  */
 function placeInitialFocus(
   parts: PanelFocusParts,
   critical: ReadonlySet<unknown>,
-) {
+  placed: Element | null = null,
+): Element | null {
   if (typeof document === 'undefined') {
-    return
+    return null
   }
 
-  initialFocusOf(parts, critical, document.activeElement)?.focus({
-    preventScroll: true,
-  })
+  const target = initialFocusOf(parts, critical, document.activeElement, placed)
+  target?.focus({ preventScroll: true })
+  return target ?? document.activeElement
 }
 
 /**

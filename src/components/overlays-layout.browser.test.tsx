@@ -1,6 +1,5 @@
 /// <reference lib="dom" />
 import type { ReactElement } from 'react'
-import type { RootTag } from 'react-native'
 
 import { AppRegistry, View } from 'react-native'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -24,15 +23,36 @@ import { TextField } from './text-field'
 // pins the status family. The run asks for reduced motion, so an overlay is
 // measured where it rests rather than mid-entrance.
 
-const containers: HTMLElement[] = []
+// React Native Web's `runApplication` hands back the React root it rendered
+// into, which React Native's types, describing native, leave out.
+type MountedApp = {
+  readonly container: HTMLElement
+  readonly root: undefined | { readonly unmount: () => void }
+}
+
+const mountedApps: MountedApp[] = []
+
+// React Native Web's `runApplication`, which takes the element to render into
+// where React Native takes a native root's tag, and hands back the root, which
+// React Native's types alone describe.
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see above
+const runApplication = AppRegistry.runApplication.bind(
+  AppRegistry,
+) as unknown as (
+  appKey: string,
+  parameters: { readonly initialProps: object; readonly rootTag: HTMLElement },
+) => MountedApp['root']
 
 const CLOSE = <CloseGlyph />
 
 // Forty lines, more than a dialog has room for.
 const LONG = Array.from({ length: 40 }, () => 'Supporting line').join('\n')
 
+// Each app is unmounted, not only taken off the page: a surface left mounted
+// would go on placing focus as the next test resizes the window.
 afterEach(async () => {
-  for (const container of containers.splice(0)) {
+  for (const { container, root } of mountedApps.splice(0)) {
+    root?.unmount()
     container.remove()
   }
   for (const portal of document.body.querySelectorAll(':scope > div')) {
@@ -69,15 +89,9 @@ async function frames(count: number): Promise<void> {
 async function mounted(name: string, element: ReactElement) {
   const container = document.createElement('div')
   document.body.append(container)
-  containers.push(container)
   AppRegistry.registerComponent(name, () => () => element)
-  AppRegistry.runApplication(name, {
-    initialProps: {},
-    // React Native Web takes the element to render into where React Native
-    // takes a native root's tag, which its types alone describe.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see above
-    rootTag: container as unknown as RootTag,
-  })
+  const root = runApplication(name, { initialProps: {}, rootTag: container })
+  mountedApps.push({ container, root })
   await settled()
 }
 
@@ -173,7 +187,7 @@ describe('Dialog', () => {
       </Dialog.Content>,
     )
 
-    expect(focused()).toBe(elementOf('cancel'))
+    await expect.poll(focused).toBe(elementOf('cancel'))
   })
 
   it('passes over a destructive action written first', async () => {
@@ -194,7 +208,7 @@ describe('Dialog', () => {
       </Dialog.Content>,
     )
 
-    expect(focused()).toBe(elementOf('cancel'))
+    await expect.poll(focused).toBe(elementOf('cancel'))
   })
 
   it('focuses its own panel when its only action is destructive', async () => {
@@ -212,7 +226,7 @@ describe('Dialog', () => {
       </Dialog.Content>,
     )
 
-    expect(focused()).toBe(elementOf('panel'))
+    await expect.poll(focused).toBe(elementOf('panel'))
   })
 
   it('focuses the first control in a dialog’s body, past its close button', async () => {
@@ -235,7 +249,7 @@ describe('Dialog', () => {
       </Dialog.Content>,
     )
 
-    expect(elementOf('field').contains(focused())).toBe(true)
+    await expect.poll(() => elementOf('field').contains(focused())).toBe(true)
   })
 })
 
@@ -296,7 +310,7 @@ describe('Sheet', () => {
     await page.viewport(412, 800)
     await mounted(
       'sheet-collapsed',
-      <Sheet.Content defaultOpen>
+      <Sheet.Content defaultOpen testID="panel">
         <Sheet.Handle testID="handle" />
         <Sheet.Body>
           <View style={TALL} />
@@ -308,7 +322,9 @@ describe('Sheet', () => {
       </Sheet.Content>,
     )
 
-    expect(focused()).toBe(elementOf('handle'))
+    // The sheet settles at its resting height once its body is measured,
+    // and focus follows it there.
+    await expect.poll(focused, { timeout: 1500 }).toBe(elementOf('handle'))
     expect(elementOf('field').contains(focused())).toBe(false)
   })
 
@@ -333,7 +349,7 @@ describe('Sheet', () => {
       </Sheet.Content>,
     )
 
-    expect(elementOf('field').contains(focused())).toBe(true)
+    await expect.poll(() => elementOf('field').contains(focused())).toBe(true)
   })
 })
 

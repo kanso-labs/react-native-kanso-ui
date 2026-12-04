@@ -130,6 +130,22 @@ type ModalWindowProps = {
   readonly title: HostInstance | null
 }
 
+/**
+ * Places keyboard focus in the surface once it is laid out on the web, two
+ * frames after its parts are ready: one for React Native Web's `Modal` to
+ * show what it mounted hidden, and one for the browser to lay it out. Once
+ * per opening, since the window mounts with the surface and goes with it.
+ */
+// The panel's place and size as a key two frames can compare, or nothing
+// where the panel is no DOM element.
+function boxKeyOf(panel: unknown) {
+  if (typeof HTMLElement === 'undefined' || !(panel instanceof HTMLElement)) {
+    return ''
+  }
+  const { height, left, top, width } = panel.getBoundingClientRect()
+  return `${left},${top},${width},${height}`
+}
+
 // Sends the screen reader to the headline once the window has shown. On the
 // web, keyboard focus is placed by `useInitialFocus` instead.
 function focusOf(title: HostInstance | null) {
@@ -291,39 +307,80 @@ function useCriticalActions() {
   return { actions, marked }
 }
 
-/**
- * Places keyboard focus in the surface once it is laid out on the web, two
- * frames after its parts are ready: one for React Native Web's `Modal` to
- * show what it mounted hidden, and one for the browser to lay it out. Once
- * per opening, since the window mounts with the surface and goes with it.
- */
 function useInitialFocus(
   focus: (PanelFocusParts & { readonly ready: boolean }) | undefined,
   critical: ReadonlySet<unknown>,
 ) {
-  const placed = useRef(false)
+  // Where focus was placed, or undefined until it has been, and when.
+  const placed = useRef<Element | null | undefined>(undefined)
+  const placedAt = useRef(0)
+  // The surface's parts as last rendered. A placement waits frames for the
+  // panel to settle, and a part such as a sheet's handle can arrive in that
+  // time, so it reads them here rather than as they were when it started.
+  const latest = useRef(focus)
+  const marked = useRef(critical)
+  useLayoutEffect(() => {
+    latest.current = focus
+    marked.current = critical
+  })
 
   useEffect(() => {
-    if (
-      focus === undefined ||
-      Platform.OS !== 'web' ||
-      placed.current ||
-      !focus.ready
-    ) {
+    if (focus === undefined || Platform.OS !== 'web' || !focus.ready) {
       return undefined
     }
+    // For a second after it is first placed, a change in the surface's
+    // layout places focus again: a bottom sheet settles at the height it
+    // rests at once its body is measured, its handle mounts after its panel,
+    // and a part that is drawn again drops focus to the page. Focus someone
+    // else moved to a control inside the surface is theirs to keep, and so
+    // is any focus once that second is up.
+    if (placed.current !== undefined) {
+      const active = document.activeElement
+      const panel = focus.panel
+      const inside =
+        active !== null &&
+        panel instanceof Element &&
+        panel !== active &&
+        panel.contains(active)
+      if (
+        performance.now() - placedAt.current > 1000 ||
+        (inside && active !== placed.current)
+      ) {
+        return undefined
+      }
+    }
 
-    let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => {
-        placed.current = true
-        placeInitialFocus(focus, critical)
-      })
-    })
+    // Placed once the panel has stopped moving: a bottom sheet is laid out
+    // whole before it settles at the height it rests at, and a control that
+    // shows for those frames may rest below its fold. Two frames with the
+    // panel's box unchanged, or a second at most, is settled.
+    let frame = 0
+    let last = ''
+    let still = 0
+    const started = performance.now()
+    const step = () => {
+      const box = boxKeyOf(focus.panel)
+      still = box === last ? still + 1 : 0
+      last = box
+      if (still >= 2 || performance.now() - started > 1000) {
+        if (placed.current === undefined) {
+          placedAt.current = performance.now()
+        }
+        placed.current = placeInitialFocus(
+          latest.current ?? focus,
+          marked.current,
+          placed.current ?? null,
+        )
+        return
+      }
+      frame = requestAnimationFrame(step)
+    }
+    frame = requestAnimationFrame(step)
 
     return () => {
       cancelAnimationFrame(frame)
     }
-  }, [critical, focus])
+  }, [focus])
 }
 
 /**

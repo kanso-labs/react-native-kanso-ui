@@ -174,6 +174,9 @@ const CollapsedForm: Story = {
       <Button variant="outlined">Open sheet</Button>
       <Sheet.Content>
         <Sheet.Handle />
+        <Sheet.Header>
+          <Sheet.Title>Add an entry</Sheet.Title>
+        </Sheet.Header>
         <Sheet.Body>{FIELDS}</Sheet.Body>
         <Sheet.Footer>
           <Button slot="close">Save</Button>
