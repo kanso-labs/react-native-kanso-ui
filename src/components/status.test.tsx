@@ -439,17 +439,28 @@ describe.each(SCHEMES)(
           <>
             <Meter label="Label" target={50} tone="ink" value={64} />
             <Meter label="Label" target={80} value={64} />
+            <Meter label="Label" target={64} value={64} />
+            <Meter label="Label" target={100} value={100} />
           </>,
         )
         const markers = hosts()
           .map((node) => look(node))
           .filter((style) => style.width === 2 && style.start !== undefined)
 
-        expect(markers.map((style) => style.backgroundColor)).toEqual([
-          colors.onInk,
-          colors.ink,
+        // A target at the value lies wholly on the track, and one at a full
+        // value wholly on the fill, so each is drawn against one ground.
+        expect(
+          markers.map((style) => [style.backgroundColor, style.marginStart]),
+        ).toEqual([
+          [colors.onInk, -1],
+          [colors.ink, -1],
+          [colors.ink, 0],
+          [colors.onAccent, -2],
         ])
         expect(contrastOf(colors.onInk, colors.ink)).toBeGreaterThanOrEqual(3)
+        expect(
+          contrastOf(colors.onAccent, colors.accent),
+        ).toBeGreaterThanOrEqual(3)
         expect(
           contrastOf(colors.ink, composite(colors.container, page)),
         ).toBeGreaterThanOrEqual(3)
@@ -621,6 +632,18 @@ describe('the status family under forced colours on the web', () => {
 
     expect(look(mark)).toMatchObject({ borderWidth: 5, height: 10 })
     expect(look(mark).backgroundColor).toBeUndefined()
+  })
+
+  it("redraws a late segment's hatch in the mode's own colours", async () => {
+    await render(
+      <Meter label="Label" late={1} maxValue={4} segments={4} value={2} />,
+    )
+    await advance()
+    const stripes = shapes('Rect', 'fill').filter(
+      (fill) => typeof fill !== 'string' || !fill.startsWith('url('),
+    )
+
+    expect(stripes).toEqual(['Canvas', 'CanvasText'])
   })
 
   it('keeps every fill as it is when the browser says no', async () => {

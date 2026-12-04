@@ -52,7 +52,11 @@ import { nativeWeight, useTypeRole } from '../../typography/roles'
 //   of a whole.
 // - `target` draws the page's marker, 2dp across the track at that value: in
 //   the fill's own content colour where it crosses the fill, and in `ink`
-//   where it falls on the empty track, so it always shows.
+//   where it falls on the empty track, so it always shows. A target at the
+//   value itself would put the marker across the fill's end, half on each,
+//   where neither colour holds 3:1 against both; it is drawn wholly on the
+//   track there instead, in `ink`, or wholly on the fill, in its content
+//   colour, when the fill is full.
 //
 // `negative` and `positive` are kept from before the move, as on web: a
 // measurement can be good or bad where progress is not, and the call site
@@ -75,13 +79,19 @@ import { nativeWeight, useTypeRole } from '../../typography/roles'
 // `valueLabel`.
 //
 // The caption describes the meter: under React Native Web through
-// `aria-describedby`, and on iOS and Android as its hint, which is read after
-// the value, as a field's line under it is.
+// `aria-describedby`, and on iOS and Android as part of its value, after the
+// number, "2/4, 1 late". A hint would be read after the value too, but
+// VoiceOver and TalkBack both let a reader turn hints off, and the caption
+// carries what the bar shows and the number does not, such as the target or
+// how many are late.
 //
 // Under forced colours on the web, as Windows High Contrast sets them, the
 // mode paints over a fill and keeps a border, so the fill and the done
 // segments are drawn as borders of their whole thickness, the track and the
 // empty and late segments keep a 1dp edge, and the marker is a border too.
+// The hatch is drawn in the mode's own `CanvasText` and `Canvas`, as web
+// redraws it, so a late segment still reads as stripes rather than as an
+// empty one.
 // Neither iOS nor Android forces colours.
 
 /** The most segments the page draws; past that a count reads better whole. */
@@ -104,7 +114,9 @@ type DrawnTone = Exclude<MeterTone, 'primary'>
 type MeterProps = Omit<ViewProps, 'children' | 'style'> & {
   /**
    * A short line under the bar, in `t-caption` and `ink-muted`, which a
-   * screen reader hears as the meter's description. With `late` set it is
+   * screen reader hears as the meter's description: on the web through
+   * `aria-describedby`, and on iOS and Android after the value, as part of
+   * it. With `late` set it is
    * drawn in `caution` at weight 700, and should say how many are late in
    * words: "1 late".
    */
@@ -207,10 +219,9 @@ const FILLS = {
 const styles = StyleSheet.create({
   // Kanso's hatch, filling the late segment it is drawn in.
   hatch: StyleSheet.absoluteFill,
-  // The marker: 2dp across the track, centred on its value.
+  // The marker: 2dp across the track, placed by `markerOf`.
   marker: {
     bottom: 0,
-    marginStart: -MARKER / 2,
     position: 'absolute',
     top: 0,
     width: MARKER,
@@ -253,17 +264,16 @@ function cornerOf(corner: number): ViewStyle {
 
 /**
  * How the meter is described by its caption: by the caption's id under React
- * Native Web, and by its words as the hint VoiceOver and TalkBack read after
- * the value on iOS and Android, where the caption itself is hidden rather
- * than read twice.
+ * Native Web, and by its words after the value on iOS and Android, where the
+ * caption itself is hidden rather than read twice.
  */
-function describedBy(caption: string | undefined, id: string) {
+function describedBy(caption: string | undefined, id: string, text: string) {
   if (caption === undefined) {
-    return undefined
+    return { 'aria-valuetext': text }
   }
   return Platform.OS === 'web'
-    ? { 'aria-describedby': id }
-    : { accessibilityHint: caption }
+    ? { 'aria-describedby': id, 'aria-valuetext': text }
+    : { 'aria-valuetext': `${text}, ${caption}` }
 }
 
 // The 1dp edge a part keeps under forced colours.
@@ -271,8 +281,11 @@ function edgeOf(color: string): ViewStyle {
   return { borderColor: color, borderWidth: 1 }
 }
 
-/** Kanso's hatch: 2dp stripes of `caution` and `caution-stripe` at 135°. */
-function Hatch() {
+/**
+ * Kanso's hatch: 2dp stripes of `caution` and `caution-stripe` at 135°, or of
+ * the mode's own colours under forced colours.
+ */
+function Hatch({ forced }: { readonly forced: boolean }) {
   const { colors } = useTheme()
   // A pattern is found by its id, unique in the page under React Native Web,
   // as src/chequer's is.
@@ -289,11 +302,15 @@ function Hatch() {
           width={STRIPE * 2}
         >
           <Rect
-            fill={colors.cautionStripe}
+            fill={forced ? 'Canvas' : colors.cautionStripe}
             height={STRIPE * 2}
             width={STRIPE * 2}
           />
-          <Rect fill={colors.caution} height={STRIPE * 2} width={STRIPE} />
+          <Rect
+            fill={forced ? 'CanvasText' : colors.caution}
+            height={STRIPE * 2}
+            width={STRIPE}
+          />
         </Pattern>
       </Defs>
       <Rect fill={`url(#${id})`} height="100%" width="100%" />
@@ -301,14 +318,22 @@ function Hatch() {
   )
 }
 
+// The marker at `share` of the track, over a fill reaching `filled`: centred
+// on its value, except at the fill's end — see the comment at the top.
 function markerOf(
-  start: DimensionValue,
-  color: string,
+  share: number,
+  filled: number,
+  colors: { readonly fill: string; readonly track: string },
   forced: boolean,
 ): ViewStyle {
+  const onFill = share === filled ? share === 100 : share < filled
+  const color = onFill ? colors.fill : colors.track
+  const marginStart = share === filled ? (onFill ? -MARKER : 0) : -MARKER / 2
+  const start: DimensionValue = `${share}%`
+
   return forced
-    ? { borderColor: color, borderStartWidth: MARKER, start }
-    : { backgroundColor: color, start }
+    ? { borderColor: color, borderStartWidth: MARKER, marginStart, start }
+    : { backgroundColor: color, marginStart, start }
 }
 
 /**
@@ -404,9 +429,8 @@ function Meter({
       aria-valuemax={maxValue}
       aria-valuemin={minValue}
       aria-valuenow={reading.value}
-      aria-valuetext={text}
       role="progressbar"
-      {...describedBy(hasCaption ? caption : undefined, captionId)}
+      {...describedBy(hasCaption ? caption : undefined, captionId, text)}
       {...props}
       style={composeStyles<ViewStyle>(indicatorStylesOf(theme).root, style)}
     >
@@ -436,10 +460,12 @@ function Meter({
                 style={composeStyles<ViewStyle>(
                   styles.marker,
                   markerOf(
-                    `${targetShare}%`,
-                    targetShare <= reading.percentage
-                      ? theme.colors[onFillRole]
-                      : theme.colors.ink,
+                    targetShare,
+                    reading.percentage,
+                    {
+                      fill: theme.colors[onFillRole],
+                      track: theme.colors.ink,
+                    },
                     forced,
                   ),
                 )}
@@ -462,7 +488,7 @@ function Meter({
                   !isDone && forced ? edgeOf(theme.colors.ink) : undefined,
                 )}
               >
-                {isLate ? <Hatch /> : null}
+                {isLate ? <Hatch forced={forced} /> : null}
               </View>
             )
           })

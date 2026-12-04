@@ -132,11 +132,33 @@ describe('Meter', () => {
       expect(meter().props['aria-valuetext']).toBe('2 of 4 done')
     })
 
-    it('is described by its caption on iOS and Android, as its hint', async () => {
-      await render(<Meter caption="Target 50%" label="Label" value={64} />)
+    // A hint can be turned off on both platforms, so the caption is read as
+    // part of the value rather than as one.
+    it.each(['ios', 'android'] as const)(
+      'reads its caption after the value on %s',
+      async (os) => {
+        jest.replaceProperty(Platform, 'OS', os)
+        await render(
+          <Meter
+            caption="1 late"
+            label="Label"
+            late={1}
+            maxValue={4}
+            segments={4}
+            value={2}
+          />,
+        )
 
-      expect(meter().props.accessibilityHint).toBe('Target 50%')
-      expect(meter().props['aria-describedby']).toBeUndefined()
+        expect(meter().props['aria-valuetext']).toBe('2/4, 1 late')
+        expect(meter().props.accessibilityHint).toBeUndefined()
+        expect(meter().props['aria-describedby']).toBeUndefined()
+      },
+    )
+
+    it('reads the value alone without a caption', async () => {
+      await render(<Meter label="Label" value={64} />)
+
+      expect(meter().props['aria-valuetext']).toBe('64%')
     })
 
     it('is described by its caption under React Native Web, by its id', async () => {
@@ -146,6 +168,7 @@ describe('Meter', () => {
 
       expect(caption.props.nativeID).toBeDefined()
       expect(meter().props['aria-describedby']).toBe(caption.props.nativeID)
+      expect(meter().props['aria-valuetext']).toBe('64%')
       expect(meter().props.accessibilityHint).toBeUndefined()
     })
 
@@ -349,6 +372,37 @@ describe('Meter', () => {
         backgroundColor: colors.ink,
         start: '80%',
       })
+    })
+
+    // Centred there, the marker would lie half on the fill and half on the
+    // track, and neither colour holds 3:1 against both.
+    it('draws a target at the value wholly on the track, in ink', async () => {
+      await render(<Meter label="Label" target={64} value={64} />)
+      const [, marker] = parts()
+
+      expect(styleOf(marker)).toMatchObject({
+        backgroundColor: colors.ink,
+        marginStart: 0,
+        start: '64%',
+      })
+    })
+
+    it('draws a target at a full value wholly on the fill, in its content colour', async () => {
+      await render(<Meter label="Label" target={100} value={100} />)
+      const [, marker] = parts()
+
+      expect(styleOf(marker)).toMatchObject({
+        backgroundColor: colors.onAccent,
+        marginStart: -2,
+        start: '100%',
+      })
+    })
+
+    it('centres a target away from the value on it', async () => {
+      await render(<Meter label="Label" target={80} value={64} />)
+      const [, marker] = parts()
+
+      expect(styleOf(marker).marginStart).toBe(-1)
     })
 
     it('draws no marker on a segmented meter', async () => {
