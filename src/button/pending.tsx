@@ -84,6 +84,12 @@ function PendingContent({
  * replaces measures, the label's type size on Button and the icon on
  * IconButton, which is what web's `1em` reads in each.
  *
+ * That is under Kanso's 24dp spinner, the smallest its page draws, on
+ * purpose: the ring stands in for the label or icon it hides, at their size,
+ * so the button keeps its look while it waits, and kanso-ui's pending ring is
+ * the same `1em`. Bringing it to 24 is a change for both libraries together,
+ * so they keep one look.
+ *
  * On iOS and Android the ring is hidden from a screen reader: the button
  * already carries its name and its busy state, and the ring would be a
  * second stop inside it saying the name again. Under React Native Web it

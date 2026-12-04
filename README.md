@@ -483,14 +483,14 @@ name and prop still compiles, but these change what a call site draws:
   glyph. New props draw Kanso's variants: `segments` for one segment per item,
   up to eight; `late` to hatch that many after the done ones in `caution`;
   `size="lg"` for the 8dp thick meter; `target` for a marker across it; and
-  `caption` for the line under it, which also describes the meter, as its hint
-  on iOS and Android. Meter's role is `progressbar`, as Kanso's page asks, since
-  screen readers announce the `meter` role unevenly: a test that finds it by
-  `getByRole('meter')` must look for `progressbar`. Its value text comes from
-  `valueLabel` as before, and a segmented meter without one reads as the count,
-  "2/4", rather than as a percentage. A `target` reaches a screen reader only in
-  words, so name it in `caption` or `valueLabel`. It no longer eases to a new
-  value.
+  `caption` for the line under it, which also describes the meter, read after
+  the value on iOS and Android. Meter's role is `progressbar`, as Kanso's page
+  asks, since screen readers announce the `meter` role unevenly: a test that
+  finds it by `getByRole('meter')` must look for `progressbar`. Its value text
+  comes from `valueLabel` as before, and a segmented meter without one reads as
+  the count, "2/4", rather than as a percentage. A `target` reaches a screen
+  reader only in words, so name it in `caption` or `valueLabel`. It no longer
+  eases to a new value.
 - **ProgressIndicator's linear line is Kanso's bar** by default: the same 4dp
   track and an `accent` bar, with no stop and no gap. Indeterminate, a bar 40%
   of the track slides across it every 1.4s, where two bars swept it every 2s.
@@ -518,8 +518,9 @@ name and prop still compiles, but these change what a call site draws:
   with its own icon and a bold lead, and at most one action, the library's
   Button with the `action` object Snackbar and EmptyState take. `live` makes one
   added after the screen opened a status, or an alert when critical, which iOS
-  and Android say as it arrives. If its action goes while it holds focus, focus
-  moves to its words.
+  and Android say as it arrives, when its lead and detail are text. If its
+  action goes while it holds focus, or just after it is pressed, which is how a
+  VoiceOver or TalkBack double-tap reaches it, focus moves to its words.
 - **StatusMark is new**: a small shape before a label, four shapes for a row's
   type and four states, `done`, `next`, `late` and `now`, at two sizes. The mark
   is hidden from screen readers, so the label says the state in words.
@@ -539,9 +540,12 @@ family that has not moved and silently stops reaching this one:
 | `--kui-spacing-sm`, between the label and the value and before a meter's glyph                        | `--kui-spacing-kanso-sm`                                                                                                                                                                  |
 | `--kui-spacing-xs`, between the label row and the line                                                | Nothing: the 6dp above the line is Kanso's own                                                                                                                                            |
 | `--kui-radius-pill`, `--kui-radius-circle`, for Kanso's line and LoadingIndicator                     | Nothing for the line, whose 2dp corners are Kanso's own; `--kui-radius-kanso-pill` for LoadingIndicator                                                                                   |
+| `--kui-motion-duration-medium1`, for Meter's move to a new value                                      | Nothing: Kanso's meter does not move                                                                                                                                                      |
 
 The wavy and buffered lines keep Material Design's pill corners, so
-`--kui-radius-pill` and `--kui-radius-circle` still reach them.
+`--kui-radius-pill` and `--kui-radius-circle` still reach them. The family draws
+no focus ring of its own: InlineAlert's action is Button, whose ring reads
+`--kui-color-focus-ring`.
 
 **Deprecated, and kept working until a later breaking release:**
 
