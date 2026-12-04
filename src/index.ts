@@ -8,7 +8,7 @@ export type {
   AutocompleteProps,
 } from './components/autocomplete'
 export { Avatar } from './components/avatar'
-export type { AvatarProps } from './components/avatar'
+export type { AvatarProps, AvatarTone } from './components/avatar'
 export { Badge } from './components/badge'
 export type { BadgeProps } from './components/badge'
 export { Breadcrumbs, BreadcrumbsItem } from './components/breadcrumbs'
@@ -155,6 +155,7 @@ export { Link } from './components/link'
 export type { LinkProps, LinkTone, LinkUnderline } from './components/link'
 export { List, ListLoadMore, ListRow, ListSection } from './components/list'
 export type {
+  ListDensity,
   ListLoadMoreProps,
   ListProps,
   ListRowProps,
@@ -175,7 +176,7 @@ export type {
 export { ListDetail } from './components/list-detail'
 export type { ListDetailProps } from './components/list-detail'
 export { ListItem } from './components/list-item'
-export type { ListItemProps } from './components/list-item'
+export type { ListItemDensity, ListItemProps } from './components/list-item'
 export { LoadingIndicator } from './components/loading-indicator'
 export type { LoadingIndicatorProps } from './components/loading-indicator'
 export {

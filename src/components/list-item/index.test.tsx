@@ -16,7 +16,7 @@ import { Checkbox } from '../checkbox'
 const { theme } = scopeFor('light', {})
 const { colors, sizing, spacing, stateLayerOpacity, typography } = theme
 
-const FADED = withOpacity(colors.onSurface, stateLayerOpacity.disabledContent)
+const FADED = withOpacity(colors.ink, stateLayerOpacity.kansoDisabledContent)
 
 // A press with no point on the page, on a row that measures nothing, so the
 // ripple waits and the press is all a case sees.
@@ -67,51 +67,45 @@ function textStyleOf(element: {
 
 describe('ListItem', () => {
   describe('heights', () => {
-    it('is the one-line item, 56dp, with a headline alone', async () => {
+    it("is Kanso's 60dp row, 16dp in with 12dp between the slots", async () => {
       await render(<ListItem testID="row">Headline</ListItem>)
 
       expect(styleOf(screen.getByTestId('row'))).toMatchObject({
         alignItems: 'center',
-        gap: spacing.lg,
-        minHeight: sizing.rowSm,
-        paddingHorizontal: spacing.lg,
-        paddingVertical: spacing.md,
+        gap: spacing.kansoMd,
+        minHeight: sizing.kansoRow,
+        paddingHorizontal: spacing.kansoLg,
+        paddingVertical: spacing.kansoSm,
       })
     })
 
-    it('is the two-line item, 72dp, with a supporting line', async () => {
+    it("is Kanso's 44dp row given density compact", async () => {
       await render(
-        <ListItem supporting="Supporting line" testID="row">
+        <ListItem density="compact" testID="row">
+          Headline
+        </ListItem>,
+      )
+
+      expect(styleOf(screen.getByTestId('row')).minHeight).toBe(
+        sizing.kansoRowCompact,
+      )
+    })
+
+    // Kanso's row is one height and centred whatever lines it holds.
+    it.each([
+      ['a supporting line', { supporting: 'Supporting line' }],
+      ['an overline', { overline: 'Overline' }],
+      ['both', { overline: 'Overline', supporting: 'Supporting line' }],
+    ])('keeps its height and its centre with %s', async (_name, lines) => {
+      await render(
+        <ListItem {...lines} testID="row">
           Headline
         </ListItem>,
       )
 
       expect(styleOf(screen.getByTestId('row'))).toMatchObject({
         alignItems: 'center',
-        minHeight: sizing.rowMd,
-      })
-    })
-
-    it('is the two-line item with an overline in place of the supporting line', async () => {
-      await render(
-        <ListItem overline="Overline" testID="row">
-          Headline
-        </ListItem>,
-      )
-
-      expect(styleOf(screen.getByTestId('row')).minHeight).toBe(sizing.rowMd)
-    })
-
-    it('is the three-line item, 88dp, with its slots at the top, given both', async () => {
-      await render(
-        <ListItem overline="Overline" supporting="Supporting line" testID="row">
-          Headline
-        </ListItem>,
-      )
-
-      expect(styleOf(screen.getByTestId('row'))).toMatchObject({
-        alignItems: 'flex-start',
-        minHeight: sizing.rowLg,
+        minHeight: sizing.kansoRow,
       })
     })
 
@@ -123,30 +117,43 @@ describe('ListItem', () => {
   })
 
   describe('lines', () => {
-    it('draws the headline in body large on on-surface', async () => {
+    it('draws the title at 16/22 and weight 500 in ink', async () => {
       await render(<ListItem>Headline</ListItem>)
 
       expect(textStyleOf(screen.getByText('Headline'))).toMatchObject({
-        color: colors.onSurface,
-        fontSize: typography.bodyLargeSize,
-        lineHeight: typography.bodyLargeLineHeight,
+        color: colors.ink,
+        fontSize: typography.tBodyStrongSize,
+        lineHeight: typography.tBodyStrongLineHeight,
       })
+      expect(typography.tBodyStrongSize).toBe(16)
+      expect(typography.tBodyStrongLineHeight).toBe(22)
     })
 
-    it('draws the supporting line in body medium and the overline in label small, both muted', async () => {
+    it('draws the supporting line and the overline at 13/18 in ink-muted, at the regular weight', async () => {
       await render(
         <ListItem overline="Overline" supporting="Supporting line">
           Headline
         </ListItem>,
       )
 
-      expect(textStyleOf(screen.getByText('Supporting line'))).toMatchObject({
-        color: colors.onSurfaceVariant,
-        fontSize: typography.bodyMediumSize,
-      })
-      expect(textStyleOf(screen.getByText('Overline'))).toMatchObject({
-        color: colors.onSurfaceVariant,
-        fontSize: typography.labelSmallSize,
+      for (const line of ['Supporting line', 'Overline']) {
+        expect(textStyleOf(screen.getByText(line))).toMatchObject({
+          color: colors.inkMuted,
+          fontSize: typography.tLabelSize,
+          fontWeight: '400',
+          lineHeight: typography.tLabelLineHeight,
+        })
+      }
+    })
+
+    it("sets a trail written as text in Kanso's mono figure", async () => {
+      await render(<ListItem trailing="+01.00">Headline</ListItem>)
+
+      expect(textStyleOf(screen.getByText('+01.00'))).toMatchObject({
+        color: colors.ink,
+        fontSize: typography.tFigureSize,
+        fontVariant: ['tabular-nums'],
+        lineHeight: typography.tFigureLineHeight,
       })
     })
 
@@ -204,17 +211,20 @@ describe('ListItem', () => {
     it("hands an icon the row's colour at 24dp, faded once disabled", async () => {
       await render(<ListItem leading={ICON}>Headline</ListItem>)
 
-      expect(screen.getByTestId('icon')).toHaveTextContent(
-        `${colors.onSurface} 24`,
-      )
+      expect(screen.getByTestId('icon')).toHaveTextContent(`${colors.ink} 24`)
 
+      // A disabled row fades its slots as a whole, so the icon is drawn in
+      // ink under that rather than faded twice.
       await render(
         <ListItem isDisabled leading={ICON}>
           Headline
         </ListItem>,
       )
 
-      expect(screen.getByTestId('icon')).toHaveTextContent(`${FADED} 24`)
+      expect(screen.getByTestId('icon')).toHaveTextContent(`${colors.ink} 24`)
+      expect(
+        styleOf(screen.getByTestId('icon').parent ?? rowOf('Headline')).opacity,
+      ).toBe(stateLayerOpacity.kansoDisabledContent)
     })
 
     // React Native lays a row out from the start edge, which is the right
@@ -283,7 +293,7 @@ describe('ListItem', () => {
 
       expect(styleOf(screen.getByTestId('row'))).toMatchObject({
         marginTop: 4,
-        minHeight: sizing.rowSm,
+        minHeight: sizing.kansoRow,
       })
       expect(ref.current).not.toBe(null)
     })

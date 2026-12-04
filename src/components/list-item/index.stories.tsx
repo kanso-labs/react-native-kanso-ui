@@ -20,23 +20,22 @@ const styles = StyleSheet.create({
 
 // Hoisted so each slot is one stable element per render, which is what
 // react-perf's no-jsx-as-prop is after.
-const ADA = <Avatar name="Ada Lovelace" />
+const ADA = <Avatar decorative name="Ada Lovelace" />
 const CHEVRON = <ChevronEndGlyph />
-const GRACE = <Avatar name="Grace Hopper" tone="tertiary" />
+const GRACE = <Avatar decorative name="Grace Hopper" tone="ink" />
 const LABEL = (
   <Text tone="muted" variant="labelSmall">
     Label
   </Text>
 )
 const PERSON = <PersonGlyph />
-const VALUE = <Text variant="labelLarge">01</Text>
 
-// Each row's headline and the sequence number at its end, which carries no
-// unit.
+// Each row's title and the figure at its end, written as text, which the row
+// sets in Kanso's mono figure.
 const ROWS = [
-  { label: 'First item', value: <Text variant="labelLarge">01</Text> },
-  { label: 'Second item', value: <Text variant="labelLarge">02</Text> },
-  { label: 'Third item', value: <Text variant="labelLarge">03</Text> },
+  { label: 'First item', value: '+01.00' },
+  { label: 'Second item', value: '−02.50' },
+  { label: 'Third item', value: '+03.75' },
 ] as const
 
 // A decorator rather than a `render`, which leaves the stories below nothing
@@ -59,8 +58,17 @@ const meta = {
 
 type Story = StoryObj<typeof meta>
 
-// The two-line item: a headline and the supporting line under it.
+// Kanso's row: a title and the meta line under it.
 const Default: Story = {}
+
+// Kanso's 44dp compact row, for one-line rows.
+const Compact: Story = {
+  args: {
+    density: 'compact',
+    supporting: undefined,
+    trailing: '01',
+  },
+}
 
 // Interactive, since a disabled row is most often an action that is not
 // available yet. A row that only presents is drawn the same way.
@@ -72,8 +80,8 @@ const Disabled: Story = {
   },
 }
 
-// A `Pressable` announced as a button, with the state layers, the ripple and
-// the focus ring.
+// A `Pressable` announced as a button, with Kanso's layers, the ripple and
+// the focus ring inside the row.
 const Interactive: Story = {
   args: {
     interactive: true,
@@ -82,8 +90,9 @@ const Interactive: Story = {
   },
 }
 
-// The composition the row is for: an outlined card with no padding, a rule
-// between the rows, and a row per entry, each one pressable.
+// Rows stacked by hand: an outlined card with no padding, a rule between the
+// rows, and a row per entry, each one pressable. A List draws the rules
+// itself.
 const InAList: Story = {
   render: () => (
     <Card padding="none" variant="outlined">
@@ -118,7 +127,7 @@ const LongContent: Story = {
   },
 }
 
-// The one-line item, at the lists page's 56dp.
+// A row with one line, at Kanso's 60dp.
 const OneLine: Story = {
   args: {
     leading: PERSON,
@@ -126,17 +135,18 @@ const OneLine: Story = {
   },
 }
 
-// A different layout rather than another line: with the overline, the
-// slots move to the top of the row.
+// With an overline above the title, in the meta line's colour. The row
+// stays centred, as Kanso's is.
 const ThreeLine: Story = {
   args: {
     leading: ADA,
     overline: 'Overline',
-    trailing: VALUE,
+    trailing: '01',
   },
 }
 
 export {
+  Compact,
   Default,
   Disabled,
   InAList,

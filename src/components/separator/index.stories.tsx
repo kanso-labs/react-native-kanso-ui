@@ -2,11 +2,13 @@ import type { Decorator, Meta, StoryObj } from '@storybook/react'
 import type { ReactNode } from 'react'
 import type { ViewProps } from 'react-native'
 
-import { Platform, StyleSheet, View } from 'react-native'
+import { Text as NativeText, Platform, StyleSheet, View } from 'react-native'
 
 import { Separator } from '.'
 import { useTheme } from '../../theme/scope'
 import { themedStyles } from '../../theme/styles'
+import { Card } from '../card'
+import { ListItem } from '../list-item'
 import { Stack } from '../stack'
 import { Text } from '../text'
 
@@ -50,6 +52,13 @@ const stylesOf = themedStyles(({ colors, radii, spacing }) =>
 // an app under I18nManager's right-to-left lays out everything. React Native
 // reads a `direction` style, and React Native Web the `dir` attribute, which
 // its View takes as a prop React Native's types do not name.
+const styles = StyleSheet.create({
+  // A card of rows wants the room a row takes.
+  card: {
+    width: 320,
+  },
+})
+
 const RIGHT_TO_LEFT = Platform.select<ViewProps & { readonly dir?: 'rtl' }>({
   default: { style: { direction: 'rtl' } },
   web: { dir: 'rtl' },
@@ -88,6 +97,34 @@ function InlineItems() {
       <Separator orientation="vertical" />
       <Text variant="labelLarge">Third</Text>
     </Stack>
+  )
+}
+
+// The now line between the rows before the present and the rows after it,
+// as Kanso draws it in a timeline: an `accent` rule with the time in a
+// pill, inset at both ends, so it lines up with the rows' text, in a flush
+// card of rows. The time is nested text, as a call site marks it up, and
+// keeps the space before it.
+function NowLine() {
+  return (
+    <View style={styles.card}>
+      <Card padding="none" variant="outlined">
+        <ListItem supporting="Supporting line" trailing="09:00">
+          Headline
+        </ListItem>
+        <Separator
+          inset="both"
+          label={
+            <>
+              Now <NativeText>10:24</NativeText>
+            </>
+          }
+        />
+        <ListItem supporting="Supporting line" trailing="11:30">
+          Headline
+        </ListItem>
+      </Card>
+    </View>
   )
 }
 
@@ -146,6 +183,10 @@ const BetweenInlineItems: Story = {
   render: () => <InlineItems />,
 }
 
+const Now: Story = {
+  render: () => <NowLine />,
+}
+
 // The inset rows under a right-to-left writing direction, where the start of
 // each rule is its right-hand end, because the inset is logical rather than a
 // side.
@@ -163,6 +204,7 @@ export {
   Default,
   Inset,
   MiddleInset,
+  Now,
   RightToLeft,
 }
 

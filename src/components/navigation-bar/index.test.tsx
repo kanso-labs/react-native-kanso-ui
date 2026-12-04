@@ -973,8 +973,10 @@ describe('NavigationBar', () => {
     it('draws the small dot for `true`, on the icon’s top trailing corner', async () => {
       await renderBar({ items: { first: { badge: true } } })
 
+      // Ringed in the bar's own fill, which the bar tells it.
       expect(styleOf(markOf('First item'))).toMatchObject({
-        backgroundColor: colors.error,
+        backgroundColor: colors.ink,
+        boxShadow: `0 0 0 2px ${colors.surfaceContainer}`,
         end: 0,
         height: 6,
         position: 'absolute',
@@ -984,25 +986,25 @@ describe('NavigationBar', () => {
       expect(markOf('First item').children).toHaveLength(0)
     })
 
-    it('draws the large badge holding a number, its bottom 14dp down the icon and 12dp in', async () => {
+    it('draws the large badge holding a number, its bottom 18dp down the icon and 12dp in', async () => {
       await renderBar({ items: { first: { badge: 3 } } })
 
       expect(styleOf(markOf('First item'))).toMatchObject({
-        backgroundColor: colors.error,
-        minHeight: 16,
-        minWidth: 16,
-        paddingHorizontal: spacing.xs,
+        backgroundColor: colors.ink,
+        minHeight: 20,
+        minWidth: 20,
+        paddingHorizontal: 6,
       })
       expect(styleOf(pinOf('First item'))).toMatchObject({
         end: 12,
         position: 'absolute',
-        top: 14,
+        top: 18,
         width: 0,
       })
       const count = countOf('First item')
       expect(count.children).toEqual(['3'])
       expect(textStyleOf(count)).toMatchObject({
-        color: colors.onError,
+        color: colors.onInk,
         fontSize: typography.labelSmallSize,
         fontVariant: ['tabular-nums'],
       })

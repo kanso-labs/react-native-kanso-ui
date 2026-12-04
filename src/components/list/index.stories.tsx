@@ -8,7 +8,6 @@ import { useTheme } from '../../theme/scope'
 import { themedStyles } from '../../theme/styles'
 import { Avatar } from '../avatar'
 import { Card } from '../card'
-import { Currency } from '../currency'
 
 const styles = StyleSheet.create({
   // A list that scrolls by itself needs a height it can be taller than,
@@ -42,10 +41,8 @@ const stylesOf = themedStyles(({ colors }) =>
 // beside the name it stands for, so it is decorative: a screen reader reads
 // the name once.
 const ADA = <Avatar decorative name="Ada Lovelace" />
-const AMOUNT_ONE = <Currency locale="en-US" value={1250} />
-const AMOUNT_TWO = <Currency locale="en-US" value={480} />
 const FIRST_AND_THIRD = ['first', 'third']
-const GRACE = <Avatar decorative name="Grace Hopper" tone="tertiary" />
+const GRACE = <Avatar decorative name="Grace Hopper" tone="ink" />
 const SECOND = ['second']
 
 // A list reads its parts straight off its children, so the rows are an
@@ -109,8 +106,8 @@ type Story = StoryObj<typeof meta>
 // A list that selects several rows, with a checkbox on every one.
 const Default: Story = {}
 
-// Each selected row on primary container with its box checked, so the
-// selection reads without the box as well as with it.
+// Each selected row on `accent-soft` with its title semibold and its box
+// checked, so the selection reads without the colour as well as with it.
 const Selected: Story = {
   args: { defaultSelectedKeys: FIRST_AND_THIRD },
 }
@@ -125,8 +122,8 @@ const SingleSelection: Story = {
 
 // The row is ListItem's, so it takes the same leading, supporting and
 // trailing content, each a node on the item, which the Controls panel cannot
-// reach through `children`. A list that neither selects nor acts presents
-// its rows.
+// reach through `children`. A trail written as text is set in Kanso's mono
+// figure. A list that neither selects nor acts presents its rows.
 const WithSlots: Story = {
   args: {
     children: [
@@ -135,7 +132,7 @@ const WithSlots: Story = {
         key="first"
         leading={ADA}
         supporting="Supporting line"
-        trailing={AMOUNT_ONE}
+        trailing="+12.50"
       >
         Ada Lovelace
       </List.Item>,
@@ -144,7 +141,7 @@ const WithSlots: Story = {
         key="second"
         leading={GRACE}
         supporting="Supporting line"
-        trailing={AMOUNT_TWO}
+        trailing="−4.80"
       >
         Grace Hopper
       </List.Item>,
@@ -153,8 +150,8 @@ const WithSlots: Story = {
   },
 }
 
-// The three heights a row's lines give it, the checkbox held at the top of
-// the three-line row with the rest of its slots.
+// Rows with an overline, a meta line or both, each as tall as Kanso's row
+// and centred, the checkbox with them.
 const ThreeLine: Story = {
   args: {
     children: [
@@ -174,6 +171,11 @@ const ThreeLine: Story = {
       </List.Item>,
     ],
   },
+}
+
+// Kanso's 44dp compact rows, for one-line rows.
+const Compact: Story = {
+  args: { density: 'compact' },
 }
 
 const Disabled: Story = {
@@ -246,6 +248,7 @@ const Long: Story = {
 }
 
 export {
+  Compact,
   Default,
   Disabled,
   InAView,

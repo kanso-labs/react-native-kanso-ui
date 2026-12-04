@@ -390,6 +390,84 @@ family that has not moved and silently stops reaching this one:
 | Every field's `floatingLabel`                   | The label above the box, with a development warning | No `floatingLabel` |
 | Every field's `variant`, `filled` or `outlined` | Kanso's bordered box, with a development warning    | No `variant`       |
 
+### Upgrading to Kanso's content family
+
+Avatar, Badge, Card, Separator, ListItem, List and Table take Kanso's look: its
+colours, type, layers, focus ring and hairlines. ListBox, Tree, Menu and the
+navigation drawer draw the rows they drew before. Every name and prop still
+compiles, but these change what a call site draws:
+
+- **Avatar is Kanso's**: 28dp, 36dp or 56dp, with initials in the voice face, in
+  three tones, `neutral` (`container` under `ink`, the default), `ink` (`ink`
+  under `on-ink`) and `accent` (`accent-soft` under `on-accent-soft`), which
+  marks no person. It keeps two initials where Kanso's page draws one, since two
+  tell more people apart. `group` draws an 8dp square for a team or a shared
+  space.
+- **Badge is an `ink` pill**: the count at least 20dp tall, 11/16 at weight 700
+  with tabular figures under `on-ink`, and the dot 6dp. Over an icon it wears a
+  2dp ring in the colour of the ground it sits on, which a Card, a selected List
+  or Table row, a List, NavigationBar and NavigationRail tell it, and which is
+  `paper` elsewhere; in the line or in the flow it wears none. A new `label` is
+  what a screen reader hears in the mark's place.
+- **Card is drawn on `kanso-surface`**, with a 24dp corner and 16dp of padding:
+  `elevated` takes `shadow-1`, and `outlined` a 1dp `divider` border, `outline`
+  on an interactive card. An interactive card takes Kanso's 8%, 10% and 12%
+  layers of `ink` and no longer lifts. A disabled card fills at 12% of `ink` and
+  fades what it holds to 38%.
+- **Separator is a `divider` hairline**, its insets 16dp. A new `label` draws
+  the now line: an `accent` rule 2dp thick beside a 26dp `accent` pill holding
+  the label in `on-accent`, at 12/16 and weight 700.
+- **ListItem and List draw Kanso's row**: at least 60dp tall, or 44dp under the
+  new `density="compact"`, 16dp in with 12dp between the slots, and centred
+  whatever it holds. The title is 16/22 at weight 500 in `ink`, the supporting
+  line and the overline 13/18 in `ink-muted`, and a trail written as text is set
+  in mono, 15/20 at weight 500 with tabular figures. A selected row is
+  `accent-soft` under `on-accent-soft` with a semibold title. Hover, focus and
+  press are Kanso's layers of `ink`, the focus ring is 2dp of `focus-ring`
+  inside the row, and a disabled row is `ink` at 38% with its slots faded to
+  38%.
+- **List draws a `divider` hairline above every row after the first** of a
+  group, has no padding above its first row or below its last, and is drawn on
+  `paper`, or on the Card it sits in, where it was `surface`. Its section
+  headings are `t-label` in `ink-muted`, its empty row `t-body` in `ink-muted`,
+  and its loading row stands as tall as its rows.
+- **Table is Kanso's compact table**: a 40dp header in `t-label` and `ink-muted`
+  over a `divider` rule, 44dp rows in `t-body-small` and `ink` with `divider`
+  hairlines between them, a selected row `accent-soft` under `on-accent-soft`,
+  and Kanso's layers and inset ring. A column's edge is `outline`, `ink` while
+  it is dragged. A new `caption` draws the table's title over it in the voice
+  face at 22/28, and names it. With a caption, the call site's `style` lands on
+  a view holding the caption and the table, while `ref` stays on the `FlatList`
+  that holds the rows. A new `align="end"` on a column and its cells sets a
+  column of figures in mono at weight 500 with tabular digits.
+
+**`--kui-*` overrides aimed at the family need Kanso's names.** As for the
+families above, an override of a Material Design property still reaches every
+family that has not moved and silently stops reaching this one:
+
+| No longer reaches the family                                                                                                                                                                                       | Override instead                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `--kui-color-primary-container`, `--kui-color-secondary-container`, `--kui-color-tertiary-container`, `--kui-color-positive-container`, `--kui-color-negative-container` and their `on-` roles, for Avatar's tones | `--kui-color-container`, `--kui-color-ink`, `--kui-color-on-ink`, `--kui-color-accent-soft`, `--kui-color-on-accent-soft`       |
+| `--kui-color-error`, `--kui-color-on-error`, for Badge                                                                                                                                                             | `--kui-color-ink`, `--kui-color-on-ink`, and `--kui-color-paper` for its ring                                                   |
+| `--kui-color-surface`, `--kui-color-surface-container-low`, `--kui-color-surface-container-highest`, for Card and List                                                                                             | `--kui-color-kanso-surface`, `--kui-color-surface-sunken`, `--kui-color-paper`                                                  |
+| `--kui-color-outline-variant`, for Separator, Card's border and every rule between rows                                                                                                                            | `--kui-color-divider`. `--kui-color-outline` still draws an interactive card's border and a table's column edges                |
+| `--kui-color-on-surface`, `--kui-color-on-surface-variant`, for a row's text, a table's cells and headers, the empty and footer text, and the state layers of Card, a row and a table                              | `--kui-color-ink`, `--kui-color-ink-muted`                                                                                      |
+| `--kui-color-primary-container`, `--kui-color-on-primary-container`, `--kui-color-primary`, for a selected List or Table row and a dragged column edge                                                             | `--kui-color-accent-soft`, `--kui-color-on-accent-soft`, `--kui-color-ink`                                                      |
+| `--kui-color-primary`, as the focus ring of Card, ListItem, a List row, a Table row and a table's sort header                                                                                                      | `--kui-color-focus-ring`                                                                                                        |
+| `--kui-radius-circle`, `--kui-radius-sm`, `--kui-radius-md`, `--kui-radius-pill`, for Avatar, Card and Badge                                                                                                       | `--kui-radius-kanso-pill`, `--kui-radius-kanso-sm`, `--kui-radius-kanso-2xl`                                                    |
+| `--kui-shadow-elevation1`, `--kui-shadow-elevation2`, for Card                                                                                                                                                     | `--kui-shadow-kanso-1`                                                                                                          |
+| `--kui-spacing-*`, for Card's padding, Separator's insets, a row and a cell                                                                                                                                        | `--kui-spacing-kanso-*`                                                                                                         |
+| `--kui-sizing-row-*`, `--kui-sizing-icon-sm`, for a row's height and a sorted column's arrow                                                                                                                       | `--kui-sizing-kanso-row`, `--kui-sizing-kanso-row-compact`, `--kui-sizing-kanso-avatar-*`, `--kui-sizing-kanso-icon-sm`         |
+| `--kui-typography-body-*`, `-label-*`, `-title-small-*`, for Avatar, Badge, a row, a section heading and a table                                                                                                   | `--kui-typography-t-body-*`, `-t-body-strong-*`, `-t-body-small-*`, `-t-label-*`, `-t-caption-*`, `-t-figure-*`, `-t-section-*` |
+| `--kui-state-layer-opacity-*`: `-hover`, `-focus`, `-pressed`, `-disabled-container` and `-disabled-content`, for Card, a row and a table                                                                          | `--kui-state-layer-opacity-kanso-*`                                                                                             |
+
+**Deprecated, and kept working until a later breaking release:**
+
+| Deprecated                                                                    | What it draws now                            | Use instead                                  |
+| ----------------------------------------------------------------------------- | -------------------------------------------- | -------------------------------------------- |
+| Avatar's `tone`, `primary`, `secondary`, `tertiary`, `positive` or `negative` | `tone="neutral"`, with a development warning | `tone="neutral"` or `tone="ink"`             |
+| Card's `variant="filled"`                                                     | `surface-sunken`, with a development warning | `variant="elevated"` or `variant="outlined"` |
+
 ### Upgrading to a product's own colour
 
 From 0.20.0 the library carries no product's colours. `ThemeScope`'s `product`

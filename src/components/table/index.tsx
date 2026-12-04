@@ -35,6 +35,7 @@ import {
   createContext,
   isValidElement,
   use,
+  useId,
   useMemo,
   useState,
 } from 'react'
@@ -42,6 +43,7 @@ import {
   FlatList,
   I18nManager,
   Text as NativeText,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -78,8 +80,10 @@ import { LAYER_SIZE } from '../../control/styles'
 import { useLatest } from '../../gesture/latest'
 import { ArrowDownwardGlyph, ArrowUpwardGlyph } from '../../glyphs'
 import { IconStyleContext } from '../../glyphs/icon-style'
+import { GroundContext } from '../../ground'
 import { columnSizeFor, sortedFor } from '../../i18n'
 import { useLocaleOf, useMessages } from '../../i18n/provider'
+import { spokenTextOf } from '../../plain-text'
 import { usePressFeedback } from '../../press'
 import { useOpenLink } from '../../router'
 import { rowContentColor, rowStyles } from '../../row/styles'
@@ -91,22 +95,32 @@ import {
 import { ADJUSTABLE, SLOP_RANGE } from '../../slider'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
-import { useTypeRole } from '../../typography/roles'
+import { useFontFamily } from '../../typography/fonts'
+import { familyStyle, useTypeRole } from '../../typography/roles'
 import { Checkbox } from '../checkbox'
 
 // kanso-ui's Table: a grid of rows and columns, with sorting, selection,
-// resizing, a footer and a row that loads more. The design system carries no
-// data table page, so web draws it from the archived one at
-// <https://m2.material.io/components/data-tables>, and so does this: a 56dp
-// header row in label large and the muted role, 52dp body rows in body
-// medium, 16dp of padding at each side of a cell, a rule between rows and
-// under the header, and an arrow beside the name of the column being sorted.
-// Its colour roles are the current system's, and a row's state layers and
-// selected container are the ones a list row takes, written from the same
-// tokens, as web's are. The state is React Stately's table state, which web's
-// React Aria builds on, so the columns, rows, selection and sort are kept as
-// web keeps them, and the widths are worked out by React Stately's column
-// layout, `fr` widths and all.
+// resizing, a footer and a row that loads more, drawn as Kanso's Table page
+// draws its compact table, as web's is: a 40dp header in `t-label` and
+// `ink-muted` over a `divider` rule, 44dp body rows (`size-row-compact`) in
+// `t-body-small` and `ink`, 16dp of padding at each side of a cell, a
+// `divider` hairline between rows and none under the last, and an arrow
+// beside the name of the column being sorted. A column of `align="end"`
+// cells is set in mono at weight 500 with tabular digits, under a header in
+// the plain face, so a column of figures lines up. A selected row is
+// `accent-soft` under `on-accent-soft`, and a row's layers, ripple and ring
+// are Kanso's, from src/press, the ring drawn inside the row. A `caption`
+// draws the table's title over it, in the voice face at 22/28, and names
+// it. The state is React Stately's table state, which web's React Aria
+// builds on, so the columns, rows, selection and sort are kept as web keeps
+// them, and the widths are worked out by React Stately's column layout,
+// `fr` widths and all.
+//
+// Web draws `surface-sunken` under a hovering pointer on a row nothing acts
+// on. A row that only presents is a `View` here, which takes no hover, and a
+// phone has no pointer, so it draws none; React Native has no drag and drop
+// for a row either, so the dragged row and the drop target web moved with
+// the family have nothing to draw.
 //
 // **No column is narrower than its longest word.** React Stately's layout
 // sizes a column without reading what is in it, so a column at its 75dp
@@ -153,8 +167,13 @@ import { Checkbox } from '../checkbox'
 // until the reader happened to scroll, and Android's scroll indicator shows
 // only while it scrolls. The fade is src/scroll-fade's, as a scrollable tab
 // bar's is, on Android the scroll view's own and elsewhere a gradient from
-// surface, the colour a table is drawn on, since it draws no container of
-// its own.
+// the ground the table is drawn on, `paper` or the fill of a Card around it,
+// through src/ground, since it draws no container of its own.
+//
+// **A caption names the table by its text.** Web names the grid with
+// `aria-labelledby` pointing at the caption. Android and React Native Web
+// do the same through the caption's `nativeID`; iOS has no such reference,
+// so there a caption written as text is the rows' `aria-label` as well.
 //
 // **A resize handle is a slider to a screen reader.** Web's handle is a
 // slider a keyboard steps with its arrow keys; this one takes a drag along
@@ -163,12 +182,19 @@ import { Checkbox } from '../checkbox'
 // over the header row, after its columns, so each is above the column it
 // reaches into.
 
-// The archived page's body row, which no token carries.
-const ROW_HEIGHT = 52
+// The rows' role while they are named: a region a keyboard can reach and a
+// screen reader announces by the table's name.
+const REGION = { role: 'region' } as const
 
-// The arrow beside a sorted column's name, at the 18dp web draws it at, the
-// icon scale's small step.
-const ARROW_SIZE = 'iconSm' satisfies IconStep
+// Kanso's header row, 40dp, the page's own figure, which no token carries.
+const HEADER_HEIGHT = 40
+
+// The weight a column of figures is set at in mono, Kanso's `k-num`.
+const FIGURE_WEIGHT = 500
+
+// The arrow beside a sorted column's name, at Kanso's small icon, 16dp, as
+// web draws it.
+const ARROW_SIZE = 'kansoIconSm' satisfies keyof ResolvedTheme['sizing']
 
 // An icon in a cell, at the 24dp a row's icon takes, the icon scale's large
 // step.
@@ -201,6 +227,16 @@ const MEASURED_WORDS = 8
 const NO_MINIMUMS: ReadonlyMap<Key, number> = new Map()
 
 const styles = StyleSheet.create({
+  // The table under its caption, which takes the room the caption leaves
+  // in a view the call site sized.
+  captioned: {
+    flexGrow: 1,
+    flexShrink: 1,
+  },
+  // A column of figures' weight, beside the mono face chosen for it.
+  figureWeight: {
+    fontWeight: '500',
+  },
   // The header, the rows and the footer, as wide as the columns together.
   grid: {
     flexDirection: 'column',
@@ -250,103 +286,131 @@ const styles = StyleSheet.create({
   selection: {
     alignItems: 'center',
   },
+  // Figures the same width each, so a column of them lines up.
+  tabular: {
+    fontVariant: ['tabular-nums'],
+  },
 })
 
-// A disabled row's cell, faded as a whole so that whatever it holds fades
-// with its text, a Tag or anything else that draws its own colours.
+// A disabled row's cell, faded as a whole to Kanso's 38%, so that whatever
+// it holds fades with its text, a Tag or anything else that draws its own
+// colours.
 const fadedOf = themedStyles(({ stateLayerOpacity }: ResolvedTheme) =>
   StyleSheet.create({
-    cell: { opacity: stateLayerOpacity.disabledContent },
+    cell: { opacity: stateLayerOpacity.kansoDisabledContent },
   }),
 )
 
-const stylesOf = themedStyles(({ colors, sizing, spacing }: ResolvedTheme) =>
-  StyleSheet.create({
-    // The page's 16dp at each side, which is also what puts 32dp between
-    // two columns. What a cell holds keeps its own width, as it does in a
-    // web table's cell, rather than stretching across the column: a Tag
-    // there is drawn around its label, not as a bar the column's width.
-    // 8dp above and below keeps text that wraps clear of the rules, at a
-    // large text size above all; one line and that padding stay inside the
-    // 52dp row.
-    cell: {
-      alignItems: 'flex-start',
-      justifyContent: 'center',
-      paddingHorizontal: spacing.lg,
-      paddingVertical: spacing.sm,
-    },
-    // What the body shows in place of rows: muted, padded and centred, as
-    // web's box is.
-    empty: {
-      alignItems: 'center',
-      paddingHorizontal: spacing.lg,
-      paddingVertical: spacing.xxl,
-    },
-    emptyText: {
-      color: colors.onSurfaceVariant,
-      textAlign: 'center',
-    },
-    // The footer's own rule above it, since its first row drops the rule
-    // every first row drops.
-    footer: {
-      borderTopColor: colors.outlineVariant,
-      borderTopWidth: 1,
-    },
-    footerText: {
-      color: colors.onSurfaceVariant,
-    },
-    // The page's 56dp header, and the rule under it.
-    header: {
-      borderBottomColor: colors.outlineVariant,
-      borderBottomWidth: 1,
-      flexDirection: 'row',
-      minHeight: sizing.rowSm,
-    },
-    // The name and its arrow, after the name as the page puts it.
-    headerContent: {
-      alignItems: 'center',
-      flexDirection: 'row',
-      gap: spacing.sm,
-    },
-    headerText: {
-      color: colors.onSurfaceVariant,
-      flexShrink: 1,
-    },
-    // The ring while more rows are fetched, at a body row's height, so the
-    // table does not jump as they replace it.
-    loading: {
-      minHeight: ROW_HEIGHT,
-    },
-    // One column's words, stacked at their own widths, inside the padding
-    // its cells take, so what is measured is the cell's width.
-    measured: {
-      alignItems: 'flex-start',
-      paddingHorizontal: spacing.lg,
-    },
-    // The page's 52dp row.
-    row: {
-      flexDirection: 'row',
-      minHeight: ROW_HEIGHT,
-    },
-    // The rule above a row, dropped on the first of a group, where the
-    // header's own rule or the table's edge already is.
-    rowRule: {
-      borderTopColor: colors.outlineVariant,
-      borderTopWidth: 1,
-    },
-    ruleLine: {
-      backgroundColor: colors.outlineVariant,
-    },
-    // Thickened and in primary while it is dragged, inward, into the column
-    // being sized.
-    ruleResizing: {
-      backgroundColor: colors.primary,
-      width: 2,
-    },
-    selected: {
-      backgroundColor: colors.primaryContainer,
-    },
-  }),
+const stylesOf = themedStyles(
+  ({ colors, sizing, spacing, typography }: ResolvedTheme) =>
+    StyleSheet.create({
+      // The caption over the table: Kanso's `t-section`, 22/28 at weight 300
+      // in the voice face, in `ink`, 16dp in, lined up with the cells, and
+      // 8dp above the header.
+      caption: {
+        color: colors.ink,
+        paddingBottom: spacing.kansoSm,
+        paddingHorizontal: spacing.kansoLg,
+      },
+      // Kanso's 16dp at each side, which is also what puts 32dp between two
+      // columns. What a cell holds keeps its own width, as it does in a web
+      // table's cell, rather than stretching across the column: a Tag there
+      // is drawn around its label, not as a bar the column's width. 8dp
+      // above and below keeps text that wraps clear of the rules, at a large
+      // text size above all; one line and that padding stay inside the 44dp
+      // row.
+      cell: {
+        alignItems: 'flex-start',
+        justifyContent: 'center',
+        paddingHorizontal: spacing.kansoLg,
+        paddingVertical: spacing.kansoSm,
+      },
+      // A cell of a column of figures, held to its end.
+      cellEnd: {
+        alignItems: 'flex-end',
+      },
+      // What the body shows in place of rows: `t-body` in `ink-muted`,
+      // padded and centred, as web's box is.
+      empty: {
+        alignItems: 'center',
+        paddingHorizontal: spacing.kansoLg,
+        paddingVertical: spacing.kanso2xl,
+      },
+      emptyText: {
+        color: colors.inkMuted,
+        textAlign: 'center',
+      },
+      // A column of figures' text: mono's tabular digits at the end of the
+      // cell, at the size and line of the cell's `t-body-small`.
+      figure: {
+        fontSize: typography.tBodySmallSize,
+        fontVariant: ['tabular-nums'],
+        letterSpacing: typography.tBodySmallTracking,
+        lineHeight: typography.tBodySmallLineHeight,
+        textAlign: 'right',
+      },
+      // The footer's own rule above it, since its first row drops the rule
+      // every first row drops.
+      footer: {
+        borderTopColor: colors.divider,
+        borderTopWidth: 1,
+      },
+      footerText: {
+        color: colors.inkMuted,
+      },
+      // Kanso's 40dp header, and the `divider` rule under it.
+      header: {
+        borderBottomColor: colors.divider,
+        borderBottomWidth: 1,
+        flexDirection: 'row',
+        minHeight: HEADER_HEIGHT,
+      },
+      // The name and its arrow, after the name as the page puts it.
+      headerContent: {
+        alignItems: 'center',
+        flexDirection: 'row',
+        gap: spacing.kansoXs,
+      },
+      headerText: {
+        color: colors.inkMuted,
+        flexShrink: 1,
+      },
+      // The ring while more rows are fetched, at a body row's height, so the
+      // table does not jump as they replace it.
+      loading: {
+        minHeight: sizing.kansoRowCompact,
+      },
+      // One column's words, stacked at their own widths, inside the padding
+      // its cells take, so what is measured is the cell's width.
+      measured: {
+        alignItems: 'flex-start',
+        paddingHorizontal: spacing.kansoLg,
+      },
+      // Kanso's 44dp row.
+      row: {
+        flexDirection: 'row',
+        minHeight: sizing.kansoRowCompact,
+      },
+      // The hairline above a row, dropped on the first of a group, where the
+      // header's own rule or the table's edge already is.
+      rowRule: {
+        borderTopColor: colors.divider,
+        borderTopWidth: 1,
+      },
+      // A column's edge, a boundary a handle drags, so `outline` at 3:1.
+      ruleLine: {
+        backgroundColor: colors.outline,
+      },
+      // Thickened and in `ink` while it is dragged, inward, into the column
+      // being sized.
+      ruleResizing: {
+        backgroundColor: colors.ink,
+        width: 2,
+      },
+      selected: {
+        backgroundColor: colors.accentSoft,
+      },
+    }),
 )
 
 /**
@@ -370,6 +434,9 @@ type ColumnText = {
   readonly header: readonly string[]
 }
 
+/** Which end of its column a cell's content sits at. */
+type TableAlign = 'end' | 'start'
+
 type TableBodyProps<T extends object = object> = {
   /**
    * The rows, each a `Table.Row`, with a `Table.LoadMore` after them. With
@@ -387,7 +454,14 @@ type TableBodyProps<T extends object = object> = {
 }
 
 type TableCellProps = {
-  /** What the cell holds. A string is set in body medium. */
+  /**
+   * Which end of the column the cell's content sits at. `end` is for a
+   * column of figures: its text is set in mono at weight 500 with tabular
+   * digits, so the figures line up. Give the column the same `align`.
+   * @default 'start'
+   */
+  readonly align?: TableAlign
+  /** What the cell holds. A string is set in Kanso's `t-body-small`. */
   readonly children?: ReactNode
   /**
    * How many columns the cell spans, from where it sits.
@@ -406,6 +480,13 @@ type TableCellProps = {
 }
 
 type TableColumnProps = {
+  /**
+   * Which end of the column its name sits at. `end` is for a column of
+   * figures, whose cells take `align="end"` too; the name stays in the
+   * plain face.
+   * @default 'start'
+   */
+  readonly align?: TableAlign
   /**
    * Makes the header itself the control that sorts by the column, as
    * React Aria's prop does. The arrow appears on the column the table's
@@ -480,6 +561,21 @@ type TableProps = Omit<
   ScrollViewProps,
   'children' | 'horizontal' | 'role' | 'stickyHeaderIndices' | 'style'
 > & {
+  /**
+   * The table's title, drawn over it as Kanso's caption, in the voice face
+   * at 22/28, and the name a screen reader gives the table, unless an
+   * `aria-label` or `aria-labelledby` names it instead.
+   *
+   * With a caption, the caption and the table sit in one view, which the
+   * call site's `style` lands on, so the two are placed as one. `ref` stays
+   * on the `FlatList` that holds the rows.
+   *
+   * iOS has no reference from the table to its caption, so there the
+   * caption's words are read off it, through any `Text` or fragment around
+   * them. A component that draws words of its own hides them, so give such a
+   * table an `aria-label` too; a development build warns when it has none.
+   */
+  readonly caption?: ReactNode
   /**
    * The parts: a `Table.Header`, a `Table.Body` and, under them, a
    * `Table.Footer`.
@@ -646,7 +742,8 @@ const TableContext = createContext<null | TableValue>(null)
 
 /**
  * A cell of a body row, its column's width or the columns' it spans: its
- * text in body medium and the row's content colour, or what it was given,
+ * text in `t-body-small` and the row's content colour, in mono at its end
+ * for a column of figures, or what it was given,
  * with an icon in it drawn in that colour, or the row's checkbox. On a
  * disabled row the cell fades as a whole, which reaches whatever it holds;
  * the checkbox draws its own disabled state instead.
@@ -667,11 +764,18 @@ function BodyCell({
   const theme = useTheme()
   const own = stylesOf(theme)
   const table = useTable()
-  const text = useTypeRole('bodyMedium')
+  const text = useTypeRole('tBodySmall')
+  const figure = useFigureFace()
   const size = theme.sizing[CELL_ICON_SIZE]
   const icon = useMemo(() => ({ color, size }), [color, size])
   // oxlint-disable-next-line typescript/no-unsafe-assignment -- a node carries the props its cell was written with, which React Stately types as `any`
-  const { selection = false, style, testID }: TableCellProps = cell.props
+  const {
+    align = 'start',
+    selection = false,
+    style,
+    testID,
+  }: TableCellProps = cell.props
+  const end = align === 'end'
   const width = spanWidthOf(table, cell)
 
   if (selection) {
@@ -698,6 +802,7 @@ function BodyCell({
     <View
       style={composeStyles<ViewStyle>(
         own.cell,
+        end ? own.cellEnd : undefined,
         isDisabled ? fadedOf(theme).cell : undefined,
         { width },
         style,
@@ -706,7 +811,13 @@ function BodyCell({
     >
       <IconStyleContext value={icon}>
         {isTextual(cell.rendered) ? (
-          <NativeText style={composeStyles<TextStyle>(text, { color })}>
+          <NativeText
+            style={composeStyles<TextStyle>(
+              text,
+              end ? [figure, own.figure] : undefined,
+              { color },
+            )}
+          >
             {cell.rendered}
           </NativeText>
         ) : (
@@ -744,8 +855,8 @@ function* bodyNode(props: TableBodyProps) {
 }
 
 /**
- * A row of the body: the state layer, the ripple and the focus ring over its
- * cells, on primary container while selected and with its cells faded while
+ * A row of the body: Kanso's state layer, ripple and focus ring over its
+ * cells, on `accent-soft` while selected and with its cells faded while
  * disabled. A row
  * with nothing to do on a press, in a table that neither selects nor acts, is
  * a `View` that only presents.
@@ -813,13 +924,17 @@ function BodyRow({
   const content = rowContentColor(theme, {
     isDisabled: disabled,
     isSelected: marked,
+    variant: 'kanso',
   })
   // A disabled row's cells fade as a whole, so the text in them is drawn at
   // full strength under that rather than faded twice.
-  const cellColor = disabled ? rowContentColor(theme, {}) : content
+  const cellColor = disabled
+    ? rowContentColor(theme, { variant: 'kanso' })
+    : content
   const feedback = usePressFeedback({
     color: content,
     disabled,
+    kanso: true,
     onBlur,
     onFocus,
     onHoverIn,
@@ -829,7 +944,7 @@ function BodyRow({
   })
   // A table's collection always has `getChildren`, which hands a row's cells
   // over with the column each sits in.
-  const cells = [...(table.state.collection.getChildren?.(key) ?? [])].map(
+  const drawnCells = [...(table.state.collection.getChildren?.(key) ?? [])].map(
     (cell) => (
       <BodyCell
         cell={cell}
@@ -840,6 +955,13 @@ function BodyRow({
         onSelect={acts && selectable ? select : undefined}
       />
     ),
+  )
+  // A selected row tells what its cells hold the `accent-soft` it is drawn
+  // on, so a badge in one rings in the fill rather than the table's ground.
+  const cells = marked ? (
+    <GroundContext value={theme.colors.accentSoft}>{drawnCells}</GroundContext>
+  ) : (
+    drawnCells
   )
   const rowStyle = composeStyles<ViewStyle>(
     own.row,
@@ -913,19 +1035,20 @@ function* cellNode(props: TableCellProps) {
 }
 
 /**
- * A column's header: its name in label large and the muted role, with the
- * arrow after it while the rows are sorted by it, as a button that sorts
- * where the column allows it, or the select-all checkbox.
+ * A column's header: its name in `t-label` and `ink-muted`, with the arrow
+ * after it while the rows are sorted by it, as a button that sorts where the
+ * column allows it, or the select-all checkbox.
  */
 function ColumnHeader({ column }: { readonly column: Node<unknown> }) {
   const theme = useTheme()
   const own = stylesOf(theme)
   const table = useTable()
   const messages = useMessages()
-  const label = useTypeRole('labelLarge')
+  const label = useTypeRole('tLabel')
   const { selectionManager } = table.state
   // oxlint-disable-next-line typescript/no-unsafe-assignment -- a node carries the props its column was written with, which React Stately types as `any`
   const {
+    align = 'start',
     allowsSorting = false,
     selection = false,
     style,
@@ -934,10 +1057,12 @@ function ColumnHeader({ column }: { readonly column: Node<unknown> }) {
   const { sortDescriptor } = table.state
   const direction =
     sortDescriptor?.column === column.key ? sortDescriptor.direction : undefined
-  const feedback = usePressFeedback({ color: theme.colors.onSurface })
-  const cellStyle = composeStyles<ViewStyle>(own.cell, {
-    width: table.layout.getColumnWidth(column.key),
-  })
+  const feedback = usePressFeedback({ color: theme.colors.ink, kanso: true })
+  const cellStyle = composeStyles<ViewStyle>(
+    own.cell,
+    align === 'end' ? own.cellEnd : undefined,
+    { width: table.layout.getColumnWidth(column.key) },
+  )
 
   if (selection) {
     const mode = selectionManager.selectionMode
@@ -962,7 +1087,7 @@ function ColumnHeader({ column }: { readonly column: Node<unknown> }) {
     )
   }
 
-  const arrowColor = theme.colors.onSurfaceVariant
+  const arrowColor = theme.colors.inkMuted
   const name = (
     <View style={own.headerContent}>
       {isTextual(column.rendered) ? (
@@ -1042,9 +1167,10 @@ function* columnNode(
 
 /**
  * Each column's words, measured off screen and hidden from a screen reader:
- * its name in label large, with room for the arrow while the rows are sorted
- * by it, what its rows set in body medium, and what its footer sets in label
- * large, each column inside its cells' padding. A column with no text of its
+ * its name in `t-label`, with room for the arrow while the rows are sorted
+ * by it, what its rows set in `t-body-small`, in mono for a column of
+ * figures, and what its footer sets in `t-label`, each column inside its
+ * cells' padding. A column with no text of its
  * own measures nothing, and a checkbox's column keeps its own width.
  */
 function ColumnWords({
@@ -1055,15 +1181,16 @@ function ColumnWords({
   const theme = useTheme()
   const own = stylesOf(theme)
   const table = useTable()
-  const label = useTypeRole('labelLarge')
-  const text = useTypeRole('bodyMedium')
+  const label = useTypeRole('tLabel')
+  const text = useTypeRole('tBodySmall')
+  const figure = composeStyles<TextStyle>(text, useFigureFace(), own.figure)
   const { collection } = table.state
   const words = useMemo(
     () => wordsByColumn(collection, table.footer),
     [collection, table.footer],
   )
   const sorted = table.state.sortDescriptor?.column
-  const room = theme.spacing.sm + theme.sizing[ARROW_SIZE]
+  const room = theme.spacing.kansoXs + theme.sizing[ARROW_SIZE]
   const arrow = useMemo(() => ({ paddingEnd: room }), [room])
 
   return (
@@ -1092,7 +1219,12 @@ function ColumnWords({
               </NativeText>
             ))}
             {found.body.map((word) => (
-              <NativeText key={`body ${word}`} numberOfLines={1} style={text}>
+              <NativeText
+                key={`body ${word}`}
+                numberOfLines={1}
+                // oxlint-disable-next-line typescript/no-unsafe-member-access -- a node carries the props its column was written with, which React Stately types as `any`
+                style={column.props?.align === 'end' ? figure : text}
+              >
                 {word}
               </NativeText>
             ))}
@@ -1138,7 +1270,7 @@ function defaultsOf(
  */
 function EmptyBody() {
   const own = stylesOf(useTheme())
-  const text = useTypeRole('bodyMedium')
+  const text = useTypeRole('tBody')
   const shown = useTable().renderEmptyState?.()
 
   return (
@@ -1170,14 +1302,15 @@ function endsOf(table: TableValue): number[] {
 }
 
 /**
- * The rows under the body, in label large and the muted role, under a rule
- * of their own, each cell its column's width or the columns' it spans. They
+ * The rows under the body, in `t-label` and `ink-muted`, under a rule of
+ * their own, each cell its column's width or the columns' it spans. They
  * take no press and no selection, as React Aria keeps a footer out of both.
  */
 function FooterRows() {
   const own = stylesOf(useTheme())
   const table = useTable()
-  const label = useTypeRole('labelLarge')
+  const label = useTypeRole('tLabel')
+  const figure = useFigureFace()
   const { footer } = table
 
   if (footer === undefined) {
@@ -1217,6 +1350,7 @@ function FooterRows() {
               key={cell.key ?? cellIndex}
               style={composeStyles<ViewStyle>(
                 own.cell,
+                cell.props.align === 'end' ? own.cellEnd : undefined,
                 { width },
                 cell.props.style,
               )}
@@ -1224,7 +1358,13 @@ function FooterRows() {
             >
               {isTextual(cell.props.children) ? (
                 <NativeText
-                  style={composeStyles<TextStyle>(label, own.footerText)}
+                  style={composeStyles<TextStyle>(
+                    label,
+                    cell.props.align === 'end'
+                      ? [figure, styles.tabular]
+                      : undefined,
+                    own.footerText,
+                  )}
                 >
                   {cell.props.children}
                 </NativeText>
@@ -1653,7 +1793,7 @@ function stepOf(table: TableValue, key: Key) {
  * and `Table.Footer`, which the table draws from their props, so none of them
  * renders anything on its own. A column's `id` and a row's share one
  * namespace, so keep the two sets apart, as `col`-prefixed column ids do.
- * Name the table with `aria-label`.
+ * Name the table with a `caption`, or with `aria-label` where it has none.
  *
  * The columns fill the table's width, `1fr` each unless `defaultWidth` or
  * `width` says otherwise, and the table scrolls sideways once they are wider
@@ -1663,8 +1803,9 @@ function stepOf(table: TableValue, key: Key) {
  * box the table is drawn in, and `ref`, `aria-label`, `testID` and the
  * scroll props on the `FlatList` that holds the rows.
  *
- * The rows take focus while they run past the table's height, as web's grid
- * is a tab stop, so a keyboard can scroll them whatever they hold, and the
+ * The rows take focus whenever they may scroll, as a region named by the
+ * table's `aria-label`, `aria-labelledby` or `caption`, as web's grid is a
+ * tab stop, so a keyboard can scroll them whatever they hold, and the
  * sideways scroll does while the columns are wider than the table; a call
  * site's own `focusable` still wins for the rows.
  */
@@ -1708,7 +1849,7 @@ function Table({
     selectionMode,
     sortDescriptor,
   })
-  const selectionWidth = 2 * theme.spacing.lg + LAYER_SIZE
+  const selectionWidth = 2 * theme.spacing.kansoLg + LAYER_SIZE
   const defaults = useMemo(
     () => defaultsOf(selectionWidth, minimums),
     [minimums, selectionWidth],
@@ -1836,17 +1977,6 @@ function TableRow<T extends object = object>(_props: TableRowProps<T>): null {
 
 TableRow.getCollectionNode = rowNode
 
-// Keeps the rows' height as it changes, and hands it on to the call site.
-function contentTo(
-  set: (height: number) => void,
-  then: ScrollViewProps['onContentSizeChange'],
-) {
-  return (width: number, height: number) => {
-    set(height)
-    then?.(width, height)
-  }
-}
-
 /**
  * The longest of a column's words by their letters, each once, which are the
  * ones measured for its minimum.
@@ -1870,18 +2000,6 @@ function minimumTo(set: TableViewProps['onMinimums'], key: Key) {
         ? minimums
         : new Map(minimums).set(key, width),
     )
-  }
-}
-
-// Keeps the height the rows scroll in as it is laid out, and hands the
-// layout on to the call site.
-function roomTo(
-  set: (height: number) => void,
-  then: ScrollViewProps['onLayout'],
-) {
-  return (event: LayoutChangeEvent) => {
-    set(event.nativeEvent.layout.height)
-    then?.(event)
   }
 }
 
@@ -1915,6 +2033,7 @@ function startsOf(spans: readonly number[]): number[] {
  */
 function TableView({
   body,
+  caption,
   footer,
   header,
   layout,
@@ -1939,10 +2058,34 @@ function TableView({
   const messages = useMessages()
   const locale = useLocaleOf(undefined)
   const theme = useTheme()
+  const own = stylesOf(theme)
+  const captionRole = useTypeRole('tSection')
+  const ground = use(GroundContext) ?? theme.colors.paper
+  const captionId = useId()
+  const captioned =
+    caption !== undefined && caption !== null && caption !== false
+  // What names the rows: the call site's own label, or the caption, by its
+  // `nativeID` where the platform reads one and by its text on iOS, which
+  // has no such reference. Read with `??` after the call site's props, so a
+  // wrapper forwarding an unset label still gets the caption's.
+  const named =
+    captioned &&
+    props['aria-label'] === undefined &&
+    props['aria-labelledby'] === undefined
+  // The caption's words, which name the rows on iOS.
+  const captionWords = named ? spokenTextOf(caption) : undefined
+
+  if (__DEV__ && Platform.OS === 'ios' && named && captionWords === undefined) {
+    warnUnreadCaption()
+  }
+  // Whether the rows have a name to be announced by as a region: the call
+  // site's, or the caption's. A region with no name is one axe refuses.
+  const isNamed =
+    named ||
+    props['aria-label'] !== undefined ||
+    props['aria-labelledby'] !== undefined
   const fade = useScrollEdges()
   const fadeProps = useScrollFadeProps()
-  const [content, setContent] = useState(0)
-  const [room, setRoom] = useState(0)
   const { columns } = state.collection
   const total = columns.reduce(
     (sum, column) => sum + layout.getColumnWidth(column.key),
@@ -2022,10 +2165,14 @@ function TableView({
       <View style={composeStyles<ViewStyle>(styles.grid, { width: total })}>
         {stickyHeader ? <HeaderRow /> : null}
         <FlatList
-          // A keyboard stop while the rows run past the room they have, so
-          // the arrow keys scroll them whatever they hold, which axe's
-          // scrollable-region-focusable asks of it under React Native Web.
-          focusable={content > room}
+          // A keyboard stop, named by the table, whenever the rows may
+          // scroll, as web's grid is a tab stop, so the arrow keys scroll them
+          // whatever they hold. From the first render rather than once layout
+          // measures them past their room: axe's scrollable-region-focusable
+          // read a table that had not been laid out yet as a region it could
+          // scroll and not reach. A call site's own `focusable` still wins.
+          focusable={props.scrollEnabled !== false}
+          {...(isNamed ? REGION : undefined)}
           {...props}
           data={rows}
           keyExtractor={keyOf}
@@ -2034,41 +2181,85 @@ function TableView({
           }
           ListFooterComponent={TableEnd}
           ListHeaderComponent={stickyHeader ? undefined : HeaderRow}
-          onContentSizeChange={contentTo(setContent, onContentSizeChange)}
+          onContentSizeChange={onContentSizeChange}
           onEndReached={
             loadMore === undefined ? undefined : loadMoreOf(loadMore)
           }
           onEndReachedThreshold={loadMore?.scrollOffset ?? 1}
-          onLayout={roomTo(setRoom, onLayout)}
+          onLayout={onLayout}
           ref={ref}
           renderItem={renderRow}
+          {...(named
+            ? {
+                'aria-label': Platform.OS === 'ios' ? captionWords : undefined,
+                'aria-labelledby': captionId,
+              }
+            : undefined)}
         />
       </View>
     </ScrollView>
   )
 
+  // A gesture root given no style fills its parent, which in a parent sized
+  // by what it holds is no height at all: a resizable table drew nothing on
+  // an iPhone. Composed, the call site's style is always a style, so the
+  // table takes the place its rows give it either way. With a caption, the
+  // call site's style is the view's holding the caption and the table.
+  const grid = (
+    <Root
+      onLayout={widthTo(onWidth)}
+      style={composeStyles<ViewStyle>(
+        captioned ? styles.captioned : undefined,
+        captioned ? undefined : style,
+      )}
+    >
+      {native === undefined ? (
+        scroller
+      ) : (
+        <GestureDetector gesture={native}>{scroller}</GestureDetector>
+      )}
+      <ScrollFade color={ground} edges={fade.edges} />
+      <Status message={sortMessageOf(state, locale)} />
+      <ColumnWords onMinimums={onMinimums} />
+    </Root>
+  )
+
   return (
     <TableContext value={value}>
-      {/* A gesture root given no style fills its parent, which in a parent
-          sized by what it holds is no height at all: a resizable table drew
-          nothing on an iPhone. Composed, the call site's style is always a
-          style, so the table takes the place its rows give it either way. */}
-      <Root onLayout={widthTo(onWidth)} style={composeStyles<ViewStyle>(style)}>
-        {native === undefined ? (
-          scroller
-        ) : (
-          <GestureDetector gesture={native}>{scroller}</GestureDetector>
-        )}
-        <ScrollFade color={theme.colors.surface} edges={fade.edges} />
-        <Status message={sortMessageOf(state, locale)} />
-        <ColumnWords onMinimums={onMinimums} />
-      </Root>
+      {captioned ? (
+        <View style={composeStyles<ViewStyle>(style)}>
+          <NativeText
+            nativeID={captionId}
+            style={composeStyles<TextStyle>(captionRole, own.caption)}
+          >
+            {caption}
+          </NativeText>
+          {grid}
+        </View>
+      ) : (
+        grid
+      )}
     </TableContext>
+  )
+}
+
+/**
+ * The mono face a column of figures is set in, at weight 500, Kanso's
+ * `k-num`.
+ */
+function useFigureFace() {
+  const theme = useTheme()
+
+  return composeStyles<TextStyle>(
+    familyStyle(useFontFamily(theme.typography.fontFamilyMono, FIGURE_WEIGHT)),
+    styles.figureWeight,
   )
 }
 
 // The table a part is drawn in. Every part is drawn inside the table's own
 // provider, so there always is one.
+let warnedUnreadCaption = false
+
 function useTable(): TableValue {
   const table = use(TableContext)
 
@@ -2082,6 +2273,19 @@ function useTable(): TableValue {
 function viewportTo(set: (width: number) => void) {
   return ({ nativeEvent }: LayoutChangeEvent) => {
     set(nativeEvent.layout.width)
+  }
+}
+
+/**
+ * Warns once in a development build that a caption's words cannot be read
+ * off it, so the table has no name on iOS.
+ */
+function warnUnreadCaption() {
+  if (!warnedUnreadCaption) {
+    warnedUnreadCaption = true
+    console.warn(
+      "react-native-kanso-ui: Table's caption draws words that cannot be read off it, so on iOS the table has no name. Write the caption as text, or give the table an aria-label.",
+    )
   }
 }
 

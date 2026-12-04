@@ -13,7 +13,7 @@ import { I18nProvider } from '../../i18n/provider'
 import { scopeFor } from '../../theme/scope'
 
 const { theme } = scopeFor('light', {})
-const { colors, radii, spacing, typography } = theme
+const { colors, radii } = theme
 
 const CALL_SITE = { marginTop: 4 }
 
@@ -100,19 +100,20 @@ describe('badge', () => {
       await render(<Badge count={3} testID="badge" />)
 
       const style = styleOf(mark())
-      expect(style).toMatchObject({ minHeight: 16, position: 'relative' })
+      expect(style).toMatchObject({ minHeight: 20, position: 'relative' })
       expect(style).not.toHaveProperty('marginStart')
       expect(style).not.toHaveProperty('top')
     })
   })
 
   describe('the small badge', () => {
-    it("is the page's 6dp dot on the error role", async () => {
+    it('is a 6dp dot in ink, ringed in the paper', async () => {
       await render(<Badge testID="badge">{ICON}</Badge>)
 
       expect(styleOf(mark())).toMatchObject({
-        backgroundColor: colors.error,
-        borderRadius: radii.pill,
+        backgroundColor: colors.ink,
+        borderRadius: radii.kansoPill,
+        boxShadow: `0 0 0 2px ${colors.paper}`,
         height: 6,
         width: 6,
       })
@@ -130,7 +131,7 @@ describe('badge', () => {
   })
 
   describe('the large badge', () => {
-    it('holds the count in label small on the error pair, 16dp tall', async () => {
+    it("holds the count at 11/16 and weight 700 in Kanso's ink pill, 20dp tall", async () => {
       await render(
         <Badge count={3} testID="badge">
           {ICON}
@@ -138,36 +139,38 @@ describe('badge', () => {
       )
 
       expect(styleOf(mark())).toMatchObject({
-        backgroundColor: colors.error,
-        borderRadius: radii.pill,
-        minHeight: 16,
-        minWidth: 16,
-        paddingHorizontal: spacing.xs,
+        backgroundColor: colors.ink,
+        borderRadius: radii.kansoPill,
+        minHeight: 20,
+        minWidth: 20,
+        paddingHorizontal: 6,
       })
       const count = countOf(mark())
       expect(count.children).toEqual(['3'])
       expect(textStyleOf(count)).toMatchObject({
-        color: colors.onError,
-        fontSize: typography.labelSmallSize,
+        color: colors.onInk,
+        fontSize: 11,
         fontVariant: ['tabular-nums'],
+        fontWeight: '700',
+        lineHeight: 16,
       })
     })
 
-    it('stands on a pin 14dp down what it is on, its leading edge 12dp inside its end', async () => {
+    it('stands on a pin 18dp down what it is on, its leading edge 12dp inside its end', async () => {
       await render(
         <Badge count={3} testID="badge">
           {ICON}
         </Badge>,
       )
 
-      // A 16dp badge standing there tops out 2dp above the icon, as the page
+      // A 20dp badge standing there tops out 2dp above the icon, as the page
       // draws it, and a taller one, as a large OS text size makes it, rises
       // above the icon rather than growing down over it.
       expect(styleOf(pin())).toMatchObject({
         end: 12,
         height: 0,
         position: 'absolute',
-        top: 14,
+        top: 18,
         width: 0,
       })
       const style = styleOf(mark())
@@ -205,7 +208,7 @@ describe('badge', () => {
       }
     })
 
-    it('grows toward the end as the count lengthens, at least 16dp wide', async () => {
+    it('grows toward the end as the count lengthens, at least 20dp wide', async () => {
       await render(
         <Badge count={120} testID="badge">
           {ICON}
@@ -213,7 +216,7 @@ describe('badge', () => {
       )
 
       const style = styleOf(mark())
-      expect(style).toMatchObject({ minWidth: 16 })
+      expect(style).toMatchObject({ minWidth: 20 })
       expect(style).not.toHaveProperty('width')
       expect(style).not.toHaveProperty('end')
     })

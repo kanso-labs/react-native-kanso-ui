@@ -43,7 +43,7 @@ import { useListState } from 'react-stately/useListState'
 import type { AutocompleteValue } from '../autocomplete'
 import type { IconStep } from '../glyphs/icon-style'
 import type { LibraryMessages } from '../i18n/messages'
-import type { RowVariant } from '../row'
+import type { RowDensity, RowVariant } from '../row'
 import type { ResolvedTheme } from '../theme/scope'
 
 import { AutocompleteContext } from '../autocomplete'
@@ -51,6 +51,7 @@ import { toggleState } from '../button'
 import { ProgressIndicator } from '../components/progress-indicator'
 import { CheckboxBox } from '../control/checkbox-box'
 import { ExpandChevron } from '../disclosure/chevron'
+import { GroundContext } from '../ground'
 import { resultsFor } from '../i18n'
 import { useLocaleOf, useMessages } from '../i18n/provider'
 import { hitSlop, usePressFeedback } from '../press'
@@ -88,6 +89,18 @@ import { useTypeRole } from '../typography/roles'
 // tertiary selected container, and its section headers, its empty row and
 // its loading row follow the same page.
 //
+// **A List's rows are Kanso's**, as web's are: the `kanso` row of src/row,
+// 60dp or 44dp `compact`, with a `divider` hairline above every row after
+// the first of a group, `accent-soft` under a selected one, and Kanso's
+// layers, ripple and inset ring. Its section headings are `t-label` in
+// `ink-muted`, its loading row is its own rows' height, and it has no
+// padding above its first row or below its last, as Kanso's `k-list` has
+// none. ListBox, Tree and the drawer keep the Material Design rows above
+// until their own families move. React Native has no drag and drop for a
+// collection and no focus on an empty one, so the dragged row, the drop
+// target and the empty list's ring that web moved with it have nothing to
+// draw here.
+//
 // Five things differ from web's, each because a screen reader, a touch or a
 // screen on a phone works differently from a keyboard and a page in a
 // browser.
@@ -117,10 +130,13 @@ import { useTypeRole } from '../typography/roles'
 // List's headers stay at the top while their rows scroll under them. A
 // ListBox's scroll with the rows, since it has no ground to cover them with.
 //
-// **A List is drawn on surface,** the lists page's container colour, which
-// web leaves to the page. A sticky header needs a ground to cover the rows
-// scrolling under it, and it takes the list's, so a `style` giving the list
-// another background gives its headers the same one.
+// **A List is drawn on a ground of its own**, which web leaves to the page.
+// A sticky header needs a ground to cover the rows scrolling under it, and
+// it takes the list's, so a `style` giving the list another background gives
+// its headers the same one. The ground is Kanso's `paper`, where its rows lie
+// flat, or the fill of a Card the list sits in, through src/ground, so a
+// short list in a flush card is drawn on the card. A Tree is still drawn on
+// surface, the lists page's container colour.
 //
 // **A row's `render` is handed the row's element.** Web's row takes React
 // Aria's `render`, which is handed the row's props to spread onto an element
@@ -186,7 +202,7 @@ const stylesOf = themedStyles(
         width: sizing[BOX_SLOT],
       },
       // The 8dp above the first row and below the last, as web's container
-      // draws them.
+      // draws them. Kanso's list has none.
       content: {
         paddingVertical: spacing.sm,
       },
@@ -219,15 +235,38 @@ const stylesOf = themedStyles(
         paddingHorizontal: spacing.md,
         paddingTop: spacing.md,
       },
+      // Kanso's section heading: `t-label` in `ink-muted`, 16dp in, lined up
+      // with the titles under it, with more room above than below so it
+      // reads as belonging to what follows.
+      kansoHeader: {
+        color: colors.inkMuted,
+        paddingBottom: spacing.kansoXs,
+        paddingHorizontal: spacing.kansoLg,
+        paddingTop: spacing.kansoLg,
+      },
+      // The checkbox beside whatever a Kanso row's leading slot was given,
+      // the row's own 12dp gap apart.
+      kansoLead: {
+        gap: spacing.kansoMd,
+      },
+      // A Kanso row's height for the ring while more rows load: the list's
+      // own rows', 60dp or 44dp compact.
+      kansoLoading: {
+        minHeight: sizing.kansoRow,
+      },
+      kansoLoadingCompact: {
+        minHeight: sizing.kansoRowCompact,
+      },
+      // The muted text of Kanso's empty row.
+      kansoMuted: {
+        color: colors.inkMuted,
+      },
       // The checkbox beside whatever the row's leading slot was given, a
       // row's own gap apart.
       lead: {
         alignItems: 'center',
         flexDirection: 'row',
         gap: spacing.lg,
-      },
-      list: {
-        backgroundColor: colors.surface,
       },
       // A row's height for the ring, so the list does not jump when the next
       // items land.
@@ -434,6 +473,8 @@ type CollectionValue = {
   readonly actions: RowActions
   /** Whether rows can be selected at all. */
   readonly checks: boolean
+  /** How tall a List's Kanso rows stand. */
+  readonly density: RowDensity
   /** The row whose node goes to `onFocusTarget`. */
   readonly focusKey: Key | null
   /**
@@ -470,6 +511,11 @@ type CollectionViewProps<T extends object = object> = Omit<
   | 'selectedKeys'
   | 'selectionMode'
 > & {
+  /**
+   * How tall Kanso's rows stand, for a List's.
+   * @default 'default'
+   */
+  readonly density?: RowDensity
   /** The row whose node is handed to `onFocusTarget`, if any. */
   readonly focusKey?: Key | null
   readonly kind: CollectionKind
@@ -493,12 +539,13 @@ type CollectionViewProps<T extends object = object> = Omit<
    */
   readonly state: CollectionState<T>
   /**
-   * The spec page whose row the options draw: the lists page's, or the menus
-   * page's, for the list in a Select's or a ComboBox's popup. A drawer's rows
-   * are the navigation drawer page's whatever this says.
+   * The spec page whose row the options draw: the lists page's, the menus
+   * page's, for the list in a Select's or a ComboBox's popup, or Kanso's
+   * ListItem page's, for a List's. A drawer's rows are the navigation drawer
+   * page's whatever this says.
    * @default 'list'
    */
-  readonly variant?: 'list' | 'menu'
+  readonly variant?: 'kanso' | 'list' | 'menu'
 }
 
 /** One cell of the `FlatList`: a section's header, or a row. */
@@ -548,6 +595,12 @@ type RowEntry = {
   readonly isDisabled: boolean
   /** Whether a tree's row is open. */
   readonly isExpanded: boolean
+  /**
+   * Whether the row is the first of its group: the first in the list, or
+   * the first under a section's header. Kanso's row draws a hairline above
+   * every row but these.
+   */
+  readonly isFirst: boolean
   readonly isSelectable: boolean
   readonly isSelected: boolean
   readonly kind: 'item'
@@ -642,7 +695,10 @@ function Collection<T extends object = object>({
   selectedKeys,
   selectionMode = 'none',
   ...props
-}: CollectionProps<T> & { readonly kind: CollectionKind }) {
+}: CollectionProps<T> &
+  Pick<CollectionViewProps<T>, 'density' | 'variant'> & {
+    readonly kind: CollectionKind
+  }) {
   const autocomplete = use(AutocompleteContext)
   const matches = autocomplete?.matches
   const filter = useMemo(
@@ -678,6 +734,7 @@ function Collection<T extends object = object>({
  */
 function CollectionView<T extends object = object>({
   contentContainerStyle,
+  density = 'default',
   focusKey = null,
   keyboardShouldPersistTaps,
   kind,
@@ -697,6 +754,8 @@ function CollectionView<T extends object = object>({
   const theme = useTheme()
   const own = stylesOf(theme)
   const autocomplete = use(AutocompleteContext)
+  const around = use(GroundContext)
+  const kanso = variant === 'kanso'
   const acts = onAction !== undefined
   const { entries, loader, rows, sticky } = useMemo(
     () => entriesOf(state, acts),
@@ -738,22 +797,25 @@ function CollectionView<T extends object = object>({
           (entry) => entry.kind === 'item' && entry.node.key === focusKey,
         )
   const isList = kind === 'list'
+  // A List's own ground unless `style` gives it another: the paper, or the
+  // card it sits in. A Tree's is surface.
+  const ground = isList
+    ? (StyleSheet.flatten(style)?.backgroundColor ??
+      (kanso ? (around ?? theme.colors.paper) : theme.colors.surface))
+    : undefined
   const listStyle = composeStyles<ViewStyle>(
-    isList ? own.list : undefined,
+    ground === undefined ? undefined : { backgroundColor: ground },
     style,
   )
   // oxlint-disable-next-line typescript/no-unsafe-assignment -- a node carries the props its part was written with, which React Stately types as `any`
   const loadMore: CollectionLoadMoreProps | undefined = loader?.props
   const isLoading = loadMore?.isLoading ?? false
   const messages = useMessages()
-  // A List's own ground unless `style` gives it another.
-  const ground = isList
-    ? (StyleSheet.flatten(style)?.backgroundColor ?? theme.colors.surface)
-    : undefined
   const value = useMemo<CollectionValue>(
     () => ({
       actions,
       checks,
+      density,
       focusKey,
       ground,
       kind,
@@ -769,6 +831,7 @@ function CollectionView<T extends object = object>({
     [
       actions,
       checks,
+      density,
       focusKey,
       ground,
       kind,
@@ -784,46 +847,55 @@ function CollectionView<T extends object = object>({
     ],
   )
 
+  // A Kanso List tells what it holds the ground it is drawn on, its own
+  // `style`'s background among them, so a badge in an unselected row rings
+  // in it, as web's badge ring follows the ground it sits on.
+  const provided = kanso && isList ? ground : around
+
   return (
     <CollectionContext value={value}>
-      <FlatList
-        {...props}
-        // A list is a scroll view, which hands Android no `aria-label`.
-        accessibilityLabel={props.accessibilityLabel ?? props['aria-label']}
-        contentContainerStyle={composeStyles<ViewStyle>(
-          own.content,
-          contentContainerStyle,
-        )}
-        data={entries}
-        // Enough rows drawn at first to hold the one a screen reader is sent
-        // to, which has to be there to be sent to.
-        initialNumToRender={Math.max(INITIAL_ROWS, focusIndex + 1)}
-        keyboardShouldPersistTaps={
-          keyboardShouldPersistTaps ??
-          (autocomplete === null ? undefined : 'handled')
-        }
-        keyExtractor={keyOf}
-        ListEmptyComponent={isLoading ? undefined : EmptyState}
-        ListFooterComponent={loadMore === undefined ? undefined : LoaderRow}
-        onEndReached={loadMore === undefined ? undefined : loadMoreOf(loadMore)}
-        onEndReachedThreshold={loadMore?.scrollOffset ?? LOAD_OFFSET}
-        onLayout={revealOnLayout(onLayout, {
-          index: revealFocus && !revealed ? focusIndex : -1,
-          list,
-          setRevealed,
-        })}
-        onScrollToIndexFailed={scrollNear(list)}
-        ref={refsOf(setList, ref)}
-        renderItem={renderEntry}
-        stickyHeaderIndices={isList ? sticky : undefined}
-        // Holds the function each cell is drawn through across renders,
-        // which a `FlatList` otherwise builds anew on each one, and a cell
-        // handed a new one re-renders. `renderEntry` draws a cell from its
-        // entry alone, and what every cell shares comes through the
-        // collection's context, so nothing else has to reach it.
-        strictMode
-        style={listStyle}
-      />
+      <GroundContext value={provided}>
+        <FlatList
+          {...props}
+          // A list is a scroll view, which hands Android no `aria-label`.
+          accessibilityLabel={props.accessibilityLabel ?? props['aria-label']}
+          contentContainerStyle={composeStyles<ViewStyle>(
+            kanso ? undefined : own.content,
+            contentContainerStyle,
+          )}
+          data={entries}
+          // Enough rows drawn at first to hold the one a screen reader is sent
+          // to, which has to be there to be sent to.
+          initialNumToRender={Math.max(INITIAL_ROWS, focusIndex + 1)}
+          keyboardShouldPersistTaps={
+            keyboardShouldPersistTaps ??
+            (autocomplete === null ? undefined : 'handled')
+          }
+          keyExtractor={keyOf}
+          ListEmptyComponent={isLoading ? undefined : EmptyState}
+          ListFooterComponent={loadMore === undefined ? undefined : LoaderRow}
+          onEndReached={
+            loadMore === undefined ? undefined : loadMoreOf(loadMore)
+          }
+          onEndReachedThreshold={loadMore?.scrollOffset ?? LOAD_OFFSET}
+          onLayout={revealOnLayout(onLayout, {
+            index: revealFocus && !revealed ? focusIndex : -1,
+            list,
+            setRevealed,
+          })}
+          onScrollToIndexFailed={scrollNear(list)}
+          ref={refsOf(setList, ref)}
+          renderItem={renderEntry}
+          stickyHeaderIndices={isList ? sticky : undefined}
+          // Holds the function each cell is drawn through across renders,
+          // which a `FlatList` otherwise builds anew on each one, and a cell
+          // handed a new one re-renders. `renderEntry` draws a cell from its
+          // entry alone, and what every cell shares comes through the
+          // collection's context, so nothing else has to reach it.
+          strictMode
+          style={listStyle}
+        />
+      </GroundContext>
       {autocomplete === null ? null : <ResultsStatus count={rows} />}
     </CollectionContext>
   )
@@ -853,20 +925,34 @@ function drawnThrough(
 
 /**
  * The muted row a list shows when nothing is in it: a row's box and
- * headline in on surface variant, with no press of its own, and a menu row
- * in a menu item's label large where the options are menu rows.
+ * headline in on surface variant, with no press of its own, a menu row in a
+ * menu item's label large where the options are menu rows, and Kanso's row
+ * in `t-body` and `ink-muted` in a List.
  */
 function EmptyRow() {
   const theme = useTheme()
   const own = stylesOf(theme)
-  const { variant } = useCollection()
+  const { density, variant } = useCollection()
   const menu = variant === 'menu'
-  const headline = useTypeRole(menu ? 'labelLarge' : 'bodyLarge')
+  const kanso = variant === 'kanso'
+  const headline = useTypeRole(
+    kanso ? 'tBody' : menu ? 'labelLarge' : 'bodyLarge',
+  )
   const messages = useMessages()
 
   return (
-    <View style={rowStyleOf(theme, { variant: menu ? 'menu' : 'list' })}>
-      <NativeText style={composeStyles<TextStyle>(headline, own.empty)}>
+    <View
+      style={rowStyleOf(theme, {
+        density,
+        variant: kanso ? 'kanso' : menu ? 'menu' : 'list',
+      })}
+    >
+      <NativeText
+        style={composeStyles<TextStyle>(
+          headline,
+          kanso ? own.kansoMuted : own.empty,
+        )}
+      >
         {messages.noResults}
       </NativeText>
     </View>
@@ -925,11 +1011,14 @@ function entriesOf<T>(state: CollectionState<T>, listActs = false) {
       listActs ||
       (tree !== null && row.hasChildNodes && !checks)
 
+    const before = entries.at(-1)
+
     entries.push(
       cellOf({
         acts: hasAction && (!isSelectable || selectionManager.isEmpty),
         isDisabled: selectionManager.isDisabled(key),
         isExpanded: open?.has(key) === true,
+        isFirst: before === undefined || before.kind === 'header',
         isSelectable,
         isSelected: checks && selectionManager.isSelected(key),
         kind: 'item',
@@ -1060,9 +1149,26 @@ function* loaderNode(props: CollectionLoadMoreProps) {
 
 // The row the collection's `LoadMore` part draws.
 function LoaderRow() {
-  const { loadMore, variant } = useCollection()
+  const own = stylesOf(useTheme())
+  const { density, loadMore, variant } = useCollection()
+  const shown = loadMore ?? IDLE
 
-  return <LoadingRow {...(loadMore ?? IDLE)} isMenuRow={variant === 'menu'} />
+  return (
+    <LoadingRow
+      {...shown}
+      isMenuRow={variant === 'menu'}
+      style={
+        variant === 'kanso' && shown.isLoading === true
+          ? composeStyles<ViewStyle>(
+              density === 'compact'
+                ? own.kansoLoadingCompact
+                : own.kansoLoading,
+              shown.style,
+            )
+          : shown.style
+      }
+    />
+  )
 }
 
 /**
@@ -1359,7 +1465,7 @@ function RowNode({ entry }: { readonly entry: RowEntry }) {
     node,
   } = entry
   const isList = collection.kind === 'list'
-  const { actions, checks, route, tree } = collection
+  const { actions, checks, density, route, tree } = collection
   const openLink = useOpenLink()
   const { key } = node
   const rowRef =
@@ -1370,6 +1476,7 @@ function RowNode({ entry }: { readonly entry: RowEntry }) {
   const onTrail = route?.trail.has(key) === true
   const marked = selected || current
   const { variant } = collection
+  const kanso = variant === 'kanso'
   // A tree's row with rows under it, which opens and closes.
   const branch = tree !== null && node.hasChildNodes
   const expanded = branch && isExpanded
@@ -1415,6 +1522,7 @@ function RowNode({ entry }: { readonly entry: RowEntry }) {
     color: content,
     corners: route === undefined ? undefined : own.pill,
     disabled,
+    kanso,
     onBlur,
     onFocus,
     onHoverIn,
@@ -1435,7 +1543,13 @@ function RowNode({ entry }: { readonly entry: RowEntry }) {
     tree === null
       ? box === null
         ? leading
-        : withBox(box, leading, own.lead)
+        : withBox(
+            box,
+            leading,
+            kanso
+              ? composeStyles<ViewStyle>(own.lead, own.kansoLead)
+              : own.lead,
+          )
       : treeLead({
           box,
           // The muted role at rest, as web draws the chevron, and the row's
@@ -1455,7 +1569,7 @@ function RowNode({ entry }: { readonly entry: RowEntry }) {
           spacer: own.box,
           style: own.lead,
         })
-  const lines = (
+  const drawnLines = (
     <RowContent
       isDisabled={disabled}
       isEmphasized={onTrail}
@@ -1469,7 +1583,19 @@ function RowNode({ entry }: { readonly entry: RowEntry }) {
       {node.rendered}
     </RowContent>
   )
+  // A selected Kanso row tells what it holds the `accent-soft` it is drawn
+  // on, so a badge in it rings in the fill rather than the list's ground.
+  const lines =
+    kanso && marked ? (
+      <GroundContext value={theme.colors.accentSoft}>
+        {drawnLines}
+      </GroundContext>
+    ) : (
+      drawnLines
+    )
   const rowStyle = rowStyleOf(theme, {
+    density,
+    hasHairline: kanso && !entry.isFirst,
     isSelected: marked,
     overline,
     supporting,
@@ -1554,6 +1680,7 @@ function sameCell(last: Entry, next: Entry) {
     last.acts === next.acts &&
     last.isExpanded === next.isExpanded &&
     last.isDisabled === next.isDisabled &&
+    last.isFirst === next.isFirst &&
     last.isSelectable === next.isSelectable &&
     last.isSelected === next.isSelected
   )
@@ -1581,9 +1708,12 @@ function SectionHeader({ node }: { readonly node: Node<unknown> }) {
   const own = stylesOf(useTheme())
   const { ground, kind, variant } = useCollection()
   const drawer = kind === 'drawer'
-  // The lists page's subhead is title small, and the drawer page's label
-  // large.
-  const title = useTypeRole(drawer ? 'labelLarge' : 'titleSmall')
+  const kanso = variant === 'kanso'
+  // The lists page's subhead is title small, the drawer page's label large,
+  // and Kanso's `t-label`.
+  const title = useTypeRole(
+    kanso ? 'tLabel' : drawer ? 'labelLarge' : 'titleSmall',
+  )
 
   return (
     <View
@@ -1599,9 +1729,11 @@ function SectionHeader({ node }: { readonly node: Node<unknown> }) {
           title,
           drawer
             ? own.drawerHeader
-            : variant === 'menu'
-              ? own.headerMenu
-              : own.header,
+            : kanso
+              ? own.kansoHeader
+              : variant === 'menu'
+                ? own.headerMenu
+                : own.header,
         )}
       >
         {node.rendered}

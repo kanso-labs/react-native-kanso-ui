@@ -1,24 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react'
-import type { TextStyle } from 'react-native'
 import type { SortDescriptor } from 'react-stately'
 
 import { useMemo, useState } from 'react'
 import { StyleSheet } from 'react-native'
 
 import { Table } from '.'
-import { useTheme } from '../../theme/scope'
-import { composeStyles } from '../../theme/styles'
-import { useFontFamily } from '../../typography/fonts'
-import { familyStyle } from '../../typography/roles'
 import { Card } from '../card'
 import { Tag } from '../tag'
-import { Text } from '../text'
 
 const styles = StyleSheet.create({
-  // Tabular figures, so 01, 02 and 03 line up down the column.
-  figures: {
-    fontVariant: ['tabular-nums'],
-  },
   // What a sticky header needs to have something to stick to: a box the
   // table is taller than.
   scroller: {
@@ -60,33 +50,6 @@ function nothingToShow() {
   return 'Nothing to show'
 }
 
-/**
- * A figure in the theme's mono family with tabular figures, as web's value
- * column draws it. A cell sets a plain string in its own type role, so a
- * figure in another family brings its role with it: body medium in the body,
- * and the footer's label large in the muted role there.
- */
-function Value({
-  children,
-  isFooter = false,
-}: {
-  readonly children: string
-  readonly isFooter?: boolean
-}) {
-  const theme = useTheme()
-  const family = familyStyle(useFontFamily(theme.typography.fontFamilyMono))
-
-  return (
-    <Text
-      style={composeStyles<TextStyle>(family, styles.figures)}
-      tone={isFooter ? 'muted' : 'neutral'}
-      variant={isFooter ? 'labelLarge' : 'bodyMedium'}
-    >
-      {children}
-    </Text>
-  )
-}
-
 const meta = {
   component: Table,
   // The device Storybook draws a story in a scroll view of its own, which a
@@ -106,16 +69,16 @@ function Basic() {
             Label
           </Table.Column>
           <Table.Column id={COLUMNS.status}>Status</Table.Column>
-          <Table.Column id={COLUMNS.value}>Value</Table.Column>
+          <Table.Column align="end" id={COLUMNS.value}>
+            Value
+          </Table.Column>
         </Table.Header>
         <Table.Body>
           {ROWS.map((row) => (
             <Table.Row id={row.id} key={row.id}>
               <Table.Cell>{row.name}</Table.Cell>
               <Table.Cell>{row.status}</Table.Cell>
-              <Table.Cell>
-                <Value>{row.value}</Value>
-              </Table.Cell>
+              <Table.Cell align="end">{row.value}</Table.Cell>
             </Table.Row>
           ))}
         </Table.Body>
@@ -143,7 +106,7 @@ function Resizable() {
           <Table.Column defaultWidth="1fr" id={COLUMNS.status} resizable>
             Status
           </Table.Column>
-          <Table.Column defaultWidth="1fr" id={COLUMNS.value}>
+          <Table.Column align="end" defaultWidth="1fr" id={COLUMNS.value}>
             Value
           </Table.Column>
         </Table.Header>
@@ -152,9 +115,7 @@ function Resizable() {
             <Table.Row id={row.id} key={row.id}>
               <Table.Cell>{row.name}</Table.Cell>
               <Table.Cell>{row.status}</Table.Cell>
-              <Table.Cell>
-                <Value>{row.value}</Value>
-              </Table.Cell>
+              <Table.Cell align="end">{row.value}</Table.Cell>
             </Table.Row>
           ))}
         </Table.Body>
@@ -227,7 +188,7 @@ function Sortable() {
             Label
           </Table.Column>
           <Table.Column id={COLUMNS.status}>Status</Table.Column>
-          <Table.Column allowsSorting id={COLUMNS.value}>
+          <Table.Column align="end" allowsSorting id={COLUMNS.value}>
             Value
           </Table.Column>
         </Table.Header>
@@ -236,9 +197,7 @@ function Sortable() {
             <Table.Row id={row.id} key={row.id}>
               <Table.Cell>{row.name}</Table.Cell>
               <Table.Cell>{row.status}</Table.Cell>
-              <Table.Cell>
-                <Value>{row.value}</Value>
-              </Table.Cell>
+              <Table.Cell align="end">{row.value}</Table.Cell>
             </Table.Row>
           ))}
         </Table.Body>
@@ -281,15 +240,15 @@ const StickyHeader: Story = {
           <Table.Column id={COLUMNS.name} isRowHeader>
             Label
           </Table.Column>
-          <Table.Column id={COLUMNS.value}>Value</Table.Column>
+          <Table.Column align="end" id={COLUMNS.value}>
+            Value
+          </Table.Column>
         </Table.Header>
         <Table.Body>
           {SCROLLING_ROWS.map((row) => (
             <Table.Row id={row.id} key={row.id}>
               <Table.Cell>{row.name}</Table.Cell>
-              <Table.Cell>
-                <Value>{row.value}</Value>
-              </Table.Cell>
+              <Table.Cell align="end">{row.value}</Table.Cell>
             </Table.Row>
           ))}
         </Table.Body>
@@ -310,15 +269,15 @@ const LoadingMore: Story = {
           <Table.Column id={COLUMNS.name} isRowHeader>
             Label
           </Table.Column>
-          <Table.Column id={COLUMNS.value}>Value</Table.Column>
+          <Table.Column align="end" id={COLUMNS.value}>
+            Value
+          </Table.Column>
         </Table.Header>
         <Table.Body>
           {ROWS.map((row) => (
             <Table.Row id={row.id} key={row.id}>
               <Table.Cell>{row.name}</Table.Cell>
-              <Table.Cell>
-                <Value>{row.value}</Value>
-              </Table.Cell>
+              <Table.Cell align="end">{row.value}</Table.Cell>
             </Table.Row>
           ))}
           <Table.LoadMore isLoading />
@@ -339,26 +298,55 @@ const Footer: Story = {
           <Table.Column id={COLUMNS.name} isRowHeader>
             Label
           </Table.Column>
-          <Table.Column id={COLUMNS.value}>Value</Table.Column>
+          <Table.Column align="end" id={COLUMNS.value}>
+            Value
+          </Table.Column>
         </Table.Header>
         <Table.Body>
           {ROWS.map((row) => (
             <Table.Row id={row.id} key={row.id}>
               <Table.Cell>{row.name}</Table.Cell>
-              <Table.Cell>
-                <Value>{row.value}</Value>
-              </Table.Cell>
+              <Table.Cell align="end">{row.value}</Table.Cell>
             </Table.Row>
           ))}
         </Table.Body>
         <Table.Footer>
           <Table.Row id="total">
             <Table.Cell>Total</Table.Cell>
-            <Table.Cell>
-              <Value isFooter>06</Value>
-            </Table.Cell>
+            <Table.Cell align="end">06</Table.Cell>
           </Table.Row>
         </Table.Footer>
+      </Table>
+    </Card>
+  ),
+}
+
+// Kanso's caption over the table, its title in the voice face, which is
+// also the name a screen reader gives the table, so it takes no
+// `aria-label`. The value column is `align="end"`, set in mono with tabular
+// figures, so 01, 02 and 03 line up down the column.
+const Caption: Story = {
+  render: () => (
+    <Card padding="none" variant="outlined">
+      <Table caption="Headline">
+        <Table.Header>
+          <Table.Column id={COLUMNS.name} isRowHeader>
+            Label
+          </Table.Column>
+          <Table.Column id={COLUMNS.status}>Status</Table.Column>
+          <Table.Column align="end" id={COLUMNS.value}>
+            Value
+          </Table.Column>
+        </Table.Header>
+        <Table.Body>
+          {ROWS.map((row) => (
+            <Table.Row id={row.id} key={row.id}>
+              <Table.Cell>{row.name}</Table.Cell>
+              <Table.Cell>{row.status}</Table.Cell>
+              <Table.Cell align="end">{row.value}</Table.Cell>
+            </Table.Row>
+          ))}
+        </Table.Body>
       </Table>
     </Card>
   ),
@@ -374,7 +362,9 @@ const Empty: Story = {
           <Table.Column id={COLUMNS.name} isRowHeader>
             Label
           </Table.Column>
-          <Table.Column id={COLUMNS.value}>Value</Table.Column>
+          <Table.Column align="end" id={COLUMNS.value}>
+            Value
+          </Table.Column>
         </Table.Header>
         <Table.Body renderEmptyState={nothingToShow} />
       </Table>
@@ -383,6 +373,7 @@ const Empty: Story = {
 }
 
 export {
+  Caption,
   Default,
   Disabled,
   Empty,

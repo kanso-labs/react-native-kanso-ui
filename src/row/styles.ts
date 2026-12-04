@@ -16,22 +16,48 @@ import { themedStyles } from '../theme/styles'
 // lists page's 56dp too, with a menu's label large label, and marks the
 // current one with a secondary container pill held 12dp off each edge, as
 // web's drawer row does.
+//
+// The fourth variant, `kanso`, is Kanso's ListItem page, which ListItem and
+// List draw, as on web; ListBox, Menu, Tree and the navigation drawer keep
+// the three above until their own families move. The page's row is flat:
+// at least 60dp tall (`size-row`), or 44dp `compact` (`size-row-compact`),
+// 16dp in at either end with 12dp between the slots. The title is 16/22 at
+// weight 500 in `ink`, the line under it and an overline above it 13/18 at
+// weight 400 in `ink-muted`, and a trail written as text a mono figure,
+// 15/20 at weight 500 with tabular figures. The row is centred top to bottom
+// whatever it holds, as the page draws it, and pads 8dp above and below,
+// which the page leaves at none, so a title that wraps does not run into the
+// row's edge.
+//
+// Selected is the page's `accent-soft` fill under `on-accent-soft`, and its
+// title turns semibold, because the fill is only 1.2:1 against the paper and
+// the weight is what carries the state without colour. Hover, focus and
+// press are Kanso's layers at 8%, 10% and 12% of the content colour, from
+// src/press, and the focus ring is Kanso's 2dp `focus-ring`, drawn inside the
+// row, so a row keeps its whole ring in a card that clips. Disabled, which
+// the page leaves out, is Kanso's: the text at 38% of `ink` and the slots
+// faded to 38%.
+//
+// The hairline between rows is the List's to draw, on every row after the
+// first of a group. A ListItem stands alone and draws none, so the rows a
+// call site stacks take a Separator between them, as they did.
 
 /**
  * Which spec page's row this is: the lists page's, the menus page's or the
  * navigation drawer page's.
  */
-type RowVariant = 'drawer' | 'list' | 'menu'
+type RowVariant = 'drawer' | 'kanso' | 'list' | 'menu'
 
 // The on-colour of each variant's selected container.
 const SELECTED_CONTENT = {
   drawer: 'onSecondaryContainer',
+  kanso: 'onAccentSoft',
   list: 'onPrimaryContainer',
   menu: 'onTertiaryContainer',
 } as const satisfies Record<RowVariant, keyof ResolvedTheme['colors']>
 
 const rowStylesOf = themedStyles(
-  ({ colors, radii, sizing, spacing }: ResolvedTheme) =>
+  ({ colors, radii, sizing, spacing, stateLayerOpacity }: ResolvedTheme) =>
     StyleSheet.create({
       base: {
         alignItems: 'center',
@@ -48,6 +74,44 @@ const rowStylesOf = themedStyles(
         borderRadius: radii.pill,
         marginHorizontal: spacing.md,
         minHeight: sizing.rowSm,
+      },
+      // Kanso's row: the page's 60dp floor, 16dp in, 12dp between the slots,
+      // and an 8dp pad above and below for a title that wraps. Listed after
+      // `base`, whose Material Design values it replaces.
+      kanso: {
+        gap: spacing.kansoMd,
+        minHeight: sizing.kansoRow,
+        paddingHorizontal: spacing.kansoLg,
+        paddingVertical: spacing.kansoSm,
+      },
+      // The page's compact row, 44dp, for one-line rows.
+      kansoCompact: {
+        minHeight: sizing.kansoRowCompact,
+      },
+      // The hairline between a List's rows, 1dp of `divider` above every row
+      // after the first. Decoration, so it needs no 3:1. Inside the row's
+      // height, so a row with one is as tall as a row without.
+      kansoHairline: {
+        borderTopColor: colors.divider,
+        borderTopWidth: 1,
+      },
+      // Kanso's 2dp between the title and the lines beside it.
+      kansoMain: {
+        gap: spacing.kanso2xs,
+      },
+      // The line under the title, and an overline above it, in `ink-muted`.
+      kansoMeta: {
+        color: colors.inkMuted,
+      },
+      // The page's selected row.
+      kansoSelected: {
+        backgroundColor: colors.accentSoft,
+      },
+      // A disabled Kanso row's leading and trailing content, faded as a
+      // whole to Kanso's 38%, which reaches an avatar or anything else
+      // drawing its own colours.
+      kansoSlotDisabled: {
+        opacity: stateLayerOpacity.kansoDisabledContent,
       },
       // The lists page's one-line item.
       list: {
@@ -98,6 +162,28 @@ const rowStylesOf = themedStyles(
     }),
 )
 
+// The type of Kanso's row: the size, line and tracking of the line under
+// the title, `t-label`'s 13/18 at the regular weight, which no Kanso role
+// sets it at, and the semibold title of a selected row.
+const kansoTypeOf = themedStyles(({ typography }: ResolvedTheme) =>
+  StyleSheet.create({
+    // The trail's figures, the same width each, so a column of amounts
+    // lines up.
+    figure: {
+      fontVariant: ['tabular-nums'],
+    },
+    meta: {
+      fontSize: typography.tLabelSize,
+      fontWeight: '400',
+      letterSpacing: typography.tLabelTracking,
+      lineHeight: typography.tLabelLineHeight,
+    },
+    selectedTitle: {
+      fontWeight: '600',
+    },
+  }),
+)
+
 const rowStyles = StyleSheet.create({
   // The focus ring, drawn inside the row as web's is, so a container that
   // clips its rows, such as a menu's surface, leaves the whole ring showing.
@@ -111,10 +197,17 @@ const rowStyles = StyleSheet.create({
   },
 })
 
+// The weights the row's text is set at, beside its roles: the title's
+// selected semibold and the meta line's regular, for which a face of their
+// own is chosen.
+const KANSO_META_WEIGHT = 400
+const KANSO_SELECTED_WEIGHT = 600
+
 /**
  * The colour a row's headline, slots and feedback are drawn in: on surface,
  * the selected container's own on-colour, or on surface faded to the
- * disabled content opacity, which wins over the selected one.
+ * disabled content opacity, which wins over the selected one. Kanso's row
+ * draws them in `ink`, `on-accent-soft`, and `ink` at Kanso's 38%.
  */
 function rowContentColor(
   { colors, stateLayerOpacity }: ResolvedTheme,
@@ -128,15 +221,25 @@ function rowContentColor(
     readonly variant?: RowVariant
   },
 ): string {
+  const kanso = variant === 'kanso'
   if (isDisabled) {
-    return withOpacity(colors.onSurface, stateLayerOpacity.disabledContent)
+    return kanso
+      ? withOpacity(colors.ink, stateLayerOpacity.kansoDisabledContent)
+      : withOpacity(colors.onSurface, stateLayerOpacity.disabledContent)
   }
   if (isSelected) {
     return colors[SELECTED_CONTENT[variant]]
   }
-  return colors.onSurface
+  return kanso ? colors.ink : colors.onSurface
 }
 
 export type { RowVariant }
 
-export { rowContentColor, rowStyles, rowStylesOf }
+export {
+  KANSO_META_WEIGHT,
+  KANSO_SELECTED_WEIGHT,
+  kansoTypeOf,
+  rowContentColor,
+  rowStyles,
+  rowStylesOf,
+}

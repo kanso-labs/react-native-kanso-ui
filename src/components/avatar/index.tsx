@@ -2,16 +2,48 @@ import type { ComponentRef, Ref } from 'react'
 import type { StyleProp, View, ViewProps, ViewStyle } from 'react-native'
 
 import type { MarkImageProps } from '../../mark'
+import type { PersonTone } from '../../mark/styles'
 
+import { warnDeprecated } from '../../deprecation'
 import { Mark } from '../../mark'
 
-// A person, drawn as a disc with the photo cropped to fill it, as kanso-ui's
-// Avatar draws one. The box, the sizes, the tones, the photo's loading and
-// the labelling are the mark's in `src/mark`, which ProductIcon draws a thing
-// through as well, so a person and a thing fill the same slot.
+// A person, drawn as Kanso's Avatar page draws one, as kanso-ui's Avatar
+// does: a circle holding their photo, or until it loads and if it fails,
+// their initials in the voice face. The box, the sizes, the tones, the
+// photo's loading and the labelling are the mark's in `src/mark`, which
+// ProductIcon draws a thing through as well.
 //
-// Which tone a given person gets is the consuming app's decision, since the
-// cycle of colours belongs where the list of people is.
+// The sizes are the page's three, 28, 36 and 56dp: `sm` for a stack beside a
+// title, `md` for a row's lead and the app bar, `lg` for a large lead. The
+// tones are its three styles, which say who the person is rather than tell
+// people apart: `ink` for the person signed in, the tonal `neutral` on
+// `container` for anyone else, and `accent` on `accent-soft` for a persona
+// that speaks for the product, never for a person. `group` draws a team as
+// the page's rounded square. A person keeps one style everywhere, which is
+// the consuming app's to keep, since it is the app that knows who is signed
+// in.
+//
+// Material Design's five tones are deprecated. They still draw, as the
+// tonal `neutral`, the page's default, and say so once in development.
+//
+// Kanso draws one initial and leaves the rest to the name beside it. The
+// library keeps the two a name gives, "AL" for Ada Lovelace, as web does:
+// two tell apart people whose first names share a letter, and both fit the
+// 36 and 56dp discs at the page's size, running close to the 28dp one's
+// edge.
+//
+// An avatar is static, as the page draws it. One that opens a profile or a
+// menu goes inside an IconButton, which carries the person's name, the 48dp
+// target and the focus ring.
+
+// Material Design's tones, which draw as `neutral` now.
+const DEPRECATED_TONES: ReadonlySet<AvatarTone> = new Set([
+  'negative',
+  'positive',
+  'primary',
+  'secondary',
+  'tertiary',
+])
 
 type AvatarProps = Omit<ViewProps, 'children' | 'style'> & {
   /**
@@ -22,6 +54,13 @@ type AvatarProps = Omit<ViewProps, 'children' | 'style'> & {
    * @default false
    */
   readonly decorative?: boolean
+  /**
+   * Draws a team rather than a person: Kanso's rounded square in place of
+   * the circle. Use the circle for a person, and the square for a team, never
+   * the other way round.
+   * @default false
+   */
+  readonly group?: boolean
   /**
    * Props for the photo's own `Image`: `crossOrigin` and `referrerPolicy`
    * for where it is served from, and `resizeMethod`, `fadeDuration` and
@@ -44,13 +83,15 @@ type AvatarProps = Omit<ViewProps, 'children' | 'style'> & {
   readonly ref?: Ref<ComponentRef<typeof View>>
   /**
    * Whether an avatar with no initials to take, for a blank `name`, draws
-   * Material Design's anonymous person. `false` leaves the tinted disc
-   * empty, for a loading skeleton.
+   * the anonymous person glyph. `false` leaves the tinted disc empty, for a
+   * loading skeleton.
    * @default true
    */
   readonly showPersonIcon?: boolean
   /**
-   * Diameter: `sm` 36dp, `md` 40dp, `lg` 56dp.
+   * Diameter, as Kanso's Avatar page gives it: `sm` 28dp for a stack beside
+   * a title, `md` 36dp for a row's lead and the app bar, `lg` 56dp for a
+   * large lead.
    * @default 'md'
    */
   readonly size?: 'lg' | 'md' | 'sm'
@@ -61,11 +102,33 @@ type AvatarProps = Omit<ViewProps, 'children' | 'style'> & {
   readonly src?: string
   readonly style?: StyleProp<ViewStyle>
   /**
-   * Which container and on-container colour pair to tint with.
-   * @default 'primary'
+   * Who the person is, as one of Kanso's three avatar styles: `ink` for the
+   * person signed in, `neutral`, the tonal style on `container`, for anyone
+   * else, and `accent`, on `accent-soft`, for a persona that speaks for the
+   * product, never for a person. Give each person one style everywhere.
+   *
+   * `negative`, `positive`, `primary`, `secondary` and `tertiary` are
+   * deprecated: they draw as `neutral`, and warn once in development.
+   * @default 'neutral'
    */
-  readonly tone?: 'negative' | 'positive' | 'primary' | 'secondary' | 'tertiary'
+  readonly tone?: AvatarTone
 }
+
+/**
+ * Who an avatar's person is, as Kanso's Avatar page styles them: `neutral`
+ * for anyone, `ink` for the person signed in, `accent` for the product. The
+ * Material Design tones, `primary`, `secondary`, `tertiary`, `positive` and
+ * `negative`, still type-check, and draw as `neutral`.
+ */
+type AvatarTone =
+  | 'accent'
+  | 'ink'
+  | 'negative'
+  | 'neutral'
+  | 'positive'
+  | 'primary'
+  | 'secondary'
+  | 'tertiary'
 
 /**
  * A person, as a disc holding their photo or, until it loads or when there
@@ -74,6 +137,8 @@ type AvatarProps = Omit<ViewProps, 'children' | 'style'> & {
  *
  * ```tsx
  * <Avatar name="Ada Lovelace" size="lg" src={photo} />
+ * <Avatar name="Grace Hopper" tone="ink" />
+ * <Avatar group name="Label" />
  * ```
  *
  * It is announced as an image named by `name`. When the person's name is
@@ -82,16 +147,34 @@ type AvatarProps = Omit<ViewProps, 'children' | 'style'> & {
  * then a plain view, which a screen reader passes over rather than reading
  * as an image with no name.
  *
- * Reach for ProductIcon when what is drawn is not a person; the two share
- * their sizes, so either fills the same slot in a row or a card.
+ * Reach for ProductIcon when what is drawn is not a person. It keeps
+ * Material Design's sizes until its own family moves, so the two no longer
+ * measure the same at a given `size`.
  *
  * The initials are taken in the `I18nProvider`'s locale, or the device's
  * outside one. `style`, `ref` and `testID` land on the disc.
  */
-function Avatar({ size = 'md', tone = 'primary', ...props }: AvatarProps) {
-  return <Mark {...props} kind="person" size={size} tone={tone} />
+function Avatar({
+  group = false,
+  size = 'md',
+  tone = 'neutral',
+  ...props
+}: AvatarProps) {
+  if (DEPRECATED_TONES.has(tone)) {
+    warnDeprecated(
+      'Avatar',
+      `tone="${tone}"`,
+      'draws as tone="neutral". Use tone="ink" for the person signed in, "neutral" for anyone else or "accent" for the product',
+    )
+  }
+  const drawn: PersonTone =
+    tone === 'accent' || tone === 'ink' ? tone : 'neutral'
+
+  return (
+    <Mark {...props} kind="person" size={size} square={group} tone={drawn} />
+  )
 }
 
-export type { AvatarProps }
+export type { AvatarProps, AvatarTone }
 
 export { Avatar }

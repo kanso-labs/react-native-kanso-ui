@@ -13,6 +13,7 @@ import { StyleSheet, View } from 'react-native'
 import type { IconStep } from '../../glyphs/icon-style'
 import type { NavigationItemProps } from '../../navigation'
 
+import { GroundContext } from '../../ground'
 import { GROUP } from '../../group'
 import { useWindowSizeClass } from '../../hooks/useWindowSizeClass'
 import {
@@ -385,7 +386,15 @@ function NavigationBar({
             horizontal ? own.horizontal : styles.vertical,
           )}
         >
-          <NavigationContext value={context}>{children}</NavigationContext>
+          {/* A badge on a destination rings in the bar's own fill. */}
+          <GroundContext
+            value={
+              StyleSheet.flatten(style)?.backgroundColor ??
+              theme.colors.surfaceContainer
+            }
+          >
+            <NavigationContext value={context}>{children}</NavigationContext>
+          </GroundContext>
         </View>
       </SafeArea>
       {wide ? (

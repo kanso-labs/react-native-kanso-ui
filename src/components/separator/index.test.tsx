@@ -1,5 +1,6 @@
 import type { ComponentRef } from 'react'
 import type { StyleProp, ViewStyle } from 'react-native'
+import type { TestInstance } from 'test-renderer'
 
 import { describe, expect, it } from '@jest/globals'
 import { render, screen } from '@testing-library/react-native'
@@ -31,22 +32,22 @@ const INSETS: readonly (readonly [
   ViewStyle,
 ])[] = [
   ['horizontal', 'none', {}],
-  ['horizontal', 'start', { marginStart: theme.spacing.lg }],
+  ['horizontal', 'start', { marginStart: theme.spacing.kansoLg }],
   [
     'horizontal',
     'both',
-    { marginEnd: theme.spacing.lg, marginStart: theme.spacing.lg },
+    { marginEnd: theme.spacing.kansoLg, marginStart: theme.spacing.kansoLg },
   ],
   ['vertical', 'none', {}],
-  ['vertical', 'start', { marginTop: theme.spacing.lg }],
+  ['vertical', 'start', { marginTop: theme.spacing.kansoLg }],
   [
     'vertical',
     'both',
-    { marginBottom: theme.spacing.lg, marginTop: theme.spacing.lg },
+    { marginBottom: theme.spacing.kansoLg, marginTop: theme.spacing.kansoLg },
   ],
 ]
 
-const RED_RULE: KuiTheme = { '--kui-color-outline-variant': '#ff0000' }
+const RED_RULE: KuiTheme = { '--kui-color-divider': '#ff0000' }
 
 // Sets what the rule sets too, so it shows which one wins.
 const CALL_SITE = { backgroundColor: 'red', height: 2, marginTop: 4 }
@@ -73,7 +74,7 @@ function styleOf(element: {
 // either platform passes over a rule rather than stopping on it, which is the
 // point, and React Native Web still writes the role onto the element.
 describe('Separator', () => {
-  it('draws a horizontal 1dp rule in the outline-variant role', async () => {
+  it('draws a horizontal 1dp rule in the divider role', async () => {
     await render(<Separator testID="rule" />)
 
     const rule = screen.getByTestId('rule')
@@ -81,7 +82,7 @@ describe('Separator', () => {
 
     expect(style).toMatchObject({
       alignSelf: 'stretch',
-      backgroundColor: theme.colors.outlineVariant,
+      backgroundColor: theme.colors.divider,
       height: 1,
     })
     expect(style.width).toBeUndefined()
@@ -89,7 +90,7 @@ describe('Separator', () => {
     expect(rule.props['aria-orientation']).toBeUndefined()
   })
 
-  it('draws a vertical 1dp rule in the outline-variant role', async () => {
+  it('draws a vertical 1dp rule in the divider role', async () => {
     await render(<Separator orientation="vertical" testID="rule" />)
 
     const rule = screen.getByTestId('rule')
@@ -97,7 +98,7 @@ describe('Separator', () => {
 
     expect(style).toMatchObject({
       alignSelf: 'stretch',
-      backgroundColor: theme.colors.outlineVariant,
+      backgroundColor: theme.colors.divider,
       width: 1,
     })
     expect(style.height).toBeUndefined()
@@ -113,7 +114,7 @@ describe('Separator', () => {
     )
 
     expect(styleOf(screen.getByTestId('rule')).backgroundColor).toBe('#ff0000')
-    expect(theme.colors.outlineVariant).not.toBe('#ff0000')
+    expect(theme.colors.divider).not.toBe('#ff0000')
   })
 
   it.each(INSETS)(
@@ -127,9 +128,9 @@ describe('Separator', () => {
     },
   )
 
-  // The page's inset divider is 16dp, which is the lg step.
+  // Kanso's inset hairline is 16dp, its lg step, where a row's text starts.
   it('insets by 16dp under the default tokens', () => {
-    expect(theme.spacing.lg).toBe(16)
+    expect(theme.spacing.kansoLg).toBe(16)
   })
 
   it('draws the call site’s style over its own, on the host view', async () => {
@@ -141,4 +142,47 @@ describe('Separator', () => {
     expect(styleOf(rule)).toMatchObject(CALL_SITE)
     expect(ref.current).not.toBeNull()
   })
+})
+
+describe('the now line', () => {
+  it('draws its label in on-accent on an accent pill, beside an accent rule', async () => {
+    await render(<Separator label="Now" testID="now" />)
+    const now = screen.getByTestId('now')
+    const views = now.children.filter(
+      (child): child is TestInstance => typeof child !== 'string',
+    )
+    const pill = views.at(0)
+    const rule = views.at(1)
+    if (pill === undefined || rule === undefined) {
+      throw new Error('expected a pill and a rule')
+    }
+
+    expect(now.props.role).toBeUndefined()
+    expect(styleOf(now)).toMatchObject({ flexDirection: 'row', minHeight: 36 })
+    expect(styleOf(pill)).toMatchObject({
+      backgroundColor: theme.colors.accent,
+      borderRadius: theme.radii.kansoPill,
+      minHeight: 26,
+      paddingHorizontal: 10,
+    })
+    expect(styleOf(rule)).toMatchObject({
+      backgroundColor: theme.colors.accent,
+      height: 2,
+    })
+    expect(rule.props['aria-hidden']).toBe(true)
+    expect(
+      StyleSheet.flatten([screen.getByText('Now').props.style]),
+    ).toMatchObject({ color: theme.colors.onAccent, fontWeight: '700' })
+  })
+
+  it.each(['both', 'start'] as const)(
+    'takes the %s inset at its ends',
+    async (inset) => {
+      await render(<Separator inset={inset} label="Now" testID="now" />)
+
+      expect(styleOf(screen.getByTestId('now')).marginStart).toBe(
+        theme.spacing.kansoLg,
+      )
+    },
+  )
 })

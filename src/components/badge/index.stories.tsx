@@ -68,7 +68,9 @@ const Default: Story = {}
 
 // Its own story because it is the badge's setting that changes, not a prop:
 // with nothing to wrap it is the mark alone and stands in the line after a
-// label, which is how a tab draws one.
+// label, which is how a tab draws one. The count's `label` is what a screen
+// reader hears in its place, since a bare number says nothing of what it
+// counts.
 const InLine: Story = {
   render: () => (
     <Stack align="center" direction="row" gap="xl">
@@ -78,7 +80,7 @@ const InLine: Story = {
       </Stack>
       <Stack align="center" direction="row" gap="xs">
         <Text variant="titleSmall">Label</Text>
-        <Badge count={3} />
+        <Badge count={3} label="3 new" />
       </Stack>
     </Stack>
   ),

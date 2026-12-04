@@ -383,7 +383,7 @@ describe('rows', () => {
     expect(glyphSides(chevronEndPath)).toEqual([STEP.md])
   })
 
-  it('sizes a table cell’s icon at the large step and its sort arrow at the small', async () => {
+  it('sizes a table cell’s icon at the large step and its sort arrow at Kanso’s small', async () => {
     await renderRestated(
       <Table aria-label="Label" sortDescriptor={SORTED}>
         <Table.Header>
@@ -400,7 +400,7 @@ describe('rows', () => {
     )
 
     expect(probed()).toEqual([String(STEP.lg)])
-    expect(glyphSides(arrowUpwardPath)).toEqual([STEP.sm])
+    expect(glyphSides(arrowUpwardPath)).toEqual([KANSO_STEP.sm])
   })
 })
 
@@ -520,8 +520,9 @@ describe('the calendar', () => {
 // it in, and the paddings and targets measured from it.
 describe('the geometry around an icon', () => {
   // The library's own spacing, which RESTATED leaves alone.
-  const SM = 8
   const LG = 16
+  // Kanso's 4dp, the gap a sorted column's name keeps from its arrow.
+  const KANSO_XS = 4
 
   it('holds a chip’s icon in a box of the small step', async () => {
     await renderRestated(<Chip icon={ICON}>Label</Chip>)
@@ -632,7 +633,7 @@ describe('the geometry around an icon', () => {
     ).not.toEqual([])
   })
 
-  it('pads a sorted column for its arrow at the small step', async () => {
+  it('pads a sorted column for its arrow at Kanso’s small step', async () => {
     await renderRestated(
       <Table aria-label="Label" sortDescriptor={SORTED}>
         <Table.Header>
@@ -649,7 +650,7 @@ describe('the geometry around an icon', () => {
     )
 
     expect(
-      viewsStyled((style) => style.paddingEnd === SM + STEP.sm),
+      viewsStyled((style) => style.paddingEnd === KANSO_XS + KANSO_STEP.sm),
     ).not.toEqual([])
   })
 })
