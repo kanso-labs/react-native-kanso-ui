@@ -28,8 +28,8 @@ import {
 } from 'react-native'
 
 import { List } from '.'
-import { Card } from '../card'
 import { scopeFor } from '../../theme/scope'
+import { Card } from '../card'
 
 const { theme } = scopeFor('light', {})
 const { colors, sizing, typography } = theme
@@ -904,10 +904,13 @@ describe('List', () => {
     it('pads nothing above its first row or below its last', async () => {
       await render(<List aria-label="Label">{THREE_ROWS}</List>)
 
-      expect(
-        StyleSheet.flatten([list().props.contentContainerStyle])
-          ?.paddingVertical,
-      ).toBeUndefined()
+      const content: ViewStyle =
+        StyleSheet.flatten([
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the host's props are untyped
+          list().props.contentContainerStyle as StyleProp<ViewStyle>,
+        ]) ?? {}
+
+      expect(content.paddingVertical).toBeUndefined()
     })
 
     it('is drawn on the fill of a Card it sits in', async () => {

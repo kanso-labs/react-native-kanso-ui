@@ -520,7 +520,6 @@ describe('the calendar', () => {
 // it in, and the paddings and targets measured from it.
 describe('the geometry around an icon', () => {
   // The library's own spacing, which RESTATED leaves alone.
-  const SM = 8
   const LG = 16
   // Kanso's 4dp, the gap a sorted column's name keeps from its arrow.
   const KANSO_XS = 4

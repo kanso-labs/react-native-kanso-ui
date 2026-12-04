@@ -376,11 +376,16 @@ describe('the disabled card', () => {
       )
 
       expect(styleOf(card()).backgroundColor).toBe(DISABLED_FILL)
-      if (variant === 'outlined') {
-        expect(styleOf(card()).borderColor).toBe(DISABLED_FILL)
-      }
     },
   )
+
+  it('rules the outlined card at the same 12% of ink', async () => {
+    await render(
+      <Card interactive isDisabled testID="card" variant="outlined" />,
+    )
+
+    expect(styleOf(card()).borderColor).toBe(DISABLED_FILL)
+  })
 
   it('lays the elevated card flat, under a pointer too', async () => {
     await render(<Card interactive isDisabled testID="card" />)

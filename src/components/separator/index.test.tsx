@@ -1,5 +1,6 @@
 import type { ComponentRef } from 'react'
 import type { StyleProp, ViewStyle } from 'react-native'
+import type { TestInstance } from 'test-renderer'
 
 import { describe, expect, it } from '@jest/globals'
 import { render, screen } from '@testing-library/react-native'
@@ -147,23 +148,28 @@ describe('the now line', () => {
   it('draws its label in on-accent on an accent pill, beside an accent rule', async () => {
     await render(<Separator label="Now" testID="now" />)
     const now = screen.getByTestId('now')
-    const [pill, rule] = now.children.filter(
-      (child) => typeof child !== 'string',
+    const views = now.children.filter(
+      (child): child is TestInstance => typeof child !== 'string',
     )
+    const pill = views.at(0)
+    const rule = views.at(1)
+    if (pill === undefined || rule === undefined) {
+      throw new Error('expected a pill and a rule')
+    }
 
     expect(now.props.role).toBeUndefined()
     expect(styleOf(now)).toMatchObject({ flexDirection: 'row', minHeight: 36 })
-    expect(pill === undefined ? {} : styleOf(pill)).toMatchObject({
+    expect(styleOf(pill)).toMatchObject({
       backgroundColor: theme.colors.accent,
       borderRadius: theme.radii.kansoPill,
       minHeight: 26,
       paddingHorizontal: 10,
     })
-    expect(rule === undefined ? {} : styleOf(rule)).toMatchObject({
+    expect(styleOf(rule)).toMatchObject({
       backgroundColor: theme.colors.accent,
       height: 2,
     })
-    expect(rule?.props['aria-hidden']).toBe(true)
+    expect(rule.props['aria-hidden']).toBe(true)
     expect(
       StyleSheet.flatten([screen.getByText('Now').props.style]),
     ).toMatchObject({ color: theme.colors.onAccent, fontWeight: '700' })

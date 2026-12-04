@@ -223,7 +223,7 @@ describe('ListItem', () => {
 
       expect(screen.getByTestId('icon')).toHaveTextContent(`${colors.ink} 24`)
       expect(
-        styleOf(rowOf('Headline').children[0] as TestInstance).opacity,
+        styleOf(screen.getByTestId('icon').parent ?? rowOf('Headline')).opacity,
       ).toBe(stateLayerOpacity.kansoDisabledContent)
     })
 
