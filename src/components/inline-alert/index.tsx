@@ -88,10 +88,12 @@ import { Button } from '../button'
 // since React Native Web's view merges the refs it is given and drops a
 // cleanup. It is read on the web from the document's active element, as
 // web's does. On iOS and Android no event says where a screen reader's
-// cursor is, so the action counts as holding focus once it is pressed, which
-// a VoiceOver or TalkBack double-tap is, as well as while the keyboard's
-// focus is on it: a press leaves the reader's cursor on the button, and only
-// a blur gives the press up. Web's alert moves focus to itself; here it
+// cursor is, so the action counts as holding focus for `PRESS_WINDOW` after
+// it is pressed, which a VoiceOver or TalkBack double-tap is, as well as
+// while the keyboard's focus is on it. A press leaves the reader's cursor on
+// the button, but a reader that moves on sends no blur, so the press is given
+// up when the window closes: an action taken out later, by an answer that
+// took longer, leaves the cursor wherever the reader has since put it. Web's alert moves focus to itself; here it
 // moves to the words, which are one element on every platform, so a screen
 // reader on iOS and Android, sent there, reads what the alert now says. That
 // is sent a frame after the commit that takes the action out, once the
@@ -130,6 +132,11 @@ import { Button } from '../button'
 
 // Web's gap between the icon, the words and the action.
 const GAP = 10
+
+// How long a press of the action counts as holding a screen reader's
+// cursor on iOS and Android, long enough for an answer that takes the action
+// out at once; see the comment at the top.
+const PRESS_WINDOW = 1500
 
 // The 48dp target's reach past the 32dp button, above and below.
 const TARGET_REACH = 8
@@ -277,9 +284,11 @@ type WebElement = {
 function AlertButton({
   action,
   onFocusChange,
+  onPressed,
 }: {
   readonly action: InlineAlertAction
   readonly onFocusChange: (focused: boolean) => void
+  readonly onPressed: () => void
 }) {
   const own = {
     onBlur: () => {
@@ -289,7 +298,7 @@ function AlertButton({
       onFocusChange(true)
     },
     onPress: () => {
-      onFocusChange(true)
+      onPressed()
       action.onPress?.()
     },
   }
@@ -370,10 +379,32 @@ function InlineAlert({
   // press, and
   // whether the action held focus as it left — see the comment at the top.
   const actionFocused = useRef(false)
+  const actionPressed = useRef(false)
+  const pressWindow = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  )
   const actionHadFocus = useRef(false)
   const onActionFocus = useCallback((focused: boolean) => {
     actionFocused.current = focused
+    // A blur says focus has gone elsewhere, a press's included.
+    if (!focused) {
+      actionPressed.current = false
+    }
   }, [])
+  const onActionPressed = useCallback(() => {
+    actionPressed.current = true
+    clearTimeout(pressWindow.current)
+    pressWindow.current = setTimeout(() => {
+      actionPressed.current = false
+    }, PRESS_WINDOW)
+  }, [])
+
+  useEffect(
+    () => () => {
+      clearTimeout(pressWindow.current)
+    },
+    [],
+  )
   const spoken = useMemo(() => {
     const parts = [spokenTextOf(title), spokenTextOf(children)]
     return parts.some((part) => part === undefined)
@@ -390,9 +421,11 @@ function InlineAlert({
     const element = webElementOf(actionWrapper.current)
     actionHadFocus.current =
       element === undefined
-        ? actionFocused.current
+        ? actionFocused.current || actionPressed.current
         : element.contains(pageFocus()?.active)
     actionFocused.current = false
+    actionPressed.current = false
+    clearTimeout(pressWindow.current)
     actionWrapper.current = null
   }, [])
 
@@ -508,7 +541,11 @@ function InlineAlert({
       </NativeText>
       {hasAction ? (
         <View aria-hidden={actionHidden} ref={actionRef} style={styles.action}>
-          <AlertButton action={action} onFocusChange={onActionFocus} />
+          <AlertButton
+            action={action}
+            onFocusChange={onActionFocus}
+            onPressed={onActionPressed}
+          />
         </View>
       ) : null}
     </View>
