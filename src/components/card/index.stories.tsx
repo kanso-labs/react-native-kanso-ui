@@ -11,7 +11,8 @@ import { Text } from '../text'
 
 const ROWS = ['First item', 'Second item', 'Third item'] as const
 
-const VARIANTS = ['elevated', 'filled', 'outlined'] as const
+// Kanso's two cards. `filled` is deprecated, so no story draws it.
+const VARIANTS = ['elevated', 'outlined'] as const
 
 const listStylesOf = themedStyles(({ spacing }) =>
   StyleSheet.create({
@@ -159,9 +160,9 @@ const Stretched: Story = {
   ),
 }
 
-// The cards page's disabled state for each variant: the container at 38%, the
-// outlined card's rule at 12%, the content faded with it, and the elevated
-// card flat. Each takes no press.
+// Kanso's disabled card for each variant: the container and its rule at 12%
+// of `ink`, the content faded to 38%, and the elevated card flat. Each takes
+// no press.
 const Disabled: Story = {
   render: () => (
     <Stack direction="row" gap="md">

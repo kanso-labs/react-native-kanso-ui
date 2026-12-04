@@ -22,6 +22,7 @@ import type { NavigationItemProps } from '../../navigation'
 import type { ResolvedTheme } from '../../theme/scope'
 import type { FabProps } from '../fab'
 
+import { GroundContext } from '../../ground'
 import { scrollNameOf } from '../../group'
 import { NavigationContext, NavigationItem } from '../../navigation'
 import { hasContent } from '../../row'
@@ -329,46 +330,51 @@ function NavigationRail({
         style,
       )}
     >
-      <View
-        onLayout={widthThen(width, reduceMotion, timingOf(theme))}
-        style={styles.content}
-      >
-        <SafeArea edges={edgesOf()} style={styles.inset}>
-          <View style={isExpanded ? own.expanded : own.collapsed}>
-            {header === undefined ? null : (
-              <View
-                style={composeStyles<ViewStyle>(
-                  own.header,
-                  isExpanded ? own.headerExpanded : undefined,
-                  hasFab ? own.headerAboveFab : undefined,
-                )}
+      {/* A badge on a destination rings in the rail's own fill. */}
+      <GroundContext value={theme.colors.surface}>
+        <View
+          onLayout={widthThen(width, reduceMotion, timingOf(theme))}
+          style={styles.content}
+        >
+          <SafeArea edges={edgesOf()} style={styles.inset}>
+            <View style={isExpanded ? own.expanded : own.collapsed}>
+              {header === undefined ? null : (
+                <View
+                  style={composeStyles<ViewStyle>(
+                    own.header,
+                    isExpanded ? own.headerExpanded : undefined,
+                    hasFab ? own.headerAboveFab : undefined,
+                  )}
+                >
+                  {header}
+                </View>
+              )}
+              {hasFab ? (
+                <View
+                  style={composeStyles<ViewStyle>(
+                    own.fab,
+                    isExpanded ? own.fabExpanded : undefined,
+                  )}
+                >
+                  <NavigationContext value={context}>{fab}</NavigationContext>
+                </View>
+              ) : null}
+              <ScrollView
+                {...scrollNameOf(ariaLabel)}
+                contentContainerStyle={
+                  isExpanded ? own.expandedList : own.collapsedList
+                }
+                role="tablist"
+                style={styles.destinations}
               >
-                {header}
-              </View>
-            )}
-            {hasFab ? (
-              <View
-                style={composeStyles<ViewStyle>(
-                  own.fab,
-                  isExpanded ? own.fabExpanded : undefined,
-                )}
-              >
-                <NavigationContext value={context}>{fab}</NavigationContext>
-              </View>
-            ) : null}
-            <ScrollView
-              {...scrollNameOf(ariaLabel)}
-              contentContainerStyle={
-                isExpanded ? own.expandedList : own.collapsedList
-              }
-              role="tablist"
-              style={styles.destinations}
-            >
-              <NavigationContext value={context}>{children}</NavigationContext>
-            </ScrollView>
-          </View>
-        </SafeArea>
-      </View>
+                <NavigationContext value={context}>
+                  {children}
+                </NavigationContext>
+              </ScrollView>
+            </View>
+          </SafeArea>
+        </View>
+      </GroundContext>
     </Animated.View>
   )
 }

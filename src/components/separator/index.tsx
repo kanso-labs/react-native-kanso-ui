@@ -1,16 +1,36 @@
-import type { ComponentRef, Ref } from 'react'
-import type { ViewProps, ViewStyle } from 'react-native'
+import type { ComponentRef, ReactNode, Ref } from 'react'
+import type { TextStyle, ViewProps, ViewStyle } from 'react-native'
 
 import { use } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Text as NativeText, StyleSheet, View } from 'react-native'
 
 import { SeparatorOrientationContext } from '../../separator'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
+import { useFontFamily } from '../../typography/fonts'
+import { familyStyle } from '../../typography/roles'
 
-// A divider is the same colour as a border, so it draws from outlineVariant
-// rather than a role of its own, as on web: the design system treats the two
-// as one decision.
+// Kanso's Divider page, as kanso-ui's Separator draws it: a 1dp hairline of
+// `divider`, the full width of its container, with no margin. The hairline
+// is decoration and never the only boundary of a control, which takes
+// `outline`, so it needs no 3:1 against the paper. Kanso's rows draw their
+// own hairline between them; a separator is for a break between two groups
+// inside one block, such as the parts of a total and its result.
+//
+// Given a `label`, it is the page's now line instead, `k-now`: the label in
+// a 26dp `accent` pill, in `on-accent` at 12/16 and weight 700, then a 2dp
+// `accent` rule filling the rest of the row, 12dp after it, in a row at
+// least 36dp tall. It marks the current time between the last entry before
+// it and the first after it in a list ordered by time, once per list. It is
+// text rather than a separator to a screen reader, as the page asks: the
+// label is read in its place, and the rule beside it is hidden. It does not
+// move on its own, and steps without animation when the call site moves it,
+// so reduced motion needs nothing of it. The label is one text, so a time
+// nested in it, `Now · <Text>14:32</Text>`, keeps the space before it.
+//
+// It is as wide as its container, as the hairline is. Kanso's preview puts
+// it in an inset list, so in a card or a list whose rows sit 16dp in, give
+// it `inset="both"` and its pill lines up with the rows' content.
 //
 // Drawn as a filled 1dp view rather than as a border, so the rule is the view
 // itself, which flex `gap` and anything measuring it can see.
@@ -22,10 +42,11 @@ import { composeStyles, themedStyles } from '../../theme/styles'
 // length at the call site, and in a parent running the same way as the rule
 // it has none, which is the documented cost.
 //
-// The divider page gives three forms and this draws all three: full width,
-// inset by 16dp at the leading end, and middle-inset by 16dp at both. The page
-// names them "inset" and "middle-inset"; the prop says `start` and `both`, as
-// on web, since the two words say which ends move. The inset is a margin on
+// Three forms of inset: full width, held 16dp off the leading end, as
+// Kanso's inset list starts its rows and hairlines, and held 16dp off both
+// ends. Material Design's divider page names the last two "inset" and
+// "middle-inset"; the prop says `start` and `both`, as on web, since the two
+// words say which ends move. The inset is a margin on
 // the axis the rule runs along, which shortens a stretched rule rather than
 // pushing it out of its parent. A horizontal rule's is `marginStart`, which
 // React Native puts on the right under right-to-left.
@@ -42,23 +63,72 @@ const styles = StyleSheet.create({
   },
 })
 
+// The now line's own figures, from Kanso's page: the pill 26dp tall with
+// 10dp either side of its label, the rule 2dp thick with a 1dp corner, and
+// the row at least 36dp. None is a step of a scale.
+const NOW_PILL = 26
+const NOW_PILL_INSET = 10
+const NOW_RULE = 2
+const NOW_RULE_CORNER = 1
+const NOW_ROW = 36
+const NOW_WEIGHT = 700
+
 const fillOf = themedStyles(({ colors }) =>
   StyleSheet.create({
-    rule: { backgroundColor: colors.outlineVariant },
+    rule: { backgroundColor: colors.divider },
   }),
 )
 
-// The page's 16dp, on the axis the rule runs along.
+const nowStylesOf = themedStyles(({ colors, radii, spacing, typography }) =>
+  StyleSheet.create({
+    // The label's pill, Kanso's accent pill.
+    label: {
+      alignItems: 'center',
+      backgroundColor: colors.accent,
+      borderRadius: radii.kansoPill,
+      flexShrink: 0,
+      justifyContent: 'center',
+      minHeight: NOW_PILL,
+      paddingHorizontal: NOW_PILL_INSET,
+    },
+    // The row: the label, then the rule, 12dp apart, the rule centred on the
+    // label.
+    row: {
+      alignItems: 'center',
+      alignSelf: 'stretch',
+      flexDirection: 'row',
+      gap: spacing.kansoMd,
+      minHeight: NOW_ROW,
+    },
+    // The 2dp accent rule across the rest of the row.
+    rule: {
+      backgroundColor: colors.accent,
+      borderRadius: NOW_RULE_CORNER,
+      flexGrow: 1,
+      height: NOW_RULE,
+    },
+    // The label's text, `t-caption`'s 12/16 at weight 700, in `on-accent`.
+    text: {
+      color: colors.onAccent,
+      fontSize: typography.tCaptionSize,
+      fontWeight: '700',
+      letterSpacing: 0,
+      lineHeight: typography.tCaptionLineHeight,
+    },
+  }),
+)
+
+// Kanso's 16dp, on the axis the rule runs along.
 const insetsOf = themedStyles(({ spacing }) => ({
   horizontal: StyleSheet.create({
-    both: { marginEnd: spacing.lg, marginStart: spacing.lg },
+    both: { marginEnd: spacing.kansoLg, marginStart: spacing.kansoLg },
     none: {},
-    start: { marginStart: spacing.lg },
+    start: { marginStart: spacing.kansoLg },
   }),
   vertical: StyleSheet.create({
-    both: { marginBottom: spacing.lg, marginTop: spacing.lg },
+    both: { marginBottom: spacing.kansoLg, marginTop: spacing.kansoLg },
     none: {},
-    start: { marginTop: spacing.lg },
+    start: { marginTop: spacing.kansoLg },
   }),
 }))
 
@@ -74,12 +144,21 @@ type SeparatorInset = 'both' | 'none' | 'start'
 type SeparatorProps = ViewProps & {
   /**
    * How far the rule is held off the ends it runs between. `start` holds it
-   * 16dp off the leading end, which is the page's inset divider; `both` holds
-   * it off each end, which is its middle-inset one. The inset follows the
-   * writing direction rather than a fixed side.
+   * 16dp off the leading end, where Kanso's inset list starts its rows;
+   * `both` holds it off each end. The inset follows the writing direction
+   * rather than a fixed side.
    * @default 'none'
    */
   readonly inset?: SeparatorInset
+  /**
+   * Draws Kanso's now line in place of the hairline: this label in an
+   * accent pill, "Now · 14:32", then a 2dp accent rule across the rest of
+   * the row. It marks the current time in a list ordered by time, between
+   * the last entry before it and the first after it, once per list. A
+   * screen reader reads the label in its place, and is not told of a
+   * separator. Horizontal only, since the label is what it says.
+   */
+  readonly label?: ReactNode
   /**
    * Which way the rule runs. A rule takes its length from its parent: a
    * horizontal one spans a column, and a vertical one a row. Inside a
@@ -91,8 +170,11 @@ type SeparatorProps = ViewProps & {
 }
 
 /**
- * A 1dp rule between items, in the outline-variant colour, carrying the
- * separator role.
+ * A 1dp hairline between groups, in the divider colour, carrying the
+ * separator role: between two parts of one block, across a toolbar's
+ * direction among its controls, and between groups of a menu's items. Given
+ * a `label`, Kanso's now line, which marks the current time in a list
+ * ordered by time.
  *
  * ```tsx
  * <Stack gap="none">
@@ -103,8 +185,12 @@ type SeparatorProps = ViewProps & {
  * ```
  *
  * `inset` holds the rule off the ends it runs between, `start` off the
- * leading one and `both` off each, which is what a rule between list rows
- * takes so it lines up with their text rather than the container's edge.
+ * leading one and `both` off each, which lines it up with the text of rows
+ * held 16dp in rather than with the container's edge.
+ *
+ * ```tsx
+ * <Separator inset="both" label={<>Now · <Text>14:32</Text></>} />
+ * ```
  *
  * Web draws the rule again as a border under forced colours, which neither
  * iOS nor Android has. `style`, `ref` and `testID` land on the `View`, and a
@@ -112,6 +198,7 @@ type SeparatorProps = ViewProps & {
  */
 function Separator({
   inset = 'none',
+  label,
   orientation: own,
   style,
   ...props
@@ -119,6 +206,33 @@ function Separator({
   const theme = useTheme()
   const provided = use(SeparatorOrientationContext)
   const orientation = own ?? provided ?? 'horizontal'
+  const face = familyStyle(
+    useFontFamily(theme.typography.fontFamilyPlain, NOW_WEIGHT),
+  )
+
+  if (label !== undefined && label !== null && label !== false) {
+    const now = nowStylesOf(theme)
+
+    return (
+      <View
+        {...props}
+        style={composeStyles<ViewStyle>(
+          now.row,
+          insetsOf(theme).horizontal[inset],
+          style,
+        )}
+      >
+        <View style={now.label}>
+          {/* One text, so a time nested in the label keeps the space
+              before it. */}
+          <NativeText style={composeStyles<TextStyle>(face, now.text)}>
+            {label}
+          </NativeText>
+        </View>
+        <View aria-hidden style={now.rule} />
+      </View>
+    )
+  }
 
   return (
     <View

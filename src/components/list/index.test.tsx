@@ -28,6 +28,7 @@ import {
 } from 'react-native'
 
 import { List } from '.'
+import { Card } from '../card'
 import { scopeFor } from '../../theme/scope'
 
 const { theme } = scopeFor('light', {})
@@ -200,7 +201,7 @@ describe('List', () => {
   })
 
   describe('rows', () => {
-    it("draws each row as ListItem does, at the line count's height", async () => {
+    it('draws each row as ListItem does, at its one height whatever its lines', async () => {
       await render(
         <List aria-label="Label" onAction={jest.fn()}>
           <List.Item id="first">First item</List.Item>
@@ -211,14 +212,14 @@ describe('List', () => {
       )
 
       expect(styleOf(rowOf('First item'))).toMatchObject({
-        minHeight: sizing.rowSm,
+        minHeight: sizing.kansoRow,
       })
       expect(styleOf(rowOf('Second item'))).toMatchObject({
-        minHeight: sizing.rowMd,
+        minHeight: sizing.kansoRow,
       })
       expect(styleOf(screen.getByText('First item'))).toMatchObject({
-        color: colors.onSurface,
-        fontSize: typography.bodyLargeSize,
+        color: colors.ink,
+        fontSize: typography.tBodyStrongSize,
       })
     })
 
@@ -240,7 +241,7 @@ describe('List', () => {
 
       expect(styleOf(screen.getByTestId('row'))).toMatchObject({
         marginTop: 4,
-        minHeight: sizing.rowSm,
+        minHeight: sizing.kansoRow,
       })
     })
   })
@@ -361,11 +362,11 @@ describe('List', () => {
       expect(boxesIn(rowOf('Second item'))).toHaveLength(1)
       expect(checksIn(rowOf('Second item'))).toHaveLength(0)
       expect(styleOf(rowOf('First item')).backgroundColor).toBe(
-        colors.primaryContainer,
+        colors.accentSoft,
       )
       expect(styleOf(rowOf('Second item')).backgroundColor).toBeUndefined()
       expect(styleOf(screen.getByText('First item')).color).toBe(
-        colors.onPrimaryContainer,
+        colors.onAccentSoft,
       )
     })
 
@@ -526,8 +527,8 @@ describe('List', () => {
       )
 
       expect(styleOf(header())).toMatchObject({
-        color: colors.onSurfaceVariant,
-        fontSize: typography.titleSmallSize,
+        color: colors.inkMuted,
+        fontSize: typography.tLabelSize,
       })
       expect(list().props.stickyHeaderIndices).toEqual([1])
       expect(screen.getByText('Second item')).toBeOnTheScreen()
@@ -542,9 +543,9 @@ describe('List', () => {
         </List>,
       )
 
-      expect(styleOf(list()).backgroundColor).toBe(colors.surface)
+      expect(styleOf(list()).backgroundColor).toBe(colors.paper)
       expect(styleOf(header().parent ?? header())).toMatchObject({
-        backgroundColor: colors.surface,
+        backgroundColor: colors.paper,
       })
 
       await render(
@@ -646,7 +647,7 @@ describe('List', () => {
       const loader = screen.getByTestId('loader')
 
       expect(loader.props['aria-live']).toBe('polite')
-      expect(styleOf(loader).minHeight).toBe(sizing.rowSm)
+      expect(styleOf(loader).minHeight).toBe(sizing.kansoRow)
       expect(screen.getByRole('progressbar', { name: 'Fetching' })).toBe(
         loader.children.at(0),
       )
@@ -769,7 +770,7 @@ describe('List', () => {
       expect(keysOf(onSelectionChange)).toEqual(['second'])
       expect(row.parent).toBe(screen.getByTestId('wrapper'))
       expect(checksIn(row)).toHaveLength(1)
-      expect(styleOf(row).backgroundColor).toBe(colors.primaryContainer)
+      expect(styleOf(row).backgroundColor).toBe(colors.accentSoft)
 
       await fireEvent(row, 'accessibilityAction', SELECT)
 
@@ -791,7 +792,7 @@ describe('List', () => {
       expect(within(wrapper).getByText('First item')).toBeOnTheScreen()
       expect(within(wrapper).queryByText('Second item')).toBe(null)
       expect(styleOf(instance(wrapper.children.at(0))).minHeight).toBe(
-        sizing.rowSm,
+        sizing.kansoRow,
       )
       expect(screen.queryByRole('button')).toBe(null)
     })
@@ -814,7 +815,7 @@ describe('List', () => {
       expect(own.props.accessibilityActions).toEqual([
         { label: 'Select', name: 'select' },
       ])
-      expect(styleOf(own).minHeight).toBe(sizing.rowSm)
+      expect(styleOf(own).minHeight).toBe(sizing.kansoRow)
       expect(ref.current).not.toBe(null)
 
       await fireEvent.press(own, PRESS)
@@ -825,7 +826,7 @@ describe('List', () => {
   })
 
   describe('the list', () => {
-    it('is a FlatList taking a style and a ref, drawn on surface', async () => {
+    it('is a FlatList taking a style and a ref, drawn on the paper', async () => {
       const ref = createRef<FlatList>()
       await render(
         <List aria-label="Label" ref={ref} style={CALL_SITE}>
@@ -835,7 +836,7 @@ describe('List', () => {
 
       expect(ref.current).toBeInstanceOf(FlatList)
       expect(styleOf(list())).toMatchObject({
-        backgroundColor: colors.surface,
+        backgroundColor: colors.paper,
         marginTop: 4,
       })
     })
@@ -851,6 +852,89 @@ describe('List', () => {
       await fireEvent.press(rowOf('First item'), PRESS)
 
       expect(onAction).toHaveBeenCalledWith(7)
+    })
+  })
+
+  describe("Kanso's rows", () => {
+    it('draws a divider hairline above every row after the first of a group', async () => {
+      await render(
+        <List aria-label="Label" onAction={jest.fn()}>
+          <List.Item id="zero">Item</List.Item>
+          <List.Section header="Header" id="section">
+            <List.Item id="first">First item</List.Item>
+            <List.Item id="second">Second item</List.Item>
+          </List.Section>
+        </List>,
+      )
+
+      expect(styleOf(rowOf('Item')).borderTopWidth).toBeUndefined()
+      expect(styleOf(rowOf('First item')).borderTopWidth).toBeUndefined()
+      expect(styleOf(rowOf('Second item'))).toMatchObject({
+        borderTopColor: colors.divider,
+        borderTopWidth: 1,
+      })
+    })
+
+    it("stands its rows at Kanso's 44dp given density compact", async () => {
+      await render(
+        <List aria-label="Label" density="compact" onAction={jest.fn()}>
+          {THREE_ROWS}
+        </List>,
+      )
+
+      expect(styleOf(rowOf('First item')).minHeight).toBe(
+        sizing.kansoRowCompact,
+      )
+    })
+
+    it("stands its loading row at its rows' compact height", async () => {
+      await render(
+        <List aria-label="Label" density="compact">
+          <List.Item id="first">First item</List.Item>
+          <List.LoadMore isLoading />
+        </List>,
+      )
+      const loader = screen.getByRole('progressbar').parent
+
+      expect(loader === null ? {} : styleOf(loader)).toMatchObject({
+        minHeight: sizing.kansoRowCompact,
+      })
+    })
+
+    it('pads nothing above its first row or below its last', async () => {
+      await render(<List aria-label="Label">{THREE_ROWS}</List>)
+
+      expect(
+        StyleSheet.flatten([list().props.contentContainerStyle])
+          ?.paddingVertical,
+      ).toBeUndefined()
+    })
+
+    it('is drawn on the fill of a Card it sits in', async () => {
+      await render(
+        <Card padding="none" variant="outlined">
+          <List aria-label="Label">{THREE_ROWS}</List>
+        </Card>,
+      )
+
+      expect(styleOf(list()).backgroundColor).toBe(colors.kansoSurface)
+    })
+
+    it("sets a selected row's title semibold, so it reads without the colour", async () => {
+      await render(
+        <List
+          aria-label="Label"
+          defaultSelectedKeys={FIRST}
+          selectionMode="single"
+        >
+          {THREE_ROWS}
+        </List>,
+      )
+
+      expect(styleOf(screen.getByText('First item')).fontWeight).toBe('600')
+      expect(styleOf(screen.getByText('Second item')).fontWeight).not.toBe(
+        '600',
+      )
     })
   })
 })

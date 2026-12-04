@@ -148,7 +148,9 @@ type ShowcaseProps = {
   readonly name: 'dark' | 'violet-dark' | 'violet-light' | DemoThemeName
 }
 
-const AVATAR_TONES = [
+const AVATAR_TONES = ['neutral', 'ink', 'accent'] as const
+
+const PRODUCT_ICON_TONES = [
   'primary',
   'secondary',
   'tertiary',
@@ -170,7 +172,7 @@ const CALENDAR_RANGE = {
 // The button group's selection, the first of its two buttons.
 const BUTTON_GROUP_SELECTION = ['first']
 
-const CARD_VARIANTS = ['elevated', 'filled', 'outlined'] as const
+const CARD_VARIANTS = ['elevated', 'outlined'] as const
 
 // The checkbox group's selection, the second of its three checkboxes.
 const CHECKBOX_SELECTION = ['second']
@@ -298,17 +300,17 @@ const SELECT_OPTIONS = [
 // slots hoisted so no prop is a new element on every render.
 const LIST_ROWS = [
   {
-    leading: <Avatar decorative name="Ada Lovelace" tone="primary" />,
+    leading: <Avatar decorative name="Ada Lovelace" tone="ink" />,
     name: 'Ada Lovelace',
     trailing: <Currency locale="en-US" value={1240.5} />,
   },
   {
-    leading: <Avatar decorative name="Grace Hopper" tone="secondary" />,
+    leading: <Avatar decorative name="Grace Hopper" tone="neutral" />,
     name: 'Grace Hopper',
     trailing: <Currency locale="en-US" value={-86.2} />,
   },
   {
-    leading: <Avatar decorative name="Alan Turing" tone="tertiary" />,
+    leading: <Avatar decorative name="Alan Turing" tone="neutral" />,
     name: 'Alan Turing',
     trailing: <Currency locale="en-US" value={0} />,
   },
@@ -649,20 +651,26 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="A circle for a person, tinted from a container/on-container pair, at each tone and at both sizes, and the anonymous person a blank name draws in the on-container role."
+        description="A circle for a person, with initials in the voice face, in its three tones — container under ink, ink under on-ink, and accent-soft under on-accent-soft — at its three sizes, the square a team takes, and the anonymous person a blank name draws."
         title="Avatar"
       >
         <View style={styles.row}>
           {AVATAR_TONES.map((tone) => (
-            <Avatar key={tone} name="Ada Lovelace" tone={tone} />
+            <Avatar
+              key={tone}
+              name={tone === 'accent' ? 'Label' : 'Ada Lovelace'}
+              tone={tone}
+            />
           ))}
+          <Avatar name="Grace Hopper" size="sm" />
           <Avatar name="Grace Hopper" size="lg" />
+          <Avatar group name="Grace Hopper" />
           <Avatar name="" />
         </View>
       </Section>
 
       <Section
-        description="The error pair, which a scheme sets like any other role, on the corner of an icon: the small dot, and the large badge holding a count. Each sits on an icon button whose name carries what the mark says."
+        description="Ink under on-ink, ringed in paper, on the corner of an icon: the dot, and the count. Each sits on an icon button whose name carries what the mark says."
         title="Badge"
       >
         <View style={styles.row}>
@@ -748,7 +756,7 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="The three variants separate themselves by shadow, by a darker surface, and by a rule — one axis per variant, and a scheme can move any of them. A disabled card fades its container and what it holds."
+        description="The surface role under ink, with the default card lifted by shadow-1 and the flat one drawing a divider hairline instead. A disabled card fills at 12% of ink and fades what it holds to 38%."
         title="Card"
       >
         <Stack gap="md">
@@ -762,7 +770,7 @@ function Showcase({ name }: ShowcaseProps) {
               </Stack>
             </Card>
           ))}
-          <Card interactive isDisabled variant="filled">
+          <Card interactive isDisabled variant="outlined">
             <Stack gap="sm">
               <Text variant="titleMedium">Headline</Text>
               <Text tone="muted" variant="bodySmall">
@@ -1226,7 +1234,7 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="The shared row under selection, with a checkbox drawn on every one while the list toggles. The second list draws a row inside a view of the page's own, and the dashed box around that row is the view."
+        description="Kanso's row under selection: accent-soft under on-accent-soft and a semibold title, with a checkbox drawn on every row while the list toggles and a divider hairline between rows. The second list draws a row inside a view of the page's own, and the dashed box around that row is the view."
         title="List"
       >
         <Card padding="none" variant="outlined">
@@ -1294,7 +1302,7 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="The row every list and menu draws, with its leading, supporting and trailing slots filled. An outlined card with no padding of its own is the bordered container, so the rows keep their inset and the rules between them start where a row's own content does, under the avatar, rather than running edge to edge."
+        description="Kanso's row, flat in ink, with its meta line in ink-muted and its trail in mono, the three avatar tones leading. An outlined card with no padding of its own is the bordered container, so the rows keep their inset and the rules between them start where a row's own content does, under the avatar, rather than running edge to edge."
         title="ListItem"
       >
         <Card padding="none" variant="outlined">
@@ -1478,7 +1486,7 @@ function Showcase({ name }: ShowcaseProps) {
         title="ProductIcon"
       >
         <View style={styles.row}>
-          {AVATAR_TONES.map((tone) => (
+          {PRODUCT_ICON_TONES.map((tone) => (
             <ProductIcon key={tone} name="Label" tone={tone} />
           ))}
           <ProductIcon name="Label" size="lg" />
@@ -1592,7 +1600,7 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="A rule is the same colour as a border, so it draws from the outline-variant role rather than one of its own. Full width, inset at the leading end, and inset at both."
+        description="A hairline in the divider role: full width, inset at the leading end, and inset at both; and the now line, its label in on-accent on an accent pill beside an accent rule."
         title="Separator"
       >
         <Card padding="none" variant="outlined">
@@ -1603,6 +1611,8 @@ function Showcase({ name }: ShowcaseProps) {
           <Item>Third item</Item>
           <Separator inset="both" />
           <Item>Fourth item</Item>
+          <Separator label="Now · 14:32" />
+          <Item>Fifth item</Item>
         </Card>
       </Section>
 
@@ -1732,12 +1742,12 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="The one row here that is not the shared one — a run of cells rather than a headline with slots — but its hover, pressed and selected layers are written from the same tokens, so a selected table row and a selected list row cannot come apart under a scheme. Its value column is a plain sequence rather than a Currency: an amount's own colour role over a selected row's container is one colour family on top of another, and the pair is not guaranteed to be readable — it fails AA outright on Terminal and on Poster. Its first column takes a resize handle, which is the divider's own rule rather than a treatment of its own."
+        description="Kanso's compact table, named by its caption in the voice face: a header in ink-muted over a divider hairline, rows in ink, and a selected row in the same accent-soft a selected list row takes, so the two cannot come apart under a scheme. Its value column is aligned to the end, which sets it in mono, and is a plain sequence rather than a Currency: an amount's own colour role over a selected row's container is one colour family on top of another, and the pair is not guaranteed to be readable — it fails AA outright on Terminal and on Poster. Its first column takes a resize handle, which is the divider's own rule rather than a treatment of its own."
         title="Table"
       >
         <Card padding="none" variant="outlined">
           <Table
-            aria-label="Label"
+            caption="Headline"
             defaultSelectedKeys={TABLE_SELECTION}
             resizable
             scrollEnabled={false}
@@ -1748,14 +1758,18 @@ function Showcase({ name }: ShowcaseProps) {
               <Table.Column id="colName" isRowHeader resizable>
                 Label
               </Table.Column>
-              <Table.Column id="colValue">Value</Table.Column>
+              <Table.Column align="end" id="colValue">
+                Value
+              </Table.Column>
             </Table.Header>
             <Table.Body>
               {LIST_ROWS.map(({ name: person }, index) => (
                 <Table.Row id={person} key={person}>
                   <Table.Cell selection />
                   <Table.Cell>{person}</Table.Cell>
-                  <Table.Cell>{String(index + 1).padStart(2, '0')}</Table.Cell>
+                  <Table.Cell align="end">
+                    {String(index + 1).padStart(2, '0')}
+                  </Table.Cell>
                 </Table.Row>
               ))}
             </Table.Body>

@@ -12,21 +12,22 @@ import type {
 import { Image, Text as NativeText, View } from 'react-native'
 
 import type { ResolvedTheme } from '../theme/scope'
-import type { MarkSize, MarkTone } from './styles'
+import type { MarkSize, MarkTone, PersonTone } from './styles'
 
 import { PersonGlyph } from '../glyphs'
 import { useLocaleOf } from '../i18n/provider'
 import { useTheme } from '../theme/scope'
 import { composeStyles } from '../theme/styles'
-import { useTypeRole } from '../typography/roles'
+import { useFontFamily } from '../typography/fonts'
+import { familyStyle, useTypeRole } from '../typography/roles'
 import { useImageLoadingStatus } from './image'
 import { initialOfThing, initialsOfPerson } from './initials'
 import {
-  DIAMETERS,
   GLYPH_SHARE,
   initialsStylesOf,
   markStyles,
   markStylesOf,
+  personStylesOf,
 } from './styles'
 
 /** The native props a picture's own `Image` takes, as Avatar and ProductIcon take them. */
@@ -47,8 +48,6 @@ type MarkProps = Omit<ViewProps, 'children' | 'style'> & {
   readonly decorative?: boolean
   /** Props for the picture's own `Image`. */
   readonly imgProps?: MarkImageProps
-  /** A person, which Avatar draws, or anything else, which ProductIcon does. */
-  readonly kind: keyof typeof KINDS
   /** Supplies the fallback's initials, and the accessible name unless decorative. */
   readonly name: string
   readonly ref?: Ref<ComponentRef<typeof View>>
@@ -58,11 +57,26 @@ type MarkProps = Omit<ViewProps, 'children' | 'style'> & {
    */
   readonly showPersonIcon?: boolean
   readonly size: MarkSize
+  /**
+   * Draws a person's mark as Kanso's rounded square, for a team, rather than
+   * the circle. A thing's mark is a square already.
+   */
+  readonly square?: boolean
   /** A picture to show in place of the initials once it has loaded. */
   readonly src?: string
   readonly style?: StyleProp<ViewStyle>
-  readonly tone: MarkTone
-}
+} & (
+    | {
+        /** Anything else, which ProductIcon draws, in Material Design's. */
+        readonly kind: 'thing'
+        readonly tone: MarkTone
+      }
+    | {
+        /** A person, which Avatar draws, in one of Kanso's tones. */
+        readonly kind: 'person'
+        readonly tone: PersonTone
+      }
+  )
 
 // What each kind of mark is drawn as. The header of `./styles` says why the
 // two differ where they do; everything not in this table is the same for
@@ -82,14 +96,24 @@ const KINDS = {
   },
 } as const
 
-// The role each tone draws the anonymous person in.
-const CONTENT: Readonly<Record<MarkTone, keyof ResolvedTheme['colors']>> = {
-  negative: 'onNegativeContainer',
-  positive: 'onPositiveContainer',
-  primary: 'onPrimaryContainer',
-  secondary: 'onSecondaryContainer',
-  tertiary: 'onTertiaryContainer',
+// The role each of a person's tones draws its initials and the anonymous
+// person in.
+const CONTENT: Readonly<Record<PersonTone, keyof ResolvedTheme['colors']>> = {
+  accent: 'onAccentSoft',
+  ink: 'onInk',
+  neutral: 'ink',
 }
+
+// The sizing token each of a person's sizes is drawn at.
+const KANSO_SIZE = {
+  lg: 'kansoAvatarLg',
+  md: 'kansoAvatarMd',
+  sm: 'kansoAvatarSm',
+} as const satisfies Record<MarkSize, keyof ResolvedTheme['sizing']>
+
+// The voice face's regular weight, which a person's initials take at every
+// size.
+const VOICE_WEIGHT = 400
 
 /**
  * The small identity mark Avatar and ProductIcon both render: a picture once
@@ -105,6 +129,7 @@ function Mark({
   name,
   showPersonIcon = true,
   size,
+  square = false,
   src,
   style,
   tone,
@@ -113,12 +138,40 @@ function Mark({
   const { initials, resizeMode, shape, tintsFallback } = KINDS[kind]
   const theme = useTheme()
   const label = useTypeRole('labelLarge')
+  const voice = familyStyle(
+    useFontFamily(theme.typography.fontFamilyVoice, VOICE_WEIGHT),
+  )
   const { handlersFor, previous, status } = useImageLoadingStatus(src)
 
   const own = markStylesOf(theme)
   const text = initialsStylesOf(theme)
+  const person = personStylesOf(theme)
   const locale = useLocaleOf(undefined)
   const fallback = initials(name, locale)
+  // A person's mark is Kanso's Avatar; a thing's keeps Material Design's
+  // until ProductIcon's own family moves. See ./styles.
+  const box =
+    kind === 'person'
+      ? composeStyles<ViewStyle>(
+          own.base,
+          person[square ? 'square' : 'circle'],
+          person[size],
+          person[personToneOf(tone)],
+        )
+      : composeStyles<ViewStyle>(
+          own.base,
+          own[shape],
+          markStyles[size],
+          tintsFallback ? undefined : own[thingToneOf(tone)],
+        )
+  const initialsStyle =
+    kind === 'person'
+      ? composeStyles<TextStyle>(
+          voice,
+          person[`${size}Text`],
+          person[`${personToneOf(tone)}Text`],
+        )
+      : composeStyles<TextStyle>(label, text[size], text[thingToneOf(tone)])
 
   // Announced as an image named for whoever or whatever it stands for,
   // rather than letting the initials be read: "AL" is not what anyone means
@@ -135,12 +188,12 @@ function Mark({
   let initialsNode = null
   if (!showsPicture && kind === 'person' && fallback === '') {
     // A person with no initials to take, a blank name or one still loading,
-    // draws Material Design's anonymous person in the tone's on-container
-    // colour. The glyph hides itself from screen readers.
+    // draws the anonymous person glyph in the tone's content colour, three
+    // fifths of the disc. The glyph hides itself from screen readers.
     initialsNode = showPersonIcon ? (
       <PersonGlyph
-        color={theme.colors[CONTENT[tone]]}
-        size={DIAMETERS[size] * GLYPH_SHARE}
+        color={theme.colors[CONTENT[personToneOf(tone)]]}
+        size={theme.sizing[KANSO_SIZE[size]] * GLYPH_SHARE}
       />
     ) : null
   } else if (!showsPicture) {
@@ -148,15 +201,17 @@ function Mark({
     // for: the mark is a fixed size and clips what runs past it, and the
     // name a screen reader reads is what they stand for.
     const initialsText = (
-      <NativeText
-        allowFontScaling={false}
-        style={composeStyles<TextStyle>(label, text[size], text[tone])}
-      >
+      <NativeText allowFontScaling={false} style={initialsStyle}>
         {fallback}
       </NativeText>
     )
     initialsNode = tintsFallback ? (
-      <View style={composeStyles<ViewStyle>(markStyles.fallback, own[tone])}>
+      <View
+        style={composeStyles<ViewStyle>(
+          markStyles.fallback,
+          kind === 'thing' ? own[thingToneOf(tone)] : undefined,
+        )}
+      >
         {initialsText}
       </View>
     ) : (
@@ -171,13 +226,7 @@ function Mark({
       aria-label={named ? name : undefined}
       role={named ? 'img' : undefined}
       {...props}
-      style={composeStyles<ViewStyle>(
-        own.base,
-        own[shape],
-        markStyles[size],
-        tintsFallback ? undefined : own[tone],
-        style,
-      )}
+      style={composeStyles<ViewStyle>(box, style)}
     >
       {initialsNode}
       {/* Two pictures at most, laid over the initials. The one last loaded
@@ -212,11 +261,25 @@ function Mark({
   )
 }
 
+// A person's tone, from a tone the mark was handed: Avatar hands a person
+// only Kanso's, and anything else draws as `neutral`.
+function personToneOf(tone: MarkTone | PersonTone): PersonTone {
+  return tone === 'accent' || tone === 'ink' ? tone : 'neutral'
+}
+
 // An address as the source `Image` takes. The compiler keeps the one it made
 // for as long as the address is the same, so a re-render hands the image the
 // object it already had.
 function sourceOf(uri: string): ImageSourcePropType {
   return { uri }
+}
+
+// A thing's tone, from a tone the mark was handed: ProductIcon hands a thing
+// only Material Design's, and anything else draws as `primary`.
+function thingToneOf(tone: MarkTone | PersonTone): MarkTone {
+  return tone === 'accent' || tone === 'ink' || tone === 'neutral'
+    ? 'primary'
+    : tone
 }
 
 export type { MarkImageProps, MarkProps }

@@ -9,10 +9,19 @@ import type { ResolvedTheme } from '../theme/scope'
 import type { RowVariant } from './styles'
 
 import { IconStyleContext } from '../glyphs/icon-style'
+import { textOf } from '../plain-text'
 import { useTheme } from '../theme/scope'
 import { composeStyles } from '../theme/styles'
-import { nativeWeight, useTypeRole } from '../typography/roles'
-import { rowContentColor, rowStyles, rowStylesOf } from './styles'
+import { useFontFamily } from '../typography/fonts'
+import { familyStyle, nativeWeight, useTypeRole } from '../typography/roles'
+import {
+  KANSO_META_WEIGHT,
+  KANSO_SELECTED_WEIGHT,
+  kansoTypeOf,
+  rowContentColor,
+  rowStyles,
+  rowStylesOf,
+} from './styles'
 
 // The size an icon in either slot is drawn at, the lists and menus pages'
 // 24dp, the icon scale's large step.
@@ -21,6 +30,7 @@ const ICON_SIZE = 'iconLg' satisfies IconStep
 // The style of each variant's selected container.
 const SELECTED_CONTAINER = {
   drawer: 'selectedDrawer',
+  kanso: 'kansoSelected',
   list: 'selectedList',
   menu: 'selectedMenu',
 } as const satisfies Record<RowVariant, string>
@@ -58,11 +68,16 @@ type RowContentProps = {
   readonly trailing?: ReactNode
   /**
    * Which spec page's row this is. A list item's headline is body large, and
-   * a menu item's and a navigation drawer row's label large.
+   * a menu item's and a navigation drawer row's label large; Kanso's row,
+   * which ListItem and List draw, sets its title at 16/22 and weight 500
+   * and a trail written as text in mono.
    * @default 'list'
    */
   readonly variant?: RowVariant
 }
+
+/** How tall Kanso's row stands: its 60dp row, or its 44dp compact one. */
+type RowDensity = 'compact' | 'default'
 
 /** Whether a slot was given something to draw. */
 function hasContent(node: ReactNode): boolean {
@@ -90,26 +105,71 @@ function RowContent({
 }: RowContentProps) {
   const theme = useTheme()
   const own = rowStylesOf(theme)
+  const kanso = variant === 'kanso'
   const headlineRole = useTypeRole(
-    variant === 'list' ? 'bodyLarge' : 'labelLarge',
+    kanso ? 'tBodyStrong' : variant === 'list' ? 'bodyLarge' : 'labelLarge',
   )
   const overlineRole = useTypeRole('labelSmall')
   const supportingRole = useTypeRole('bodyMedium')
+  const figureRole = useTypeRole('tFigure')
+  // Kanso's faces at the weights no role of its sets: the meta line's
+  // regular and a selected title's semibold.
+  const metaFace = familyStyle(
+    useFontFamily(theme.typography.tLabelFont, KANSO_META_WEIGHT),
+  )
+  const selectedFace = familyStyle(
+    useFontFamily(theme.typography.tBodyStrongFont, KANSO_SELECTED_WEIGHT),
+  )
+  const kansoType = kansoTypeOf(theme)
   const color = rowContentColor(theme, { isDisabled, isSelected, variant })
+  // Kanso's disabled row fades its slots as a whole, so what they draw in
+  // the row's colour is drawn in `ink` under that rather than faded twice.
+  const slotColor =
+    kanso && isDisabled ? rowContentColor(theme, { variant }) : color
   const size = theme.sizing[ICON_SIZE]
-  const icons = useMemo<IconStyle>(() => ({ color, size }), [color, size])
+  const icons = useMemo<IconStyle>(
+    () => ({ color: slotColor, size }),
+    [slotColor, size],
+  )
   // The muted role on the surface; the row's own colour over a selected
   // container, and on a disabled row, which fades the lines with the rest.
-  const tone = isDisabled || isSelected ? { color } : own.muted
+  const tone =
+    isDisabled || isSelected ? { color } : kanso ? own.kansoMeta : own.muted
+  const lineRole = (role: typeof overlineRole) =>
+    kanso ? composeStyles<TextStyle>(metaFace, kansoType.meta) : role
+  const slot = composeStyles<ViewStyle>(
+    rowStyles.slot,
+    kanso && isDisabled ? own.kansoSlotDisabled : undefined,
+  )
+  // A trail written as text, set in Kanso's mono figure. Anything else is
+  // drawn as it was handed over.
+  const trail =
+    kanso && textOf(trailing) !== undefined ? (
+      <NativeText
+        numberOfLines={1}
+        style={composeStyles<TextStyle>(figureRole, kansoType.figure, {
+          color,
+        })}
+      >
+        {trailing}
+      </NativeText>
+    ) : (
+      trailing
+    )
 
   return (
     <IconStyleContext value={icons}>
-      {hasContent(leading) ? (
-        <View style={rowStyles.slot}>{leading}</View>
-      ) : null}
-      <View style={own.main}>
+      {hasContent(leading) ? <View style={slot}>{leading}</View> : null}
+      <View
+        style={composeStyles<ViewStyle>(
+          own.main,
+          kanso ? own.kansoMain : undefined,
+        )}
+      >
         {hasContent(overline) ? (
-          <NativeText style={composeStyles<TextStyle>(overlineRole, tone)}>
+          <NativeText
+            style={composeStyles<TextStyle>(lineRole(overlineRole), tone)}
+          >
             {overline}
           </NativeText>
         ) : null}
@@ -120,19 +180,22 @@ function RowContent({
             isEmphasized
               ? { fontWeight: nativeWeight(theme.typography.weightBold) }
               : undefined,
+            kanso && isSelected
+              ? [selectedFace, kansoType.selectedTitle]
+              : undefined,
           )}
         >
           {children}
         </NativeText>
         {hasContent(supporting) ? (
-          <NativeText style={composeStyles<TextStyle>(supportingRole, tone)}>
+          <NativeText
+            style={composeStyles<TextStyle>(lineRole(supportingRole), tone)}
+          >
             {supporting}
           </NativeText>
         ) : null}
       </View>
-      {hasContent(trailing) ? (
-        <View style={rowStyles.slot}>{trailing}</View>
-      ) : null}
+      {hasContent(trailing) ? <View style={slot}>{trail}</View> : null}
     </IconStyleContext>
   )
 }
@@ -148,6 +211,8 @@ function RowContent({
 function rowStyleOf(
   theme: ResolvedTheme,
   {
+    density = 'default',
+    hasHairline = false,
     isSelected = false,
     overline,
     supporting,
@@ -155,9 +220,34 @@ function rowStyleOf(
   }: Pick<
     RowContentProps,
     'isSelected' | 'overline' | 'supporting' | 'variant'
-  >,
+  > & {
+    /**
+     * How tall Kanso's row stands. The other variants take their height
+     * from their lines.
+     * @default 'default'
+     */
+    readonly density?: RowDensity
+    /**
+     * Whether Kanso's row draws the hairline above it, as a List's row after
+     * the first of a group does.
+     * @default false
+     */
+    readonly hasHairline?: boolean
+  },
 ): StyleProp<ViewStyle> {
   const own = rowStylesOf(theme)
+
+  if (variant === 'kanso') {
+    // Centred, and as tall, whatever lines it holds.
+    return composeStyles<ViewStyle>(
+      own.base,
+      own.kanso,
+      density === 'compact' ? own.kansoCompact : undefined,
+      hasHairline ? own.kansoHairline : undefined,
+      isSelected ? own.kansoSelected : undefined,
+    )
+  }
+
   const lines =
     (hasContent(overline) ? 1 : 0) + (hasContent(supporting) ? 1 : 0)
 
@@ -170,6 +260,6 @@ function rowStyleOf(
   )
 }
 
-export type { RowContentProps, RowVariant }
+export type { RowContentProps, RowDensity, RowVariant }
 
 export { hasContent, RowContent, rowContentColor, rowStyleOf, rowStyles }

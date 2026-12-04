@@ -206,17 +206,20 @@ describe('the square', () => {
     },
   )
 
-  // Interchangeable with Avatar in a leading slot, which holds only while
-  // the two agree on what each size means.
-  it.each(SIZES)('matches Avatar at %s', async (size) => {
-    await setup({ size })
-    const square = styleOf(icon())
+  // ProductIcon keeps Material Design's 36, 40 and 56dp until its own family
+  // moves to Kanso, where Avatar has moved to 28, 36 and 56.
+  it.each([
+    ['sm', 36],
+    ['md', 40],
+    ['lg', 56],
+  ] satisfies [Size, number][])(
+    "keeps Material Design's %s, %idp",
+    async (size, side) => {
+      await setup({ size })
 
-    await render(<Avatar name="Ada Lovelace" size={size} testID="icon" />)
-    const disc = styleOf(icon())
-
-    expect([square.width, square.height]).toEqual([disc.width, disc.height])
-  })
+      expect(styleOf(icon())).toMatchObject({ height: side, width: side })
+    },
+  )
 
   it('draws md by default', async () => {
     await setup()

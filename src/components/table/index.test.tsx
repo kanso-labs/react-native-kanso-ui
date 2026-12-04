@@ -625,29 +625,29 @@ describe('Table', () => {
   })
 
   describe('the header', () => {
-    it('names each column in label large, in the muted role', async () => {
+    it('names each column in t-label, in ink-muted', async () => {
       await render(<Basic />)
 
       expect(styleOf(screen.getByText('Label'))).toMatchObject({
-        color: colors.onSurfaceVariant,
-        fontSize: typography.labelLargeSize,
+        color: colors.inkMuted,
+        fontSize: typography.tLabelSize,
       })
       expect(styleOf(instance(screen.getByText('Label').parent))).toMatchObject(
         {
           alignItems: 'center',
           flexDirection: 'row',
-          gap: spacing.sm,
+          gap: spacing.kansoXs,
         },
       )
     })
 
-    it('is 56dp tall with a rule under it', async () => {
+    it("is Kanso's 40dp tall with a divider rule under it", async () => {
       await render(<Basic />)
 
       expect(styleOf(headerRow())).toMatchObject({
-        borderBottomColor: colors.outlineVariant,
+        borderBottomColor: colors.divider,
         borderBottomWidth: 1,
-        minHeight: sizing.rowSm,
+        minHeight: 40,
       })
     })
 
@@ -727,7 +727,7 @@ describe('Table', () => {
       await render(<Selecting style={CALL_SITE} />)
       await layOut()
 
-      const box = 2 * spacing.lg + 40
+      const box = 2 * spacing.kansoLg + 40
       expect(styleOf(headerOf('Label')).width).toBe(WIDTH - box)
       expect(styleOf(instance(headerRow().children.at(0)))).toMatchObject({
         alignItems: 'center',
@@ -781,7 +781,7 @@ describe('Table', () => {
         const packed: unknown = gradient?.props.gradient
         const stop = Array.isArray(packed) ? Number(packed[1]) >>> 0 : 0
         expect(`#${(stop & 0xff_ff_ff).toString(16).padStart(6, '0')}`).toBe(
-          colors.surface.toLowerCase(),
+          colors.paper.toLowerCase(),
         )
       })
 
@@ -862,7 +862,7 @@ describe('Table', () => {
       const [name, word] = [column.children.at(0), column.children.at(1)]
       const drawnName = styleOf(screen.getByText('Label'))
       const drawnWord = styleOf(screen.getByText('Second item'))
-      expect(styleOf(column).paddingHorizontal).toBe(spacing.lg)
+      expect(styleOf(column).paddingHorizontal).toBe(spacing.kansoLg)
       expect(instance(name).props.numberOfLines).toBe(1)
       expect(styleOf(instance(name))).toMatchObject({
         fontFamily: drawnName.fontFamily,
@@ -885,7 +885,9 @@ describe('Table', () => {
         instance(measurer().children.at(0)).children.at(0),
       )
       const other = instance(instance(measurer().children.at(1)).children.at(0))
-      expect(styleOf(sorted).paddingEnd).toBe(spacing.sm + 18)
+      expect(styleOf(sorted).paddingEnd).toBe(
+        spacing.kansoXs + sizing.kansoIconSm,
+      )
       expect(styleOf(other).paddingEnd).toBeUndefined()
     })
 
@@ -1029,22 +1031,22 @@ describe('Table', () => {
     })
 
     // 8dp above and below keeps text that wraps clear of the rules, and a
-    // line of body medium and that padding stay inside the 52dp row.
-    it('sets a cell’s text in body medium, padded 16dp each side and 8dp above and below', async () => {
+    // line of t-body-small and that padding stay inside the 44dp row.
+    it('sets a cell’s text in t-body-small, padded 16dp each side and 8dp above and below', async () => {
       await render(<Basic />)
 
       expect(styleOf(screen.getByText('First item'))).toMatchObject({
-        color: colors.onSurface,
-        fontSize: typography.bodyMediumSize,
+        color: colors.ink,
+        fontSize: typography.tBodySmallSize,
       })
       expect(styleOf(cellOf('First item'))).toMatchObject({
         justifyContent: 'center',
-        paddingHorizontal: spacing.lg,
-        paddingVertical: spacing.sm,
+        paddingHorizontal: spacing.kansoLg,
+        paddingVertical: spacing.kansoSm,
       })
       expect(
-        typography.bodyMediumLineHeight + 2 * spacing.sm,
-      ).toBeLessThanOrEqual(52)
+        typography.tBodySmallLineHeight + 2 * spacing.kansoSm,
+      ).toBeLessThanOrEqual(44)
     })
 
     // Stretched, a Tag in a Status column was drawn as a bar across it.
@@ -1081,13 +1083,11 @@ describe('Table', () => {
           </Table.Body>
         </Table>,
       )
-      const faded = stateLayerOpacity.disabledContent
+      const faded = stateLayerOpacity.kansoDisabledContent
 
       expect(styleOf(screen.getByTestId('disabled')).opacity).toBe(faded)
       expect(styleOf(cellOf('Second item')).opacity).toBe(faded)
-      expect(styleOf(screen.getByText('Second item')).color).toBe(
-        colors.onSurface,
-      )
+      expect(styleOf(screen.getByText('Second item')).color).toBe(colors.ink)
       expect(styleOf(screen.getByTestId('enabled')).opacity).toBeUndefined()
       expect(styleOf(cellOf('First item')).opacity).toBeUndefined()
     })
@@ -1125,23 +1125,21 @@ describe('Table', () => {
         </Table>,
       )
 
-      expect(screen.getByTestId('probe')).toHaveTextContent(
-        `${colors.onSurface} 24`,
-      )
+      expect(screen.getByTestId('probe')).toHaveTextContent(`${colors.ink} 24`)
       expect(styleOf(screen.getByTestId('cell')).marginTop).toBe(4)
     })
 
-    it('draws each row 52dp tall, with a rule above all but the first', async () => {
+    it('draws each row 44dp tall, with a rule above all but the first', async () => {
       await render(<Basic />)
 
       const first = instance(cellOf('First item').parent)
       const second = instance(cellOf('Second item').parent)
-      expect(styleOf(first)).toMatchObject({ minHeight: 52 })
+      expect(styleOf(first)).toMatchObject({ minHeight: 44 })
       expect(styleOf(first).borderTopWidth).toBeUndefined()
       expect(styleOf(second)).toMatchObject({
-        borderTopColor: colors.outlineVariant,
+        borderTopColor: colors.divider,
         borderTopWidth: 1,
-        minHeight: 52,
+        minHeight: 44,
       })
     })
 
@@ -1278,14 +1276,14 @@ describe('Table', () => {
       ).toBeTruthy()
     })
 
-    it('draws a selected row on primary container, its text and checkbox on the matching role', async () => {
+    it('draws a selected row on accent-soft, its text and checkbox on on-accent-soft', async () => {
       await render(<Selecting defaultSelectedKeys={SECOND} />)
 
       const selected = rowOf('Second item')
-      expect(styleOf(selected).backgroundColor).toBe(colors.primaryContainer)
+      expect(styleOf(selected).backgroundColor).toBe(colors.accentSoft)
       expect(styleOf(rowOf('First item')).backgroundColor).toBeUndefined()
       expect(styleOf(screen.getByText('Second item')).color).toBe(
-        colors.onPrimaryContainer,
+        colors.onAccentSoft,
       )
       expect(boxIn(selected)).toHaveLength(1)
       expect(checksIn(selected)).toHaveLength(1)
@@ -1456,13 +1454,13 @@ describe('Table', () => {
 
         expect(row.props.accessibilityActions).toBeUndefined()
         expect(styleOf(row).backgroundColor).toBeUndefined()
-        expect(styleOf(screen.getByText(text)).color).toBe(colors.onSurface)
+        expect(styleOf(screen.getByText(text)).color).toBe(colors.ink)
         // The label's cell fades and the checkbox's does not, since the
         // checkbox draws its own disabled state.
         expect(
           row.queryAll(
             (node) =>
-              styleOf(node).opacity === stateLayerOpacity.disabledContent,
+              styleOf(node).opacity === stateLayerOpacity.kansoDisabledContent,
           ),
         ).toEqual([cellOf(text)])
         expect(onRowAction).not.toHaveBeenCalled()
@@ -1569,7 +1567,7 @@ describe('Table', () => {
         styleOf(
           instance(up.queryAll((node) => node.type === 'RNSVGSvgView').at(0)),
         ),
-      ).toMatchObject({ height: 18, width: 18 })
+      ).toMatchObject({ height: sizing.kansoIconSm, width: sizing.kansoIconSm })
 
       await rerender(<Sortable sortDescriptor={SORTED_DOWN} />)
 
@@ -1666,7 +1664,7 @@ describe('Table', () => {
       // The last column's handle keeps the half inside the table.
       expect(styleOf(instance(value))).toMatchObject({ start: 588, width: 12 })
       expect(styleOf(ruleOf(instance(name)))).toMatchObject({
-        backgroundColor: colors.outlineVariant,
+        backgroundColor: colors.outline,
         end: 12,
         width: 1,
       })
@@ -1756,7 +1754,7 @@ describe('Table', () => {
       expect(widthsOf('Label')).toEqual([75])
     })
 
-    it('thickens the rule in primary while its column is dragged', async () => {
+    it('thickens the rule in ink while its column is dragged', async () => {
       await render(<Resizable />)
       await layOut()
       const { handlerTag } = getByGestureTestId('table-resize-colName')
@@ -1780,11 +1778,11 @@ describe('Table', () => {
       })
 
       expect(styleOf(ruleOf(instance(handles().at(0))))).toMatchObject({
-        backgroundColor: colors.primary,
+        backgroundColor: colors.ink,
         width: 2,
       })
       expect(styleOf(ruleOf(instance(handles().at(1))))).toMatchObject({
-        backgroundColor: colors.outlineVariant,
+        backgroundColor: colors.outline,
         width: 1,
       })
 
@@ -1894,14 +1892,14 @@ describe('Table', () => {
 
       const text = screen.getByText('Nothing to show')
       expect(styleOf(text)).toMatchObject({
-        color: colors.onSurfaceVariant,
-        fontSize: typography.bodyMediumSize,
+        color: colors.inkMuted,
+        fontSize: typography.tBodySize,
         textAlign: 'center',
       })
       expect(styleOf(instance(text.parent))).toMatchObject({
         alignItems: 'center',
-        paddingHorizontal: spacing.lg,
-        paddingVertical: spacing.xxl,
+        paddingHorizontal: spacing.kansoLg,
+        paddingVertical: spacing.kanso2xl,
       })
     })
 
@@ -1948,7 +1946,7 @@ describe('Table', () => {
 
       const loader = screen.getByTestId('loader')
       expect(loader.props['aria-live']).toBe('polite')
-      expect(styleOf(loader).minHeight).toBe(52)
+      expect(styleOf(loader).minHeight).toBe(sizing.kansoRowCompact)
       expect(screen.getByRole('progressbar', { name: 'Fetching' })).toBeTruthy()
     })
 
@@ -1984,22 +1982,22 @@ describe('Table', () => {
   })
 
   describe('the footer', () => {
-    it('draws its rows under the body, ruled off, in label large and the muted role', async () => {
+    it('draws its rows under the body, ruled off, in t-label and ink-muted', async () => {
       await render(<Footed />)
       await layOut()
 
       expect(styleOf(screen.getByTestId('footer'))).toMatchObject({
-        borderTopColor: colors.outlineVariant,
+        borderTopColor: colors.divider,
         borderTopWidth: 1,
         marginTop: 4,
       })
       expect(styleOf(screen.getByText('Total'))).toMatchObject({
-        color: colors.onSurfaceVariant,
-        fontSize: typography.labelLargeSize,
+        color: colors.inkMuted,
+        fontSize: typography.tLabelSize,
       })
       expect(styleOf(screen.getByTestId('total'))).toMatchObject({
         marginTop: 4,
-        minHeight: 52,
+        minHeight: 44,
       })
       expect(
         styleOf(screen.getByTestId('total')).borderTopWidth,
@@ -2122,6 +2120,74 @@ describe('Table', () => {
       await render(<Basic scrollEnabled={false} />)
 
       expect(list().props.scrollEnabled).toBe(false)
+    })
+  })
+
+  describe('a column of figures', () => {
+    it('sets its cells in mono at weight 500 with tabular digits, at the end', async () => {
+      await render(
+        <Table aria-label="Label">
+          <Table.Header>
+            <Table.Column id="colName" isRowHeader>
+              Label
+            </Table.Column>
+            <Table.Column align="end" id="colValue">
+              Value
+            </Table.Column>
+          </Table.Header>
+          <Table.Body>
+            <Table.Row id="first">
+              <Table.Cell>First item</Table.Cell>
+              <Table.Cell align="end">01</Table.Cell>
+            </Table.Row>
+          </Table.Body>
+        </Table>,
+      )
+
+      expect(styleOf(screen.getByText('01'))).toMatchObject({
+        fontVariant: ['tabular-nums'],
+        fontWeight: '500',
+        textAlign: 'right',
+      })
+      expect(styleOf(cellOf('01')).alignItems).toBe('flex-end')
+      expect(styleOf(cellOf('First item')).alignItems).toBe('flex-start')
+      expect(
+        styleOf(screen.getByText('First item')).fontVariant,
+      ).toBeUndefined()
+    })
+  })
+
+  describe('the caption', () => {
+    it("draws Kanso's t-section in ink over the table, in a view taking the style", async () => {
+      await render(
+        <Table caption="Headline" style={CALL_SITE}>
+          <Table.Header>
+            <Table.Column id="colName" isRowHeader>
+              Label
+            </Table.Column>
+          </Table.Header>
+          <Table.Body>
+            <Table.Row id="first">
+              <Table.Cell>First item</Table.Cell>
+            </Table.Row>
+          </Table.Body>
+        </Table>,
+      )
+      const caption = screen.getByText('Headline')
+
+      expect(styleOf(caption)).toMatchObject({
+        color: colors.ink,
+        fontSize: typography.tSectionSize,
+        lineHeight: typography.tSectionLineHeight,
+        paddingHorizontal: spacing.kansoLg,
+      })
+      expect(styleOf(instance(caption.parent))).toMatchObject(CALL_SITE)
+    })
+
+    it('draws no caption, and no view around the table, without one', async () => {
+      await render(<Basic />)
+
+      expect(screen.queryByText('Headline')).toBeNull()
     })
   })
 })

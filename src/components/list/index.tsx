@@ -4,18 +4,30 @@ import type {
   CollectionRowProps,
   CollectionSectionProps,
 } from '../../collection'
+import type { RowDensity } from '../../row'
 
 import { Collection, loaderNode, rowNode, sectionNode } from '../../collection'
 
-// kanso-ui's List, from the lists page: a column of the rows ListItem draws,
-// with selection, an action per row, sections and a row that loads more.
-// What it draws, and how it differs from web's, is src/collection's, which
-// ListBox draws too; what is List's own is the checkbox on a row that
-// selects, the headers that stick, and the surface it is drawn on.
+// kanso-ui's List, from Kanso's ListItem page: a column of the rows ListItem
+// draws, with a `divider` hairline between them, with selection, an action
+// per row, sections and a row that loads more. What it draws, and how it
+// differs from web's, is src/collection's, which ListBox draws too; what is
+// List's own is Kanso's row, the checkbox on a row that selects, the
+// headers that stick, and the ground it is drawn on.
+
+/** How tall a list's rows stand: Kanso's 60dp row, or its 44dp compact one. */
+type ListDensity = RowDensity
 
 type ListLoadMoreProps = CollectionLoadMoreProps
 
-type ListProps<T extends object = object> = CollectionProps<T>
+type ListProps<T extends object = object> = CollectionProps<T> & {
+  /**
+   * How tall the rows stand: `default`, Kanso's 60dp row, or `compact`, its
+   * 44dp row for one-line rows. The row that loads more stands as tall.
+   * @default 'default'
+   */
+  readonly density?: ListDensity
+}
 
 // `Row` rather than `Item`, though the part is `List.Item`, for the reason
 // web gives: `ListItemProps` is the standalone ListItem's, and both are
@@ -45,15 +57,16 @@ type ListSectionProps = CollectionSectionProps
  * own. Name the list with `aria-label`. It scrolls by itself, so it wants a
  * height to fill: a short list on a page that scrolls takes
  * `scrollEnabled={false}` and is laid out at its full length. It is drawn
- * on surface, and a section's header stays at the top while its rows scroll
- * under it. `style` and `ref` land on the `FlatList`.
+ * on Kanso's `paper`, or on the fill of a Card it sits in, and a section's
+ * header stays at the top while its rows scroll under it. `style` and `ref`
+ * land on the `FlatList`.
  *
  * Inside an `Autocomplete`, the list shows the rows the search keeps and
  * says how many there are to a screen reader, and a tap on a row reaches it
  * while the keyboard is up.
  */
 function List<T extends object = object>(props: ListProps<T>) {
-  return <Collection {...props} kind="list" />
+  return <Collection {...props} kind="list" variant="kanso" />
 }
 
 /**
@@ -99,4 +112,10 @@ List.LoadMore = ListLoadMore
 List.Section = ListSection
 
 export { List, ListLoadMore, ListRow, ListSection }
-export type { ListLoadMoreProps, ListProps, ListRowProps, ListSectionProps }
+export type {
+  ListDensity,
+  ListLoadMoreProps,
+  ListProps,
+  ListRowProps,
+  ListSectionProps,
+}

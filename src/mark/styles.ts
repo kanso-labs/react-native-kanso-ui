@@ -36,10 +36,25 @@ import { themedStyles } from '../theme/styles'
 // Button's and IconButton's own `md` height, so a mark and a control line up
 // in a row. `lg` is 56dp. `sm` is 36dp, for a row that wants a person smaller
 // than the button beside it.
+//
+// That is ProductIcon's mark, a thing's. A person's has moved to Kanso's
+// Avatar page, as web's has, and the styles under `kanso` are its: 28, 36
+// and 56dp (`size-avatar-sm`, `-md`, `-lg`), the initials in the voice face,
+// Roboto Serif, at weight 400 and 13, 15 and 22dp, set on a line of their own
+// size so they sit in the middle of the disc. Its tones are Kanso's three:
+// `ink` for the person signed in, the tonal `neutral` on `container` for
+// anyone else, and `accent` on `accent-soft` for a persona that speaks for
+// the product. A team is the rounded square at `radius-sm`, 8dp, rather than
+// the circle. The two marks part ways here until ProductIcon's own family
+// moves, so a person and a thing no longer share a slot's size: a 36dp avatar
+// beside a 40dp product icon is the price of moving one before the other.
 
 type MarkSize = 'lg' | 'md' | 'sm'
 
 type MarkTone = 'negative' | 'positive' | 'primary' | 'secondary' | 'tertiary'
+
+/** A person's tone, from Kanso's Avatar page. */
+type PersonTone = 'accent' | 'ink' | 'neutral'
 
 const DIAMETERS: Readonly<Record<MarkSize, number>> = { lg: 56, md: 40, sm: 36 }
 
@@ -94,6 +109,47 @@ const initialsStylesOf = themedStyles(({ colors, typography }) =>
   }),
 )
 
+// A person's mark, Kanso's Avatar: its three sizes, the type its initials
+// step through with them, its two shapes and its three tones.
+const personStylesOf = themedStyles(({ colors, radii, sizing, typography }) =>
+  StyleSheet.create({
+    accent: { backgroundColor: colors.accentSoft },
+    // The initials of each tone, the fill's own content colour.
+    accentText: { color: colors.onAccentSoft },
+    // The person's disc, and a team's rounded square at Kanso's `radius-sm`.
+    circle: { borderRadius: radii.kansoPill },
+    ink: { backgroundColor: colors.ink },
+    inkText: { color: colors.onInk },
+    lg: { height: sizing.kansoAvatarLg, width: sizing.kansoAvatarLg },
+    // The initials of each size: `t-section`'s 22dp, `t-body`'s 15dp and
+    // `t-label`'s 13dp, each on a line its own size, at the voice face's
+    // regular weight, which no Kanso role sets them at, with no tracking.
+    lgText: {
+      fontSize: typography.tSectionSize,
+      fontWeight: '400',
+      letterSpacing: 0,
+      lineHeight: typography.tSectionSize,
+    },
+    md: { height: sizing.kansoAvatarMd, width: sizing.kansoAvatarMd },
+    mdText: {
+      fontSize: typography.tBodySize,
+      fontWeight: '400',
+      letterSpacing: 0,
+      lineHeight: typography.tBodySize,
+    },
+    neutral: { backgroundColor: colors.container },
+    neutralText: { color: colors.ink },
+    sm: { height: sizing.kansoAvatarSm, width: sizing.kansoAvatarSm },
+    smText: {
+      fontSize: typography.tLabelSize,
+      fontWeight: '400',
+      letterSpacing: 0,
+      lineHeight: typography.tLabelSize,
+    },
+    square: { borderRadius: radii.kansoSm },
+  }),
+)
+
 const markStyles = StyleSheet.create({
   // Fills the root, so a thing's tint is the whole square rather than a box
   // behind its initial.
@@ -120,6 +176,13 @@ const markStyles = StyleSheet.create({
   sm: { height: DIAMETERS.sm, width: DIAMETERS.sm },
 })
 
-export type { MarkSize, MarkTone }
+export type { MarkSize, MarkTone, PersonTone }
 
-export { DIAMETERS, GLYPH_SHARE, initialsStylesOf, markStyles, markStylesOf }
+export {
+  DIAMETERS,
+  GLYPH_SHARE,
+  initialsStylesOf,
+  markStyles,
+  markStylesOf,
+  personStylesOf,
+}

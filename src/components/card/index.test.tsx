@@ -35,57 +35,34 @@ const PRESS = {
   nativeEvent: {},
 }
 
-// Each variant's container at rest.
+// Each variant's container at rest: Kanso's surface, lifted by its first
+// shadow or ruled by a divider hairline, and the deprecated filled card's
+// recess.
 const VARIANTS: readonly (readonly [CardVariant, Style])[] = [
   [
     'elevated',
     {
-      backgroundColor: colors.surfaceContainerLow,
-      boxShadow: shadows.elevation1,
+      backgroundColor: colors.kansoSurface,
+      boxShadow: shadows.kanso1,
     },
   ],
-  ['filled', { backgroundColor: colors.surfaceContainerHighest }],
+  ['filled', { backgroundColor: colors.surfaceSunken }],
   [
     'outlined',
     {
-      backgroundColor: colors.surface,
-      borderColor: colors.outlineVariant,
+      backgroundColor: colors.kansoSurface,
+      borderColor: colors.divider,
       borderWidth: 1,
     },
   ],
 ]
 
-// Each variant's container once disabled.
-const DISABLED: readonly (readonly [CardVariant, Style])[] = [
-  [
-    'elevated',
-    {
-      backgroundColor: withOpacity(
-        colors.surfaceContainerLow,
-        stateLayerOpacity.disabledContent,
-      ),
-    },
-  ],
-  [
-    'filled',
-    {
-      backgroundColor: withOpacity(
-        colors.surfaceContainerHighest,
-        stateLayerOpacity.disabledContent,
-      ),
-    },
-  ],
-  [
-    'outlined',
-    {
-      backgroundColor: colors.surface,
-      borderColor: withOpacity(
-        colors.outline,
-        stateLayerOpacity.disabledContainer,
-      ),
-    },
-  ],
-]
+// Kanso's disabled container, the same for every variant: 12% of ink, the
+// border too where there is one, and no shadow.
+const DISABLED_FILL = withOpacity(
+  colors.ink,
+  stateLayerOpacity.kansoDisabledContainer,
+)
 
 function card() {
   return screen.getByTestId('card')
@@ -142,21 +119,31 @@ describe('Card', () => {
     expect(screen.queryByRole('button')).toBeNull()
   })
 
-  it('rounds its corner to the medium shape, and clips what it holds to it', async () => {
+  // Kanso's 24dp, the corner its page gives a card on a phone.
+  it("rounds its corner to Kanso's 2xl, and clips what it holds to it", async () => {
     await render(<Card testID="card" />)
 
     expect(styleOf(card())).toMatchObject({
-      borderRadius: radii.md,
+      borderRadius: radii.kanso2xl,
       overflow: 'hidden',
     })
   })
 
   it('pads its content 16dp in, and not at all given padding none', async () => {
     await render(<Card testID="card" />)
-    expect(styleOf(card()).padding).toBe(spacing.lg)
+    expect(styleOf(card()).padding).toBe(spacing.kansoLg)
 
     await render(<Card padding="none" testID="card" />)
     expect(styleOf(card()).padding).toBe(0)
+  })
+
+  // The border is inside the card's box, so the outlined card gives its
+  // width back and its content sits where the elevated card's does.
+  it("pads the outlined card's content 16dp in from its outer edge", async () => {
+    await render(<Card testID="card" variant="outlined" />)
+    const { borderWidth = 0, padding } = styleOf(card())
+
+    expect(Number(padding) + borderWidth).toBe(spacing.kansoLg)
   })
 
   it('puts the style, ref and testID on its view', async () => {
@@ -180,8 +167,8 @@ describe('Card', () => {
     await render(<Card isDisabled testID="card" />)
 
     expect(styleOf(card())).toMatchObject({
-      backgroundColor: colors.surfaceContainerLow,
-      boxShadow: shadows.elevation1,
+      backgroundColor: colors.kansoSurface,
+      boxShadow: shadows.kanso1,
     })
   })
 })
@@ -197,8 +184,8 @@ describe('the variants', () => {
     await render(<Card testID="card" />)
 
     expect(styleOf(card())).toMatchObject({
-      backgroundColor: colors.surfaceContainerLow,
-      boxShadow: shadows.elevation1,
+      backgroundColor: colors.kansoSurface,
+      boxShadow: shadows.kanso1,
     })
   })
 
@@ -218,9 +205,10 @@ describe('the variants', () => {
 
       expect(styleOf(card())).toMatchObject({
         ...container,
-        borderRadius: radii.md,
+        // An interactive flat card's border is a control's boundary, 3:1.
+        ...(variant === 'outlined' ? { borderColor: colors.outline } : {}),
+        borderRadius: radii.kanso2xl,
         overflow: 'hidden',
-        padding: spacing.lg,
       })
     },
   )
@@ -301,19 +289,16 @@ describe('the interactive card', () => {
 })
 
 describe('the shadow', () => {
-  it('lifts elevated a level under a pointer, and settles it while pressed', async () => {
+  // Kanso's card does not lift: its layers carry the hover and the press.
+  it('keeps elevated at its shadow under a pointer and while pressed', async () => {
     await render(<Card interactive testID="card" />)
-    expect(styleOf(card()).boxShadow).toBe(shadows.elevation1)
+    expect(styleOf(card()).boxShadow).toBe(shadows.kanso1)
 
     await fireEvent(card(), 'hoverIn', {})
-    expect(styleOf(card()).boxShadow).toBe(shadows.elevation2)
+    expect(styleOf(card()).boxShadow).toBe(shadows.kanso1)
 
     await fireEvent(card(), 'pressIn', PRESS)
-    expect(styleOf(card()).boxShadow).toBe(shadows.elevation1)
-
-    await fireEvent(card(), 'pressOut', PRESS)
-    await fireEvent(card(), 'hoverOut', {})
-    expect(styleOf(card()).boxShadow).toBe(shadows.elevation1)
+    expect(styleOf(card()).boxShadow).toBe(shadows.kanso1)
   })
 
   it.each(['filled', 'outlined'] as const)(
@@ -329,7 +314,7 @@ describe('the shadow', () => {
 })
 
 describe('the press feedback', () => {
-  it('draws its layer in on-surface, over what the card holds', async () => {
+  it("draws Kanso's hover layer in ink, over what the card holds", async () => {
     await render(
       <Card interactive testID="card" variant="filled">
         <Text>Headline</Text>
@@ -339,8 +324,8 @@ describe('the press feedback', () => {
     await fireEvent(card(), 'hoverIn', {})
 
     expect(styleOf(layer())).toMatchObject({
-      backgroundColor: colors.onSurface,
-      opacity: stateLayerOpacity.hover,
+      backgroundColor: colors.ink,
+      opacity: stateLayerOpacity.kansoHover,
     })
     expect(card().children).toHaveLength(2)
   })
@@ -350,7 +335,7 @@ describe('the press feedback', () => {
 
     await fireEvent(card(), 'pressIn', PRESS)
 
-    expect(styleOf(layer()).opacity).toBe(stateLayerOpacity.pressed)
+    expect(styleOf(layer()).opacity).toBe(stateLayerOpacity.kansoPressed)
   })
 
   it('shows the focus ring when focus arrives from a key', async () => {
@@ -359,7 +344,7 @@ describe('the press feedback', () => {
     await fireEvent(card(), 'focus', {})
 
     expect(styleOf(card())).toMatchObject({
-      outlineColor: colors.primary,
+      outlineColor: colors.focusRing,
       outlineWidth: 2,
     })
   })
@@ -383,23 +368,26 @@ describe('the disabled card', () => {
     expect(onPress).not.toHaveBeenCalled()
   })
 
-  it.each(DISABLED)(
-    'fades %s to the disabled container',
-    async (variant, container) => {
+  it.each(['elevated', 'filled', 'outlined'] as const)(
+    "fills %s at Kanso's 12% of ink",
+    async (variant) => {
       await render(
         <Card interactive isDisabled testID="card" variant={variant} />,
       )
 
-      expect(styleOf(card())).toMatchObject(container)
+      expect(styleOf(card()).backgroundColor).toBe(DISABLED_FILL)
+      if (variant === 'outlined') {
+        expect(styleOf(card()).borderColor).toBe(DISABLED_FILL)
+      }
     },
   )
 
   it('lays the elevated card flat, under a pointer too', async () => {
     await render(<Card interactive isDisabled testID="card" />)
-    expect(styleOf(card()).boxShadow).toBeUndefined()
+    expect(styleOf(card()).boxShadow).toBe('none')
 
     await fireEvent(card(), 'hoverIn', {})
-    expect(styleOf(card()).boxShadow).toBeUndefined()
+    expect(styleOf(card()).boxShadow).toBe('none')
   })
 
   it('fades what it holds to the disabled content opacity', async () => {
@@ -409,7 +397,9 @@ describe('the disabled card', () => {
       </Card>,
     )
 
-    expect(styleOf(content()).opacity).toBe(stateLayerOpacity.disabledContent)
+    expect(styleOf(content()).opacity).toBe(
+      stateLayerOpacity.kansoDisabledContent,
+    )
   })
 
   it('fades nothing it holds while enabled', async () => {
@@ -425,7 +415,7 @@ describe('the disabled card', () => {
   it('takes down the layer of a card disabled under a pointer', async () => {
     const { rerender } = await render(<Card interactive testID="card" />)
     await fireEvent(card(), 'hoverIn', {})
-    expect(styleOf(layer()).opacity).toBe(stateLayerOpacity.hover)
+    expect(styleOf(layer()).opacity).toBe(stateLayerOpacity.kansoHover)
 
     await rerender(<Card interactive isDisabled testID="card" />)
 

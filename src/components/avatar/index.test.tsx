@@ -1,7 +1,7 @@
 import type { ComponentRef } from 'react'
 import type { StyleProp, TextStyle } from 'react-native'
 
-import { describe, expect, it } from '@jest/globals'
+import { describe, expect, it, jest } from '@jest/globals'
 import { fireEvent, render, screen } from '@testing-library/react-native'
 import { createRef } from 'react'
 import { StyleSheet, View } from 'react-native'
@@ -12,7 +12,7 @@ import { Avatar } from '.'
 import { scopeFor } from '../../theme/scope'
 
 const { theme } = scopeFor('light', {})
-const { colors, radii, typography } = theme
+const { colors, radii, sizing, typography } = theme
 
 const CALL_SITE = { marginTop: 4 }
 
@@ -26,20 +26,33 @@ const IMG_PROPS = {
   resizeMethod: 'resize',
 } as const
 
-// Each size's diameter, and the size its initials are set at.
+// Each of Kanso's sizes, and the size its initials are set at, on a line of
+// their own size, so they sit centred in the disc.
 const SIZES: readonly (readonly [Size, number, number, number])[] = [
-  ['sm', 36, typography.labelMediumSize, typography.labelMediumLineHeight],
-  ['md', 40, typography.labelLargeSize, typography.labelLargeLineHeight],
-  ['lg', 56, typography.bodyLargeSize, typography.bodyLargeLineHeight],
+  ['sm', sizing.kansoAvatarSm, typography.tLabelSize, typography.tLabelSize],
+  ['md', sizing.kansoAvatarMd, typography.tBodySize, typography.tBodySize],
+  [
+    'lg',
+    sizing.kansoAvatarLg,
+    typography.tSectionSize,
+    typography.tSectionSize,
+  ],
 ]
 
-// Each tone's container, and the on-container role its content takes.
+// Each of Kanso's tones, its fill, and the colour its content takes.
 const TONES: readonly (readonly [Tone, string, string])[] = [
-  ['primary', colors.primaryContainer, colors.onPrimaryContainer],
-  ['secondary', colors.secondaryContainer, colors.onSecondaryContainer],
-  ['tertiary', colors.tertiaryContainer, colors.onTertiaryContainer],
-  ['positive', colors.positiveContainer, colors.onPositiveContainer],
-  ['negative', colors.negativeContainer, colors.onNegativeContainer],
+  ['neutral', colors.container, colors.ink],
+  ['ink', colors.ink, colors.onInk],
+  ['accent', colors.accentSoft, colors.onAccentSoft],
+]
+
+// The Material Design tones, deprecated, each drawn as `neutral`.
+const DEPRECATED: readonly Tone[] = [
+  'primary',
+  'secondary',
+  'tertiary',
+  'positive',
+  'negative',
 ]
 
 type Host = ReturnType<typeof screen.getByTestId>
@@ -178,7 +191,7 @@ describe('a blank name', () => {
   )
 
   it.each(TONES)(
-    'draws the person in the on-container role of %s',
+    'draws the person in the content colour of %s',
     async (tone, _container, content) => {
       await setup({ name: '', tone })
 
@@ -194,7 +207,18 @@ describe('the disc', () => {
     await setup()
 
     expect(styleOf(avatar())).toMatchObject({
-      borderRadius: radii.circle,
+      borderRadius: radii.kansoPill,
+      overflow: 'hidden',
+    })
+  })
+
+  // A team or a shared space is told from a person by its shape as well as
+  // its name.
+  it("is Kanso's 8dp square for a group", async () => {
+    await setup({ group: true })
+
+    expect(styleOf(avatar())).toMatchObject({
+      borderRadius: radii.kansoSm,
       overflow: 'hidden',
     })
   })
@@ -218,11 +242,11 @@ describe('the disc', () => {
   it('draws md by default', async () => {
     await setup()
 
-    expect(styleOf(avatar())).toMatchObject({ height: 40, width: 40 })
+    expect(styleOf(avatar())).toMatchObject({ height: 36, width: 36 })
   })
 
   it.each(TONES)(
-    'tints %s with its container, and draws the initials in its on-container role',
+    'fills %s with its fill, and draws the initials in its content colour',
     async (tone, container, content) => {
       await setup({ tone })
 
@@ -231,17 +255,42 @@ describe('the disc', () => {
     },
   )
 
-  it('tints with primary by default', async () => {
+  it('is neutral by default', async () => {
     await setup()
 
-    expect(styleOf(avatar()).backgroundColor).toBe(colors.primaryContainer)
+    expect(styleOf(avatar()).backgroundColor).toBe(colors.container)
   })
 
-  it("sets the initials in the label face at the label role's weight", async () => {
+  it.each(DEPRECATED)(
+    'draws the deprecated %s as neutral, and warns of it',
+    async (tone) => {
+      const warn = jest
+        .spyOn(console, 'warn')
+        .mockImplementation(() => undefined)
+      await setup({ tone })
+
+      expect(styleOf(avatar()).backgroundColor).toBe(colors.container)
+      expect(styleOf(screen.getByText('AL')).color).toBe(colors.ink)
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining(`Avatar's tone="${tone}" is deprecated`),
+      )
+      warn.mockRestore()
+    },
+  )
+
+  // Kanso's page draws one initial at its sizes; two tell more people apart,
+  // as web keeps them.
+  it('keeps two initials at every size', async () => {
+    await setup({ size: 'sm' })
+
+    expect(screen.getByText('AL')).toBeTruthy()
+  })
+
+  it('sets the initials in the voice face at the regular weight', async () => {
     await setup()
 
     expect(styleOf(screen.getByText('AL'))).toMatchObject({
-      fontWeight: typography.labelLargeWeight,
+      fontWeight: '400',
     })
   })
 

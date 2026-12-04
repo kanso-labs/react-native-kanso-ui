@@ -22,9 +22,9 @@ const meta = {
 
 type Story = StoryObj<typeof meta>
 
-// A blank name has no initials to take, so the avatar draws Material
-// Design's anonymous person in its tone's on-container colour: a name still
-// loading, or a person with none on record.
+// A blank name has no initials to take, so the avatar draws the anonymous
+// person in its tone's content colour: a name still loading, or a person
+// with none on record.
 const Anonymous: Story = {
   args: { name: '' },
 }
@@ -44,6 +44,39 @@ const BesideAName: Story = {
 
 const Default: Story = {}
 
+// A group, team or shared space rather than a person: Kanso's 8dp square in
+// place of the circle, so the two are told apart by shape as well as by
+// name.
+const Group: Story = {
+  args: { group: true, name: 'Label' },
+}
+
+// Kanso's three sizes, 28dp, 36dp and 56dp, each with two initials: Kanso's
+// page draws one at its own sizes, but two tell more people apart, as web
+// keeps them.
+const Sizes: Story = {
+  render: () => (
+    <Stack align="center" direction="row" gap="md">
+      <Avatar name="Ada Lovelace" size="sm" />
+      <Avatar name="Ada Lovelace" size="md" />
+      <Avatar name="Ada Lovelace" size="lg" />
+    </Stack>
+  ),
+}
+
+// Kanso's three tones. `neutral` and `ink` are for people; `accent` is the
+// one thing on a screen that is now, so it marks no person, and a label
+// stands in for the name.
+const Tones: Story = {
+  render: () => (
+    <Stack align="center" direction="row" gap="md">
+      <Avatar name="Ada Lovelace" tone="neutral" />
+      <Avatar name="Grace Hopper" tone="ink" />
+      <Avatar group name="Label" tone="accent" />
+    </Stack>
+  ),
+}
+
 // Its own story because the fallback is a behaviour rather than a variant:
 // clearing `src` in the Controls panel is what shows the initials taking over.
 const WithPhoto: Story = {
@@ -53,6 +86,6 @@ const WithPhoto: Story = {
   },
 }
 
-export { Anonymous, BesideAName, Default, WithPhoto }
+export { Anonymous, BesideAName, Default, Group, Sizes, Tones, WithPhoto }
 
 export default meta
