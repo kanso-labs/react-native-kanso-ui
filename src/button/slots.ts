@@ -41,9 +41,29 @@ type ButtonSlotTrigger = {
 }
 
 /**
+ * What a component drawn on Button or IconButton lays over the button's own
+ * look, as kanso-ui's `ButtonStylesContext` does: Snackbar draws its action
+ * and its close button on ink, and EmptyState its action at 48dp. Internal:
+ * nothing here is exported from the package, so a call site styles a button
+ * through its props and `style`.
+ */
+type ButtonStyles = {
+  /** The label's, the icon's and the state layers' colour. */
+  readonly color?: string
+  /**
+   * The height the button is drawn at, in place of its size's, and an icon
+   * button's width. Its target still reaches 48dp, through `hitSlop`, so a
+   * component that draws one shorter keeps that room clear around it.
+   */
+  readonly height?: number
+  /** The focus ring's colour, where the theme's would not read. */
+  readonly ring?: string
+}
+
+/**
  * What a button takes on inside a `Tooltip`, whichever slot it fills: its
  * node, which the tooltip is placed against, the tooltip's label as its
- * accessibility hint, and the pointer and the held press that open and close
+ * accessibility hint where the tooltip is a hint, and the pointer and the held press that open and close
  * the tooltip. The handlers run after the button's own and an overlay
  * trigger's. Kept apart from the slots so that a tooltip and the overlay a
  * button opens can wrap it in either order, and a close button and a link
@@ -55,8 +75,12 @@ type ButtonTooltip = {
    * Left out, the platform's long-press time.
    */
   readonly delayLongPress?: number
-  /** The tooltip's label, read after the button's name. */
-  readonly hint: string
+  /**
+   * The tooltip's label as the button's accessibility hint, read after its
+   * name, for a tooltip whose `purpose` is `hint`. Left out for one that
+   * shows the button's name, which the button already says.
+   */
+  readonly hint?: string | undefined
   readonly onHoverIn?: (() => void) | undefined
   readonly onHoverOut?: (() => void) | undefined
   readonly onLongPress: () => void
@@ -81,8 +105,20 @@ type CriticalActions = {
 }
 
 const ButtonSlotContext = createContext<ButtonSlots | null>(null)
+const ButtonStylesContext = createContext<ButtonStyles | null>(null)
 const ButtonTooltipContext = createContext<ButtonTooltip | null>(null)
 const CriticalActionsContext = createContext<CriticalActions | null>(null)
 
-export { ButtonSlotContext, ButtonTooltipContext, CriticalActionsContext }
-export type { ButtonSlots, ButtonSlotTrigger, ButtonTooltip, CriticalActions }
+export {
+  ButtonSlotContext,
+  ButtonStylesContext,
+  ButtonTooltipContext,
+  CriticalActionsContext,
+}
+export type {
+  ButtonSlots,
+  ButtonSlotTrigger,
+  ButtonStyles,
+  ButtonTooltip,
+  CriticalActions,
+}
