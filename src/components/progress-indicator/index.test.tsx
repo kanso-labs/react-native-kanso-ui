@@ -82,6 +82,10 @@ const SECONDARY_START = -0.548889
 
 const OFFSET = { marginTop: 4 }
 
+// A row wider than the wave reaches, where the wavy line whose length is
+// unknown draws Material Design's flat bars.
+const WIDE = 2100
+
 async function advance(milliseconds: number) {
   await act(() => {
     jest.advanceTimersByTime(milliseconds)
@@ -156,6 +160,12 @@ function frameOf(props: Record<string, unknown>) {
 
 function indicator() {
   return screen.getByRole('progressbar')
+}
+
+// Kanso's line: its track, which is the view laid out, and the bar in it.
+function kanso() {
+  const track = line()
+  return { bar: child(track.children.at(0)), track }
 }
 
 // Lays the line out at `width`, which is what it draws to.
@@ -383,9 +393,138 @@ describe('ProgressIndicator', () => {
     })
   })
 
-  describe('as a line', () => {
-    it('gives the active indicator its share of what the stop and the gap before it leave', async () => {
+  describe("as Kanso's line", () => {
+    it('fills a 4dp container track with 2dp corners in accent from its start', async () => {
       await render(<ProgressIndicator label="Label" value={40} />)
+      await layOut()
+      const { bar, track } = kanso()
+
+      expect(styleOf(track)).toMatchObject({
+        backgroundColor: colors.container,
+        borderRadius: 2,
+        height: 4,
+        overflow: 'hidden',
+      })
+      expect(track.children).toHaveLength(1)
+      expect(styleOf(bar)).toMatchObject({
+        backgroundColor: colors.accent,
+        borderRadius: 2,
+        left: 0,
+      })
+      expect(getAnimatedStyle(bar)).toMatchObject({ opacity: 1, width: '40%' })
+    })
+
+    it('draws no stop and no gap after the bar', async () => {
+      await render(<ProgressIndicator label="Label" value={100} />)
+      await layOut()
+
+      expect(kanso().track.children).toHaveLength(1)
+      expect(getAnimatedStyle(kanso().bar).width).toBe('100%')
+    })
+
+    it('eases to a new value over the medium duration', async () => {
+      const { rerender } = await render(
+        <ProgressIndicator label="Label" value={40} />,
+      )
+      await layOut()
+      await rerender(<ProgressIndicator label="Label" value={80} />)
+      await advance(motion.durationMedium1 / 2)
+      const midway = Number.parseFloat(
+        String(getAnimatedStyle(kanso().bar).width),
+      )
+
+      expect(midway).toBeGreaterThan(40)
+      expect(midway).toBeLessThan(80)
+
+      await advance(motion.durationMedium1)
+
+      expect(getAnimatedStyle(kanso().bar).width).toBe('80%')
+    })
+
+    it('moves to a new value at once under reduced motion', async () => {
+      mockReducedMotion = true
+      const { rerender } = await render(
+        <ProgressIndicator label="Label" value={40} />,
+      )
+      await layOut()
+      await rerender(<ProgressIndicator label="Label" value={80} />)
+      await advance(0)
+
+      expect(getAnimatedStyle(kanso().bar).width).toBe('80%')
+    })
+
+    it('takes the colour of its slot under inherit, and a quarter of it for the track', async () => {
+      await render(
+        withSlot(<ProgressIndicator label="Label" tone="inherit" value={40} />),
+      )
+
+      expect(fillOf(kanso().bar)).toBe(SLOT)
+      expect(fillOf(kanso().track)).toBe(withOpacity(SLOT, 0.25))
+    })
+
+    it('slides a bar 40% of the track across it every 1.4s while indeterminate', async () => {
+      await render(<ProgressIndicator isIndeterminate label="Label" />)
+      await layOut()
+      const start = getAnimatedStyle(kanso().bar)
+
+      expect(start.width).toBe(WIDTH * 0.4)
+      expect(transformOf(start).translateX).toBeCloseTo(-WIDTH * 0.4, 5)
+
+      await advance(700)
+      const midway = Number(transformOf(getAnimatedStyle(kanso().bar)).translateX)
+
+      expect(midway).toBeGreaterThan(-WIDTH * 0.4)
+      expect(midway).toBeLessThan(WIDTH)
+
+      // The pass ends a bar and a half past the track's end, and starts again.
+      await advance(1400)
+
+      expect(
+        Number(transformOf(getAnimatedStyle(kanso().bar)).translateX),
+      ).toBeCloseTo(midway, 0)
+    })
+
+    it('stands still as the whole track at 66% under reduced motion', async () => {
+      mockReducedMotion = true
+      await render(<ProgressIndicator isIndeterminate label="Label" />)
+      await layOut()
+      const still = getAnimatedStyle(kanso().bar)
+      await advance(700)
+
+      expect(still).toMatchObject({ opacity: 0.66, width: '100%' })
+      expect(transformOf(still).translateX).toBe(0)
+      expect(getAnimatedStyle(kanso().bar)).toStrictEqual(still)
+    })
+
+    it('stands a wavy line still as Kanso does under reduced motion', async () => {
+      mockReducedMotion = true
+      await render(
+        <ProgressIndicator isIndeterminate label="Label" shape="wavy" />,
+      )
+      await layOut()
+
+      expect(pathsIn(indicator())).toHaveLength(0)
+      expect(getAnimatedStyle(kanso().bar)).toMatchObject({
+        opacity: 0.66,
+        width: '100%',
+      })
+    })
+
+    it('mirrors the track under a right-to-left layout', async () => {
+      await render(<ProgressIndicator isIndeterminate label="Label" />)
+
+      expect(styleOf(kanso().track).transform).toBeUndefined()
+
+      jest.replaceProperty(I18nManager, 'isRTL', true)
+      await render(<ProgressIndicator isIndeterminate label="Label" />)
+
+      expect(styleOf(kanso().track).transform).toEqual([{ scaleX: -1 }])
+    })
+  })
+
+  describe("as Material Design's line, under the wave", () => {
+    it('gives the active indicator its share of what the stop and the gap before it leave', async () => {
+      await render(<ProgressIndicator label="Label" shape="wavy" value={40} />)
       await layOut()
 
       expect(getAnimatedStyle(lineParts().active).width).toBe(ROOM * 0.4)
@@ -394,7 +533,7 @@ describe('ProgressIndicator', () => {
     // The page's 4dp is a margin after the active indicator and one before
     // the stop, not the row's gap, so it can close beside a part of no width.
     it('keeps the page’s 4 before the stop at every value', async () => {
-      await render(<ProgressIndicator label="Label" value={100} />)
+      await render(<ProgressIndicator label="Label" shape="wavy" value={100} />)
       await layOut()
       const { active, stop } = lineParts()
 
@@ -409,7 +548,7 @@ describe('ProgressIndicator', () => {
     // An empty line is the whole track from the row's start, with no gap
     // before it for an active indicator that is not there.
     it('starts the track at the start of the row at 0', async () => {
-      await render(<ProgressIndicator label="Label" value={0} />)
+      await render(<ProgressIndicator label="Label" shape="wavy" value={0} />)
       await layOut()
 
       expect(getAnimatedStyle(lineParts().active)).toMatchObject({
@@ -427,7 +566,7 @@ describe('ProgressIndicator', () => {
       [3, 99],
       [1.5, 99.5],
     ])('keeps a gap of %f at %f', async (gap, value) => {
-      await render(<ProgressIndicator label="Label" value={value} />)
+      await render(<ProgressIndicator label="Label" shape="wavy" value={value} />)
       await layOut()
       const active = getAnimatedStyle(lineParts().active)
 
@@ -437,10 +576,10 @@ describe('ProgressIndicator', () => {
 
     it('eases to a new value over the medium duration', async () => {
       const { rerender } = await render(
-        <ProgressIndicator label="Label" value={40} />,
+        <ProgressIndicator label="Label" shape="wavy" value={40} />,
       )
       await layOut()
-      await rerender(<ProgressIndicator label="Label" value={80} />)
+      await rerender(<ProgressIndicator label="Label" shape="wavy" value={80} />)
       await advance(motion.durationMedium1 / 2)
       const midway = getAnimatedStyle(lineParts().active).width
 
@@ -455,27 +594,34 @@ describe('ProgressIndicator', () => {
     it('moves to a new value at once under reduced motion', async () => {
       mockReducedMotion = true
       const { rerender } = await render(
-        <ProgressIndicator label="Label" value={40} />,
+        <ProgressIndicator label="Label" shape="wavy" value={40} />,
       )
       await layOut()
-      await rerender(<ProgressIndicator label="Label" value={80} />)
+      await rerender(<ProgressIndicator label="Label" shape="wavy" value={80} />)
       await advance(0)
 
       expect(getAnimatedStyle(lineParts().active).width).toBe(ROOM * 0.8)
     })
 
-    it('draws primary over secondary container, with the stop in primary', async () => {
-      await render(<ProgressIndicator label="Label" value={40} />)
+    it('draws accent over container, with the stop in accent', async () => {
+      await render(<ProgressIndicator label="Label" shape="wavy" value={40} />)
       const { active, stop, track } = lineParts()
 
-      expect(fillOf(active)).toBe(colors.primary)
-      expect(fillOf(track)).toBe(colors.secondaryContainer)
-      expect(fillOf(stop)).toBe(colors.primary)
+      expect(fillOf(active)).toBe(colors.accent)
+      expect(fillOf(track)).toBe(colors.container)
+      expect(fillOf(stop)).toBe(colors.accent)
     })
 
     it('takes the colour of its slot under inherit, and a quarter of it for the track', async () => {
       await render(
-        withSlot(<ProgressIndicator label="Label" tone="inherit" value={40} />),
+        withSlot(
+          <ProgressIndicator
+            label="Label"
+            shape="wavy"
+            tone="inherit"
+            value={40}
+          />,
+        ),
       )
       const { active, stop, track } = lineParts()
 
@@ -484,12 +630,17 @@ describe('ProgressIndicator', () => {
       expect(fillOf(stop)).toBe(SLOT)
     })
 
-    it('takes on surface under inherit outside a slot', async () => {
+    it('takes ink under inherit outside a slot', async () => {
       await render(
-        <ProgressIndicator label="Label" tone="inherit" value={40} />,
+        <ProgressIndicator
+          label="Label"
+          shape="wavy"
+          tone="inherit"
+          value={40}
+        />,
       )
 
-      expect(fillOf(lineParts().active)).toBe(colors.onSurface)
+      expect(fillOf(lineParts().active)).toBe(colors.ink)
     })
   })
 
@@ -501,12 +652,12 @@ describe('ProgressIndicator', () => {
 
       // The buffer's share of what the value leaves: 40 of the 70 left.
       expect(styleOf(buffered).width).toBe(`${(40 / 70) * 100}%`)
-      expect(fillOf(buffered)).toBe(colors.secondaryContainer)
+      expect(fillOf(buffered)).toBe(colors.container)
       expect(fillOf(track)).toBeUndefined()
       // One more dot than the row has room for, so it stays full as they
       // scroll.
       expect(row.children).toHaveLength(Math.ceil(WIDTH / 10) + 1)
-      expect(fillOf(child(row.children.at(0)))).toBe(colors.secondaryContainer)
+      expect(fillOf(child(row.children.at(0)))).toBe(colors.container)
     })
 
     it('reads the buffer on the value’s own scale', async () => {
@@ -544,39 +695,50 @@ describe('ProgressIndicator', () => {
       ).toBeCloseTo(5, 0)
     })
 
+    it('stops the dots under reduced motion', async () => {
+      mockReducedMotion = true
+      await render(<ProgressIndicator buffer={70} label="Label" value={30} />)
+      await layOut()
+      await advance(125)
+
+      expect(
+        transformOf(getAnimatedStyle(bufferParts().row)).translateX,
+      ).toBeCloseTo(0, 5)
+    })
+
     it('ignores the buffer while indeterminate', async () => {
       await render(
         <ProgressIndicator buffer={70} isIndeterminate label="Label" />,
       )
 
-      // The track's three pieces and the two bars, and no buffer's dots.
-      expect(child(line().children.at(0)).children).toHaveLength(5)
+      // Kanso's sliding bar, and no buffer's dots.
+      expect(kanso().track.children).toHaveLength(1)
     })
   })
 
-  describe('indeterminate, as a line', () => {
+  describe("indeterminate, as Material Design's bars", () => {
     it('starts its two bars before the row, at Material’s smallest scale', async () => {
-      await render(<ProgressIndicator isIndeterminate label="Label" />)
-      await layOut()
+      await render(<ProgressIndicator isIndeterminate label="Label" shape="wavy" />)
+      await layOut(WIDE)
       const { primary, secondary } = bars()
 
       expect(transformOf(getAnimatedStyle(primary))).toEqual({
         scaleX: 0.08,
-        translateX: PRIMARY_START * WIDTH,
+        translateX: PRIMARY_START * WIDE,
       })
       expect(transformOf(getAnimatedStyle(secondary))).toEqual({
         scaleX: 0.08,
-        translateX: SECONDARY_START * WIDTH,
+        translateX: SECONDARY_START * WIDE,
       })
     })
 
     it('sweeps them across the row and starts again every two seconds', async () => {
-      await render(<ProgressIndicator isIndeterminate label="Label" />)
-      await layOut()
+      await render(<ProgressIndicator isIndeterminate label="Label" shape="wavy" />)
+      await layOut(WIDE)
       await advance(1000)
       const midway = transformOf(getAnimatedStyle(bars().primary))
 
-      expect(midway.translateX).toBeGreaterThan(PRIMARY_START * WIDTH)
+      expect(midway.translateX).toBeGreaterThan(PRIMARY_START * WIDE)
       expect(midway.scaleX).toBeGreaterThan(0.08)
 
       // A tenth of the way into the next pass the primary bar has not yet
@@ -584,28 +746,22 @@ describe('ProgressIndicator', () => {
       await advance(1200)
 
       expect(transformOf(getAnimatedStyle(bars().primary)).translateX).toBe(
-        PRIMARY_START * WIDTH,
+        PRIMARY_START * WIDE,
       )
-    })
-
-    it('runs at half speed under reduced motion rather than stopping', async () => {
-      mockReducedMotion = true
-      await render(<ProgressIndicator isIndeterminate label="Label" />)
-      await layOut()
-      await advance(2200)
-
-      // Past halfway through its first, slower pass.
-      expect(
-        transformOf(getAnimatedStyle(bars().primary)).translateX,
-      ).toBeGreaterThan((PRIMARY_START + 0.25) * WIDTH)
     })
 
     it('draws its bars and track in the tone’s colours', async () => {
       await render(
         withSlot(
-          <ProgressIndicator isIndeterminate label="Label" tone="inherit" />,
+          <ProgressIndicator
+            isIndeterminate
+            label="Label"
+            shape="wavy"
+            tone="inherit"
+          />,
         ),
       )
+      await layOut(WIDE)
       const { pieces, primary, secondary } = bars()
 
       expect(fillOf(primary)).toBe(SLOT)
@@ -616,7 +772,8 @@ describe('ProgressIndicator', () => {
     })
 
     it('scales its bars from their own start', async () => {
-      await render(<ProgressIndicator isIndeterminate label="Label" />)
+      await render(<ProgressIndicator isIndeterminate label="Label" shape="wavy" />)
+      await layOut(WIDE)
 
       expect(styleOf(bars().primary).transformOrigin).toBe('left center')
     })
@@ -625,8 +782,8 @@ describe('ProgressIndicator', () => {
     // indeterminate one keeps it between each bar and the track, at every
     // moment of a pass.
     it('leaves the track 4dp clear of each bar as they cross the row', async () => {
-      await render(<ProgressIndicator isIndeterminate label="Label" />)
-      await layOut()
+      await render(<ProgressIndicator isIndeterminate label="Label" shape="wavy" />)
+      await layOut(WIDE)
 
       // What is drawn at twenty moments of a pass: the stretch of the row
       // each bar that shows covers, and each piece of the track.
@@ -638,8 +795,8 @@ describe('ProgressIndicator', () => {
             .map((bar) => {
               const moved = transformOf(getAnimatedStyle(bar))
               const start = Number(moved.translateX)
-              const end = start + Number(moved.scaleX) * WIDTH
-              return [Math.max(0, start), Math.min(WIDTH, end)]
+              const end = start + Number(moved.scaleX) * WIDE
+              return [Math.max(0, start), Math.min(WIDE, end)]
             })
             .filter(([from, to]) => to > from)
           const drawn = pieces
@@ -662,7 +819,7 @@ describe('ProgressIndicator', () => {
           }
         }
         // And every point of the row is a piece's or a bar's and its gap.
-        for (let x = 0.5; x < WIDTH; x += 1) {
+        for (let x = 0.5; x < WIDE; x += 1) {
           const inPiece = drawn.some(([from, to]) => x >= from && x <= to)
           const nearBar = taken.some(
             ([start, end]) => x >= start - 4 - 0.5 && x <= end + 4 + 0.5,
@@ -673,12 +830,14 @@ describe('ProgressIndicator', () => {
     })
 
     it('mirrors the row under a right-to-left layout', async () => {
-      await render(<ProgressIndicator isIndeterminate label="Label" />)
+      await render(<ProgressIndicator isIndeterminate label="Label" shape="wavy" />)
+      await layOut(WIDE)
 
       expect(styleOf(bars().row).transform).toBeUndefined()
 
       jest.replaceProperty(I18nManager, 'isRTL', true)
-      await render(<ProgressIndicator isIndeterminate label="Label" />)
+      await render(<ProgressIndicator isIndeterminate label="Label" shape="wavy" />)
+      await layOut(WIDE)
 
       expect(styleOf(bars().row).transform).toEqual([{ scaleX: -1 }])
     })
@@ -838,7 +997,7 @@ describe('ProgressIndicator', () => {
       expect(start).toEqual([20, 2])
       expect(end).toEqual([38, 20])
       expect(active).toMatchObject({
-        stroke: colors.primary,
+        stroke: colors.accent,
         strokeLinecap: 'round',
         strokeWidth: 4,
       })
@@ -856,7 +1015,7 @@ describe('ProgressIndicator', () => {
       expect(angleOf(start)).toBeCloseTo((CIRCUMFERENCE / 4 + 8) / RADIUS, 2)
       expect(angleOf(end)).toBeCloseTo(TURN - 8 / RADIUS, 2)
       expect(track).toMatchObject({
-        stroke: colors.secondaryContainer,
+        stroke: colors.container,
         strokeLinecap: 'round',
       })
     })
@@ -876,7 +1035,7 @@ describe('ProgressIndicator', () => {
         )
         const [track, ...active] = arcs()
         const [start, end] = endsOf(track.d)
-        const centre = shape === 'wavy' ? 24 : CENTRE
+        const centre = CENTRE
 
         expect(angleOf(start, centre)).toBeCloseTo(0, 2)
         expect(angleOf(end, centre)).toBeCloseTo(TURN, 2)
@@ -942,14 +1101,18 @@ describe('ProgressIndicator', () => {
       expect(endsOf(arcs()[1].d)[1]).toEqual([20, 38])
     })
 
-    it('draws one arc and no track while indeterminate, from three o’clock', async () => {
+    it('draws one arc over a full ring of track while indeterminate, from three o’clock', async () => {
       await render(
         <ProgressIndicator isIndeterminate label="Label" variant="circular" />,
       )
       const paths = arcs()
       const [start, end] = endsOf(paths[0].d)
+      const rings = indicator().queryAll((node) => node.type === 'RNSVGCircle')
 
       expect(paths).toHaveLength(1)
+      expect(rings).toHaveLength(1)
+      expect(rings[0].props).toMatchObject({ r: RADIUS })
+      expect(rings[0].props.stroke).toBeDefined()
       expect(start).toEqual([38, 20])
       // Material's shortest arc.
       expect(angleOf(end) - angleOf(start)).toBeCloseTo(TURN * 0.08, 2)
@@ -965,6 +1128,27 @@ describe('ProgressIndicator', () => {
 
       expect(angleOf(start)).not.toBeCloseTo(TURN / 4, 1)
       expect(sweep < 0 ? sweep + TURN : sweep).toBeGreaterThan(TURN * 0.08)
+    })
+
+    it('turns a quarter arc once every 2.4s under reduced motion', async () => {
+      mockReducedMotion = true
+      await render(
+        <ProgressIndicator isIndeterminate label="Label" variant="circular" />,
+      )
+      const sweepOf = () => {
+        const [start, end] = endsOf(arcs()[0].d)
+        const sweep = angleOf(end) - angleOf(start)
+        return { start: angleOf(start), sweep: sweep < 0 ? sweep + TURN : sweep }
+      }
+      const first = sweepOf()
+      await advance(600)
+      const quarterOn = sweepOf()
+
+      expect(first.sweep).toBeCloseTo(TURN / 4, 2)
+      expect(quarterOn.sweep).toBeCloseTo(TURN / 4, 2)
+      // A quarter of 2.4s turns it a quarter of the way round.
+      const turned = quarterOn.start - first.start
+      expect(turned < 0 ? turned + TURN : turned).toBeCloseTo(TURN / 4, 1)
     })
 
     it('stands its arc and track in the tone’s colours', async () => {
@@ -994,7 +1178,7 @@ describe('ProgressIndicator', () => {
   })
 
   describe('wavy, as a ring', () => {
-    it('is 48 across, with a wave over the active arc', async () => {
+    it('is 40 across, as Kanso's range stops there, with a wave over the active arc', async () => {
       await render(
         <ProgressIndicator
           label="Label"
@@ -1005,17 +1189,19 @@ describe('ProgressIndicator', () => {
       )
       const [, flat, wave] = arcs()
       const reaches = pointsOf(wave.d).map(([x, y]) =>
-        Math.hypot(x - 24, y - 24),
+        Math.hypot(x - CENTRE, y - CENTRE),
       )
 
       expect(svgsIn(indicator())[0].props).toMatchObject({
-        bbWidth: 48,
-        vbWidth: 48,
+        bbWidth: 40,
+        vbWidth: 40,
       })
       expect(flat.opacity).toBe(0)
       expect(wave.opacity).toBe(1)
-      expect(Math.max(...reaches)).toBeCloseTo(22, 1)
-      expect(Math.min(...reaches)).toBeCloseTo(18.8, 1)
+      // Material's 48dp wave scaled by 40/48: the circle 16.7 out, and the
+      // wave 1.3 either side of it.
+      expect(Math.max(...reaches)).toBeCloseTo(18, 1)
+      expect(Math.min(...reaches)).toBeCloseTo(15.4, 1)
     })
 
     it('lies flat near either end of the way', async () => {
@@ -1063,6 +1249,22 @@ describe('ProgressIndicator', () => {
       expect(flat.opacity).toBe(0)
       expect(wave.opacity).toBe(1)
     })
+  })
+
+  it('draws tone="primary" as the accent, with a warning in development', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await render(<ProgressIndicator label="Label" tone="primary" value={40} />)
+    await layOut()
+
+    expect(fillOf(kanso().bar)).toBe(colors.accent)
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining(`ProgressIndicator's tone="primary" is deprecated`),
+    )
+
+    warn.mockClear()
+    await render(<ProgressIndicator label="Label" value={40} />)
+
+    expect(warn).not.toHaveBeenCalled()
   })
 
   it('puts the style, ref and testID on the indicator as a whole', async () => {
