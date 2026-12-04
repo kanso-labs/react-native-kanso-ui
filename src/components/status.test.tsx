@@ -184,6 +184,13 @@ function filled(colour: string, under?: TestInstance): TestInstance {
   return found
 }
 
+// The colour of the svg a glyph draws in, under `under` or anywhere.
+function glyphColours(under?: TestInstance): unknown[] {
+  return hosts(under)
+    .filter((node) => node.type === 'RNSVGSvgView')
+    .map((node): unknown => node.props.color)
+}
+
 function hosts(under?: TestInstance): TestInstance[] {
   const found: TestInstance[] = []
   const walk = (node: string | TestNode) => {
@@ -259,13 +266,6 @@ function textColour(text: RegExp | string) {
   return look(screen.getByText(text, { includeHiddenElements: true })).color
 }
 
-// The colour of the svg a glyph draws in, under `under` or anywhere.
-function glyphColours(under?: TestInstance): unknown[] {
-  return hosts(under)
-    .filter((node) => node.type === 'RNSVGSvgView')
-    .map((node): unknown => node.props.color)
-}
-
 beforeEach(() => {
   jest.useFakeTimers()
 })
@@ -279,11 +279,7 @@ afterEach(() => {
 describe.each(SCHEMES)(
   'the status family in %s',
   (_name, scheme, product, theme) => {
-    const { colors, stateLayerOpacity } = scopeFor(
-      scheme,
-      theme,
-      product,
-    ).theme
+    const { colors, stateLayerOpacity } = scopeFor(scheme, theme, product).theme
     const page = colors.paper
 
     describe('text, 4.5:1 against what it sits on', () => {
@@ -296,9 +292,7 @@ describe.each(SCHEMES)(
         )
 
         for (const text of ['Label', '40%', 'Supporting line']) {
-          expect(contrastOf(textColour(text), page)).toBeGreaterThanOrEqual(
-            4.5,
-          )
+          expect(contrastOf(textColour(text), page)).toBeGreaterThanOrEqual(4.5)
         }
       })
 
@@ -332,9 +326,7 @@ describe.each(SCHEMES)(
         )
 
         for (const text of ['Label', '40%']) {
-          expect(contrastOf(textColour(text), page)).toBeGreaterThanOrEqual(
-            4.5,
-          )
+          expect(contrastOf(textColour(text), page)).toBeGreaterThanOrEqual(4.5)
         }
       })
 
@@ -382,7 +374,7 @@ describe.each(SCHEMES)(
         )
 
         expect(Number(layer.opacity)).toBeCloseTo(
-          stateLayerOpacity.pressed,
+          stateLayerOpacity.kansoPressed,
           5,
         )
         expect(
@@ -439,7 +431,7 @@ describe.each(SCHEMES)(
         expect(contrastOf(colors.caution, page)).toBeGreaterThanOrEqual(3)
       })
 
-      it("draws a target marker against the fill and the track it crosses", async () => {
+      it('draws a target marker against the fill and the track it crosses', async () => {
         await drawn(
           scheme,
           product,
@@ -581,10 +573,10 @@ describe.each(SCHEMES)(
               First item
             </StatusMark>,
           )
-          const [mark] = hosts(screen.getByTestId('status')).filter(
+          const mark = hosts(screen.getByTestId('status')).find(
             (node) => node.props['aria-hidden'] === true,
           )
-          const style = look(mark)
+          const style = look(mark ?? { props: {} })
 
           expect(
             contrastOf(style.backgroundColor ?? style.borderColor, page),
@@ -623,9 +615,9 @@ describe('the status family under forced colours on the web', () => {
       </StatusMark>,
     )
     await advance()
-    const [mark] = hosts(screen.getByTestId('status')).filter(
+    const mark = hosts(screen.getByTestId('status')).find(
       (node) => node.props['aria-hidden'] === true,
-    )
+    ) ?? { props: {} }
 
     expect(look(mark)).toMatchObject({ borderWidth: 5, height: 10 })
     expect(look(mark).backgroundColor).toBeUndefined()

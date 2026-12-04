@@ -143,16 +143,18 @@ describe("the status family's layout", () => {
       (segment) => segment.getBoundingClientRect(),
     )
 
+    const gaps = boxes
+      .slice(1)
+      .map((box, index) => Math.round(box.left - boxes[index].right))
+
     expect(boxes).toHaveLength(4)
-    for (const [index, box] of boxes.entries()) {
-      expect(box.width).toBeCloseTo(boxes[0].width, 0)
-      if (index > 0) {
-        expect(box.left - boxes[index - 1].right).toBeCloseTo(2, 0)
-      }
-    }
+    expect(boxes.map((box) => Math.round(box.width - boxes[0].width))).toEqual([
+      0, 0, 0, 0,
+    ])
+    expect(gaps).toEqual([2, 2, 2])
   })
 
-  it('stands the target marker at its share of the track', async () => {
+  it('centres the target marker on its share of the track', async () => {
     const container = await mounted('meter-target', () => (
       <Meter label="Label" target={50} testID="meter" tone="ink" value={64} />
     ))
@@ -160,7 +162,10 @@ describe("the status family's layout", () => {
     const [, marker] = track.children
     const box = track.getBoundingClientRect()
 
-    expect(marker.getBoundingClientRect().left - box.left).toBeCloseTo(
+    const drawn = marker.getBoundingClientRect()
+
+    // Centred on the value, half its 2dp either side.
+    expect(drawn.left + drawn.width / 2 - box.left).toBeCloseTo(
       box.width / 2,
       0,
     )

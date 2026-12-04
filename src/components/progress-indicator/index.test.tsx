@@ -471,7 +471,9 @@ describe('ProgressIndicator', () => {
       expect(transformOf(start).translateX).toBeCloseTo(-WIDTH * 0.4, 5)
 
       await advance(700)
-      const midway = Number(transformOf(getAnimatedStyle(kanso().bar)).translateX)
+      const midway = Number(
+        transformOf(getAnimatedStyle(kanso().bar)).translateX,
+      )
 
       expect(midway).toBeGreaterThan(-WIDTH * 0.4)
       expect(midway).toBeLessThan(WIDTH)
@@ -566,7 +568,9 @@ describe('ProgressIndicator', () => {
       [3, 99],
       [1.5, 99.5],
     ])('keeps a gap of %f at %f', async (gap, value) => {
-      await render(<ProgressIndicator label="Label" shape="wavy" value={value} />)
+      await render(
+        <ProgressIndicator label="Label" shape="wavy" value={value} />,
+      )
       await layOut()
       const active = getAnimatedStyle(lineParts().active)
 
@@ -579,7 +583,9 @@ describe('ProgressIndicator', () => {
         <ProgressIndicator label="Label" shape="wavy" value={40} />,
       )
       await layOut()
-      await rerender(<ProgressIndicator label="Label" shape="wavy" value={80} />)
+      await rerender(
+        <ProgressIndicator label="Label" shape="wavy" value={80} />,
+      )
       await advance(motion.durationMedium1 / 2)
       const midway = getAnimatedStyle(lineParts().active).width
 
@@ -597,7 +603,9 @@ describe('ProgressIndicator', () => {
         <ProgressIndicator label="Label" shape="wavy" value={40} />,
       )
       await layOut()
-      await rerender(<ProgressIndicator label="Label" shape="wavy" value={80} />)
+      await rerender(
+        <ProgressIndicator label="Label" shape="wavy" value={80} />,
+      )
       await advance(0)
 
       expect(getAnimatedStyle(lineParts().active).width).toBe(ROOM * 0.8)
@@ -718,7 +726,9 @@ describe('ProgressIndicator', () => {
 
   describe("indeterminate, as Material Design's bars", () => {
     it('starts its two bars before the row, at Material’s smallest scale', async () => {
-      await render(<ProgressIndicator isIndeterminate label="Label" shape="wavy" />)
+      await render(
+        <ProgressIndicator isIndeterminate label="Label" shape="wavy" />,
+      )
       await layOut(WIDE)
       const { primary, secondary } = bars()
 
@@ -733,7 +743,9 @@ describe('ProgressIndicator', () => {
     })
 
     it('sweeps them across the row and starts again every two seconds', async () => {
-      await render(<ProgressIndicator isIndeterminate label="Label" shape="wavy" />)
+      await render(
+        <ProgressIndicator isIndeterminate label="Label" shape="wavy" />,
+      )
       await layOut(WIDE)
       await advance(1000)
       const midway = transformOf(getAnimatedStyle(bars().primary))
@@ -772,7 +784,9 @@ describe('ProgressIndicator', () => {
     })
 
     it('scales its bars from their own start', async () => {
-      await render(<ProgressIndicator isIndeterminate label="Label" shape="wavy" />)
+      await render(
+        <ProgressIndicator isIndeterminate label="Label" shape="wavy" />,
+      )
       await layOut(WIDE)
 
       expect(styleOf(bars().primary).transformOrigin).toBe('left center')
@@ -782,7 +796,9 @@ describe('ProgressIndicator', () => {
     // indeterminate one keeps it between each bar and the track, at every
     // moment of a pass.
     it('leaves the track 4dp clear of each bar as they cross the row', async () => {
-      await render(<ProgressIndicator isIndeterminate label="Label" shape="wavy" />)
+      await render(
+        <ProgressIndicator isIndeterminate label="Label" shape="wavy" />,
+      )
       await layOut(WIDE)
 
       // What is drawn at twenty moments of a pass: the stretch of the row
@@ -830,13 +846,17 @@ describe('ProgressIndicator', () => {
     })
 
     it('mirrors the row under a right-to-left layout', async () => {
-      await render(<ProgressIndicator isIndeterminate label="Label" shape="wavy" />)
+      await render(
+        <ProgressIndicator isIndeterminate label="Label" shape="wavy" />,
+      )
       await layOut(WIDE)
 
       expect(styleOf(bars().row).transform).toBeUndefined()
 
       jest.replaceProperty(I18nManager, 'isRTL', true)
-      await render(<ProgressIndicator isIndeterminate label="Label" shape="wavy" />)
+      await render(
+        <ProgressIndicator isIndeterminate label="Label" shape="wavy" />,
+      )
       await layOut(WIDE)
 
       expect(styleOf(bars().row).transform).toEqual([{ scaleX: -1 }])
@@ -1138,7 +1158,10 @@ describe('ProgressIndicator', () => {
       const sweepOf = () => {
         const [start, end] = endsOf(arcs()[0].d)
         const sweep = angleOf(end) - angleOf(start)
-        return { start: angleOf(start), sweep: sweep < 0 ? sweep + TURN : sweep }
+        return {
+          start: angleOf(start),
+          sweep: sweep < 0 ? sweep + TURN : sweep,
+        }
       }
       const first = sweepOf()
       await advance(600)
@@ -1178,7 +1201,7 @@ describe('ProgressIndicator', () => {
   })
 
   describe('wavy, as a ring', () => {
-    it('is 40 across, as Kanso's range stops there, with a wave over the active arc', async () => {
+    it("is 40 across, as Kanso's range stops there, with a wave over the active arc", async () => {
       await render(
         <ProgressIndicator
           label="Label"
@@ -1258,7 +1281,9 @@ describe('ProgressIndicator', () => {
 
     expect(fillOf(kanso().bar)).toBe(colors.accent)
     expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining(`ProgressIndicator's tone="primary" is deprecated`),
+      expect.stringContaining(
+        `ProgressIndicator's tone="primary" is deprecated`,
+      ),
     )
 
     warn.mockClear()

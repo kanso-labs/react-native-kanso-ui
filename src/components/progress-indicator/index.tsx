@@ -247,7 +247,7 @@ type ProgressIndicatorShape = 'flat' | 'wavy'
 
 // The shared line's two tones, and Material Design's name for the first,
 // kept working and deprecated.
-type ProgressIndicatorTone = IndicatorTone | 'primary'
+type ProgressIndicatorTone = 'primary' | IndicatorTone
 
 type ProgressIndicatorVariant = 'circular' | 'linear'
 
@@ -408,6 +408,20 @@ const styles = StyleSheet.create({
     height: THICKNESS,
     width: THICKNESS,
   },
+  // The dots, scrolling one pitch toward the start of the line and starting
+  // again.
+  dotRow: {
+    flexDirection: 'row',
+    gap: PITCH - THICKNESS,
+  },
+  // What the buffer leaves of the track, which the dots fill.
+  dots: {
+    flexGrow: 1,
+    flexShrink: 1,
+    height: THICKNESS,
+    minWidth: 0,
+    overflow: 'hidden',
+  },
   // Kanso's bar (`k-progress__bar`), from the track's start, its corners the
   // track's own.
   kansoBar: {
@@ -423,20 +437,6 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     borderRadius: KANSO_CORNER,
     height: THICKNESS,
-    overflow: 'hidden',
-  },
-  // The dots, scrolling one pitch toward the start of the line and starting
-  // again.
-  dotRow: {
-    flexDirection: 'row',
-    gap: PITCH - THICKNESS,
-  },
-  // What the buffer leaves of the track, which the dots fill.
-  dots: {
-    flexGrow: 1,
-    flexShrink: 1,
-    height: THICKNESS,
-    minWidth: 0,
     overflow: 'hidden',
   },
   // The flat line's row, whose width the line is drawn to.
@@ -971,11 +971,7 @@ function LinearTrack({
   // Kanso's line, unless one of the expressive forms is asked for. A wavy line
   // whose length is unknown stands still as Kanso's does under reduced
   // motion, since its sweeping bars are motion however slowly they go.
-  if (
-    isIndeterminate
-      ? !wavy || reduceMotion
-      : !wavy && buffer === undefined
-  ) {
+  if (isIndeterminate ? !wavy || reduceMotion : !wavy && buffer === undefined) {
     return (
       <KansoLine
         colors={colors}

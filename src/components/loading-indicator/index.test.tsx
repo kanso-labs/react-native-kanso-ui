@@ -14,6 +14,8 @@ import { act, render, screen } from '@testing-library/react-native'
 import { createRef } from 'react'
 import { StyleSheet, View } from 'react-native'
 
+import type { LoadingIndicatorSize } from '.'
+
 import { LoadingIndicator } from '.'
 import { scopeFor } from '../../theme/scope'
 
@@ -194,7 +196,7 @@ describe('LoadingIndicator', () => {
     [undefined, 40],
     ['md', 40],
     ['sm', 24],
-  ] as const)(
+  ] satisfies [LoadingIndicatorSize | undefined, number][])(
     'is a %s circle %ddp across, Kanso’s spinner, with the shape drawn over all of it',
     async (size, side) => {
       await render(<LoadingIndicator aria-label="Label" size={size} />)
@@ -292,7 +294,9 @@ describe('LoadingIndicator', () => {
     }
 
     for (const reach of reached) {
-      expect(reach).toEqual(SHAPES.softBurst.map((each) => expect.closeTo(each, 2)))
+      expect(reach).toEqual(
+        SHAPES.softBurst.map((each) => expect.closeTo(each, 2)),
+      )
     }
     expect(angles).toEqual(
       [0, 45, 90, 135].map((angle) => expect.closeTo(angle, 1)),

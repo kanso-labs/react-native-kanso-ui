@@ -503,8 +503,8 @@ name and prop still compiles, but these change what a call site draws:
   shape is 40dp unless `diameter` says otherwise, and Kanso's range is 24 to 40.
   Menu's loading ring is 24dp, where it was 20.
 - **LoadingIndicator is 40dp**, where it was 48, and takes a new `size="sm"` for
-  24dp. Its shape is `accent`, and a contained one sits on a `container`
-  circle, where it was `on-primary-container` on `primary-container`.
+  24dp. Its shape is `accent`, and a contained one sits on a `container` circle,
+  where it was `on-primary-container` on `primary-container`.
 - **Under reduced motion** the indeterminate line stands still as the whole
   track with the bar over it at 66% opacity, the wavy one included. Kanso's page
   gives 40%, but that is under 3:1 against the page in the light scheme, under

@@ -1383,7 +1383,12 @@ function Showcase({ name }: ShowcaseProps) {
       >
         <Meter label="Label" value={60} />
         <Meter caption="Supporting line" label="Label" tone="ink" value={60} />
-        <Meter caption="Within range" label="Label" tone="positive" value={40} />
+        <Meter
+          caption="Within range"
+          label="Label"
+          tone="positive"
+          value={40}
+        />
         <Meter
           caption="Over the limit"
           label="Label"
