@@ -832,18 +832,17 @@ describe('the pending state', () => {
     },
   )
 
-  it.each(SIZES)(
-    'draws its ring at the icon’s size at %s',
-    async (size, _edge, iconSize) => {
-      await render(
-        <IconButton aria-label="Label" isPending size={size}>
-          {ICON}
-        </IconButton>,
-      )
+  // Kanso's spinner is 24dp in buttons, so every size draws the same ring,
+  // whatever the icon's size.
+  it.each(SIZES)('draws its ring at Kanso’s 24dp at %s', async (size) => {
+    await render(
+      <IconButton aria-label="Label" isPending size={size}>
+        {ICON}
+      </IconButton>,
+    )
 
-      expect(ringDrawing().size).toEqual([iconSize, iconSize])
-    },
-  )
+    expect(ringDrawing().size).toEqual([24, 24])
+  })
 
   it('keeps its focus ring, and draws no hover or press', async () => {
     await render(

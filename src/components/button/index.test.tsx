@@ -1003,21 +1003,18 @@ describe('the pending state', () => {
     },
   )
 
-  // The device's text size under the suite: React Native's Jest preset
-  // reports a font scale of 2.
-  it.each(SIZES)(
-    'draws its ring at the label’s type size at %s',
-    async (size, _metrics, _role, _icon, fontSize) => {
-      jest.spyOn(console, 'warn').mockImplementation(() => {})
-      await render(
-        <Button isPending size={size}>
-          Label
-        </Button>,
-      )
+  // Kanso's spinner is 24dp in buttons, so every size draws the same ring,
+  // whatever the label's type size or the device's text size.
+  it.each(SIZES)('draws its ring at Kanso’s 24dp at %s', async (size) => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {})
+    await render(
+      <Button isPending size={size}>
+        Label
+      </Button>,
+    )
 
-      expect(ringDrawing().size).toEqual([fontSize * 2, fontSize * 2])
-    },
-  )
+    expect(ringDrawing().size).toEqual([24, 24])
+  })
 
   it('keeps its focus ring, and draws no hover or press', async () => {
     await render(

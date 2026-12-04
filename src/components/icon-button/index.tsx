@@ -443,11 +443,7 @@ function IconButton({
         <IconStyleContext value={iconStyle}>{children}</IconStyleContext>
       </PendingContent>
       {pending ? (
-        <PendingRing
-          color={colors.content}
-          diameter={iconStyle.size}
-          label={ringLabel}
-        />
+        <PendingRing color={colors.content} label={ringLabel} />
       ) : null}
     </AnimatedPressable>
   )

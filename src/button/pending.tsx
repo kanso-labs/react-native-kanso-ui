@@ -9,6 +9,7 @@ import type { IconStyle } from '../glyphs/icon-style'
 import { ProgressIndicator } from '../components/progress-indicator'
 import { IconStyleContext } from '../glyphs/icon-style'
 import { useMessages } from '../i18n/provider'
+import { useTheme } from '../theme/scope'
 
 // What a pending button draws and says, shared by Button and IconButton as
 // web's ButtonBase draws it for both: the content hidden in place, the ring
@@ -79,16 +80,15 @@ function PendingContent({
 
 /**
  * The indeterminate ring a pending button draws over its content, in the
- * button's content colour rather than the progress page's primary, which on a
- * filled button is the fill itself. `diameter` is what the content it
- * replaces measures, the label's type size on Button and the icon on
- * IconButton, which is what web's `1em` reads in each.
+ * button's content colour rather than the progress page's accent, which on an
+ * accent button is the fill itself and so invisible.
  *
- * That is under Kanso's 24dp spinner, the smallest its page draws, on
- * purpose: the ring stands in for the label or icon it hides, at their size,
- * so the button keeps its look while it waits, and kanso-ui's pending ring is
- * the same `1em`. Bringing it to 24 is a change for both libraries together,
- * so they keep one look.
+ * It is Kanso's spinner, which its ProgressIndicator page draws at 24dp "in
+ * rows, buttons and small areas": 24dp in every Button and IconButton size,
+ * as kanso-ui's is, rather than the label's or the icon's size, so a pending
+ * button shows the same ring wherever it sits. It fits the smallest, the
+ * 32dp `xs`, with 4dp to spare above and below. The size is the theme's
+ * `kanso-icon-lg`, which is Kanso's 24.
  *
  * On iOS and Android the ring is hidden from a screen reader: the button
  * already carries its name and its busy state, and the ring would be a
@@ -97,13 +97,13 @@ function PendingContent({
  */
 function PendingRing({
   color,
-  diameter,
   label,
 }: {
   readonly color: ColorValue
-  readonly diameter: number
   readonly label: string
 }) {
+  const diameter = useTheme().sizing.kansoIconLg
+
   return (
     <View style={pendingStyles.ring}>
       <IconStyleContext value={slotOf(color, diameter)}>
