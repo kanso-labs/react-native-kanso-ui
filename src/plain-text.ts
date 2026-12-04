@@ -18,7 +18,7 @@ const NOTHING: Reading = { silent: false, text: '', unread: false }
 // text of React Native and of the library. Any other element may draw words
 // other than its children, as a translation wrapper given fallback text
 // does, so what it holds is not taken for what it says.
-const TEXT_TYPES: readonly unknown[] = [Fragment, NativeText, Text]
+const TEXT_TYPES: ReadonlySet<unknown> = new Set([Fragment, NativeText, Text])
 
 function read(node: ReactNode): Reading {
   if (node === null || node === undefined || typeof node === 'boolean') {
@@ -42,7 +42,7 @@ function read(node: ReactNode): Reading {
     if (children === undefined) {
       return { silent: true, text: '', unread: false }
     }
-    return TEXT_TYPES.includes(node.type)
+    return TEXT_TYPES.has(node.type)
       ? read(children)
       : { silent: false, text: '', unread: true }
   }

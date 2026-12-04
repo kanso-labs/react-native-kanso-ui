@@ -66,6 +66,7 @@ const ICON = <PersonGlyph />
 const FIRST = ['first']
 const BADGED = <Badge count={3}>{ICON}</Badge>
 const OWN_WORDS = <OwnWords />
+const TRANSLATED = <Translated>Headline</Translated>
 const SUNKEN = {
   backgroundColor: scopeFor('light', {}).theme.colors.surfaceSunken,
 }
@@ -264,12 +265,6 @@ function OwnWords() {
   return <NativeText>Headline</NativeText>
 }
 
-// A component that draws other words than its children, as a translation
-// wrapper given fallback text does.
-function Translated(_props: { readonly children: string }) {
-  return <NativeText>Title</NativeText>
-}
-
 // The hairline's host, which a role query does not reach, since a
 // separator is not an element a screen reader stops on.
 function separatorOf(): TestInstance {
@@ -297,6 +292,12 @@ function stubForcedColours(matches = true) {
 // a control reads as its name.
 function textColour(text: string, hidden = true) {
   return look(screen.getByText(text, { includeHiddenElements: hidden })).color
+}
+
+// A component that draws other words than its children, as a translation
+// wrapper given fallback text does.
+function Translated(_props: { readonly children: string }) {
+  return <NativeText>Title</NativeText>
 }
 
 beforeEach(() => {
@@ -943,13 +944,7 @@ describe('what a screen reader is told', () => {
     await drawn(
       'light',
       undefined,
-      <Table
-        caption={
-          <>
-            Headline {ICON}
-          </>
-        }
-      >
+      <Table caption={<>Headline {ICON}</>}>
         <Table.Header>
           <Table.Column id="colName" isRowHeader>
             Label
@@ -967,36 +962,6 @@ describe('what a screen reader is told', () => {
     )
 
     expect(labelled?.props['aria-label']).toBe('Headline')
-  })
-
-  it("warns on iOS rather than trust a component's children as its words", async () => {
-    jest.replaceProperty(Platform, 'OS', 'ios')
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
-    await drawn(
-      'light',
-      undefined,
-      <Table caption={<Translated>Headline</Translated>}>
-        <Table.Header>
-          <Table.Column id="colName" isRowHeader>
-            Label
-          </Table.Column>
-        </Table.Header>
-        <Table.Body>
-          <Table.Row id="first">
-            <Table.Cell>First item</Table.Cell>
-          </Table.Row>
-        </Table.Body>
-      </Table>,
-    )
-    const labelled = hosts().find(
-      (node) => node.props['aria-labelledby'] !== undefined,
-    )
-
-    expect(labelled?.props['aria-label']).toBeUndefined()
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('on iOS the table has no name'),
-    )
-    warn.mockRestore()
   })
 
   it('warns on iOS when a caption draws words that cannot be read off it', async () => {
@@ -1023,6 +988,35 @@ describe('what a screen reader is told', () => {
       expect.stringContaining('on iOS the table has no name'),
     )
     warn.mockRestore()
+  })
+
+  // The warning itself is said once per run, which the test before this one
+  // pins.
+  it("names no table on iOS from a component's children", async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios')
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await drawn(
+      'light',
+      undefined,
+      <Table caption={TRANSLATED}>
+        <Table.Header>
+          <Table.Column id="colName" isRowHeader>
+            Label
+          </Table.Column>
+        </Table.Header>
+        <Table.Body>
+          <Table.Row id="first">
+            <Table.Cell>First item</Table.Cell>
+          </Table.Row>
+        </Table.Body>
+      </Table>,
+    )
+    const labelled = hosts().find(
+      (node) => node.props['aria-labelledby'] !== undefined,
+    )
+
+    expect(labelled).toBeDefined()
+    expect(labelled?.props['aria-label']).toBeUndefined()
   })
 
   it("keeps a table's own label over its caption", async () => {
