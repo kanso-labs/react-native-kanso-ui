@@ -27,17 +27,23 @@ import {
 } from 'react-native'
 import { useOverlayTriggerState } from 'react-stately/useOverlayTriggerState'
 
-import type { ButtonSlots } from '../button/slots'
+import type { ButtonSlots, CriticalActions } from '../button/slots'
 import type { ResolvedTheme } from '../theme/scope'
+import type { PanelFocusParts } from './initial-focus'
 
 import { AnimatedPressable } from '../button'
-import { ButtonSlotContext, ButtonTooltipContext } from '../button/slots'
+import {
+  ButtonSlotContext,
+  ButtonTooltipContext,
+  CriticalActionsContext,
+} from '../button/slots'
 import { StandardIconColorContext } from '../button/standard'
 import { OverlayHost } from '../overlay'
 import { textOf } from '../plain-text'
 import { SeparatorOrientationContext } from '../separator'
 import { useTheme } from '../theme/scope'
 import { composeStyles, themedStyles } from '../theme/styles'
+import { placeInitialFocus } from './initial-focus'
 
 // The window a modal surface is drawn in, and what a dialog and a sheet share
 // around it: the trigger that opens it, the open state, the scrim, and where
@@ -99,6 +105,12 @@ type ModalTrigger = {
 
 type ModalWindowProps = {
   readonly children?: ReactNode
+  /**
+   * The surface's parts that decide where keyboard focus goes as it opens on
+   * the web, and whether they are laid out yet; see src/modal's
+   * initial-focus.ts.
+   */
+  readonly focus?: PanelFocusParts & { readonly ready: boolean }
   /** Whether Android's back gesture and Escape on web leave it open. */
   readonly isKeyboardDismissDisabled: boolean
   /**
@@ -118,8 +130,8 @@ type ModalWindowProps = {
   readonly title: HostInstance | null
 }
 
-// Sends the screen reader to the headline once the window has shown. React
-// Native Web's `Modal` moves focus into itself.
+// Sends the screen reader to the headline once the window has shown. On the
+// web, keyboard focus is placed by `useInitialFocus` instead.
 function focusOf(title: HostInstance | null) {
   return () => {
     if (title !== null && Platform.OS !== 'web') {
@@ -152,6 +164,7 @@ function insetsOf(insets: EdgeInsets): ViewStyle {
  */
 function ModalWindow({
   children,
+  focus,
   isKeyboardDismissDisabled,
   label,
   labelledBy,
@@ -161,6 +174,9 @@ function ModalWindow({
   title,
 }: ModalWindowProps) {
   const styles = stylesOf(useTheme())
+  const critical = useCriticalActions()
+
+  useInitialFocus(focus, critical.marked)
 
   return (
     <Modal
@@ -182,30 +198,32 @@ function ModalWindow({
           a rule in it run the way the toolbar that opened it set, or an
           icon button in it take the colour that toolbar gives its own. */}
       <ButtonSlotContext value={null}>
-        <ButtonTooltipContext value={null}>
-          <SeparatorOrientationContext value={null}>
-            <StandardIconColorContext value={null}>
-              <OverlayHost>
-                {/* A screen reader and a keyboard skip the scrim: the first
+        <CriticalActionsContext value={critical.actions}>
+          <ButtonTooltipContext value={null}>
+            <SeparatorOrientationContext value={null}>
+              <StandardIconColorContext value={null}>
+                <OverlayHost>
+                  {/* A screen reader and a keyboard skip the scrim: the first
               closes the surface with the back or escape gesture, the second
               with Escape. React Native Web's Pressable is a tab stop unless
               told otherwise, whatever `focusable` says. */}
-                <AnimatedPressable
-                  accessible={false}
-                  aria-hidden
-                  focusable={false}
-                  onPress={onScrimPress}
-                  style={composeStyles<AnimatedStyle<ViewStyle>>(
-                    styles.scrim,
-                    scrim,
-                  )}
-                  tabIndex={-1}
-                />
-                {children}
-              </OverlayHost>
-            </StandardIconColorContext>
-          </SeparatorOrientationContext>
-        </ButtonTooltipContext>
+                  <AnimatedPressable
+                    accessible={false}
+                    aria-hidden
+                    focusable={false}
+                    onPress={onScrimPress}
+                    style={composeStyles<AnimatedStyle<ViewStyle>>(
+                      styles.scrim,
+                      scrim,
+                    )}
+                    tabIndex={-1}
+                  />
+                  {children}
+                </OverlayHost>
+              </StandardIconColorContext>
+            </SeparatorOrientationContext>
+          </ButtonTooltipContext>
+        </CriticalActionsContext>
       </ButtonSlotContext>
     </Modal>
   )
@@ -250,6 +268,62 @@ function registerOf<Part extends string>(
       setParts((parts) => ({ ...parts, [part]: parts[part] - 1 }))
     }
   }
+}
+
+/**
+ * The destructive actions drawn in a surface, which its `critical` Buttons
+ * mark as they are drawn, so it never opens with focus on one.
+ */
+function useCriticalActions() {
+  const [marked] = useState(() => new Set<unknown>())
+  const actions = useMemo<CriticalActions>(
+    () => ({
+      mark: (node) => {
+        marked.add(node)
+        return () => {
+          marked.delete(node)
+        }
+      },
+    }),
+    [marked],
+  )
+
+  return { actions, marked }
+}
+
+/**
+ * Places keyboard focus in the surface once it is laid out on the web, two
+ * frames after its parts are ready: one for React Native Web's `Modal` to
+ * show what it mounted hidden, and one for the browser to lay it out. Once
+ * per opening, since the window mounts with the surface and goes with it.
+ */
+function useInitialFocus(
+  focus: (PanelFocusParts & { readonly ready: boolean }) | undefined,
+  critical: ReadonlySet<unknown>,
+) {
+  const placed = useRef(false)
+
+  useEffect(() => {
+    if (
+      focus === undefined ||
+      Platform.OS !== 'web' ||
+      placed.current ||
+      !focus.ready
+    ) {
+      return undefined
+    }
+
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        placed.current = true
+        placeInitialFocus(focus, critical)
+      })
+    })
+
+    return () => {
+      cancelAnimationFrame(frame)
+    }
+  }, [critical, focus])
 }
 
 /**

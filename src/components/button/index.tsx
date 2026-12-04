@@ -32,6 +32,7 @@ import {
   toggleState,
   useButtonAction,
   useCorner,
+  useCriticalMark,
   useSlotTrigger,
 } from '../../button'
 import {
@@ -55,6 +56,7 @@ import {
 import { drawnSize } from '../../button/size'
 import { IconStyleContext } from '../../glyphs/icon-style'
 import { hitSlop, usePressFeedback } from '../../press'
+import { refsOf } from '../../ref'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 import { nativeWeight, useTypeRole } from '../../typography/roles'
@@ -502,6 +504,9 @@ function Button({
   // A link is never pending, as on web, where its props have no such state.
   const pending = href === undefined && isPending
   const ringLabel = usePending(pending, pendingLabel)
+  // A destructive action tells the dialog or sheet around it, which never
+  // opens with focus on it.
+  const criticalMark = useCriticalMark(variant === 'critical')
 
   // The three props that make this a toggle, read as web reads them. The
   // types keep them off an `accent`, `critical` or `text` button; the check
@@ -620,6 +625,7 @@ function Button({
             ? action.onPress
             : pressThen(action.onPress, membership.toggle)
       }
+      ref={refsOf(triggerProps.ref, criticalMark)}
       style={composeStyles<AnimatedStyle<ViewStyle>>(
         styles.base,
         sizesOf(theme)[size],
