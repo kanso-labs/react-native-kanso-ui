@@ -4,6 +4,7 @@ import type { TextStyle, ViewProps, ViewStyle } from 'react-native'
 import { use } from 'react'
 import { Text as NativeText, StyleSheet, View } from 'react-native'
 
+import { useForcedColors } from '../../field/contrast'
 import { SeparatorOrientationContext } from '../../separator'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
@@ -26,7 +27,11 @@ import { familyStyle } from '../../typography/roles'
 // label is read in its place, and the rule beside it is hidden. It does not
 // move on its own, and steps without animation when the call site moves it,
 // so reduced motion needs nothing of it. The label is one text, so a time
-// nested in it, `Now · <Text>14:32</Text>`, keeps the space before it.
+// nested in it in React Native's own `Text`,
+// `Now · <NativeText>14:32</NativeText>`, keeps the space before it and
+// takes the pill's colour and type, as a `<time>` inside web's label does. The library's `Text` sets its own colour
+// and type role, as web's does, so nested here it would draw `on-surface` on
+// the `accent` pill, which is 1:1 in the library's own schemes.
 //
 // It is as wide as its container, as the hairline is. Kanso's preview puts
 // it in an inset list, so in a card or a list whose rows sit 16dp in, give
@@ -75,12 +80,24 @@ const NOW_WEIGHT = 700
 
 const fillOf = themedStyles(({ colors }) =>
   StyleSheet.create({
+    // The hairline under forced colours on the web, where the fill is
+    // painted over and a border is kept, as web's hairline draws one. The
+    // view is as thick as the border, so the border is the whole of it, and
+    // the mode recolours it.
+    forcedHorizontal: { borderColor: colors.ink, borderTopWidth: 1 },
+    forcedVertical: { borderColor: colors.ink, borderStartWidth: 1 },
     rule: { backgroundColor: colors.divider },
   }),
 )
 
 const nowStylesOf = themedStyles(({ colors, radii, spacing, typography }) =>
   StyleSheet.create({
+    // The pill and the rule under forced colours on the web, where their
+    // fills are painted over and a border is kept, as web's now line draws
+    // them: a 1dp border round the pill, and the rule as a 2dp border, the
+    // whole of its thickness. The mode recolours both.
+    forcedLabel: { borderColor: colors.onAccent, borderWidth: 1 },
+    forcedRule: { borderColor: colors.accent, borderTopWidth: NOW_RULE },
     // The label's pill, Kanso's accent pill.
     label: {
       alignItems: 'center',
@@ -157,6 +174,11 @@ type SeparatorProps = ViewProps & {
    * the last entry before it and the first after it, once per list. A
    * screen reader reads the label in its place, and is not told of a
    * separator. Horizontal only, since the label is what it says.
+   *
+   * Write it as a string, or nest React Native's own `Text`, which takes
+   * the pill's `on-accent` and its type. The library's `Text` sets a colour
+   * and a type role of its own, so nested here it draws `on-surface` on the
+   * `accent` pill, where it cannot be read.
    */
   readonly label?: ReactNode
   /**
@@ -189,11 +211,17 @@ type SeparatorProps = ViewProps & {
  * held 16dp in rather than with the container's edge.
  *
  * ```tsx
- * <Separator inset="both" label={<>Now · <Text>14:32</Text></>} />
+ * import { Text as NativeText } from 'react-native'
+ *
+ * <Separator inset="both" label={<>Now · <NativeText>14:32</NativeText></>} />
  * ```
  *
- * Web draws the rule again as a border under forced colours, which neither
- * iOS nor Android has. `style`, `ref` and `testID` land on the `View`, and a
+ * The time is in React Native's own `Text`, which takes the pill's colour
+ * and type, where the library's `Text` above would set its own.
+ *
+ * Under forced colours on the web, as Windows High Contrast sets them, the
+ * hairline, the pill and the rule are drawn as borders, which the mode keeps
+ * where it paints over a fill; neither iOS nor Android forces colours. `style`, `ref` and `testID` land on the `View`, and a
  * `style` there applies over the rule's own.
  */
 function Separator({
@@ -206,6 +234,7 @@ function Separator({
   const theme = useTheme()
   const provided = use(SeparatorOrientationContext)
   const orientation = own ?? provided ?? 'horizontal'
+  const forced = useForcedColors()
   const face = familyStyle(
     useFontFamily(theme.typography.fontFamilyPlain, NOW_WEIGHT),
   )
@@ -222,14 +251,25 @@ function Separator({
           style,
         )}
       >
-        <View style={now.label}>
+        <View
+          style={composeStyles<ViewStyle>(
+            now.label,
+            forced ? now.forcedLabel : undefined,
+          )}
+        >
           {/* One text, so a time nested in the label keeps the space
               before it. */}
           <NativeText style={composeStyles<TextStyle>(face, now.text)}>
             {label}
           </NativeText>
         </View>
-        <View aria-hidden style={now.rule} />
+        <View
+          aria-hidden
+          style={composeStyles<ViewStyle>(
+            now.rule,
+            forced ? now.forcedRule : undefined,
+          )}
+        />
       </View>
     )
   }
@@ -242,6 +282,11 @@ function Separator({
       style={composeStyles<ViewStyle>(
         styles[orientation],
         fillOf(theme).rule,
+        forced
+          ? fillOf(theme)[
+              orientation === 'vertical' ? 'forcedVertical' : 'forcedHorizontal'
+            ]
+          : undefined,
         insetsOf(theme)[orientation][inset],
         style,
       )}

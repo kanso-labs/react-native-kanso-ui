@@ -847,46 +847,55 @@ function CollectionView<T extends object = object>({
     ],
   )
 
+  // A Kanso List tells what it holds the ground it is drawn on, its own
+  // `style`'s background among them, so a badge in an unselected row rings
+  // in it, as web's badge ring follows the ground it sits on.
+  const provided = kanso && isList ? ground : around
+
   return (
     <CollectionContext value={value}>
-      <FlatList
-        {...props}
-        // A list is a scroll view, which hands Android no `aria-label`.
-        accessibilityLabel={props.accessibilityLabel ?? props['aria-label']}
-        contentContainerStyle={composeStyles<ViewStyle>(
-          kanso ? undefined : own.content,
-          contentContainerStyle,
-        )}
-        data={entries}
-        // Enough rows drawn at first to hold the one a screen reader is sent
-        // to, which has to be there to be sent to.
-        initialNumToRender={Math.max(INITIAL_ROWS, focusIndex + 1)}
-        keyboardShouldPersistTaps={
-          keyboardShouldPersistTaps ??
-          (autocomplete === null ? undefined : 'handled')
-        }
-        keyExtractor={keyOf}
-        ListEmptyComponent={isLoading ? undefined : EmptyState}
-        ListFooterComponent={loadMore === undefined ? undefined : LoaderRow}
-        onEndReached={loadMore === undefined ? undefined : loadMoreOf(loadMore)}
-        onEndReachedThreshold={loadMore?.scrollOffset ?? LOAD_OFFSET}
-        onLayout={revealOnLayout(onLayout, {
-          index: revealFocus && !revealed ? focusIndex : -1,
-          list,
-          setRevealed,
-        })}
-        onScrollToIndexFailed={scrollNear(list)}
-        ref={refsOf(setList, ref)}
-        renderItem={renderEntry}
-        stickyHeaderIndices={isList ? sticky : undefined}
-        // Holds the function each cell is drawn through across renders,
-        // which a `FlatList` otherwise builds anew on each one, and a cell
-        // handed a new one re-renders. `renderEntry` draws a cell from its
-        // entry alone, and what every cell shares comes through the
-        // collection's context, so nothing else has to reach it.
-        strictMode
-        style={listStyle}
-      />
+      <GroundContext value={provided}>
+        <FlatList
+          {...props}
+          // A list is a scroll view, which hands Android no `aria-label`.
+          accessibilityLabel={props.accessibilityLabel ?? props['aria-label']}
+          contentContainerStyle={composeStyles<ViewStyle>(
+            kanso ? undefined : own.content,
+            contentContainerStyle,
+          )}
+          data={entries}
+          // Enough rows drawn at first to hold the one a screen reader is sent
+          // to, which has to be there to be sent to.
+          initialNumToRender={Math.max(INITIAL_ROWS, focusIndex + 1)}
+          keyboardShouldPersistTaps={
+            keyboardShouldPersistTaps ??
+            (autocomplete === null ? undefined : 'handled')
+          }
+          keyExtractor={keyOf}
+          ListEmptyComponent={isLoading ? undefined : EmptyState}
+          ListFooterComponent={loadMore === undefined ? undefined : LoaderRow}
+          onEndReached={
+            loadMore === undefined ? undefined : loadMoreOf(loadMore)
+          }
+          onEndReachedThreshold={loadMore?.scrollOffset ?? LOAD_OFFSET}
+          onLayout={revealOnLayout(onLayout, {
+            index: revealFocus && !revealed ? focusIndex : -1,
+            list,
+            setRevealed,
+          })}
+          onScrollToIndexFailed={scrollNear(list)}
+          ref={refsOf(setList, ref)}
+          renderItem={renderEntry}
+          stickyHeaderIndices={isList ? sticky : undefined}
+          // Holds the function each cell is drawn through across renders,
+          // which a `FlatList` otherwise builds anew on each one, and a cell
+          // handed a new one re-renders. `renderEntry` draws a cell from its
+          // entry alone, and what every cell shares comes through the
+          // collection's context, so nothing else has to reach it.
+          strictMode
+          style={listStyle}
+        />
+      </GroundContext>
       {autocomplete === null ? null : <ResultsStatus count={rows} />}
     </CollectionContext>
   )

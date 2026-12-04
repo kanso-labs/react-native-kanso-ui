@@ -5,6 +5,7 @@ import { use } from 'react'
 import { Text as NativeText, View } from 'react-native'
 
 import { BadgeInFlowContext } from '../../badge'
+import { useForcedColors } from '../../field/contrast'
 import { GroundContext } from '../../ground'
 import { useLocaleOf } from '../../i18n/provider'
 import { formatCount } from '../../number/count'
@@ -136,6 +137,7 @@ function Badge({
   const locale = useLocaleOf(undefined)
   const inFlow = use(BadgeInFlowContext)
   const ground = use(GroundContext) ?? theme.colors.paper
+  const forced = useForcedColors()
   const label = count === undefined ? undefined : countOf(count, max, locale)
   const alone = children === undefined || children === null
   // A mark in the line, or placed in the flow beside its icon, has nothing
@@ -155,6 +157,7 @@ function Badge({
               alone ? styles.alone : inFlow ? styles.inFlow : styles.over,
             ],
         ringless ? own.ringless : ringOf(String(ground)),
+        forced ? own.forced : undefined,
       )}
     >
       {label === undefined ? null : (

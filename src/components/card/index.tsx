@@ -11,6 +11,7 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import type { ResolvedTheme } from '../../theme/scope'
 
 import { warnDeprecated } from '../../deprecation'
+import { useForcedColors } from '../../field/contrast'
 import { GroundContext } from '../../ground'
 import { usePressFeedback } from '../../press'
 import { useLinkPress } from '../../router'
@@ -152,6 +153,13 @@ const stylesOf = themedStyles(({ colors, radii, shadows }) =>
     filled: {
       backgroundColor: colors.surfaceSunken,
     },
+    // An interactive card's boundary under forced colours on the web, where
+    // the fill and the shadow are painted over and a border is kept, as
+    // web's `interactiveBoundary` draws one. The mode recolours it.
+    forcedBoundary: {
+      borderColor: colors.ink,
+      borderWidth: 1,
+    },
     // The flat card a consumer presses: its border is a control's boundary
     // now, so it takes `outline`, 3:1 against the paper and the surface.
     interactiveOutlined: {
@@ -287,6 +295,8 @@ function InteractiveCard({
 
   const own = stylesOf(theme)
   const disabled = disabledStylesOf(theme)
+  // The outlined card has its border already.
+  const boundary = useForcedColors() && variant !== 'outlined'
 
   return (
     <Pressable
@@ -299,7 +309,8 @@ function InteractiveCard({
         own.base,
         own[variant],
         variant === 'outlined' ? own.interactiveOutlined : undefined,
-        paddingOf(theme, padding, variant),
+        boundary ? own.forcedBoundary : undefined,
+        paddingOf(theme, padding, boundary ? 'outlined' : variant),
         isDisabled && disabled.container,
         feedback.ring,
         style,

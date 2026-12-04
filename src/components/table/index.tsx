@@ -83,7 +83,7 @@ import { IconStyleContext } from '../../glyphs/icon-style'
 import { GroundContext } from '../../ground'
 import { columnSizeFor, sortedFor } from '../../i18n'
 import { useLocaleOf, useMessages } from '../../i18n/provider'
-import { textOf } from '../../plain-text'
+import { spokenTextOf } from '../../plain-text'
 import { usePressFeedback } from '../../press'
 import { useOpenLink } from '../../router'
 import { rowContentColor, rowStyles } from '../../row/styles'
@@ -569,6 +569,11 @@ type TableProps = Omit<
    * With a caption, the caption and the table sit in one view, which the
    * call site's `style` lands on, so the two are placed as one. `ref` stays
    * on the `FlatList` that holds the rows.
+   *
+   * iOS has no reference from the table to its caption, so there the
+   * caption's words are read off it, through any `Text` or fragment around
+   * them. A component that draws words of its own hides them, so give such a
+   * table an `aria-label` too; a development build warns when it has none.
    */
   readonly caption?: ReactNode
   /**
@@ -2067,6 +2072,12 @@ function TableView({
     captioned &&
     props['aria-label'] === undefined &&
     props['aria-labelledby'] === undefined
+  // The caption's words, which name the rows on iOS.
+  const captionWords = named ? spokenTextOf(caption) : undefined
+
+  if (__DEV__ && Platform.OS === 'ios' && named && captionWords === undefined) {
+    warnUnreadCaption()
+  }
   // Whether the rows have a name to be announced by as a region: the call
   // site's, or the caption's. A region with no name is one axe refuses.
   const isNamed =
@@ -2180,8 +2191,7 @@ function TableView({
           renderItem={renderRow}
           {...(named
             ? {
-                'aria-label':
-                  Platform.OS === 'ios' ? textOf(caption) : undefined,
+                'aria-label': Platform.OS === 'ios' ? captionWords : undefined,
                 'aria-labelledby': captionId,
               }
             : undefined)}
@@ -2248,6 +2258,8 @@ function useFigureFace() {
 
 // The table a part is drawn in. Every part is drawn inside the table's own
 // provider, so there always is one.
+let warnedUnreadCaption = false
+
 function useTable(): TableValue {
   const table = use(TableContext)
 
@@ -2261,6 +2273,19 @@ function useTable(): TableValue {
 function viewportTo(set: (width: number) => void) {
   return ({ nativeEvent }: LayoutChangeEvent) => {
     set(nativeEvent.layout.width)
+  }
+}
+
+/**
+ * Warns once in a development build that a caption's words cannot be read
+ * off it, so the table has no name on iOS.
+ */
+function warnUnreadCaption() {
+  if (!warnedUnreadCaption) {
+    warnedUnreadCaption = true
+    console.warn(
+      "react-native-kanso-ui: Table's caption draws words that cannot be read off it, so on iOS the table has no name. Write the caption as text, or give the table an aria-label.",
+    )
   }
 }
 

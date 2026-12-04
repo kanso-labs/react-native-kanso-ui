@@ -65,6 +65,10 @@ const ICON = <PersonGlyph />
 // array and JSX rules are after.
 const FIRST = ['first']
 const BADGED = <Badge count={3}>{ICON}</Badge>
+const OWN_WORDS = <OwnWords />
+const SUNKEN = {
+  backgroundColor: scopeFor('light', {}).theme.colors.surfaceSunken,
+}
 
 /** An `rgba()` colour's channels, or a `#rrggbb` or `#rrggbbaa` one's. */
 type Channels = {
@@ -152,6 +156,13 @@ function filled(colour: string): TestInstance {
   return found
 }
 
+// A browser whose forced-colours query matches, as Windows High Contrast
+// makes it.
+function forceColours() {
+  jest.replaceProperty(Platform, 'OS', 'web')
+  stubForcedColours()
+}
+
 // Every host view and text under the root, or under a node, in the order
 // they are drawn.
 function hosts(under?: TestInstance): TestInstance[] {
@@ -170,6 +181,21 @@ function hosts(under?: TestInstance): TestInstance[] {
     walk(root)
   }
   return found
+}
+
+// The colour a text is drawn in: its own host's, or, for a text nested in
+// another that sets none of its own, the nearest one around it that does,
+// as a nested text inherits its parent's on every platform.
+function inheritedColour(text: string): unknown {
+  let node: null | TestInstance = screen.getByText(text)
+  while (node !== null) {
+    const { color } = look(node)
+    if (color !== undefined) {
+      return color
+    }
+    node = node.parent
+  }
+  throw new Error(`expected a colour around ${text}`)
 }
 
 // The state layer a pressable draws: the first host under it with a
@@ -233,6 +259,33 @@ function markOf(ink: string): TextStyle & ViewStyle {
   return found
 }
 
+// A component that draws words of its own, which cannot be read off it.
+function OwnWords() {
+  return <NativeText>Headline</NativeText>
+}
+
+// The hairline's host, which a role query does not reach, since a
+// separator is not an element a screen reader stops on.
+function separatorOf(): TestInstance {
+  const found = hosts().find((node) => node.props.role === 'separator')
+  if (found === undefined) {
+    throw new Error('expected a separator')
+  }
+  return found
+}
+
+// A `matchMedia` whose every query matches.
+function stubForcedColours() {
+  Object.defineProperty(globalThis, 'matchMedia', {
+    configurable: true,
+    value: () => ({
+      addEventListener: () => undefined,
+      matches: true,
+      removeEventListener: () => undefined,
+    }),
+  })
+}
+
 // A text's colour, read off the host that draws it: the one shown, or, when
 // `hidden` is left on, one a screen reader skips as well, such as the text
 // a control reads as its name.
@@ -285,6 +338,28 @@ describe.each(SCHEMES)('the content family in %s', (_name, scheme, product) => {
 
       expect(
         contrastOf(textColour('Now'), String(look(pill).backgroundColor)),
+      ).toBeGreaterThanOrEqual(4.5)
+    })
+
+    it("draws a time nested in the now line's label on its pill, as its doc writes it", async () => {
+      await drawn(
+        scheme,
+        product,
+        <Separator
+          label={
+            <>
+              Now · <NativeText>14:32</NativeText>
+            </>
+          }
+        />,
+      )
+      const pill = filled(colors.accent)
+
+      expect(
+        contrastOf(
+          inheritedColour('14:32'),
+          String(look(pill).backgroundColor),
+        ),
       ).toBeGreaterThanOrEqual(4.5)
     })
 
@@ -444,6 +519,62 @@ describe.each(SCHEMES)('the content family in %s', (_name, scheme, product) => {
       expect(contrastOf(outlineColor, page)).toBeGreaterThanOrEqual(3)
     })
 
+    it("draws an interactive outlined card's border on the paper", async () => {
+      await drawn(
+        scheme,
+        product,
+        <Card interactive variant="outlined">
+          <NativeText>Label</NativeText>
+        </Card>,
+      )
+      const { borderColor, borderWidth } = look(screen.getByRole('button'))
+
+      expect(borderWidth).toBe(1)
+      expect(contrastOf(borderColor, page)).toBeGreaterThanOrEqual(3)
+    })
+
+    it("draws an interactive card's focus ring around it", async () => {
+      await drawn(
+        scheme,
+        product,
+        <Card interactive>
+          <NativeText>Label</NativeText>
+        </Card>,
+      )
+      const card = screen.getByRole('button')
+      await fireEvent(card, 'focus')
+      const { outlineColor, outlineWidth } = look(card)
+
+      expect(outlineWidth).toBe(2)
+      expect(contrastOf(outlineColor, page)).toBeGreaterThanOrEqual(3)
+    })
+
+    it("draws a table row's focus ring inside it", async () => {
+      await drawn(
+        scheme,
+        product,
+        <Table aria-label="Label" onRowAction={jest.fn()}>
+          <Table.Header>
+            <Table.Column id="colName" isRowHeader>
+              Label
+            </Table.Column>
+          </Table.Header>
+          <Table.Body>
+            <Table.Row id="first">
+              <Table.Cell>First item</Table.Cell>
+            </Table.Row>
+          </Table.Body>
+        </Table>,
+      )
+      const row = screen.getByRole('button', { name: /First item/ })
+      await fireEvent(row, 'focus')
+      const { outlineColor, outlineOffset, outlineWidth } = look(row)
+
+      expect(outlineWidth).toBe(2)
+      expect(outlineOffset).toBe(-2)
+      expect(contrastOf(outlineColor, page)).toBeGreaterThanOrEqual(3)
+    })
+
     it("draws a badge's mark against the paper, ringed in it", async () => {
       await drawn(scheme, product, <Badge count={3}>{ICON}</Badge>)
       const mark = markOf(colors.ink)
@@ -519,10 +650,133 @@ describe('the ring a badge takes from its ground', () => {
     expect(markOf(colors.ink).boxShadow).toBe(`0 0 0 2px ${colors.accentSoft}`)
   })
 
+  it("rings in a List's own background, in an unselected row", async () => {
+    await drawn(
+      'light',
+      undefined,
+      <List aria-label="Label" style={SUNKEN}>
+        <List.Item id="first" trailing={BADGED}>
+          First item
+        </List.Item>
+      </List>,
+    )
+
+    expect(markOf(colors.ink).boxShadow).toBe(
+      `0 0 0 2px ${colors.surfaceSunken}`,
+    )
+  })
+
+  it('rings in the fill of the Card a List sits in', async () => {
+    await drawn(
+      'light',
+      undefined,
+      <Card padding="none">
+        <List aria-label="Label">
+          <List.Item id="first" trailing={BADGED}>
+            First item
+          </List.Item>
+        </List>
+      </Card>,
+    )
+
+    expect(markOf(colors.ink).boxShadow).toBe(
+      `0 0 0 2px ${colors.kansoSurface}`,
+    )
+  })
+
   it('wears none in the line', async () => {
     await drawn('light', undefined, <Badge count={3} />)
 
     expect(markOf(colors.ink).boxShadow).toBe('none')
+  })
+})
+
+describe('forced colours on the web', () => {
+  const { colors } = scopeFor('light', {}).theme
+
+  afterEach(() => {
+    Reflect.deleteProperty(globalThis, 'matchMedia')
+  })
+
+  it('draws no border on a mark, a rule or a card otherwise', async () => {
+    await drawn(
+      'light',
+      undefined,
+      <>
+        <Badge>{ICON}</Badge>
+        <Separator label="Now" />
+        <Separator />
+        <Card interactive>
+          <NativeText>Label</NativeText>
+        </Card>
+      </>,
+    )
+    const bordered = hosts().filter((node) => {
+      const style = look(node)
+      return (
+        (style.borderWidth ?? 0) > 0 ||
+        (style.borderTopWidth ?? 0) > 0 ||
+        (style.borderStartWidth ?? 0) > 0
+      )
+    })
+
+    expect(bordered).toHaveLength(0)
+  })
+
+  it("borders the badge's dot, whose fill the mode paints over", async () => {
+    forceColours()
+    await drawn('light', undefined, <Badge>{ICON}</Badge>)
+    const dot = hosts()
+      .map((node) => look(node))
+      .find((style) => style.backgroundColor === colors.ink)
+
+    expect(dot).toMatchObject({ borderColor: colors.ink, borderWidth: 1 })
+  })
+
+  it("draws the now line's pill and rule as borders", async () => {
+    forceColours()
+    await drawn('light', undefined, <Separator label="Now" />)
+    const [pill, rule] = hosts()
+      .map((node) => look(node))
+      .filter((style) => style.backgroundColor === colors.accent)
+
+    expect(pill.borderWidth).toBe(1)
+    expect(rule).toMatchObject({ borderTopWidth: 2, height: 2 })
+  })
+
+  it('draws the hairline as a border', async () => {
+    forceColours()
+    await drawn('light', undefined, <Separator />)
+
+    expect(look(separatorOf())).toMatchObject({
+      borderTopWidth: 1,
+      height: 1,
+    })
+  })
+
+  it('borders an interactive card, keeping its content where it was', async () => {
+    forceColours()
+    await drawn(
+      'light',
+      undefined,
+      <Card interactive>
+        <NativeText>Label</NativeText>
+      </Card>,
+    )
+    const { theme } = scopeFor('light', {})
+
+    expect(look(screen.getByRole('button'))).toMatchObject({
+      borderWidth: 1,
+      padding: theme.spacing.kansoLg - 1,
+    })
+  })
+
+  it('leaves iOS and Android alone, which force no colours', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios')
+    stubForcedColours()
+    await drawn('light', undefined, <Separator />)
+
+    expect(look(separatorOf()).borderTopWidth).toBeUndefined()
   })
 })
 
@@ -619,6 +873,63 @@ describe('what a screen reader is told', () => {
     )
 
     expect(labelled?.props['aria-label']).toBe('Headline')
+  })
+
+  it('names a table on iOS by the words of a caption written in elements', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios')
+    await drawn(
+      'light',
+      undefined,
+      <Table
+        caption={
+          <>
+            Head<NativeText>line</NativeText> {2}
+          </>
+        }
+      >
+        <Table.Header>
+          <Table.Column id="colName" isRowHeader>
+            Label
+          </Table.Column>
+        </Table.Header>
+        <Table.Body>
+          <Table.Row id="first">
+            <Table.Cell>First item</Table.Cell>
+          </Table.Row>
+        </Table.Body>
+      </Table>,
+    )
+    const labelled = hosts().find(
+      (node) => node.props['aria-labelledby'] !== undefined,
+    )
+
+    expect(labelled?.props['aria-label']).toBe('Headline 2')
+  })
+
+  it('warns on iOS when a caption draws words that cannot be read off it', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios')
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await drawn(
+      'light',
+      undefined,
+      <Table caption={OWN_WORDS}>
+        <Table.Header>
+          <Table.Column id="colName" isRowHeader>
+            Label
+          </Table.Column>
+        </Table.Header>
+        <Table.Body>
+          <Table.Row id="first">
+            <Table.Cell>First item</Table.Cell>
+          </Table.Row>
+        </Table.Body>
+      </Table>,
+    )
+
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('on iOS the table has no name'),
+    )
+    warn.mockRestore()
   })
 
   it("keeps a table's own label over its caption", async () => {

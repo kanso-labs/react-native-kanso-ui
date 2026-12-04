@@ -18,6 +18,28 @@ type MediaWindow = {
 
 const FORCED_COLORS = '(forced-colors: active)'
 
+/**
+ * Follows the browser's forced-colours media query, Windows High Contrast
+ * among them, and returns the cleanup; where there is no `matchMedia`,
+ * nothing.
+ */
+function followForcedColors(set: (forced: boolean) => void) {
+  const view: MediaWindow = globalThis
+  const query = view.matchMedia?.(FORCED_COLORS)
+  if (query === undefined) {
+    return undefined
+  }
+  const changed = () => {
+    set(query.matches)
+  }
+  changed()
+  query.addEventListener('change', changed)
+
+  return () => {
+    query.removeEventListener('change', changed)
+  }
+}
+
 // What the platform calls its setting for more contrast, and the event it
 // fires when the setting changes: Android's high-contrast text, iOS's
 // darker system colours. React Native Web has neither, so the web reads the
@@ -37,6 +59,25 @@ function nativeSetting() {
   }
 
   return undefined
+}
+
+/**
+ * Whether the browser forces its own colours, as Windows High Contrast
+ * does: a fill and a shadow are painted over then, and a border is kept, so
+ * a mark drawn as a fill alone takes a border in its place, as web's
+ * `forced-colors: active` styles draw one. Never on iOS or Android, which
+ * keep a fill under their own contrast settings. Follows the setting as it
+ * changes.
+ */
+function useForcedColors(): boolean {
+  const [forced, setForced] = useState(false)
+
+  useEffect(
+    () => (Platform.OS === 'web' ? followForcedColors(setForced) : undefined),
+    [],
+  )
+
+  return forced
 }
 
 /**
@@ -73,23 +114,10 @@ function useIncreasedContrast(): boolean {
       }
     }
 
-    const view: MediaWindow = globalThis
-    const query = view.matchMedia?.(FORCED_COLORS)
-    if (query === undefined) {
-      return undefined
-    }
-    const changed = () => {
-      setIncreased(query.matches)
-    }
-    changed()
-    query.addEventListener('change', changed)
-
-    return () => {
-      query.removeEventListener('change', changed)
-    }
+    return followForcedColors(setIncreased)
   }, [])
 
   return increased
 }
 
-export { useIncreasedContrast }
+export { useForcedColors, useIncreasedContrast }

@@ -119,6 +119,13 @@ const stylesOf = themedStyles(({ colors, radii }) =>
       letterSpacing: 0,
       lineHeight: COUNT_LINE,
     },
+    // The mark under forced colours on the web, where its fill is painted
+    // over and a border is kept, as web's mark draws one; inside the mark's
+    // box, so it keeps its size. The mode recolours it.
+    forced: {
+      borderColor: colors.ink,
+      borderWidth: 1,
+    },
     // Kanso's count: at least 20dp tall and as wide, round for one digit,
     // 6dp either side of its number. A minimum rather than a size, so a
     // larger text size the device asks for grows the badge rather than
