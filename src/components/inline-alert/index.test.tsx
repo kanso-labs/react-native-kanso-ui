@@ -2,14 +2,14 @@ import type { ComponentRef } from 'react'
 import type { StyleProp, TextStyle, ViewStyle } from 'react-native'
 import type { TestInstance } from 'test-renderer'
 
+import { afterEach, describe, expect, it, jest } from '@jest/globals'
 import {
   checkCirclePath,
   errorPath,
   infoPath,
   warningPath,
 } from '@kanso-labs/kanso-ui-core/glyphs'
-import { afterEach, describe, expect, it, jest } from '@jest/globals'
-import { fireEvent, render, screen } from '@testing-library/react-native'
+import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { createRef } from 'react'
 import {
   AccessibilityInfo,
@@ -19,9 +19,12 @@ import {
   View,
 } from 'react-native'
 
+import type { InlineAlertAction } from '.'
+
 import { InlineAlert } from '.'
 import { ClockGlyph } from '../../glyphs'
 import { scopeFor } from '../../theme/scope'
+import { nativeWeight } from '../../typography/roles'
 
 const { theme } = scopeFor('light', {})
 const { colors, radii, sizing, spacing, typography } = theme
@@ -52,9 +55,17 @@ const DRAWN = {
 } as const
 
 const RETRY = { label: 'Try again' }
+const OPEN = { href: '/next', label: 'Open' }
+const CLOCK = <ClockGlyph />
+const OFFSET = { marginTop: 4 }
 
 function alert() {
   return screen.getByTestId('alert')
+}
+
+// An alert with `action`, handed in rather than written in the JSX.
+function alertWith(action: InlineAlertAction) {
+  return <InlineAlert action={action}>Supporting line.</InlineAlert>
 }
 
 // The view the icon is drawn in, the alert's first part.
@@ -77,6 +88,17 @@ function pathsIn(node: TestInstance) {
     .map((path): unknown => path.props.d)
 }
 
+// A spy on one of the screen reader's calls. React Native's Jest preset
+// already mocks them, and a spy on a mock is the mock itself, so the calls
+// earlier tests made are cleared first.
+function spyOn<
+  Name extends 'announceForAccessibilityWithOptions' | 'sendAccessibilityEvent',
+>(name: Name) {
+  const spy = jest.spyOn(AccessibilityInfo, name)
+  spy.mockClear()
+  return spy
+}
+
 function styleOf(element: {
   props: { style?: StyleProp<TextStyle & ViewStyle> }
 }): TextStyle & ViewStyle {
@@ -85,7 +107,9 @@ function styleOf(element: {
 
 // The words: the text holding the lead and the detail.
 function words() {
-  return screen.getByText(/Check the connection/u)
+  return screen.getByText(/Check the connection/u, {
+    includeHiddenElements: true,
+  })
 }
 
 afterEach(() => {
@@ -108,7 +132,7 @@ describe('InlineAlert', () => {
         'Check the connection and try again.',
       ])
       expect(words().queryAll((node) => node === lead)).toHaveLength(1)
-      expect(styleOf(lead).fontWeight).toBe('700')
+      expect(styleOf(lead).fontWeight).toBe(nativeWeight(typography.weightBold))
       expect(alert().children.at(1)).toBe(words())
     })
 
@@ -129,7 +153,7 @@ describe('InlineAlert', () => {
     it('puts the style, ref and testID on the container', async () => {
       const ref = createRef<ComponentRef<typeof View>>()
       await render(
-        <InlineAlert ref={ref} style={{ marginTop: 4 }} testID="alert">
+        <InlineAlert ref={ref} style={OFFSET} testID="alert">
           Supporting line.
         </InlineAlert>,
       )
@@ -161,9 +185,7 @@ describe('InlineAlert', () => {
 
     it('draws a 20dp icon at the top of the line', async () => {
       await render(<InlineAlert testID="alert">Supporting line.</InlineAlert>)
-      const [svg] = iconBox().queryAll(
-        (each) => each.type === 'RNSVGSvgView',
-      )
+      const [svg] = iconBox().queryAll((each) => each.type === 'RNSVGSvgView')
 
       expect(styleOf(iconBox())).toMatchObject({
         height: sizing.kansoIconMd,
@@ -186,9 +208,7 @@ describe('InlineAlert', () => {
             Supporting line.
           </InlineAlert>,
         )
-        const [svg] = iconBox().queryAll(
-          (each) => each.type === 'RNSVGSvgView',
-        )
+        const [svg] = iconBox().queryAll((each) => each.type === 'RNSVGSvgView')
 
         expect(styleOf(alert()).backgroundColor).toBe(fill)
         expect(styleOf(screen.getByText('Supporting line.')).color).toBe(ink)
@@ -212,13 +232,11 @@ describe('InlineAlert', () => {
 
     it("hands its own icon the tone's colour and 20dp", async () => {
       await render(
-        <InlineAlert icon={<ClockGlyph />} testID="alert" tone="caution">
+        <InlineAlert icon={CLOCK} testID="alert" tone="caution">
           Supporting line.
         </InlineAlert>,
       )
-      const [svg] = iconBox().queryAll(
-        (each) => each.type === 'RNSVGSvgView',
-      )
+      const [svg] = iconBox().queryAll((each) => each.type === 'RNSVGSvgView')
 
       expect(pathsIn(iconBox())).not.toContain(warningPath)
       expect(svg.props).toMatchObject({
@@ -255,7 +273,7 @@ describe('InlineAlert', () => {
         </InlineAlert>,
       )
 
-      expect(screen.getByRole('alert')).toBe(alert())
+      expect(alert().props.role).toBe('alert')
     })
   })
 
@@ -264,10 +282,7 @@ describe('InlineAlert', () => {
       'says a live alert’s words as it arrives on %s',
       async (os) => {
         jest.replaceProperty(Platform, 'OS', os)
-        const say = jest.spyOn(
-          AccessibilityInfo,
-          'announceForAccessibilityWithOptions',
-        )
+        const say = spyOn('announceForAccessibilityWithOptions')
         await render(
           <InlineAlert live title="Late" tone="caution">
             · First item is past its due time.
@@ -283,10 +298,7 @@ describe('InlineAlert', () => {
 
     it('says it again when its role or its words change, and not otherwise', async () => {
       jest.replaceProperty(Platform, 'OS', 'ios')
-      const say = jest.spyOn(
-        AccessibilityInfo,
-        'announceForAccessibilityWithOptions',
-      )
+      const say = spyOn('announceForAccessibilityWithOptions')
       const { rerender } = await render(
         <InlineAlert action={RETRY} live title="Failed" tone="critical">
           Supporting line.
@@ -314,10 +326,7 @@ describe('InlineAlert', () => {
 
     it('says nothing of an alert that is there on load', async () => {
       jest.replaceProperty(Platform, 'OS', 'ios')
-      const say = jest.spyOn(
-        AccessibilityInfo,
-        'announceForAccessibilityWithOptions',
-      )
+      const say = spyOn('announceForAccessibilityWithOptions')
       await render(<InlineAlert title="Late">Supporting line.</InlineAlert>)
 
       expect(say).not.toHaveBeenCalled()
@@ -335,7 +344,9 @@ describe('InlineAlert', () => {
       expect(partOf(2).props['aria-hidden']).toBe(true)
       expect(alert().props['aria-atomic']).toBe(true)
 
-      await jest.runOnlyPendingTimersAsync()
+      await act(() => {
+        jest.runOnlyPendingTimers()
+      })
 
       expect(words().props['aria-hidden']).toBeUndefined()
       jest.useRealTimers()
@@ -358,22 +369,14 @@ describe('InlineAlert', () => {
     })
 
     it('leads somewhere when it has an href', async () => {
-      await render(
-        <InlineAlert action={{ href: '/next', label: 'Open' }}>
-          Supporting line.
-        </InlineAlert>,
-      )
+      await render(<InlineAlert action={OPEN}>Supporting line.</InlineAlert>)
 
       expect(screen.getByRole('link', { name: 'Open' })).toBeTruthy()
     })
 
     it('runs its onPress', async () => {
       const onPress = jest.fn()
-      await render(
-        <InlineAlert action={{ label: 'Try again', onPress }}>
-          Supporting line.
-        </InlineAlert>,
-      )
+      await render(alertWith({ label: 'Try again', onPress }))
       await fireEvent.press(screen.getByRole('button', { name: 'Try again' }))
 
       expect(onPress).toHaveBeenCalledTimes(1)
@@ -410,13 +413,16 @@ describe('InlineAlert', () => {
     })
 
     it('sends the screen reader to the words when its focused action goes', async () => {
-      const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      const send = spyOn('sendAccessibilityEvent')
       const { rerender } = await render(
         <InlineAlert action={RETRY} live title="Failed" tone="critical">
           Check the connection and try again.
         </InlineAlert>,
       )
-      await fireEvent(screen.getByRole('button', { name: 'Try again' }), 'focus')
+      await fireEvent(
+        screen.getByRole('button', { name: 'Try again' }),
+        'focus',
+      )
       await rerender(
         <InlineAlert live title="Saved" tone="positive">
           Check the connection and try again.
@@ -429,7 +435,7 @@ describe('InlineAlert', () => {
     })
 
     it('leaves focus alone when the action goes without it', async () => {
-      const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      const send = spyOn('sendAccessibilityEvent')
       const { rerender } = await render(
         <InlineAlert action={RETRY} title="Failed" tone="critical">
           Supporting line.

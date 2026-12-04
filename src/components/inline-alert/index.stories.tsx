@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react'
 
-import { useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import { InlineAlert } from '.'
@@ -74,16 +74,19 @@ const WithAction: Story = {
 function FixedByItsActionStory() {
   const [shown, setShown] = useState(false)
   const [fixed, setFixed] = useState(false)
-  const show = () => {
+  const show = useCallback(() => {
     setShown(true)
     setFixed(false)
-  }
-  const retry = {
-    label: 'Try again',
-    onPress: () => {
-      setFixed(true)
-    },
-  }
+  }, [])
+  const retry = useMemo(
+    () => ({
+      label: 'Try again',
+      onPress: () => {
+        setFixed(true)
+      },
+    }),
+    [],
+  )
 
   return (
     <View style={stylesOf(useTheme()).column}>

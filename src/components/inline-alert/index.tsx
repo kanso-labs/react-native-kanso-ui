@@ -81,9 +81,11 @@ import { Button } from '../button'
 //
 // If the action goes while it holds focus — the alert turning positive once
 // it is fixed, say — focus moves to the alert's words rather than falling to
-// the screen. Whether it held focus is read as the button leaves, in its
-// wrapper's ref cleanup, which React runs before it takes the element out: on
-// the web from the document's active element, as web's does, and on iOS and
+// the screen. Whether it held focus is read as the button leaves, when its
+// wrapper's ref is handed `null`, which React does before it takes the
+// element out. That is the ref's `null` rather than a cleanup it returns,
+// since React Native Web's view merges the refs it is given and drops a
+// cleanup. It is read on the web from the document's active element, as web's does, and on iOS and
 // Android from the button's focus events, the keyboard's focus there. Web's
 // alert moves focus to itself; here it moves to the words, which are one
 // element on every platform, so a screen reader on iOS and Android, sent
@@ -119,6 +121,8 @@ const GAP = 10
 const TARGET_REACH = 8
 
 const FORCED_BORDER = 1
+
+type Colors = ResolvedTheme['colors']
 
 type InlineAlertAction = {
   /** Where the button leads, through the app's router. */
@@ -165,8 +169,6 @@ type InlineAlertProps = Omit<ViewProps, 'children' | 'role' | 'style'> & {
 
 type InlineAlertTone = 'caution' | 'critical' | 'info' | 'positive'
 
-type Colors = ResolvedTheme['colors']
-
 // Each tone's fill and words, and the icon's colour where it is not the
 // words'.
 const TONES = {
@@ -206,43 +208,52 @@ const styles = StyleSheet.create({
   },
 })
 
-const stylesOf = themedStyles(({ colors, radii, sizing, spacing, typography }) =>
-  StyleSheet.create({
-    forced: {
-      borderColor: colors.ink,
-      borderWidth: FORCED_BORDER,
-      paddingBottom: spacing.kansoMd - FORCED_BORDER,
-      paddingEnd: spacing.kansoLg - FORCED_BORDER,
-      paddingStart: spacing.kansoMd - FORCED_BORDER,
-      paddingTop: spacing.kansoMd - FORCED_BORDER,
-    },
-    icon: {
-      height: sizing.kansoIconMd,
-      width: sizing.kansoIconMd,
-    },
-    root: {
-      alignItems: 'flex-start',
-      borderRadius: radii.kansoMd,
-      flexDirection: 'row',
-      gap: GAP,
-      minWidth: 0,
-      paddingBottom: spacing.kansoMd,
-      paddingEnd: spacing.kansoLg,
-      paddingStart: spacing.kansoMd,
-      paddingTop: spacing.kansoMd,
-    },
-    title: {
-      fontWeight: nativeWeight(typography.weightBold),
-    },
-  }),
+const stylesOf = themedStyles(
+  ({ colors, radii, sizing, spacing, typography }) =>
+    StyleSheet.create({
+      forced: {
+        borderColor: colors.ink,
+        borderWidth: FORCED_BORDER,
+        paddingBottom: spacing.kansoMd - FORCED_BORDER,
+        paddingEnd: spacing.kansoLg - FORCED_BORDER,
+        paddingStart: spacing.kansoMd - FORCED_BORDER,
+        paddingTop: spacing.kansoMd - FORCED_BORDER,
+      },
+      icon: {
+        height: sizing.kansoIconMd,
+        width: sizing.kansoIconMd,
+      },
+      root: {
+        alignItems: 'flex-start',
+        borderRadius: radii.kansoMd,
+        flexDirection: 'row',
+        gap: GAP,
+        minWidth: 0,
+        paddingBottom: spacing.kansoMd,
+        paddingEnd: spacing.kansoLg,
+        paddingStart: spacing.kansoMd,
+        paddingTop: spacing.kansoMd,
+      },
+      title: {
+        fontWeight: nativeWeight(typography.weightBold),
+      },
+    }),
 )
 
-function fillOf(color: ColorValue): ViewStyle {
-  return { backgroundColor: color }
-}
-
-function inkOf(color: ColorValue): TextStyle {
-  return { color }
+// What the alert reads of a web element: React Native Web's views are the
+// DOM's own elements, which the library's types, written for iOS and
+// Android, do not describe.
+type WebElement = {
+  addEventListener: (
+    type: 'blur',
+    listener: () => void,
+    options: { once: boolean },
+  ) => void
+  contains: (other: unknown) => boolean
+  focus: (options: { preventScroll: boolean }) => void
+  hasAttribute: (name: string) => boolean
+  removeAttribute: (name: string) => void
+  setAttribute: (name: string, value: string) => void
 }
 
 // The action's button, a link when it has an `href`, as EmptyState draws
@@ -280,19 +291,12 @@ function AlertButton({
   )
 }
 
-function isEmpty(node: ReactNode) {
-  return node === undefined || node === null || typeof node === 'boolean'
+function fillOf(color: ColorValue): ViewStyle {
+  return { backgroundColor: color }
 }
 
-// The element under React Native Web's View: the DOM node, for focus.
-function domOf(node: unknown): HTMLElement | null {
-  return typeof HTMLElement !== 'undefined' && node instanceof HTMLElement
-    ? node
-    : null
-}
-
-function activeElement(): Element | null {
-  return typeof document === 'undefined' ? null : document.activeElement
+function inkOf(color: ColorValue): TextStyle {
+  return { color }
 }
 
 /**
@@ -348,6 +352,9 @@ function InlineAlert({
   // whether the action held focus as it left — see the comment at the top.
   const actionFocused = useRef(false)
   const actionHadFocus = useRef(false)
+  const onActionFocus = useCallback((focused: boolean) => {
+    actionFocused.current = focused
+  }, [])
   const spoken = useMemo(() => {
     const parts = [spokenTextOf(title), spokenTextOf(children)]
     return parts.some((part) => part === undefined)
@@ -355,18 +362,19 @@ function InlineAlert({
       : parts.filter((part) => part !== '').join(' ')
   }, [children, title])
 
+  const actionWrapper = useRef<HostInstance | null>(null)
   const actionRef = useCallback((wrapper: HostInstance | null) => {
-    if (wrapper === null) {
-      return undefined
+    if (wrapper !== null) {
+      actionWrapper.current = wrapper
+      return
     }
-    return () => {
-      const element = domOf(wrapper)
-      actionHadFocus.current =
-        element === null
-          ? actionFocused.current
-          : element.contains(activeElement())
-      actionFocused.current = false
-    }
+    const element = webElementOf(actionWrapper.current)
+    actionHadFocus.current =
+      element === undefined
+        ? actionFocused.current
+        : element.contains(pageFocus()?.active)
+    actionFocused.current = false
+    actionWrapper.current = null
   }, [])
 
   useEffect(() => {
@@ -403,15 +411,19 @@ function InlineAlert({
       return
     }
     actionHadFocus.current = false
-    const element = domOf(body)
-    if (element === null) {
+    const element = webElementOf(body)
+    if (element === undefined) {
       if (body !== null) {
         AccessibilityInfo.sendAccessibilityEvent(body, 'focus')
       }
       return
     }
-    const active = activeElement()
-    if (active !== null && active !== document.body) {
+    const page = pageFocus()
+    if (
+      page !== undefined &&
+      page.active !== null &&
+      page.active !== page.body
+    ) {
       return
     }
     if (!element.hasAttribute('tabindex')) {
@@ -449,10 +461,7 @@ function InlineAlert({
         style,
       )}
     >
-      <View
-        aria-hidden
-        style={composeStyles<ViewStyle>(styles.icon, own.icon)}
-      >
+      <View aria-hidden style={composeStyles<ViewStyle>(styles.icon, own.icon)}>
         {isEmpty(icon) ? (
           <Glyph color={iconColor} size={theme.sizing.kansoIconMd} />
         ) : (
@@ -474,16 +483,44 @@ function InlineAlert({
       </NativeText>
       {hasAction ? (
         <View aria-hidden={hidden} ref={actionRef} style={styles.action}>
-          <AlertButton
-            action={action}
-            onFocusChange={(focused) => {
-              actionFocused.current = focused
-            }}
-          />
+          <AlertButton action={action} onFocusChange={onActionFocus} />
         </View>
       ) : null}
     </View>
   )
+}
+
+function isEmpty(node: ReactNode) {
+  return node === undefined || node === null || typeof node === 'boolean'
+}
+
+// The web page's focused element and its body, or nothing off the web.
+function pageFocus(): undefined | { active: unknown; body: unknown } {
+  const page: unknown = Reflect.get(globalThis, 'document')
+
+  if (
+    typeof page !== 'object' ||
+    page === null ||
+    !('activeElement' in page) ||
+    !('body' in page)
+  ) {
+    return undefined
+  }
+  return { active: page.activeElement, body: page.body }
+}
+
+// The element under a view on the web, for focus; nothing on iOS and
+// Android, where a view is no element.
+function webElementOf(node: unknown): undefined | WebElement {
+  return Platform.OS === 'web' &&
+    typeof node === 'object' &&
+    node !== null &&
+    'contains' in node &&
+    'focus' in node &&
+    'setAttribute' in node
+    ? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see WebElement
+      (node as WebElement)
+    : undefined
 }
 
 export type { InlineAlertAction, InlineAlertProps, InlineAlertTone }
