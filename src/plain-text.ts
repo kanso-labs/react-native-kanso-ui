@@ -1,33 +1,72 @@
-import { isValidElement, type ReactNode } from 'react'
+import { Fragment, isValidElement, type ReactNode } from 'react'
+import { Text as NativeText } from 'react-native'
 
-/**
- * The words a node draws, read through the elements that hold them, such as
- * a `Text` or a fragment around a string, as a browser reads an element's
- * text for `aria-labelledby`. `undefined` where a part draws words that are
- * not among its children, such as a component writing its own, since those
- * cannot be read off the node.
- */
-function spokenTextOf(node: ReactNode): string | undefined {
+import { Text } from './components/text'
+
+/** What reading a node found: its words, and what could not be read. */
+type Reading = {
+  /** An element with no children, which may draw words or none. */
+  readonly silent: boolean
+  readonly text: string
+  /** An element whose words may differ from its children. */
+  readonly unread: boolean
+}
+
+const NOTHING: Reading = { silent: false, text: '', unread: false }
+
+// The elements whose children are the words they draw: a fragment, and the
+// text of React Native and of the library. Any other element may draw words
+// other than its children, as a translation wrapper given fallback text
+// does, so what it holds is not taken for what it says.
+const TEXT_TYPES: readonly unknown[] = [Fragment, NativeText, Text]
+
+function read(node: ReactNode): Reading {
   if (node === null || node === undefined || typeof node === 'boolean') {
-    return ''
+    return NOTHING
   }
   if (typeof node === 'string' || typeof node === 'number') {
-    return String(node)
+    return { silent: false, text: String(node), unread: false }
   }
   if (Array.isArray(node)) {
-    const parts = node.map((part: ReactNode) => spokenTextOf(part))
+    const parts = node.map((part: ReactNode) => read(part))
 
-    return parts.every((part) => part !== undefined)
-      ? parts.join('')
-      : undefined
+    return {
+      silent: parts.some((part) => part.silent),
+      text: parts.map((part) => part.text).join(''),
+      unread: parts.some((part) => part.unread),
+    }
   }
   if (isValidElement<{ readonly children?: ReactNode }>(node)) {
     const { children } = node.props
 
-    return children === undefined ? undefined : spokenTextOf(children)
+    if (children === undefined) {
+      return { silent: true, text: '', unread: false }
+    }
+    return TEXT_TYPES.includes(node.type)
+      ? read(children)
+      : { silent: false, text: '', unread: true }
   }
 
-  return undefined
+  return { silent: false, text: '', unread: true }
+}
+
+/**
+ * The words a node draws, read through the elements that hold them, a `Text`
+ * or a fragment around a string, as a browser reads an element's text for
+ * `aria-labelledby`. An element with no children, such as an icon, adds no
+ * words. `undefined` where the words cannot be read off the node: a part is
+ * an element other than those whose children it may draw differently, such as
+ * a translation wrapper given fallback text, or nothing but childless
+ * elements is there, which may be a component writing words of its own.
+ */
+function spokenTextOf(node: ReactNode): string | undefined {
+  const reading = read(node)
+  const text = reading.text.trim()
+
+  if (reading.unread || (reading.silent && text === '')) {
+    return undefined
+  }
+  return text
 }
 
 /**

@@ -264,6 +264,12 @@ function OwnWords() {
   return <NativeText>Headline</NativeText>
 }
 
+// A component that draws other words than its children, as a translation
+// wrapper given fallback text does.
+function Translated(_props: { readonly children: string }) {
+  return <NativeText>Title</NativeText>
+}
+
 // The hairline's host, which a role query does not reach, since a
 // separator is not an element a screen reader stops on.
 function separatorOf(): TestInstance {
@@ -930,6 +936,67 @@ describe('what a screen reader is told', () => {
     )
 
     expect(labelled?.props['aria-label']).toBe('Headline 2')
+  })
+
+  it('names a table on iOS past an icon in its caption', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios')
+    await drawn(
+      'light',
+      undefined,
+      <Table
+        caption={
+          <>
+            Headline {ICON}
+          </>
+        }
+      >
+        <Table.Header>
+          <Table.Column id="colName" isRowHeader>
+            Label
+          </Table.Column>
+        </Table.Header>
+        <Table.Body>
+          <Table.Row id="first">
+            <Table.Cell>First item</Table.Cell>
+          </Table.Row>
+        </Table.Body>
+      </Table>,
+    )
+    const labelled = hosts().find(
+      (node) => node.props['aria-labelledby'] !== undefined,
+    )
+
+    expect(labelled?.props['aria-label']).toBe('Headline')
+  })
+
+  it("warns on iOS rather than trust a component's children as its words", async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios')
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await drawn(
+      'light',
+      undefined,
+      <Table caption={<Translated>Headline</Translated>}>
+        <Table.Header>
+          <Table.Column id="colName" isRowHeader>
+            Label
+          </Table.Column>
+        </Table.Header>
+        <Table.Body>
+          <Table.Row id="first">
+            <Table.Cell>First item</Table.Cell>
+          </Table.Row>
+        </Table.Body>
+      </Table>,
+    )
+    const labelled = hosts().find(
+      (node) => node.props['aria-labelledby'] !== undefined,
+    )
+
+    expect(labelled?.props['aria-label']).toBeUndefined()
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('on iOS the table has no name'),
+    )
+    warn.mockRestore()
   })
 
   it('warns on iOS when a caption draws words that cannot be read off it', async () => {
