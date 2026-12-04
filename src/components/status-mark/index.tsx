@@ -48,7 +48,7 @@ import { nativeWeight, useTypeRole } from '../../typography/roles'
 
 const NEXT_BORDER = 1.5
 
-type StatusMarkProps = Omit<ViewProps, 'children' | 'style'> & {
+type StatusMarkProps = {
   /**
    * The words beside the mark: the type and the state, such as "First item ·
    * late". Leave it out only where the row around the mark already says
@@ -73,7 +73,7 @@ type StatusMarkProps = Omit<ViewProps, 'children' | 'style'> & {
    */
   readonly state?: StatusMarkState | undefined
   readonly style?: StyleProp<ViewStyle>
-}
+} & Omit<ViewProps, 'children' | 'style'>
 
 type StatusMarkShape = 'circle' | 'diamond' | 'pill' | 'square'
 
@@ -171,7 +171,7 @@ function StatusMark({
         styles.mark,
         markStyleOf(
           SHAPES[shape][size],
-          String(theme.colors[COLORS[state]]),
+          theme.colors[COLORS[state]],
           state,
           forced,
         ),

@@ -7,14 +7,19 @@ import { render, screen } from '@testing-library/react-native'
 import { createRef } from 'react'
 import { Text as NativeText, StyleSheet, View } from 'react-native'
 
+import type { StatusMarkShape, StatusMarkSize, StatusMarkState } from '.'
+
 import { StatusMark } from '.'
 import { scopeFor } from '../../theme/scope'
+import { nativeWeight } from '../../typography/roles'
 
 const { theme } = scopeFor('light', {})
 const { colors, spacing, typography } = theme
 
+const OFFSET = { marginTop: 4 }
+
 function mark(): TestInstance {
-  const [first] = status().children
+  const first = status().children.at(0)
   if (first === undefined || typeof first === 'string') {
     throw new TypeError('expected a view')
   }
@@ -37,7 +42,9 @@ describe('StatusMark', () => {
       await render(<StatusMark testID="status">First item · done</StatusMark>)
 
       expect(status().children).toHaveLength(2)
-      expect(status().children.at(1)).toBe(screen.getByText('First item · done'))
+      expect(status().children.at(1)).toBe(
+        screen.getByText('First item · done'),
+      )
       expect(mark().children).toHaveLength(0)
     })
 
@@ -86,7 +93,7 @@ describe('StatusMark', () => {
     it('puts the style, ref and testID on the row', async () => {
       const ref = createRef<ComponentRef<typeof View>>()
       await render(
-        <StatusMark ref={ref} style={{ marginTop: 4 }} testID="status">
+        <StatusMark ref={ref} style={OFFSET} testID="status">
           First item
         </StatusMark>,
       )
@@ -105,7 +112,7 @@ describe('StatusMark', () => {
       expect(styleOf(screen.getByText('First item · done'))).toMatchObject({
         color: colors.inkMuted,
         fontSize: typography.tLabelSize,
-        fontWeight: '400',
+        fontWeight: nativeWeight(typography.weightRegular),
         lineHeight: typography.tLabelLineHeight,
       })
       expect(styleOf(status())).toMatchObject({
@@ -126,7 +133,7 @@ describe('StatusMark', () => {
       ['pill', 'lg', 22, 12, 6],
       ['diamond', 'lg', 12, 12, 2],
       ['square', 'lg', 14, 14, 3.5],
-    ] as const)(
+    ] satisfies [StatusMarkShape, StatusMarkSize, number, number, number][])(
       'draws a %s at %s %d by %d with %ddp corners',
       async (shape, size, width, height, corner) => {
         await render(
@@ -156,7 +163,7 @@ describe('StatusMark', () => {
     it.each([
       ['md', 1],
       ['lg', 2],
-    ] as const)(
+    ] satisfies [StatusMarkSize, number][])(
       'turns the diamond and gives its corners room at %s',
       async (size, room) => {
         await render(
@@ -178,15 +185,18 @@ describe('StatusMark', () => {
       ['done', colors.ink],
       ['late', colors.caution],
       ['now', colors.accent],
-    ] as const)('fills %s', async (state, color) => {
-      await render(
-        <StatusMark state={state} testID="status">
-          First item
-        </StatusMark>,
-      )
+    ] satisfies [StatusMarkState, string][])(
+      'fills %s',
+      async (state, color) => {
+        await render(
+          <StatusMark state={state} testID="status">
+            First item
+          </StatusMark>,
+        )
 
-      expect(styleOf(mark()).backgroundColor).toBe(color)
-    })
+        expect(styleOf(mark()).backgroundColor).toBe(color)
+      },
+    )
 
     it('is done by default', async () => {
       await render(<StatusMark testID="status">First item</StatusMark>)
