@@ -149,6 +149,12 @@ export type {
   IconButtonSize,
   IconButtonVariant,
 } from './components/icon-button'
+export { InlineAlert } from './components/inline-alert'
+export type {
+  InlineAlertAction,
+  InlineAlertProps,
+  InlineAlertTone,
+} from './components/inline-alert'
 export { Keycap } from './components/keycap'
 export type { KeycapProps } from './components/keycap'
 export { Link } from './components/link'
@@ -178,7 +184,10 @@ export type { ListDetailProps } from './components/list-detail'
 export { ListItem } from './components/list-item'
 export type { ListItemDensity, ListItemProps } from './components/list-item'
 export { LoadingIndicator } from './components/loading-indicator'
-export type { LoadingIndicatorProps } from './components/loading-indicator'
+export type {
+  LoadingIndicatorProps,
+  LoadingIndicatorSize,
+} from './components/loading-indicator'
 export {
   Menu,
   MenuContent,
@@ -201,7 +210,7 @@ export type {
   MenuTrigger,
 } from './components/menu'
 export { Meter } from './components/meter'
-export type { MeterProps, MeterTone } from './components/meter'
+export type { MeterProps, MeterSize, MeterTone } from './components/meter'
 export {
   NavigationBar,
   NavigationBarItem,
@@ -344,6 +353,13 @@ export type {
   StackJustify,
   StackProps,
 } from './components/stack'
+export { StatusMark } from './components/status-mark'
+export type {
+  StatusMarkProps,
+  StatusMarkShape,
+  StatusMarkSize,
+  StatusMarkState,
+} from './components/status-mark'
 export { SupportingPane } from './components/supporting-pane'
 export type { SupportingPaneProps } from './components/supporting-pane'
 export { Switch } from './components/switch'

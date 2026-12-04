@@ -29,9 +29,10 @@ import { familyStyle } from '../../typography/roles'
 // so reduced motion needs nothing of it. The label is one text, so a time
 // nested in it in React Native's own `Text`,
 // `Now · <NativeText>14:32</NativeText>`, keeps the space before it and
-// takes the pill's colour and type, as a `<time>` inside web's label does. The library's `Text` sets its own colour
-// and type role, as web's does, so nested here it would draw `on-surface` on
-// the `accent` pill, which is 1:1 in the library's own schemes.
+// takes the pill's colour and type, as a `<time>` inside web's label does.
+// The library's `Text` sets its own colour and type role, as web's does, so
+// nested here it would draw `on-surface` on the `accent` pill, which is 1:1
+// in the library's own schemes.
 //
 // It is as wide as its container, as the hairline is. Kanso's preview puts
 // it in an inset list, so in a card or a list whose rows sit 16dp in, give
@@ -221,8 +222,9 @@ type SeparatorProps = ViewProps & {
  *
  * Under forced colours on the web, as Windows High Contrast sets them, the
  * hairline, the pill and the rule are drawn as borders, which the mode keeps
- * where it paints over a fill; neither iOS nor Android forces colours. `style`, `ref` and `testID` land on the `View`, and a
- * `style` there applies over the rule's own.
+ * where it paints over a fill; neither iOS nor Android forces colours.
+ * `style`, `ref` and `testID` land on the `View`, and a `style` there applies
+ * over the rule's own.
  */
 function Separator({
   inset = 'none',

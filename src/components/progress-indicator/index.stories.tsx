@@ -18,11 +18,11 @@ const stylesOf = themedStyles(({ spacing }) =>
   }),
 )
 
-// A ring sized for a button's icon slot, working and part of the way.
+// A ring at Kanso's small 24dp spinner, working and part of the way.
 const WORKING = (
   <ProgressIndicator
     aria-label="Working"
-    diameter="20px"
+    diameter="24px"
     isIndeterminate
     tone="inherit"
     variant="circular"
@@ -31,7 +31,7 @@ const WORKING = (
 const QUARTER = (
   <ProgressIndicator
     aria-label="Quarter"
-    diameter="20px"
+    diameter="24px"
     tone="inherit"
     value={25}
     variant="circular"

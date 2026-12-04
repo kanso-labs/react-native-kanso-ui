@@ -2,16 +2,24 @@ import { StyleSheet } from 'react-native'
 
 import { themedStyles } from '../theme/styles'
 
-// The line the progress indicators page draws, and the label row above it,
-// shared by the two components that draw one, as web's src/indicator is:
-// ProgressIndicator, which adds the ring and the two indeterminate
-// presentations on top, and Meter, which is this and nothing else.
+// The label row Kanso's Meter and ProgressIndicator pages both draw above
+// their bar (`k-meter__head`), and the line Material Design's progress
+// indicators page draws, which ProgressIndicator keeps for its two
+// expressive forms, the wave and the buffer, as web's src/indicator does.
 //
-// The page's anatomy names three parts, the active indicator, the track and
-// the stop indicator at the end, at 4dp thick with 4dp between them. The row
-// is a flex row. The active indicator takes the value's share of the row less
-// the stop and the gap before it, and the track takes the rest, so the stop
-// ends the row at every value.
+// The head row is Kanso's: the label in `t-label`, 13 on 18 at weight 500, in
+// `ink-muted`, at the start, and the value at the end in the mono face at 14
+// on 20 and weight 500, in `ink`, with tabular figures so a number that
+// changes does not shift. The row and the bar under it are 6dp apart, which
+// is Kanso's literal gap on both pages rather than a step of the spacing
+// scale.
+//
+// Material Design's line names three parts, the active indicator, the track
+// and the stop indicator at the end, at 4dp thick with 4dp between them, in
+// Kanso's colours: the active indicator and the stop in `accent`, the track
+// in `container`. The row is a flex row. The active indicator takes the
+// value's share of the row less the stop and the gap before it, and the
+// track takes the rest, so the stop ends the row at every value.
 //
 // The gap between the active indicator and the track is never wider than
 // either of them, which is Compose's rule and web's: it grows from nothing at
@@ -29,6 +37,9 @@ const GAP = 4
 /** What the stop indicator and the gap before it take from the row. */
 const RESERVED = GAP + THICKNESS
 
+/** Kanso's gap between the head row and the bar, on both its pages. */
+const HEAD_GAP = 6
+
 /**
  * The curve a determinate value moves along, Material's own, over the motion
  * scale's `durationMedium1`.
@@ -41,6 +52,11 @@ const styles = StyleSheet.create({
   active: {
     flexShrink: 0,
     height: THICKNESS,
+  },
+  // A meter's status glyph, centred on the value's line rather than set on
+  // its baseline, which an svg has none of.
+  glyph: {
+    alignSelf: 'center',
   },
   // The label's own part of the row. It gives way to the value, and breaks a
   // word wider than the room rather than widening the row: a file name or a
@@ -78,29 +94,50 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   // The value: whole, on one line, and at the end of the row whether or not a
-  // label is beside it.
+  // label is beside it. A row of its own, so a meter's glyph sits before the
+  // figure. It runs in reverse with the figure first, so the row's baseline,
+  // which is its first child's, is the figure's, and the glyph is drawn
+  // before it.
   value: {
+    alignItems: 'baseline',
+    flexDirection: 'row-reverse',
     flexShrink: 0,
     marginStart: 'auto',
   },
+  // Figures the same width each, so a number that changes does not shift.
+  valueText: {
+    fontVariant: ['tabular-nums'],
+  },
 })
 
-const stylesOf = themedStyles(({ radii, spacing }) =>
+const stylesOf = themedStyles(({ colors, radii, spacing }) =>
   StyleSheet.create({
-    // The active indicator and the track are pills, and the stop a dot.
+    // Material Design's active indicator and track are pills, and the stop a
+    // dot.
     active: { borderRadius: radii.pill },
+    label: { color: colors.inkMuted },
     // The label and the value either end of a row above the indicator.
     labels: {
       alignItems: 'baseline',
       flexDirection: 'row',
-      gap: spacing.sm,
+      gap: spacing.kansoSm,
       justifyContent: 'space-between',
     },
-    // The label row and the line, stacked.
-    root: { gap: spacing.xs },
+    // The label row and the line, stacked, Kanso's 6dp apart.
+    root: { gap: HEAD_GAP },
     stop: { borderRadius: radii.circle },
     track: { borderRadius: radii.pill },
+    value: { gap: spacing.kansoSm },
+    valueText: { color: colors.ink },
   }),
 )
 
-export { DETERMINATE_EASING, GAP, RESERVED, styles, stylesOf, THICKNESS }
+export {
+  DETERMINATE_EASING,
+  GAP,
+  HEAD_GAP,
+  RESERVED,
+  styles,
+  stylesOf,
+  THICKNESS,
+}

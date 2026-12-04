@@ -90,14 +90,16 @@ function keyframeAt(frames: readonly Keyframe[], time: number) {
  * A clock running from 0 to 1 over `duration` ms and starting again, for as
  * long as `running` holds. It runs whatever the device says about reduced
  * motion: Reanimated would otherwise jump a looping animation to its end,
- * which freezes an indeterminate indicator, so a component slows its loop
- * there by lengthening `duration` instead, as web's does.
+ * which freezes an indeterminate indicator, so a component that keeps moving
+ * there sets its own `duration`, as web's does. A clock that is not running
+ * stands at 0, the start of its loop.
  */
 function useLoop(duration: number, running: boolean): SharedValue<number> {
   const clock = useSharedValue(0)
 
   useEffect(() => {
     if (!running) {
+      clock.set(0)
       return undefined
     }
 

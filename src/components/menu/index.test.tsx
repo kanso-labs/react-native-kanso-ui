@@ -1133,6 +1133,27 @@ describe('Menu', () => {
       expect(screen.getByTestId('loader').props.role).toBe('menuitem')
     })
 
+    // The smallest ring in Kanso's range of 24 to 40, as the other
+    // collections draw it.
+    it('draws the ring at 24dp', async () => {
+      await render(
+        withScope(
+          <Menu defaultOpen>
+            <Button>Open</Button>
+            <Menu.Content>
+              <Menu.Item id="first">First item</Menu.Item>
+              <Menu.LoadMore isLoading />
+            </Menu.Content>
+          </Menu>,
+        ),
+      )
+      const [ring] = screen
+        .getByLabelText('Loading more')
+        .queryAll((node) => node.type === 'RNSVGSvgView')
+
+      expect(ring.props).toMatchObject({ bbHeight: 24, bbWidth: 24 })
+    })
+
     it('takes its own label', async () => {
       await render(
         withScope(

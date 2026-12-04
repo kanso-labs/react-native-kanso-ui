@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
-import type { LayoutChangeEvent, ViewStyle } from 'react-native'
+import type { LayoutChangeEvent, TextStyle, ViewStyle } from 'react-native'
 import type { AnimatedStyle, SharedValue } from 'react-native-reanimated'
 
 import { NumberFormatter } from '@internationalized/number'
 import { useEffect, useState } from 'react'
-import { View } from 'react-native'
+import { Text as NativeText, View } from 'react-native'
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -13,15 +13,17 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated'
 
-import { Text } from '../components/text'
 import { useIconStyle } from '../glyphs/icon-style'
 import { withOpacity } from '../theme/color'
 import { useTheme } from '../theme/scope'
 import { composeStyles } from '../theme/styles'
+import { useFontFamily } from '../typography/fonts'
+import { familyStyle, nativeWeight, useTypeRole } from '../typography/roles'
 import { GAP, RESERVED, styles, stylesOf } from './styles'
 
-// The pieces a linear indicator is drawn from, shared by ProgressIndicator and
-// Meter as web's src/indicator is. The styles they use are in ./styles.ts.
+// The head row Meter and ProgressIndicator share, and the line
+// ProgressIndicator draws its expressive forms on, as web's src/indicator
+// is. The styles they use are in ./styles.ts.
 //
 // Web lays the line out with `calc()` against the row's own width. React
 // Native has no `calc()`, so the row is measured through `onLayout` and the
@@ -43,13 +45,12 @@ type IndicatorTiming = {
 }
 
 /**
- * The line's colour. `primary` is the page's own pair. `negative` and
- * `positive` swap the active indicator and the stop indicator alone, leaving
- * the track in secondary container, so a column of meters reads as one scale
- * with bars of different colours. `inherit` takes the colour of the slot the
- * line sits in for both, and gives the track a quarter of it.
+ * The line's colour. `accent` is Kanso's pair, the bar in `accent` over a
+ * `container` track. `inherit` takes the colour of the slot the line sits in
+ * for both, and gives the track a quarter of it, which is what makes a ring
+ * legible inside a filled button, whose fill the accent would be.
  */
-type IndicatorTone = 'inherit' | 'negative' | 'positive' | 'primary'
+type IndicatorTone = 'accent' | 'inherit'
 
 /**
  * The active indicator's length at a value: the value's share of the row less
@@ -82,18 +83,28 @@ function gapAfterActive(width: number, percentage: number) {
 }
 
 /**
- * The label and, optionally, the value, on a row above the indicator, both in
- * the label-large role and on-surface-variant. Renders nothing when there is
- * neither to show.
+ * The label and, optionally, the value, on a row above the indicator: the
+ * label in Kanso's `t-label` and `ink-muted`, the value in the mono face at
+ * `t-body-small`'s size and weight 500, in `ink`, with tabular figures, and
+ * `status` drawn before it. Renders nothing when there is neither to show.
  */
 function IndicatorLabels({
   label,
+  status,
   value,
 }: {
   readonly label: string | undefined
+  readonly status?: ReactNode
   readonly value: string | undefined
 }) {
   const theme = useTheme()
+  const sheet = stylesOf(theme)
+  const labelRole = useTypeRole('tLabel')
+  const valueRole = useTypeRole('tBodySmall')
+  const medium = nativeWeight(theme.typography.weightMedium)
+  const mono = familyStyle(
+    useFontFamily(theme.typography.fontFamilyMono, medium),
+  )
   const hasLabel = label !== undefined && label !== ''
   const hasValue = value !== undefined && value !== ''
 
@@ -102,28 +113,40 @@ function IndicatorLabels({
   }
 
   return (
-    <View style={stylesOf(theme).labels}>
+    <View style={sheet.labels}>
       {hasLabel ? (
-        <Text style={styles.label} tone="muted" variant="labelLarge">
+        <NativeText
+          style={composeStyles<TextStyle>(labelRole, sheet.label, styles.label)}
+        >
           {label}
-        </Text>
+        </NativeText>
       ) : null}
       {hasValue ? (
-        <Text
-          numberOfLines={1}
-          style={styles.value}
-          tone="muted"
-          variant="labelLarge"
-        >
-          {value}
-        </Text>
+        <View style={composeStyles<ViewStyle>(styles.value, sheet.value)}>
+          <NativeText
+            numberOfLines={1}
+            style={composeStyles<TextStyle>(
+              valueRole,
+              mono,
+              weightOf(medium),
+              sheet.valueText,
+              styles.valueText,
+            )}
+          >
+            {value}
+          </NativeText>
+          {status === undefined ? null : (
+            <View style={styles.glyph}>{status}</View>
+          )}
+        </View>
       ) : null}
     </View>
   )
 }
 
 /**
- * The page's line: the active indicator at its share of the measured width,
+ * Material Design's line, in Kanso's colours: the active indicator at its
+ * share of the measured width,
  * the track taking what is left, and the stop indicator at the end. Anything
  * passed as `children` is drawn inside the track, which is what the progress
  * indicator's buffer fills it with; with none the track is solid.
@@ -243,21 +266,21 @@ function useEased(target: number, timing: IndicatorTiming) {
 }
 
 /**
- * The colours a tone draws the line in. `inherit` reads the colour of the
- * slot the line sits in, as a button hands its content colour to what it
- * holds, and falls back to on-surface outside one.
+ * The colours a tone draws the line in: `accent` over `container`, or, for
+ * `inherit`, the colour of the slot the line sits in, as a button hands its
+ * content colour to what it holds, falling back to `ink` outside one.
  */
 function useIndicatorColors(tone: IndicatorTone): IndicatorColors {
   const { colors } = useTheme()
   const slot = useIconStyle().color
 
   if (tone === 'inherit') {
-    const color = typeof slot === 'string' ? slot : colors.onSurface
+    const color = typeof slot === 'string' ? slot : colors.ink
 
     return { active: color, track: withOpacity(color, 0.25) }
   }
 
-  return { active: colors[tone], track: colors.secondaryContainer }
+  return { active: colors.accent, track: colors.container }
 }
 
 /** The width a view was last laid out at, and the handler that reads it. */
@@ -270,6 +293,11 @@ function useMeasuredWidth() {
     },
     width,
   }
+}
+
+// A text's weight, built by a call rather than written inline at the prop.
+function weightOf(weight: TextStyle['fontWeight']): TextStyle {
+  return { fontWeight: weight }
 }
 
 export {

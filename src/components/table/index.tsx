@@ -571,8 +571,11 @@ type TableProps = Omit<
    * on the `FlatList` that holds the rows.
    *
    * iOS has no reference from the table to its caption, so there the
-   * caption's words are read off it, through any `Text` or fragment around
-   * them. A component that draws words of its own hides them, so give such a
+   * caption's words are read off it, through React Native's `Text`, the
+   * library's `Text` and fragments, and an element with no children, such
+   * as an icon, adds none. Any other component may draw words other than
+   * its children, as a translation wrapper does, so a caption holding one,
+   * or holding nothing but childless elements, cannot be read: give such a
    * table an `aria-label` too; a development build warns when it has none.
    */
   readonly caption?: ReactNode
@@ -2258,8 +2261,6 @@ function useFigureFace() {
 
 // The table a part is drawn in. Every part is drawn inside the table's own
 // provider, so there always is one.
-let warnedUnreadCaption = false
-
 function useTable(): TableValue {
   const table = use(TableContext)
 
@@ -2275,6 +2276,9 @@ function viewportTo(set: (width: number) => void) {
     set(nativeEvent.layout.width)
   }
 }
+
+// Whether `warnUnreadCaption` has warned, so it warns once per module.
+let warnedUnreadCaption = false
 
 /**
  * Warns once in a development build that a caption's words cannot be read

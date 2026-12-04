@@ -7,6 +7,7 @@ import {
   arrowDropDownPath,
   arrowUpwardPath,
   calendarPath,
+  checkCirclePath,
   checkPath,
   chevronDownPath,
   chevronEndPath,
@@ -14,11 +15,13 @@ import {
   closePath,
   errorPath,
   gridSize,
+  infoPath,
   keyboardPath,
   minusPath,
   personPath,
   plusPath,
   searchPath,
+  warningPath,
 } from '@kanso-labs/kanso-ui-core/glyphs'
 import { I18nManager, StyleSheet } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
@@ -94,6 +97,18 @@ function CalendarGlyph(props: GlyphProps) {
   return (
     <Glyph {...props}>
       <Path d={calendarPath} />
+    </Glyph>
+  )
+}
+
+// What a meter drawn positive leads its value with, and what a positive
+// inline alert leads with: a check in a filled circle, the same outline as
+// the error glyph with a different mark inside, so the two differ by more
+// than their colour.
+function CheckCircleGlyph(props: GlyphProps) {
+  return (
+    <Glyph {...props}>
+      <Path d={checkCirclePath} />
     </Glyph>
   )
 }
@@ -191,6 +206,16 @@ function Glyph({
   )
 }
 
+// What an inline alert that informs leads with: a lowercase i in a filled
+// circle.
+function InfoGlyph(props: GlyphProps) {
+  return (
+    <Glyph {...props}>
+      <Path d={infoPath} />
+    </Glyph>
+  )
+}
+
 // What the time picker's dial draws on the button that switches it to typed
 // entry.
 function KeyboardGlyph(props: GlyphProps) {
@@ -239,12 +264,24 @@ function SearchGlyph(props: GlyphProps) {
   )
 }
 
+// What an inline alert that warns leads with: an exclamation mark in a
+// filled triangle, an outline of its own, so it differs from the error glyph
+// by its shape as well as by its colour.
+function WarningGlyph(props: GlyphProps) {
+  return (
+    <Glyph {...props}>
+      <Path d={warningPath} />
+    </Glyph>
+  )
+}
+
 export {
   ArrowBackGlyph,
   ArrowDownwardGlyph,
   ArrowDropDownGlyph,
   ArrowUpwardGlyph,
   CalendarGlyph,
+  CheckCircleGlyph,
   CheckGlyph,
   ChevronDownGlyph,
   ChevronEndGlyph,
@@ -252,10 +289,12 @@ export {
   CloseGlyph,
   ErrorGlyph,
   IndeterminateGlyph,
+  InfoGlyph,
   KeyboardGlyph,
   MinusGlyph,
   PersonGlyph,
   PlusGlyph,
   SearchGlyph,
+  WarningGlyph,
 }
 export type { GlyphProps }

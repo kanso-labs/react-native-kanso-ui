@@ -8,17 +8,20 @@ import {
   arrowDropDownPath,
   arrowUpwardPath,
   calendarPath,
+  checkCirclePath,
   checkPath,
   chevronDownPath,
   chevronEndPath,
   clockPath,
   closePath,
   errorPath,
+  infoPath,
   keyboardPath,
   minusPath,
   personPath,
   plusPath,
   searchPath,
+  warningPath,
 } from '@kanso-labs/kanso-ui-core/glyphs'
 import { render, screen } from '@testing-library/react-native'
 import { I18nManager, StyleSheet, Text } from 'react-native'
@@ -35,6 +38,7 @@ const PATHS: Record<keyof typeof glyphs, string> = {
   ArrowDropDownGlyph: arrowDropDownPath,
   ArrowUpwardGlyph: arrowUpwardPath,
   CalendarGlyph: calendarPath,
+  CheckCircleGlyph: checkCirclePath,
   CheckGlyph: checkPath,
   ChevronDownGlyph: chevronDownPath,
   ChevronEndGlyph: chevronEndPath,
@@ -42,11 +46,13 @@ const PATHS: Record<keyof typeof glyphs, string> = {
   CloseGlyph: closePath,
   ErrorGlyph: errorPath,
   IndeterminateGlyph: minusPath,
+  InfoGlyph: infoPath,
   KeyboardGlyph: keyboardPath,
   MinusGlyph: minusPath,
   PersonGlyph: personPath,
   PlusGlyph: plusPath,
   SearchGlyph: searchPath,
+  WarningGlyph: warningPath,
 }
 
 // The two that say "back" and "further in" rather than "left" and "right".

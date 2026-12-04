@@ -1,62 +1,143 @@
-import type { ComponentRef, Ref } from 'react'
-import type { StyleProp, ViewProps, ViewStyle } from 'react-native'
+import type { ComponentRef, ReactNode, Ref } from 'react'
+import type {
+  DimensionValue,
+  StyleProp,
+  TextStyle,
+  ViewProps,
+  ViewStyle,
+} from 'react-native'
 
-import { StyleSheet, View } from 'react-native'
+import { useId } from 'react'
+import { Text as NativeText, Platform, StyleSheet, View } from 'react-native'
+import Svg, { Defs, Pattern, Rect } from 'react-native-svg'
 
-import type { IndicatorTone } from '../../indicator'
+import type { ResolvedTheme } from '../../theme/scope'
 
+import { warnDeprecated } from '../../deprecation'
+import { useForcedColors } from '../../field/contrast'
+import { CheckCircleGlyph, ErrorGlyph } from '../../glyphs'
+import { HIDDEN } from '../../glyphs/hidden'
 import { useLocaleOf } from '../../i18n/provider'
-import {
-  IndicatorLabels,
-  IndicatorLine,
-  readingOf,
-  useEased,
-  useIndicatorColors,
-  useMeasuredWidth,
-} from '../../indicator'
-import {
-  DETERMINATE_EASING,
-  stylesOf as indicatorStylesOf,
-} from '../../indicator/styles'
+import { fillOf, IndicatorLabels, readingOf } from '../../indicator'
+import { stylesOf as indicatorStylesOf } from '../../indicator/styles'
 import { useTheme } from '../../theme/scope'
-import { composeStyles } from '../../theme/styles'
+import { composeStyles, themedStyles } from '../../theme/styles'
+import { nativeWeight, useTypeRole } from '../../typography/roles'
 
-// A meter is the progress indicators page's line, drawn for a measurement
-// rather than for a task, as on web: the same three parts at the same 4dp,
-// the same label row above them, and the same motion when the number changes.
-// All of that is `src/indicator`, shared with ProgressIndicator, so what is
-// here is the two things that make it a meter rather than a progress bar.
+// Kanso's Meter page (`k-meter`), as kanso-ui's Meter draws it: how much of a
+// known total is done or used. A head row holds the label at its start and
+// the value at its end, the row ProgressIndicator draws too, from
+// `src/indicator`, and under it a 4dp track in `container` with 2dp corners,
+// filled from the start in `accent` for the value's share. Kanso's page draws
+// no stop at the end and no gap after the fill, and neither does this: the
+// written value says how far, so the bar's length is never the only cue.
 //
-// The first is the role. The root says `meter` rather than `progressbar`, as
-// React Aria's `Meter` does on web, and a screen reader says the two
-// differently: one is how full something is, the other how far along
-// something is. That is also why a meter has no indeterminate state: a
-// measurement whose value is unknown is not a measurement.
+// The page's variants are props here, as on web.
 //
-// The second is `tone`. The page draws one colour pair, which is right for a
-// task, since progress does not become good or bad on its way to done. A
-// measurement does, so `negative` and `positive` recolour the active
-// indicator and the stop indicator and leave the track alone. A column of
-// meters then reads as one scale with bars of different colours. Which tone a
-// value deserves is the call site's to decide: nothing here reads the number
-// and picks one.
+// - `segments` draws one segment per item, up to eight, 2dp apart, each a
+//   2dp-cornered piece of the track. Done ones take the tone, the rest
+//   `container`. It is for a small count, where a continuous fill would make
+//   the reader estimate a share of something that is whole numbers.
+// - `late` hatches that many segments after the done ones in `caution` and
+//   `caution-stripe`, 2dp stripes at 135°, drawn as an svg pattern since
+//   React Native has no repeating gradient. The hatch is a pattern, so it
+//   reads without colour, and the caption turns `caution` at weight 700 to
+//   say "late" in words, which the page asks for beside every hatched
+//   segment. kanso-ui-core holds `caution` at 4.5:1 on `paper` and
+//   `kanso-surface` in every scheme, the grounds a meter sits on.
+// - `tone="ink"` fills in `ink`, for a bar that compares people rather than
+//   counting towards a goal, which is the one place the page lets go of the
+//   accent.
+// - `size="lg"` is the page's thick meter, 8dp with 4dp corners, for a share
+//   of a whole.
+// - `target` draws the page's marker, 2dp across the track at that value: in
+//   the fill's own content colour where it crosses the fill, and in `ink`
+//   where it falls on the empty track, so it always shows. A target at the
+//   value itself would put the marker across the fill's end, half on each,
+//   where neither colour holds 3:1 against both; it is drawn wholly on the
+//   track there instead, in `ink`, or wholly on the fill, in its content
+//   colour, when the fill is full.
 //
-// The value is shown by default, where a progress indicator hides it. A meter
-// is the number, and `formatOptions` is what makes it read as a percentage,
-// bytes or a plain count, in `locale`.
+// `negative` and `positive` are kept from before the move, as on web: a
+// measurement can be good or bad where progress is not, and the call site
+// decides which. They fill in Kanso's `negative` and `positive`, and each
+// draws a glyph before the value at Kanso's 16dp small icon, an exclamation
+// mark in a filled circle and a check in one, so the tone reads without its
+// colour; the two circles are one outline with a different mark inside.
+//
+// The fill does not move to a new value, as the page says: a meter reports a
+// value, and one that slid to each new value would draw something no one
+// asked for. So nothing here animates, and reduced motion asks nothing of it.
+//
+// The role is `progressbar`, as Kanso's page and kanso-ui's Meter take: ARIA's
+// `meter` is closer in meaning, but screen readers announce it unevenly, and
+// React Native has no other value role, so the two libraries expose the same
+// thing. A meter with a `target` keeps that role, where Kanso's page gives
+// two values `img` and the whole sentence as its label: `img` drops the
+// value, its bounds and its changes. The target reaches a screen reader in
+// words instead, which is why `target` asks for it in `caption` or
+// `valueLabel`.
+//
+// The caption describes the meter: under React Native Web through
+// `aria-describedby`, and on iOS and Android as part of its value, after the
+// number, "2/4, 1 late". A hint would be read after the value too, but
+// VoiceOver and TalkBack both let a reader turn hints off, and the caption
+// carries what the bar shows and the number does not, such as the target or
+// how many are late.
+//
+// Under forced colours on the web, as Windows High Contrast sets them, the
+// mode paints over a fill and keeps a border, so the fill and the done
+// segments are drawn as borders of their whole thickness, the track and the
+// empty and late segments keep a 1dp edge, and the marker is a border too.
+// The hatch is drawn in the mode's own `CanvasText` and `Canvas`, as web
+// redraws it, so a late segment still reads as stripes rather than as an
+// empty one.
+// Neither iOS nor Android forces colours.
+
+/** The most segments the page draws; past that a count reads better whole. */
+const MAX_SEGMENTS = 8
+
+// The page's measures: the track's thickness and corners at each size, the
+// space between segments, the marker's width and the hatch's stripes.
+const SIZES = {
+  lg: { corner: 4, thickness: 8 },
+  md: { corner: 2, thickness: 4 },
+} as const
+const SEGMENT_GAP = 2
+const MARKER = 2
+const STRIPE = 2
+
+type Colors = ResolvedTheme['colors']
+
+type DrawnTone = Exclude<MeterTone, 'primary'>
 
 type MeterProps = Omit<ViewProps, 'children' | 'style'> & {
+  /**
+   * A short line under the bar, in `t-caption` and `ink-muted`, which a
+   * screen reader hears as the meter's description: on the web through
+   * `aria-describedby`, and on iOS and Android after the value, as part of
+   * it. With `late` set it is
+   * drawn in `caution` at weight 700, and should say how many are late in
+   * words: "1 late".
+   */
+  readonly caption?: string
   /**
    * How the value reads.
    * @default { style: 'percent' }
    */
   readonly formatOptions?: Intl.NumberFormatOptions
   /**
-   * What is being measured, shown above the line. A screen reader reads it as
+   * What is being measured, shown above the bar. A screen reader reads it as
    * the meter's name; a meter whose surroundings name it takes `aria-label`
    * instead and leaves this out.
    */
   readonly label?: string
+  /**
+   * How many segments after the done ones are late, drawn hatched in
+   * `caution`. Read only with `segments`. Say it in `caption` as well, and in
+   * `valueLabel` for a screen reader: "2 of 4 done, 1 late".
+   */
+  readonly late?: number
   /**
    * The BCP 47 locale the value is written in. Defaults to the
    * `I18nProvider`'s, or the device's outside one.
@@ -74,17 +155,44 @@ type MeterProps = Omit<ViewProps, 'children' | 'style'> & {
   readonly minValue?: number
   readonly ref?: Ref<ComponentRef<typeof View>>
   /**
+   * Draws one segment per item rather than a continuous fill, for a count of
+   * up to eight. The segments the value fills are done; pass `maxValue` as
+   * the count and `value` as how many are done. The value then reads as the
+   * count, "2/4", unless `valueLabel` says otherwise.
+   */
+  readonly segments?: number
+  /**
    * Whether the value is shown beside the label.
    * @default true
    */
   readonly showValue?: boolean
+  /**
+   * How thick the bar is: `md` is Kanso's 4dp meter, `lg` its thick 8dp one,
+   * for a share of a whole.
+   * @default 'md'
+   */
+  readonly size?: MeterSize
   readonly style?: StyleProp<ViewStyle>
   /**
-   * Which colours the measurement is drawn in. `primary` states without
-   * ranking; `negative` and `positive` say the value is bad or good, and
-   * recolour the active indicator and the stop indicator, leaving the track in
-   * its secondary container so a column of meters still shares one track.
-   * @default 'primary'
+   * A value on the meter's scale to mark across the bar with a 2dp line, such
+   * as a target or an even share. Not drawn on a segmented meter. A screen
+   * reader hears no marker, so name the target in words: in `caption`, which
+   * describes the meter, as "Target 50%", or in `valueLabel`, as "64%, target
+   * 50%".
+   */
+  readonly target?: number
+  /**
+   * Which colour fills the bar. `accent` is Kanso's, for progress towards a
+   * goal; `ink` is for a bar that compares people rather than counting
+   * towards something. `negative` and `positive` say the value is bad or
+   * good, and each draws a glyph before the value, an exclamation mark for
+   * `negative` and a check for `positive`, so the tone reads without its
+   * colour. A screen reader hears neither glyph, so say the status in `label`
+   * or `valueLabel` as well.
+   *
+   * `primary` is deprecated: it is Material Design's name for what is now
+   * `accent`, and draws the accent, with a warning in development.
+   * @default 'accent'
    */
   readonly tone?: MeterTone
   /**
@@ -96,50 +204,190 @@ type MeterProps = Omit<ViewProps, 'children' | 'style'> & {
   readonly valueLabel?: string
 }
 
+type MeterSize = 'lg' | 'md'
+
+type MeterTone = 'accent' | 'ink' | 'negative' | 'positive' | 'primary'
+
+// Each tone's fill, and the colour a marker takes where it crosses it.
+const FILLS = {
+  accent: ['accent', 'onAccent'],
+  ink: ['ink', 'onInk'],
+  negative: ['negative', 'onNegative'],
+  positive: ['positive', 'onPositive'],
+} as const satisfies Record<DrawnTone, readonly [keyof Colors, keyof Colors]>
+
 const styles = StyleSheet.create({
-  // The row the line is drawn across, measured for the width it is drawn to.
-  line: {
+  // Kanso's hatch, filling the late segment it is drawn in.
+  hatch: StyleSheet.absoluteFill,
+  // The marker: 2dp across the track, placed by `markerOf`.
+  marker: {
+    bottom: 0,
+    position: 'absolute',
+    top: 0,
+    width: MARKER,
+  },
+  segment: {
+    flexBasis: 0,
+    flexGrow: 1,
+    minWidth: 0,
+    overflow: 'hidden',
+  },
+  // The track: a row the fill or the segments are laid in, which clips the
+  // fill and the marker to its corners.
+  track: {
     alignSelf: 'stretch',
+    flexDirection: 'row',
+    gap: SEGMENT_GAP,
+    overflow: 'hidden',
   },
 })
 
-// The three of the shared line's four tones a meter draws. The fourth,
-// `inherit`, is for an indicator inside something that carries its own
-// colour, which is a pending button rather than a measurement.
-type MeterTone = Extract<IndicatorTone, 'negative' | 'positive' | 'primary'>
+const stylesOf = themedStyles(({ colors, typography }) =>
+  StyleSheet.create({
+    caption: { color: colors.inkMuted },
+    // Kanso's `k-meter__caption--caution`, the words beside a hatched
+    // segment.
+    captionLate: {
+      color: colors.caution,
+      fontWeight: nativeWeight(typography.weightBold),
+    },
+    empty: { backgroundColor: colors.container },
+  }),
+)
+
+// A corner, built by a call rather than written inline at the prop, which is
+// what react-perf's no-new-object-as-prop is after; the same for the helpers
+// below.
+function cornerOf(corner: number): ViewStyle {
+  return { borderRadius: corner }
+}
 
 /**
- * How full something is, on a scale it names: disk used, storage left, a
- * rating out of five. Pass `value` between `minValue` and `maxValue`, and
- * `formatOptions` to say how the number reads, in `locale`. For how far along
- * a task is, reach for ProgressIndicator instead: a meter has no indeterminate
- * state, because a measurement always has a value.
+ * How the meter is described by its caption: by the caption's id under React
+ * Native Web, and by its words after the value on iOS and Android, where the
+ * caption itself is hidden rather than read twice.
+ */
+function describedBy(caption: string | undefined, id: string, text: string) {
+  if (caption === undefined) {
+    return { 'aria-valuetext': text }
+  }
+  return Platform.OS === 'web'
+    ? { 'aria-describedby': id, 'aria-valuetext': text }
+    : { 'aria-valuetext': `${text}, ${caption}` }
+}
+
+// The 1dp edge a part keeps under forced colours.
+function edgeOf(color: string): ViewStyle {
+  return { borderColor: color, borderWidth: 1 }
+}
+
+/**
+ * Kanso's hatch: 2dp stripes of `caution` and `caution-stripe` at 135°, or of
+ * the mode's own colours under forced colours.
+ */
+function Hatch({ forced }: { readonly forced: boolean }) {
+  const { colors } = useTheme()
+  // A pattern is found by its id, unique in the page under React Native Web,
+  // as src/chequer's is.
+  const id = `hatch${useId()}`
+
+  return (
+    <Svg {...HIDDEN} height="100%" style={styles.hatch} width="100%">
+      <Defs>
+        <Pattern
+          height={STRIPE * 2}
+          id={id}
+          patternTransform="rotate(45)"
+          patternUnits="userSpaceOnUse"
+          width={STRIPE * 2}
+        >
+          <Rect
+            fill={forced ? 'Canvas' : colors.cautionStripe}
+            height={STRIPE * 2}
+            width={STRIPE * 2}
+          />
+          <Rect
+            fill={forced ? 'CanvasText' : colors.caution}
+            height={STRIPE * 2}
+            width={STRIPE}
+          />
+        </Pattern>
+      </Defs>
+      <Rect fill={`url(#${id})`} height="100%" width="100%" />
+    </Svg>
+  )
+}
+
+// The marker at `share` of the track, over a fill reaching `filled`: centred
+// on its value, except at the fill's end — see the comment at the top.
+function markerOf(
+  share: number,
+  filled: number,
+  colors: { readonly fill: string; readonly track: string },
+  forced: boolean,
+): ViewStyle {
+  const onFill = share === filled ? share === 100 : share < filled
+  const color = onFill ? colors.fill : colors.track
+  const marginStart = share === filled ? (onFill ? -MARKER : 0) : -MARKER / 2
+  const start: DimensionValue = `${share}%`
+
+  return forced
+    ? { borderColor: color, borderStartWidth: MARKER, marginStart, start }
+    : { backgroundColor: color, marginStart, start }
+}
+
+/**
+ * How much of a known total is done or used: a share of a goal, items done
+ * out of a few, a share of a whole. Pass `value` between `minValue` and
+ * `maxValue`, and `formatOptions` or `valueLabel` to say how the number
+ * reads, in `locale`. `segments` draws a small count one segment per item,
+ * with `late` hatching the ones that are late, and `target` marks a value
+ * across the bar. For work the app is doing, reach for ProgressIndicator
+ * instead: a meter has no indeterminate state, because a measurement always
+ * has a value.
  *
  * ```tsx
- * <Meter label="Label" tone="negative" value={94} />
+ * <Meter label="Label" maxValue={4} segments={4} value={2} />
  * ```
  *
- * A screen reader hears it as a meter named by its label, with its value as
- * `formatOptions` writes it. `style`, `ref` and `testID` land on the meter as
- * a whole, which is the view a layout positions.
+ * A screen reader hears it as a progress bar named by its label, with its
+ * value as `valueLabel` or `formatOptions` writes it and `caption` as its
+ * description. `style`, `ref` and `testID` land on the meter as a whole,
+ * which is the view a layout positions.
  */
 function Meter({
   'aria-label': ariaLabel,
+  caption,
   formatOptions,
   label,
+  late,
   locale,
   maxValue = 100,
   minValue = 0,
+  segments,
   showValue = true,
+  size = 'md',
   style,
-  tone = 'primary',
+  target,
+  tone = 'accent',
   value = 0,
   valueLabel,
   ...props
 }: MeterProps) {
+  if (tone === 'primary') {
+    warnDeprecated(
+      'Meter',
+      'tone="primary"',
+      'draws the accent. Write tone="accent"',
+    )
+  }
   const theme = useTheme()
-  const colors = useIndicatorColors(tone)
+  const own = stylesOf(theme)
+  const captionRole = useTypeRole('tCaption')
+  const forced = useForcedColors()
   const writtenIn = useLocaleOf(locale)
+  const captionId = useId()
+  const drawn: DrawnTone = tone === 'primary' ? 'accent' : tone
   const reading = readingOf({
     formatOptions,
     locale: writtenIn,
@@ -148,11 +396,31 @@ function Meter({
     value,
     valueLabel,
   })
-  const shown = useEased(reading.percentage, {
-    duration: theme.motion.durationMedium1,
-    easing: DETERMINATE_EASING,
-  })
-  const { onLayout, width } = useMeasuredWidth()
+  // A segmented meter counts items, so its value reads as Kanso writes it,
+  // done out of the count, rather than as a percentage, unless `valueLabel`
+  // says otherwise.
+  const numbers = new Intl.NumberFormat(writtenIn)
+  const text =
+    valueLabel === undefined && segments !== undefined
+      ? `${numbers.format(reading.value - minValue)}/${numbers.format(maxValue - minValue)}`
+      : reading.text
+  const range = maxValue - minValue
+  const targetShare =
+    target === undefined || range === 0
+      ? undefined
+      : Math.min(100, Math.max(0, ((target - minValue) / range) * 100))
+  const count =
+    segments === undefined
+      ? undefined
+      : Math.min(MAX_SEGMENTS, Math.max(1, Math.round(segments)))
+  const lateCount = count === undefined ? 0 : Math.max(0, Math.round(late ?? 0))
+  // How many segments the value fills, of the count drawn.
+  const done =
+    count === undefined ? 0 : Math.round((reading.percentage / 100) * count)
+  const hasCaption = caption !== undefined && caption !== ''
+  const { corner, thickness } = SIZES[size]
+  const [fillRole, onFillRole] = FILLS[drawn]
+  const fill = theme.colors[fillRole]
 
   return (
     <View
@@ -161,21 +429,113 @@ function Meter({
       aria-valuemax={maxValue}
       aria-valuemin={minValue}
       aria-valuenow={reading.value}
-      aria-valuetext={reading.text}
-      role="meter"
+      role="progressbar"
+      {...describedBy(hasCaption ? caption : undefined, captionId, text)}
       {...props}
       style={composeStyles<ViewStyle>(indicatorStylesOf(theme).root, style)}
     >
       <IndicatorLabels
         label={label}
-        value={showValue ? reading.text : undefined}
+        status={statusOf(drawn, theme)}
+        value={showValue ? text : undefined}
       />
-      <View onLayout={onLayout} style={styles.line}>
-        <IndicatorLine colors={colors} percentage={shown} width={width} />
+      <View
+        style={composeStyles<ViewStyle>(
+          styles.track,
+          trackOf(thickness, corner),
+          count === undefined ? own.empty : undefined,
+          count === undefined && forced ? edgeOf(theme.colors.ink) : undefined,
+        )}
+      >
+        {count === undefined ? (
+          <>
+            <View
+              style={composeStyles<ViewStyle>(
+                partOf(`${reading.percentage}%`, corner),
+                forced ? solidOf(fill, thickness) : fillOf(fill),
+              )}
+            />
+            {targetShare === undefined ? null : (
+              <View
+                style={composeStyles<ViewStyle>(
+                  styles.marker,
+                  markerOf(
+                    targetShare,
+                    reading.percentage,
+                    {
+                      fill: theme.colors[onFillRole],
+                      track: theme.colors.ink,
+                    },
+                    forced,
+                  ),
+                )}
+              />
+            )}
+          </>
+        ) : (
+          Array.from({ length: count }, (_, index) => {
+            const isDone = index < done
+            const isLate = !isDone && index < done + lateCount
+            return (
+              <View
+                key={index}
+                style={composeStyles<ViewStyle>(
+                  styles.segment,
+                  cornerOf(corner),
+                  isDone ? fillOf(fill) : undefined,
+                  isDone && forced ? solidOf(fill, thickness) : undefined,
+                  !isDone && !isLate ? own.empty : undefined,
+                  !isDone && forced ? edgeOf(theme.colors.ink) : undefined,
+                )}
+              >
+                {isLate ? <Hatch forced={forced} /> : null}
+              </View>
+            )
+          })
+        )}
       </View>
+      {hasCaption ? (
+        <NativeText
+          aria-hidden={Platform.OS === 'web' ? undefined : true}
+          nativeID={captionId}
+          style={composeStyles<TextStyle>(
+            captionRole,
+            own.caption,
+            lateCount > 0 ? own.captionLate : undefined,
+          )}
+        >
+          {caption}
+        </NativeText>
+      ) : null}
     </View>
   )
 }
 
+// The continuous fill, from the track's start for the value's share.
+function partOf(width: DimensionValue, corner: number): ViewStyle {
+  return { borderRadius: corner, height: '100%', width }
+}
+
+// A part drawn as a border of its whole thickness, which forced colours keep.
+function solidOf(color: string, thickness: number): ViewStyle {
+  return { borderColor: color, borderTopWidth: thickness }
+}
+
+// The glyph a tone draws before the value; see the comment at the top.
+function statusOf(tone: DrawnTone, theme: ResolvedTheme): ReactNode {
+  const size = theme.sizing.kansoIconSm
+  if (tone === 'negative') {
+    return <ErrorGlyph color={theme.colors.negative} size={size} />
+  }
+  if (tone === 'positive') {
+    return <CheckCircleGlyph color={theme.colors.positive} size={size} />
+  }
+  return undefined
+}
+
+function trackOf(thickness: number, corner: number): ViewStyle {
+  return { borderRadius: corner, height: thickness }
+}
+
 export { Meter }
-export type { MeterProps, MeterTone }
+export type { MeterProps, MeterSize, MeterTone }

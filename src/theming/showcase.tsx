@@ -55,6 +55,7 @@ import { FabMenu } from '../components/fab-menu'
 import { Feed } from '../components/feed'
 import { Form } from '../components/form'
 import { IconButton } from '../components/icon-button'
+import { InlineAlert } from '../components/inline-alert'
 import { Keycap } from '../components/keycap'
 import { Link } from '../components/link'
 import { List } from '../components/list'
@@ -84,6 +85,7 @@ import { Slider } from '../components/slider'
 import { Snackbar } from '../components/snackbar'
 import { SplitButton } from '../components/split-button'
 import { Stack } from '../components/stack'
+import { StatusMark } from '../components/status-mark'
 import { SupportingPane } from '../components/supporting-pane'
 import { Switch } from '../components/switch'
 import { Table } from '../components/table'
@@ -233,6 +235,9 @@ const BADGED_COUNT = (
 // The empty state's mark and its one button, one stable value per render.
 const EMPTY_ICON = <PlusGlyph />
 const EMPTY_ACTION = { label: 'Label', onPress: () => {} }
+
+// The inline alert's action, which the page shows rather than runs.
+const SHOWCASE_RETRY = { label: 'Try again' }
 
 // The dialog's close button's icon, the library's own close glyph.
 const CLOSE = <CloseGlyph />
@@ -1216,6 +1221,28 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
+        description="Each tone is its soft fill under its on-soft text, with an icon that names it: caution's warning and critical's error in their bright colours, positive's check and info's mark in the text colour. The action is the ink button at its small size."
+        title="InlineAlert"
+      >
+        <InlineAlert title="Late" tone="caution">
+          · First item is past its due time.
+        </InlineAlert>
+        <InlineAlert title="Done" tone="positive">
+          · Every item is complete.
+        </InlineAlert>
+        <InlineAlert title="Worth knowing" tone="info">
+          · Second item moved to the next page.
+        </InlineAlert>
+        <InlineAlert
+          action={SHOWCASE_RETRY}
+          title="Couldn't save the file."
+          tone="critical"
+        >
+          Check the connection and try again.
+        </InlineAlert>
+      </Section>
+
+      <Section
         description="A key drawn with a border and a rule under it, sized from the text around it rather than from a step of the scale."
         title="Keycap"
       >
@@ -1323,11 +1350,12 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="The morphing shape in primary on its own, and in on-primary-container on a primary-container circle when contained."
+        description="The morphing shape in accent on its own, at Kanso's 40 and 24, and on a container circle when contained."
         title="LoadingIndicator"
       >
         <View style={styles.row}>
           <LoadingIndicator aria-label="Label" />
+          <LoadingIndicator aria-label="Label" size="sm" />
           <LoadingIndicator aria-label="Label" contained />
         </View>
       </Section>
@@ -1350,11 +1378,40 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="The tone recolours the active indicator and the stop indicator and leaves the track, so a column of meters still shares one track."
+        description="The fill takes accent, ink, positive or negative on a container track, and each ranked tone says so in a word and a glyph as well. A segmented meter hatches a late item in caution and names it in the caption, and the thick one marks its target."
         title="Meter"
       >
         <Meter label="Label" value={60} />
-        <Meter label="Label" tone="negative" value={94} />
+        <Meter caption="Supporting line" label="Label" tone="ink" value={60} />
+        <Meter
+          caption="Within range"
+          label="Label"
+          tone="positive"
+          value={40}
+        />
+        <Meter
+          caption="Over the limit"
+          label="Label"
+          tone="negative"
+          value={94}
+        />
+        <Meter
+          caption="1 late"
+          label="Label"
+          late={1}
+          maxValue={4}
+          segments={4}
+          value={2}
+          valueLabel="2 of 4 done"
+        />
+        <Meter
+          caption="Target 50%"
+          label="Label"
+          size="lg"
+          target={50}
+          tone="ink"
+          value={64}
+        />
       </Section>
 
       <Section
@@ -1494,10 +1551,11 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="The active indicator takes primary and the track secondary container, linear and circular, flat and wavy alike."
+        description="The bar and the arc take accent and the track container, linear and circular, flat and wavy alike; the indeterminate line slides a bar across its track."
         title="ProgressIndicator"
       >
         <ProgressIndicator label="Label" showValue value={60} />
+        <ProgressIndicator aria-label="Label" isIndeterminate />
         <ProgressIndicator aria-label="Label" shape="wavy" value={60} />
         <View style={styles.row}>
           <ProgressIndicator aria-label="Label" value={60} variant="circular" />
@@ -1714,6 +1772,27 @@ function Showcase({ name }: ShowcaseProps) {
           <Placeholder>Second item</Placeholder>
           <Placeholder>Third item</Placeholder>
         </Stack>
+      </Section>
+
+      <Section
+        description="The four shapes in ink, and the four states: filled for done, outlined for next, caution for late and accent for now, the one thing happening now, each said again in the label in ink-muted."
+        title="StatusMark"
+      >
+        <View style={styles.row}>
+          <StatusMark shape="circle">First item · done</StatusMark>
+          <StatusMark shape="pill" state="next">
+            Second item · next
+          </StatusMark>
+          <StatusMark shape="diamond" state="late">
+            Third item · late
+          </StatusMark>
+          <StatusMark shape="square" state="now">
+            Fourth item · now
+          </StatusMark>
+          <StatusMark shape="circle" size="lg">
+            Fifth item · done
+          </StatusMark>
+        </View>
       </Section>
 
       <Section

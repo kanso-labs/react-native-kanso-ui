@@ -66,6 +66,7 @@ const ICON = <PersonGlyph />
 const FIRST = ['first']
 const BADGED = <Badge count={3}>{ICON}</Badge>
 const OWN_WORDS = <OwnWords />
+const TRANSLATED = <Translated>Headline</Translated>
 const SUNKEN = {
   backgroundColor: scopeFor('light', {}).theme.colors.surfaceSunken,
 }
@@ -274,13 +275,13 @@ function separatorOf(): TestInstance {
   return found
 }
 
-// A `matchMedia` whose every query matches.
-function stubForcedColours() {
+// A `matchMedia` whose every query matches, or, with `matches` false, none.
+function stubForcedColours(matches = true) {
   Object.defineProperty(globalThis, 'matchMedia', {
     configurable: true,
     value: () => ({
       addEventListener: () => undefined,
-      matches: true,
+      matches,
       removeEventListener: () => undefined,
     }),
   })
@@ -291,6 +292,12 @@ function stubForcedColours() {
 // a control reads as its name.
 function textColour(text: string, hidden = true) {
   return look(screen.getByText(text, { includeHiddenElements: hidden })).color
+}
+
+// A component that draws other words than its children, as a translation
+// wrapper given fallback text does.
+function Translated(_props: { readonly children: string }) {
+  return <NativeText>Title</NativeText>
 }
 
 beforeEach(() => {
@@ -699,6 +706,10 @@ describe('forced colours on the web', () => {
   })
 
   it('draws no border on a mark, a rule or a card otherwise', async () => {
+    // A browser that is asked and says no, so a check that read the query's
+    // presence rather than its answer would draw the borders here.
+    jest.replaceProperty(Platform, 'OS', 'web')
+    stubForcedColours(false)
     await drawn(
       'light',
       undefined,
@@ -771,13 +782,35 @@ describe('forced colours on the web', () => {
     })
   })
 
-  it('leaves iOS and Android alone, which force no colours', async () => {
-    jest.replaceProperty(Platform, 'OS', 'ios')
-    stubForcedColours()
-    await drawn('light', undefined, <Separator />)
+  it.each(['ios', 'android'] as const)(
+    'leaves %s alone, which forces no colours',
+    async (os) => {
+      jest.replaceProperty(Platform, 'OS', os)
+      stubForcedColours()
+      await drawn(
+        'light',
+        undefined,
+        <>
+          <Badge>{ICON}</Badge>
+          <Separator label="Now" />
+          <Separator />
+          <Card interactive>
+            <NativeText>Label</NativeText>
+          </Card>
+        </>,
+      )
+      const bordered = hosts().filter((node) => {
+        const style = look(node)
+        return (
+          (style.borderWidth ?? 0) > 0 ||
+          (style.borderTopWidth ?? 0) > 0 ||
+          (style.borderStartWidth ?? 0) > 0
+        )
+      })
 
-    expect(look(separatorOf()).borderTopWidth).toBeUndefined()
-  })
+      expect(bordered).toHaveLength(0)
+    },
+  )
 })
 
 describe('what a screen reader is told', () => {
@@ -906,6 +939,31 @@ describe('what a screen reader is told', () => {
     expect(labelled?.props['aria-label']).toBe('Headline 2')
   })
 
+  it('names a table on iOS past an icon in its caption', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios')
+    await drawn(
+      'light',
+      undefined,
+      <Table caption={<>Headline {ICON}</>}>
+        <Table.Header>
+          <Table.Column id="colName" isRowHeader>
+            Label
+          </Table.Column>
+        </Table.Header>
+        <Table.Body>
+          <Table.Row id="first">
+            <Table.Cell>First item</Table.Cell>
+          </Table.Row>
+        </Table.Body>
+      </Table>,
+    )
+    const labelled = hosts().find(
+      (node) => node.props['aria-labelledby'] !== undefined,
+    )
+
+    expect(labelled?.props['aria-label']).toBe('Headline')
+  })
+
   it('warns on iOS when a caption draws words that cannot be read off it', async () => {
     jest.replaceProperty(Platform, 'OS', 'ios')
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
@@ -930,6 +988,35 @@ describe('what a screen reader is told', () => {
       expect.stringContaining('on iOS the table has no name'),
     )
     warn.mockRestore()
+  })
+
+  // The warning itself is said once per run, which the test before this one
+  // pins.
+  it("names no table on iOS from a component's children", async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios')
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await drawn(
+      'light',
+      undefined,
+      <Table caption={TRANSLATED}>
+        <Table.Header>
+          <Table.Column id="colName" isRowHeader>
+            Label
+          </Table.Column>
+        </Table.Header>
+        <Table.Body>
+          <Table.Row id="first">
+            <Table.Cell>First item</Table.Cell>
+          </Table.Row>
+        </Table.Body>
+      </Table>,
+    )
+    const labelled = hosts().find(
+      (node) => node.props['aria-labelledby'] !== undefined,
+    )
+
+    expect(labelled).toBeDefined()
+    expect(labelled?.props['aria-label']).toBeUndefined()
   })
 
   it("keeps a table's own label over its caption", async () => {
