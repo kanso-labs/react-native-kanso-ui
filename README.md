@@ -468,6 +468,88 @@ family that has not moved and silently stops reaching this one:
 | Avatar's `tone`, `primary`, `secondary`, `tertiary`, `positive` or `negative` | `tone="neutral"`, with a development warning | `tone="neutral"` or `tone="ink"`             |
 | Card's `variant="filled"`                                                     | `surface-sunken`, with a development warning | `variant="elevated"` or `variant="outlined"` |
 
+### Upgrading to Kanso's status family
+
+Meter, ProgressIndicator and LoadingIndicator take Kanso's look: its colours,
+type and motion, and two components join them, InlineAlert and StatusMark. Every
+name and prop still compiles, but these change what a call site draws:
+
+- **Meter is Kanso's meter**: a 4dp `container` track with 2dp corners and the
+  fill in `accent` from its start, with no stop indicator and no gap, where it
+  was Material Design's three-part line. The label is `t-label` in `ink-muted`,
+  and the value is set in mono in `t-body-small`'s size at weight 500 with
+  tabular figures in `ink`, 6dp above the track. Its tones are `accent`, the
+  default, `ink`, `positive` and `negative`, the last two still with their
+  glyph. New props draw Kanso's variants: `segments` for one segment per item,
+  up to eight; `late` to hatch that many after the done ones in `caution`;
+  `size="lg"` for the 8dp thick meter; `target` for a marker across it; and
+  `caption` for the line under it, which also describes the meter, as its hint
+  on iOS and Android. Meter's role is `progressbar`, as Kanso's page asks, since
+  screen readers announce the `meter` role unevenly: a test that finds it by
+  `getByRole('meter')` must look for `progressbar`. Its value text comes from
+  `valueLabel` as before, and a segmented meter without one reads as the count,
+  "2/4", rather than as a percentage. A `target` reaches a screen reader only in
+  words, so name it in `caption` or `valueLabel`. It no longer eases to a new
+  value.
+- **ProgressIndicator's linear line is Kanso's bar** by default: the same 4dp
+  track and an `accent` bar, with no stop and no gap. Indeterminate, a bar 40%
+  of the track slides across it every 1.4s, where two bars swept it every 2s.
+  `shape="wavy"` and `buffer` keep Material Design's line, its stop and gap and
+  its two-bar sweep, as the expressive forms, recoloured to `accent` and
+  `container`. The default `tone` is `accent`.
+- **ProgressIndicator's ring is `accent` on `container`.** An indeterminate ring
+  now draws its whole track under the arc, as Kanso's spinner does. The wavy
+  ring is 40dp, where it was 48, with its wave scaled to fit; a ring of either
+  shape is 40dp unless `diameter` says otherwise, and Kanso's range is 24 to 40.
+  Menu's loading ring is 24dp, where it was 20.
+- **LoadingIndicator is 40dp**, where it was 48, and takes a new `size="sm"` for
+  24dp. Its shape is `accent`, and a contained one sits on a `container`
+  circle, where it was `on-primary-container` on `primary-container`.
+- **Under reduced motion** the indeterminate line stands still as the whole
+  track with the bar over it at 66% opacity, the wavy one included. Kanso's page
+  gives 40%, but that is under 3:1 against the page in the light scheme, under
+  the sample product colour and under several demo schemes, and the still bar is
+  all a sighted reader sees of the wait. The ring turns once every 2.4s with its
+  arc held at a quarter of the circle, LoadingIndicator holds its shape and
+  turns once every 2.4s, and the buffer's dots stop. Each used to slow down
+  instead.
+- **InlineAlert is new**: Kanso's inline alert, a short message beside what it
+  is about, in four tones, `caution`, `positive`, `info` and `critical`, each
+  with its own icon and a bold lead, and at most one action, the library's
+  Button with the `action` object Snackbar and EmptyState take. `live` makes one
+  added after the screen opened a status, or an alert when critical, which iOS
+  and Android say as it arrives. If its action goes while it holds focus, focus
+  moves to its words.
+- **StatusMark is new**: a small shape before a label, four shapes for a row's
+  type and four states, `done`, `next`, `late` and `now`, at two sizes. The mark
+  is hidden from screen readers, so the label says the state in words.
+
+**`--kui-*` overrides aimed at the family need Kanso's names.** As for the
+families above, an override of a Material Design property still reaches every
+family that has not moved and silently stops reaching this one:
+
+| No longer reaches the family                                                                          | Override instead                                                                                                                                                                          |
+| ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--kui-color-primary`, for the fill, the bar, the arc, the stop and LoadingIndicator's shape          | `--kui-color-accent`                                                                                                                                                                      |
+| `--kui-color-secondary-container`, for the track                                                      | `--kui-color-container`                                                                                                                                                                   |
+| `--kui-color-primary-container`, `--kui-color-on-primary-container`, for a contained LoadingIndicator | `--kui-color-container`, `--kui-color-accent`                                                                                                                                             |
+| `--kui-color-on-surface-variant`, for the label                                                       | `--kui-color-ink-muted`, and `--kui-color-ink` for the value                                                                                                                              |
+| `--kui-color-on-surface`, for an `inherit` indicator outside a slot                                   | `--kui-color-ink`                                                                                                                                                                         |
+| `--kui-typography-label-large-*`, for the label and the value                                         | `--kui-typography-t-label-*` for the label, `--kui-typography-font-family-mono` and `--kui-typography-t-body-small-*` for the value, `--kui-typography-t-caption-*` for a meter's caption |
+| `--kui-spacing-sm`, between the label and the value and before a meter's glyph                        | `--kui-spacing-kanso-sm`                                                                                                                                                                  |
+| `--kui-spacing-xs`, between the label row and the line                                                | Nothing: the 6dp above the line is Kanso's own                                                                                                                                            |
+| `--kui-radius-pill`, `--kui-radius-circle`, for Kanso's line and LoadingIndicator                     | Nothing for the line, whose 2dp corners are Kanso's own; `--kui-radius-kanso-pill` for LoadingIndicator                                                                                   |
+
+The wavy and buffered lines keep Material Design's pill corners, so
+`--kui-radius-pill` and `--kui-radius-circle` still reach them.
+
+**Deprecated, and kept working until a later breaking release:**
+
+| Deprecated                           | What it draws now                                  | Use instead     |
+| ------------------------------------ | -------------------------------------------------- | --------------- |
+| Meter's `tone="primary"`             | The `accent` meter, with a development warning     | `tone="accent"` |
+| ProgressIndicator's `tone="primary"` | The `accent` indicator, with a development warning | `tone="accent"` |
+
 ### Upgrading to a product's own colour
 
 From 0.20.0 the library carries no product's colours. `ThemeScope`'s `product`
