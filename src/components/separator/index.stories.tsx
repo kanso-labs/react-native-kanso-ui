@@ -101,7 +101,7 @@ function InlineItems() {
 }
 
 // The now line between the rows before the present and the rows after it,
-// as Kanso draws it in a day's list: an `accent` rule with the time in a
+// as Kanso draws it in a timeline: an `accent` rule with the time in a
 // pill, inset at both ends, so it lines up with the rows' text, in a flush
 // card of rows. The time is nested text, as a call site marks it up, and
 // keeps the space before it.

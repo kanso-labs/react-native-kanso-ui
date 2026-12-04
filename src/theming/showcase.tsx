@@ -664,7 +664,7 @@ function Showcase({ name }: ShowcaseProps) {
           ))}
           <Avatar name="Grace Hopper" size="sm" />
           <Avatar name="Grace Hopper" size="lg" />
-          <Avatar group name="Grace Hopper" />
+          <Avatar group name="Label" />
           <Avatar name="" />
         </View>
       </Section>
