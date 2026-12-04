@@ -9,6 +9,7 @@ import { Platform, StyleSheet, View } from 'react-native'
 
 import { Meter } from '.'
 import { scopeFor } from '../../theme/scope'
+import { nativeWeight } from '../../typography/roles'
 
 const { theme } = scopeFor('light', {})
 const { colors } = theme
@@ -26,6 +27,11 @@ function child(node: TestNode | undefined): TestInstance {
     throw new TypeError('expected a view')
   }
   return node
+}
+
+// Every host under the root that `test` holds for.
+function hostsOf(test: (node: TestInstance) => boolean): TestInstance[] {
+  return screen.root?.queryAll(test) ?? []
 }
 
 function meter() {
@@ -145,13 +151,11 @@ describe('Meter', () => {
 
     it('hides the glyph a tone draws from a screen reader', async () => {
       await render(<Meter label="Label" tone="negative" value={94} />)
-      const glyphs = screen.UNSAFE_root.findAll(
-        (node) => node.type === 'RNSVGSvgView',
-      )
+      const glyphs = hostsOf((node) => node.type === 'RNSVGSvgView')
 
       expect(glyphs.length).toBeGreaterThan(0)
       for (const glyph of glyphs) {
-        expect(glyph.props['aria-hidden']).toBe(true)
+        expect(glyph.props.accessibilityElementsHidden).toBe(true)
       }
     })
   })
@@ -218,7 +222,7 @@ describe('Meter', () => {
         color: colors.ink,
         fontSize: typography.tBodySmallSize,
         fontVariant: ['tabular-nums'],
-        fontWeight: '500',
+        fontWeight: nativeWeight(typography.weightMedium),
         lineHeight: typography.tBodySmallLineHeight,
       })
     })
@@ -250,7 +254,10 @@ describe('Meter', () => {
       ['ink', 'ink'],
       ['negative', 'negative'],
       ['positive', 'positive'],
-    ] as const)('fills in %s', async (tone, role) => {
+    ] satisfies [
+      'ink' | 'negative' | 'positive',
+      'ink' | 'negative' | 'positive',
+    ][])('fills in %s', async (tone, role) => {
       await render(<Meter label="Label" tone={tone} value={40} />)
 
       expect(styleOf(parts()[0]).backgroundColor).toBe(colors[role])
@@ -294,24 +301,30 @@ describe('Meter', () => {
       )
       const [, , late, rest] = parts()
 
-      expect(late.findAll((node) => node.type === 'RNSVGPattern')).toHaveLength(
-        1,
-      )
+      expect(
+        late.queryAll((node) => node.type === 'RNSVGPattern'),
+      ).toHaveLength(1)
       expect(styleOf(late).backgroundColor).toBeUndefined()
       expect(styleOf(rest).backgroundColor).toBe(colors.container)
       expect(
-        rest.findAll((node) => node.type === 'RNSVGPattern'),
+        rest.queryAll((node) => node.type === 'RNSVGPattern'),
       ).toHaveLength(0)
-      expect(styleOf(screen.getByText('1 late'))).toMatchObject({
+      expect(
+        styleOf(screen.getByText('1 late', { includeHiddenElements: true })),
+      ).toMatchObject({
         color: colors.caution,
-        fontWeight: '700',
+        fontWeight: nativeWeight(theme.typography.weightBold),
       })
     })
 
     it('draws its caption in t-caption and ink-muted otherwise', async () => {
       await render(<Meter caption="Supporting line" label="Label" value={40} />)
 
-      expect(styleOf(screen.getByText('Supporting line'))).toMatchObject({
+      expect(
+        styleOf(
+          screen.getByText('Supporting line', { includeHiddenElements: true }),
+        ),
+      ).toMatchObject({
         color: colors.inkMuted,
         fontSize: theme.typography.tCaptionSize,
       })
@@ -350,9 +363,7 @@ describe('Meter', () => {
       'draws a glyph before the value under %s, in its colour',
       async (tone) => {
         await render(<Meter label="Label" tone={tone} value={40} />)
-        const [glyph] = screen.UNSAFE_root.findAll(
-          (node) => node.type === 'RNSVGSvgView',
-        )
+        const [glyph] = hostsOf((node) => node.type === 'RNSVGSvgView')
 
         expect(glyph.props.color).toBe(colors[tone])
         expect(glyph.props.width).toBe(theme.sizing.kansoIconSm)
@@ -362,9 +373,7 @@ describe('Meter', () => {
     it('draws no glyph under accent or ink', async () => {
       await render(<Meter label="Label" tone="ink" value={40} />)
 
-      expect(
-        screen.UNSAFE_root.findAll((node) => node.type === 'RNSVGSvgView'),
-      ).toHaveLength(0)
+      expect(hostsOf((node) => node.type === 'RNSVGSvgView')).toHaveLength(0)
     })
 
     it('does not move to a new value, as Kanso asks', async () => {

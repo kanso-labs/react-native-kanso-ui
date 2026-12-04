@@ -97,6 +97,10 @@ const SEGMENT_GAP = 2
 const MARKER = 2
 const STRIPE = 2
 
+type Colors = ResolvedTheme['colors']
+
+type DrawnTone = Exclude<MeterTone, 'primary'>
+
 type MeterProps = Omit<ViewProps, 'children' | 'style'> & {
   /**
    * A short line under the bar, in `t-caption` and `ink-muted`, which a
@@ -192,10 +196,6 @@ type MeterSize = 'lg' | 'md'
 
 type MeterTone = 'accent' | 'ink' | 'negative' | 'positive' | 'primary'
 
-type DrawnTone = Exclude<MeterTone, 'primary'>
-
-type Colors = ResolvedTheme['colors']
-
 // Each tone's fill, and the colour a marker takes where it crosses it.
 const FILLS = {
   accent: ['accent', 'onAccent'],
@@ -244,6 +244,73 @@ const stylesOf = themedStyles(({ colors, typography }) =>
   }),
 )
 
+// A corner, built by a call rather than written inline at the prop, which is
+// what react-perf's no-new-object-as-prop is after; the same for the helpers
+// below.
+function cornerOf(corner: number): ViewStyle {
+  return { borderRadius: corner }
+}
+
+/**
+ * How the meter is described by its caption: by the caption's id under React
+ * Native Web, and by its words as the hint VoiceOver and TalkBack read after
+ * the value on iOS and Android, where the caption itself is hidden rather
+ * than read twice.
+ */
+function describedBy(caption: string | undefined, id: string) {
+  if (caption === undefined) {
+    return undefined
+  }
+  return Platform.OS === 'web'
+    ? { 'aria-describedby': id }
+    : { accessibilityHint: caption }
+}
+
+// The 1dp edge a part keeps under forced colours.
+function edgeOf(color: string): ViewStyle {
+  return { borderColor: color, borderWidth: 1 }
+}
+
+/** Kanso's hatch: 2dp stripes of `caution` and `caution-stripe` at 135°. */
+function Hatch() {
+  const { colors } = useTheme()
+  // A pattern is found by its id, unique in the page under React Native Web,
+  // as src/chequer's is.
+  const id = `hatch${useId()}`
+
+  return (
+    <Svg {...HIDDEN} height="100%" style={styles.hatch} width="100%">
+      <Defs>
+        <Pattern
+          height={STRIPE * 2}
+          id={id}
+          patternTransform="rotate(45)"
+          patternUnits="userSpaceOnUse"
+          width={STRIPE * 2}
+        >
+          <Rect
+            fill={colors.cautionStripe}
+            height={STRIPE * 2}
+            width={STRIPE * 2}
+          />
+          <Rect fill={colors.caution} height={STRIPE * 2} width={STRIPE} />
+        </Pattern>
+      </Defs>
+      <Rect fill={`url(#${id})`} height="100%" width="100%" />
+    </Svg>
+  )
+}
+
+function markerOf(
+  start: DimensionValue,
+  color: string,
+  forced: boolean,
+): ViewStyle {
+  return forced
+    ? { borderColor: color, borderStartWidth: MARKER, start }
+    : { backgroundColor: color, start }
+}
+
 /**
  * How much of a known total is done or used: a share of a goal, items done
  * out of a few, a share of a whole. Pass `value` between `minValue` and
@@ -283,7 +350,11 @@ function Meter({
   ...props
 }: MeterProps) {
   if (tone === 'primary') {
-    warnDeprecated('Meter', 'tone="primary"', 'draws the accent. Write tone="accent"')
+    warnDeprecated(
+      'Meter',
+      'tone="primary"',
+      'draws the accent. Write tone="accent"',
+    )
   }
   const theme = useTheme()
   const own = stylesOf(theme)
@@ -317,8 +388,7 @@ function Meter({
     segments === undefined
       ? undefined
       : Math.min(MAX_SEGMENTS, Math.max(1, Math.round(segments)))
-  const lateCount =
-    count === undefined ? 0 : Math.max(0, Math.round(late ?? 0))
+  const lateCount = count === undefined ? 0 : Math.max(0, Math.round(late ?? 0))
   // How many segments the value fills, of the count drawn.
   const done =
     count === undefined ? 0 : Math.round((reading.percentage / 100) * count)
@@ -400,7 +470,7 @@ function Meter({
       </View>
       {hasCaption ? (
         <NativeText
-          {...(Platform.OS === 'web' ? undefined : HIDDEN)}
+          aria-hidden={Platform.OS === 'web' ? undefined : true}
           nativeID={captionId}
           style={composeStyles<TextStyle>(
             captionRole,
@@ -413,69 +483,6 @@ function Meter({
       ) : null}
     </View>
   )
-}
-
-// A corner, built by a call rather than written inline at the prop, which is
-// what react-perf's no-new-object-as-prop is after; the same for the helpers
-// below.
-function cornerOf(corner: number): ViewStyle {
-  return { borderRadius: corner }
-}
-
-/**
- * How the meter is described by its caption: by the caption's id under React
- * Native Web, and by its words as the hint VoiceOver and TalkBack read after
- * the value on iOS and Android, where the caption itself is hidden rather
- * than read twice.
- */
-function describedBy(caption: string | undefined, id: string) {
-  if (caption === undefined) {
-    return undefined
-  }
-  return Platform.OS === 'web'
-    ? { 'aria-describedby': id }
-    : { accessibilityHint: caption }
-}
-
-// The 1dp edge a part keeps under forced colours.
-function edgeOf(color: string): ViewStyle {
-  return { borderColor: color, borderWidth: 1 }
-}
-
-/** Kanso's hatch: 2dp stripes of `caution` and `caution-stripe` at 135°. */
-function Hatch() {
-  const { colors } = useTheme()
-  // A pattern is found by its id, unique in the page under React Native Web,
-  // as src/chequer's is.
-  const id = `hatch${useId()}`
-
-  return (
-    <Svg {...HIDDEN} height="100%" style={styles.hatch} width="100%">
-      <Defs>
-        <Pattern
-          height={STRIPE * 2}
-          id={id}
-          patternTransform="rotate(45)"
-          patternUnits="userSpaceOnUse"
-          width={STRIPE * 2}
-        >
-          <Rect fill={colors.cautionStripe} height={STRIPE * 2} width={STRIPE * 2} />
-          <Rect fill={colors.caution} height={STRIPE * 2} width={STRIPE} />
-        </Pattern>
-      </Defs>
-      <Rect fill={`url(#${id})`} height="100%" width="100%" />
-    </Svg>
-  )
-}
-
-function markerOf(
-  start: DimensionValue,
-  color: string,
-  forced: boolean,
-): ViewStyle {
-  return forced
-    ? { borderColor: color, borderStartWidth: MARKER, start }
-    : { backgroundColor: color, start }
 }
 
 // The continuous fill, from the track's start for the value's share.
