@@ -325,7 +325,7 @@ const Footer: Story = {
 // also the name a screen reader gives the table, so it takes no
 // `aria-label`. The value column is `align="end"`, set in mono with tabular
 // figures, so 01, 02 and 03 line up down the column.
-const Captioned: Story = {
+const Caption: Story = {
   render: () => (
     <Card padding="none" variant="outlined">
       <Table caption="Headline">
@@ -373,7 +373,7 @@ const Empty: Story = {
 }
 
 export {
-  Captioned,
+  Caption,
   Default,
   Disabled,
   Empty,
