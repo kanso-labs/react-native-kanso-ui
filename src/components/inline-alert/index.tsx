@@ -1,0 +1,491 @@
+import type { ComponentRef, ReactNode, Ref } from 'react'
+import type {
+  ColorValue,
+  HostInstance,
+  StyleProp,
+  TextStyle,
+  ViewProps,
+  ViewStyle,
+} from 'react-native'
+
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import {
+  AccessibilityInfo,
+  Text as NativeText,
+  Platform,
+  StyleSheet,
+  View,
+} from 'react-native'
+
+import type { ResolvedTheme } from '../../theme/scope'
+
+import { useForcedColors } from '../../field/contrast'
+import {
+  CheckCircleGlyph,
+  ErrorGlyph,
+  InfoGlyph,
+  WarningGlyph,
+} from '../../glyphs'
+import { IconStyleContext } from '../../glyphs/icon-style'
+import { spokenTextOf } from '../../plain-text'
+import { useTheme } from '../../theme/scope'
+import { composeStyles, themedStyles } from '../../theme/styles'
+import { nativeWeight, useTypeRole } from '../../typography/roles'
+import { Button } from '../button'
+
+// Kanso's inline alert (`k-alert`), as kanso-ui's InlineAlert draws it: a
+// short message in the flow of a screen, beside what it is about, that says
+// something is late, done, worth knowing or broken, and stays until that
+// changes. Material Design has no inline alert; this follows Kanso's page,
+// which takes Spectrum's in-line alert pattern: an icon, a bold lead, then
+// plain text, so a reader who stops at the lead still knows what happened.
+//
+// The container is a soft tonal fill with `radius-kanso-md` corners, padded
+// 12dp with 16 at the end, its parts 10dp apart, web's literal gap, which
+// falls between two steps of Kanso's spacing, and the text in
+// `t-body-small`. The icon is Kanso's 20dp medium icon. The lead is bold.
+// Each tone is its soft fill under its `on-…-soft` text:
+//
+// - `caution`, for something late or needing attention, on `caution-soft`
+//   with the warning icon in `caution`;
+// - `positive`, for something done, on `positive-soft` with the check icon
+//   in the text colour;
+// - `info`, the default, for something worth knowing, on `accent-soft` with
+//   the info icon in the text colour;
+// - `critical`, for something that failed, on `critical-soft` with the error
+//   icon in `critical`.
+//
+// The icon may be the bright colour because it is a graphic, held to 3:1
+// rather than to text's 4.5:1; the words stay in the dark `on-…-soft`
+// colour, which `caution` as text on its own fill would fall under. The
+// icon's shape and the lead's words say the tone too, so it never rests on
+// colour alone, and the icon is hidden from assistive technology. `icon`
+// swaps it for a closer one in the same tone, handed the tone's colour and
+// the 20dp size through the icon slot, as every icon slot here hands them.
+//
+// The one action is the library's Button, Kanso's ink button at its 32dp
+// `xs` size, at the end of the line. It takes the `action` object Snackbar
+// and EmptyState take, a link where it has an `href`. Kanso asks for a 48dp
+// target on a phone, and the button's own `hitSlop` reaches 8dp past it
+// above and below; its wrapper is laid out over that reach, 8dp of padding
+// either side taken back by the same negative margin, so the slop lies inside
+// its parent's bounds, where Android hit-tests it, and the alert's 12dp of
+// padding holds it.
+//
+// If the action goes while it holds focus — the alert turning positive once
+// it is fixed, say — focus moves to the alert's words rather than falling to
+// the screen. Whether it held focus is read as the button leaves, in its
+// wrapper's ref cleanup, which React runs before it takes the element out: on
+// the web from the document's active element, as web's does, and on iOS and
+// Android from the button's focus events, the keyboard's focus there. Web's
+// alert moves focus to itself; here it moves to the words, which are one
+// element on every platform, so a screen reader on iOS and Android, sent
+// there, reads what the alert now says. On the web the words take
+// `tabIndex={-1}` only for that handoff and give it up with focus, so a click
+// on them otherwise moves focus nowhere. An alert that goes away whole
+// cannot do this for itself, which is why the component's documentation asks
+// the call site to.
+//
+// An alert there when the screen opens takes no role. One added afterwards
+// is `live`: it takes `role="status"`, and a critical one `role="alert"`.
+// Under React Native Web that is a live region, announced when what is in it
+// changes, and one inserted already filled is not announced reliably, so a
+// live alert mounts its region with the role and its words and action under
+// `aria-hidden`, and lifts that a frame later, as web's does; it does the
+// same whenever its role changes. The words stay on screen throughout, so the
+// box keeps its size; only the accessibility tree waits. The region is
+// `aria-atomic`, so a later change to the lead or the detail alone reads the
+// whole alert. iOS and Android have no live region a reader can rely on for
+// a view that arrives filled, so a live alert there says its words through
+// the screen reader as it arrives, and again when its role or its words
+// change, as Snackbar says its message.
+//
+// Under forced colours on the web the fill is painted over, so the container
+// keeps a 1dp border in its place, in `ink`, which the mode recolours, as
+// Card's boundary does, and its padding gives up what the border takes. iOS
+// and Android keep the fill under their own contrast settings.
+
+// Web's gap between the icon, the words and the action.
+const GAP = 10
+
+// The 48dp target's reach past the 32dp button, above and below.
+const TARGET_REACH = 8
+
+const FORCED_BORDER = 1
+
+type InlineAlertAction = {
+  /** Where the button leads, through the app's router. */
+  readonly href?: string
+  /** What the button says. */
+  readonly label: string
+  /** Run when the button is pressed. */
+  readonly onPress?: () => void
+}
+
+type InlineAlertProps = Omit<ViewProps, 'children' | 'role' | 'style'> & {
+  /**
+   * The one action that fixes what the alert says, drawn as the ink button
+   * at the end of the line, as Snackbar and EmptyState take theirs.
+   */
+  readonly action?: InlineAlertAction | undefined
+  /** The detail, after the lead: what happened and how to fix it. */
+  readonly children?: ReactNode
+  /**
+   * An icon in place of the tone's, for a closer one in the same tone. It is
+   * handed the tone's colour and 20dp size through the icon slot, and hidden
+   * from assistive technology as the tone's is.
+   */
+  readonly icon?: ReactNode
+  /**
+   * Whether the alert was added after the screen opened, so assistive
+   * technology hears it: it takes `role="status"`, or `role="alert"` when
+   * `tone` is `critical`. Leave it off for an alert that is there on load.
+   */
+  readonly live?: boolean | undefined
+  readonly ref?: Ref<ComponentRef<typeof View>>
+  readonly style?: StyleProp<ViewStyle>
+  /**
+   * The lead, in bold: the situation in a word or a short sentence, such as
+   * "Late" or "Couldn't save the file."
+   */
+  readonly title?: ReactNode
+  /**
+   * What the alert says: `caution`, `positive`, `info`, the default, or
+   * `critical`, for something that failed. The icon comes with the tone.
+   */
+  readonly tone?: InlineAlertTone | undefined
+}
+
+type InlineAlertTone = 'caution' | 'critical' | 'info' | 'positive'
+
+type Colors = ResolvedTheme['colors']
+
+// Each tone's fill and words, and the icon's colour where it is not the
+// words'.
+const TONES = {
+  caution: ['cautionSoft', 'onCautionSoft', 'caution'],
+  critical: ['criticalSoft', 'onCriticalSoft', 'critical'],
+  info: ['accentSoft', 'onAccentSoft', 'onAccentSoft'],
+  positive: ['positiveSoft', 'onPositiveSoft', 'onPositiveSoft'],
+} as const satisfies Record<
+  InlineAlertTone,
+  readonly [keyof Colors, keyof Colors, keyof Colors]
+>
+
+const GLYPHS = {
+  caution: WarningGlyph,
+  critical: ErrorGlyph,
+  info: InfoGlyph,
+  positive: CheckCircleGlyph,
+} as const
+
+const styles = StyleSheet.create({
+  action: {
+    alignSelf: 'center',
+    flexShrink: 0,
+    marginStart: 'auto',
+    marginVertical: -TARGET_REACH,
+    paddingVertical: TARGET_REACH,
+  },
+  body: {
+    flexBasis: 0,
+    flexGrow: 1,
+    minWidth: 0,
+  },
+  icon: {
+    alignItems: 'center',
+    flexShrink: 0,
+    justifyContent: 'center',
+  },
+})
+
+const stylesOf = themedStyles(({ colors, radii, sizing, spacing, typography }) =>
+  StyleSheet.create({
+    forced: {
+      borderColor: colors.ink,
+      borderWidth: FORCED_BORDER,
+      paddingBottom: spacing.kansoMd - FORCED_BORDER,
+      paddingEnd: spacing.kansoLg - FORCED_BORDER,
+      paddingStart: spacing.kansoMd - FORCED_BORDER,
+      paddingTop: spacing.kansoMd - FORCED_BORDER,
+    },
+    icon: {
+      height: sizing.kansoIconMd,
+      width: sizing.kansoIconMd,
+    },
+    root: {
+      alignItems: 'flex-start',
+      borderRadius: radii.kansoMd,
+      flexDirection: 'row',
+      gap: GAP,
+      minWidth: 0,
+      paddingBottom: spacing.kansoMd,
+      paddingEnd: spacing.kansoLg,
+      paddingStart: spacing.kansoMd,
+      paddingTop: spacing.kansoMd,
+    },
+    title: {
+      fontWeight: nativeWeight(typography.weightBold),
+    },
+  }),
+)
+
+function fillOf(color: ColorValue): ViewStyle {
+  return { backgroundColor: color }
+}
+
+function inkOf(color: ColorValue): TextStyle {
+  return { color }
+}
+
+// The action's button, a link when it has an `href`, as EmptyState draws
+// its own.
+function AlertButton({
+  action,
+  onFocusChange,
+}: {
+  readonly action: InlineAlertAction
+  readonly onFocusChange: (focused: boolean) => void
+}) {
+  const focus = {
+    onBlur: () => {
+      onFocusChange(false)
+    },
+    onFocus: () => {
+      onFocusChange(true)
+    },
+  }
+
+  return action.href === undefined ? (
+    <Button {...focus} onPress={action.onPress} size="xs" variant="filled">
+      {action.label}
+    </Button>
+  ) : (
+    <Button
+      {...focus}
+      href={action.href}
+      onPress={action.onPress}
+      size="xs"
+      variant="filled"
+    >
+      {action.label}
+    </Button>
+  )
+}
+
+function isEmpty(node: ReactNode) {
+  return node === undefined || node === null || typeof node === 'boolean'
+}
+
+// The element under React Native Web's View: the DOM node, for focus.
+function domOf(node: unknown): HTMLElement | null {
+  return typeof HTMLElement !== 'undefined' && node instanceof HTMLElement
+    ? node
+    : null
+}
+
+function activeElement(): Element | null {
+  return typeof document === 'undefined' ? null : document.activeElement
+}
+
+/**
+ * A short message beside what it is about, saying something is late, done,
+ * worth knowing or broken: an icon naming the tone, a bold lead, the detail,
+ * and at most one action that fixes it. The component writes the space
+ * between the lead and the detail.
+ *
+ * ```tsx
+ * <InlineAlert
+ *   action={{ label: 'Try again', onPress: retry }}
+ *   title="Couldn't save the file."
+ *   tone="critical"
+ * >
+ *   Check the connection and try again.
+ * </InlineAlert>
+ * ```
+ *
+ * An alert ends by going away or by turning positive. Turning positive is
+ * the form that keeps a reader's place: when the action goes while it holds
+ * focus, the alert's words take focus. An alert that is removed whole
+ * cannot, so a call site removing one whose action had focus moves focus
+ * somewhere sensible itself, such as the control the alert was about.
+ */
+function InlineAlert({
+  action,
+  children,
+  icon,
+  live = false,
+  ref,
+  style,
+  title,
+  tone = 'info',
+  ...props
+}: InlineAlertProps) {
+  const theme = useTheme()
+  const own = stylesOf(theme)
+  const bodyRole = useTypeRole('tBodySmall')
+  const forced = useForcedColors()
+  const [fill, words, mark] = TONES[tone]
+  const Glyph = GLYPHS[tone]
+  const hasAction = action !== undefined
+  const role = live ? (tone === 'critical' ? 'alert' : 'status') : undefined
+  const web = Platform.OS === 'web'
+  // The role the words were last revealed under on the web; a live alert's
+  // words stay hidden from assistive technology for a frame under a new role
+  // — see the comment at the top.
+  const [revealedFor, setRevealedFor] = useState<typeof role>(undefined)
+  const hidden =
+    web && role !== undefined && revealedFor !== role ? true : undefined
+  const [body, setBody] = useState<HostInstance | null>(null)
+  // Whether the button holds the keyboard's focus on iOS and Android, and
+  // whether the action held focus as it left — see the comment at the top.
+  const actionFocused = useRef(false)
+  const actionHadFocus = useRef(false)
+  const spoken = useMemo(() => {
+    const parts = [spokenTextOf(title), spokenTextOf(children)]
+    return parts.some((part) => part === undefined)
+      ? undefined
+      : parts.filter((part) => part !== '').join(' ')
+  }, [children, title])
+
+  const actionRef = useCallback((wrapper: HostInstance | null) => {
+    if (wrapper === null) {
+      return undefined
+    }
+    return () => {
+      const element = domOf(wrapper)
+      actionHadFocus.current =
+        element === null
+          ? actionFocused.current
+          : element.contains(activeElement())
+      actionFocused.current = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!web || role === undefined) {
+      return undefined
+    }
+    const frame = requestAnimationFrame(() => {
+      setRevealedFor(role)
+    })
+    return () => {
+      cancelAnimationFrame(frame)
+    }
+  }, [role, web])
+
+  // iOS and Android say a live alert's words as it arrives, and again when
+  // its role or its words change.
+  useEffect(() => {
+    if (
+      role !== undefined &&
+      spoken !== undefined &&
+      spoken !== '' &&
+      (Platform.OS === 'ios' || Platform.OS === 'android')
+    ) {
+      AccessibilityInfo.announceForAccessibilityWithOptions(spoken, {
+        queue: true,
+      })
+    }
+  }, [role, spoken])
+
+  // Focus moves to the alert only when it has fallen to the screen with the
+  // action, never away from somewhere a reader has since put it.
+  useLayoutEffect(() => {
+    if (hasAction || !actionHadFocus.current) {
+      return
+    }
+    actionHadFocus.current = false
+    const element = domOf(body)
+    if (element === null) {
+      if (body !== null) {
+        AccessibilityInfo.sendAccessibilityEvent(body, 'focus')
+      }
+      return
+    }
+    const active = activeElement()
+    if (active !== null && active !== document.body) {
+      return
+    }
+    if (!element.hasAttribute('tabindex')) {
+      element.setAttribute('tabindex', '-1')
+      element.addEventListener(
+        'blur',
+        () => {
+          element.removeAttribute('tabindex')
+        },
+        { once: true },
+      )
+    }
+    element.focus({ preventScroll: true })
+  }, [body, hasAction])
+
+  const iconColor = theme.colors[mark]
+  const slot = useMemo(
+    () => ({ color: iconColor, size: theme.sizing.kansoIconMd }),
+    [iconColor, theme.sizing.kansoIconMd],
+  )
+  const lead = isEmpty(title) ? null : (
+    <NativeText style={own.title}>{title}</NativeText>
+  )
+
+  return (
+    <View
+      {...props}
+      aria-atomic={web && role !== undefined ? true : undefined}
+      ref={ref}
+      role={role}
+      style={composeStyles<ViewStyle>(
+        own.root,
+        fillOf(theme.colors[fill]),
+        forced ? own.forced : undefined,
+        style,
+      )}
+    >
+      <View
+        aria-hidden
+        style={composeStyles<ViewStyle>(styles.icon, own.icon)}
+      >
+        {isEmpty(icon) ? (
+          <Glyph color={iconColor} size={theme.sizing.kansoIconMd} />
+        ) : (
+          <IconStyleContext value={slot}>{icon}</IconStyleContext>
+        )}
+      </View>
+      <NativeText
+        aria-hidden={hidden}
+        ref={setBody}
+        style={composeStyles<TextStyle>(
+          bodyRole,
+          inkOf(theme.colors[words]),
+          styles.body,
+        )}
+      >
+        {lead}
+        {lead !== null && !isEmpty(children) ? ' ' : null}
+        {children}
+      </NativeText>
+      {hasAction ? (
+        <View aria-hidden={hidden} ref={actionRef} style={styles.action}>
+          <AlertButton
+            action={action}
+            onFocusChange={(focused) => {
+              actionFocused.current = focused
+            }}
+          />
+        </View>
+      ) : null}
+    </View>
+  )
+}
+
+export type { InlineAlertAction, InlineAlertProps, InlineAlertTone }
+
+export { InlineAlert }
