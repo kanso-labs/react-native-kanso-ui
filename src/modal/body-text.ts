@@ -10,8 +10,8 @@ import {
 } from 'react'
 
 // The text in a dialog's or a sheet's body, which a screen reader is sent to
-// on iOS and Android when the surface has no headline and no action that is
-// not destructive: Kanso puts the question there when there is no headline,
+// on iOS and Android when the surface has no headline, before any action:
+// Kanso puts the question there when there is no headline,
 // and a text is an element a screen reader can land on, where the panel is
 // not. Internal: nothing here is exported from the package.
 

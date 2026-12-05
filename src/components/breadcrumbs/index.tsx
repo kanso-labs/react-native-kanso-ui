@@ -74,9 +74,12 @@ import { Link } from '../link'
 // in a view that reaches out to 48dp tall through `hitSlop`, as the
 // library's other controls do, and presses the link's way. It reaches up and
 // down alone, so a press on a separator is never taken for the crumb beside
-// it. The view is no element of its own to a screen reader, which reaches the
-// link inside it. The web keeps the link alone, where a pointer needs no
-// reach and the view would take a click the link already takes.
+// it. On iOS the view is no element of its own to a screen reader, which
+// reaches the link inside it. On Android the view is the element, a link
+// named by the text it holds: TalkBack lands on no link inside a text, so a
+// crumb would otherwise be no stop of its own. The web keeps the link alone,
+// where a pointer needs no reach and the view would take a click the link
+// already takes.
 //
 // **A disabled crumb is still a link to a screen reader.** On iOS and Android
 // a link inside text is a link only while it can be followed, so a disabled
@@ -87,6 +90,11 @@ import { Link } from '../link'
 // The trail is one group named by its `aria-label`, or "Breadcrumbs" in the
 // locale's words, as web's React Aria names a trail its call site leaves
 // unnamed, and it wraps onto further lines rather than running off the edge.
+// On the web the group is a navigation landmark, which React Native Web draws
+// as a `nav`, as kanso-ui's trail is, so a screen reader finds it in the
+// page's list of landmarks. iOS and Android have no landmarks for a view.
+// On Android TalkBack stops on the named group first, reading its name, and
+// then on each crumb, as it does on a tab list's name before its tabs.
 
 type BreadcrumbsItemProps = Omit<ViewProps, 'children' | 'id' | 'style'> & {
   /** The item's label. */
@@ -143,6 +151,14 @@ const DISABLED_LINK = {
   'aria-disabled': true,
   role: 'link',
 } as const
+
+// What a crumb's reach is to a screen reader: on Android the link it lands
+// on, and on iOS no element, since VoiceOver reaches the link in its text.
+function reachOf() {
+  return Platform.OS === 'android'
+    ? ({ accessible: true, role: 'link' } as const)
+    : ({ accessible: false, importantForAccessibility: 'no' } as const)
+}
 
 // Kanso's 18dp separator. Kanso's icon scale steps from 16 to 20, so the
 // figure is the icon scale's small step, which is 18dp.
@@ -252,7 +268,7 @@ function Breadcrumbs({
       {...GROUP}
       aria-label={named ? undefined : messages.breadcrumbs}
       {...props}
-      role="group"
+      role={Platform.OS === 'web' ? 'navigation' : 'group'}
       style={composeStyles<ViewStyle>(
         stylesOf(theme).root,
         Platform.OS === 'web'
@@ -333,6 +349,10 @@ function BreadcrumbsItem({
           {...(Platform.OS === 'web'
             ? CURRENT_PAGE
             : currentPageOf(messages.currentPage, children))}
+          // An element of its own on Android, where TalkBack otherwise reads
+          // a text no control holds out of order: before the links that
+          // come ahead of it.
+          accessible={Platform.OS === 'android' ? true : undefined}
           style={label}
         >
           {children}
@@ -341,11 +361,10 @@ function BreadcrumbsItem({
         <>
           {reaches ? (
             <Pressable
-              accessible={false}
+              {...reachOf()}
               hitSlop={hitSlop(
                 theme.typography.tBodySmallLineHeight * fontScale,
               )}
-              importantForAccessibility="no"
               onPress={press}
               style={own.reach}
             >

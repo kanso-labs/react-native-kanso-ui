@@ -606,12 +606,16 @@ compiles, but these change what a call site draws:
   popover, from inside the surface or drawn beside it. Focus used to stay on the
   button that opened the surface, since React Native Web's `Modal` tried to
   focus as it mounted, while still hidden. On iOS and Android the screen reader
-  is still sent to the title as the surface shows, and back to its opener as it
-  goes; a surface with no title sends it to its first action that is not
-  `critical`, or else to the body's text, or else to the panel, and warns in a
-  development build. The body's text is a string body, or the first of the
-  library's `Text` in it, the outer one where one is drawn inside another; a
-  body written with React Native's own `Text` sends it to the panel.
+  is still sent to the title as the surface shows, or to a field its own
+  `autoFocus` focused as it opened, and back to its opener as it goes; a surface
+  with no title sends it to the body's text, or else to its first action that is
+  not `critical`, or else to the panel, and warns in a development build. The
+  text comes first there, where the web's keyboard focus goes to Cancel, because
+  a screen reader's focus is a reading cursor: one that lands on Cancel reads
+  "Cancel" alone, never what it cancels. The body's text is a string body, or
+  the first of the library's `Text` in it, the outer one where one is drawn
+  inside another; a body written with React Native's own `Text` sends it to the
+  panel.
 - **A dialog's or a sheet's body that scrolls draws Kanso's `focus-ring`** when
   a keyboard focuses it, 2dp inside its edge, where it drew the browser's own
   outline.

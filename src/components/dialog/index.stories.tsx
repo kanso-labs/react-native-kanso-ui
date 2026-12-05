@@ -5,6 +5,7 @@ import { CloseGlyph } from '../../glyphs'
 import { Button } from '../button'
 import { IconButton } from '../icon-button'
 import { Text } from '../text'
+import { TextField } from '../text-field'
 
 // The library's own close glyph, hoisted so it is one stable element per
 // render, which is what react-perf's no-jsx-as-prop is after.
@@ -169,7 +170,7 @@ const Destructive: Story = {
 }
 
 // A dialog with no title has no name, which is what the development build
-// warns of and what axe's aria-dialog-name fails on the web. The two stories
+// warns of and what axe's aria-dialog-name fails on the web. The three stories
 // below are untitled on purpose, to show where a screen reader starts in
 // such a dialog, so the rule is turned off for them and for no other.
 const UNTITLED_ON_PURPOSE = {
@@ -200,7 +201,31 @@ const UntitledDestructive: Story = {
   ),
 }
 
-// The same dialog, its body a sentence with one word set apart in a run of
+// The same dialog with Cancel before Delete. A screen reader on iOS and
+// Android should still start on the body, "It can’t be undone.", since one
+// that lands on Cancel reads "Cancel" alone and never what it cancels. On the
+// web keyboard focus goes to Cancel, as the alert dialog pattern asks.
+const UntitledWithCancel: Story = {
+  parameters: UNTITLED_ON_PURPOSE,
+  render: () => (
+    <Dialog defaultOpen>
+      <Button variant="outlined">Open alert</Button>
+      <Dialog.Content role="alertdialog">
+        <Dialog.Body>It can’t be undone.</Dialog.Body>
+        <Dialog.Footer>
+          <Button slot="close" variant="text">
+            Cancel
+          </Button>
+          <Button slot="close" variant="critical">
+            Delete
+          </Button>
+        </Dialog.Footer>
+      </Dialog.Content>
+    </Dialog>
+  ),
+}
+
+// The first untitled dialog, its body a sentence with one word set apart in a run of
 // its own. The screen reader should start on the whole sentence and read it
 // as one line, "It can’t be undone.", never stopping on "undone" alone.
 const UntitledWithEmphasis: Story = {
@@ -273,6 +298,33 @@ const ThreeActions: Story = {
   ),
 }
 
+// A dialog whose field takes focus as it opens, through its own `autoFocus`.
+// The keyboard is up on the field, and a screen reader should start there
+// too, on "Label", not on the headline.
+const WithField: Story = {
+  render: () => (
+    <Dialog defaultOpen>
+      <Button variant="outlined">Open dialog</Button>
+      <Dialog.Content>
+        <Dialog.Header>
+          <Dialog.Title>Headline</Dialog.Title>
+        </Dialog.Header>
+        <Dialog.Body>
+          <TextField autoFocus label="Label" />
+        </Dialog.Body>
+        <Dialog.Footer>
+          <Button slot="close" variant="text">
+            Cancel
+          </Button>
+          <Button slot="close" variant="text">
+            Save
+          </Button>
+        </Dialog.Footer>
+      </Dialog.Content>
+    </Dialog>
+  ),
+}
+
 export default meta
 export {
   AlertDialog,
@@ -284,5 +336,7 @@ export {
   LongBody,
   ThreeActions,
   UntitledDestructive,
+  UntitledWithCancel,
   UntitledWithEmphasis,
+  WithField,
 }

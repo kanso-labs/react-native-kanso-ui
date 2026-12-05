@@ -181,10 +181,13 @@ async function layOut(height: number) {
   })
 }
 
-// The `Modal` the sheet is drawn in, two hosts above the panel: the Gesture
-// Handler root sits between.
+// The `Modal` the surface is drawn in: the nearest one above the panel.
 function modal() {
-  return parentOf(root())
+  let node = screen.getByTestId('panel', { includeHiddenElements: true }).parent
+  while (node !== null && node.type !== 'Modal') {
+    node = node.parent
+  }
+  return child(node ?? undefined)
 }
 
 // How far the bottom sheet's panel is moved down, as it stands.
@@ -257,7 +260,7 @@ function root() {
 
 // The scrim, the first thing the `Modal` draws.
 function scrim() {
-  return child(modal().children[0])
+  return child(child(modal().children[0]).children[0])
 }
 
 function styleOf(element: {
@@ -379,13 +382,31 @@ describe('Sheet', () => {
       expect(send).toHaveBeenCalledWith(ref.current, 'focus')
     })
 
-    it('sends it to the first action that is not destructive when it has no title', async () => {
+    it('sends it to the body’s text, not a safe action, when it has no title', async () => {
+      jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      await render(
+        <Sheet.Content defaultOpen testID="panel">
+          <Sheet.Body>Supporting line</Sheet.Body>
+          <Sheet.Footer>
+            <Button>Keep</Button>
+            <Button variant="critical">Delete</Button>
+          </Sheet.Footer>
+        </Sheet.Content>,
+      )
+
+      await fireEvent(modal(), 'show')
+
+      expect(send).toHaveBeenCalledTimes(1)
+      expect(String(textOfNode(send.mock.calls[0][0]))).toBe('Supporting line')
+    })
+
+    it('sends it to the first action that is not destructive when it has no title and no text', async () => {
       jest.spyOn(console, 'warn').mockImplementation(() => undefined)
       const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
       const keep = createRef<HostInstance>()
       await render(
         <Sheet.Content defaultOpen testID="panel">
-          <Sheet.Body>Supporting line</Sheet.Body>
           <Sheet.Footer>
             <Button variant="critical">Delete</Button>
             <Button ref={keep}>Keep</Button>

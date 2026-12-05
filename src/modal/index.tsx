@@ -21,12 +21,14 @@ import {
   useState,
 } from 'react'
 import {
-  AccessibilityInfo,
   I18nManager,
   Modal,
   Platform,
   StyleSheet,
+  TextInput,
+  View,
 } from 'react-native'
+import { SafeAreaListener } from 'react-native-safe-area-context'
 import { useOverlayTriggerState } from 'react-stately/useOverlayTriggerState'
 
 import type { ButtonSlots, CriticalActions } from '../button/slots'
@@ -43,6 +45,7 @@ import { StandardIconColorContext } from '../button/standard'
 import { OverlayHost } from '../overlay'
 import { textOf } from '../plain-text'
 import { focusVisibleOn } from '../press'
+import { sendScreenReaderTo, useScreenReader } from '../screen-reader'
 import { SeparatorOrientationContext } from '../separator'
 import { useTheme } from '../theme/scope'
 import { composeStyles, themedStyles } from '../theme/styles'
@@ -55,6 +58,32 @@ import { placeInitialFocus } from './initial-focus'
 // focus goes as it shows and once it has gone. Internal: nothing here is
 // exported from the package.
 //
+// **The window measures its own safe area on iOS and Android**, for a
+// surface that asks for it through `onInsetsChange`. The insets in context
+// are those of the provider around the place the surface is declared, which
+// are the window's only when that provider fills the screen: a dialog
+// declared in a view below the status bar read a top inset of 0, and its
+// full-screen header was drawn under the clock. The window fills the screen
+// on both, so a listener inside it measures the system bars and the cutout
+// where it meets them, edge to edge included. React Native Web draws the
+// window in the page, and keeps the insets in context.
+//
+// **On Android a dialog's or a sheet's content shows to TalkBack only once
+// TalkBack has placed its cursor.** TalkBack drops a focus event that comes
+// within 200ms of a window appearing, and then puts its cursor on the
+// window's first element itself, passing over one whose text is the window's
+// title, which for a dialog is the first text in it. So the headline of an
+// alert dialog, or the only text of one with no headline, was passed over
+// for the next element, Delete among them, and the focus event that should
+// have put the cursor on the headline was dropped about half the time. So
+// for `TALKBACK_SETTLES` after the window shows its content is hidden from
+// TalkBack, which then finds nothing to put its cursor on, and once it shows
+// the screen reader is sent to the headline, which TalkBack takes. Only
+// while a screen reader is running, or until the platform has said whether
+// one is: Switch Access, Voice Access and a test reading the accessibility
+// tree have no cursor of their own to wait for, and reach the content as the
+// window shows, where the focus is sent.
+//
 // **It is a React Native `Modal`**, which keeps React context, so the surface
 // keeps the `ThemeScope` around it, and which is a window of its own on iOS
 // and Android, above the screen and its overlays. The window therefore hosts
@@ -64,6 +93,13 @@ import { placeInitialFocus } from './initial-focus'
 // Outside a SafeAreaProvider the insets are unknown, and the window's own edge
 // is the best bound there is.
 const NO_INSETS: EdgeInsets = { bottom: 0, left: 0, right: 0, top: 0 }
+
+// How long after the window shows its content is hidden from TalkBack on
+// Android. TalkBack places its own cursor once the windows have held still
+// for 550ms of its own reckoning, which it counts in steps that run long on
+// a busy device: on an emulator it placed it 930 to 1040ms after the window
+// appeared, and ignored a focus event sent at 960ms. See the header.
+const TALKBACK_SETTLES = 1500
 
 // iOS presents a `Modal` in portrait alone unless told otherwise, which would
 // turn an app held sideways round as the surface opened.
@@ -92,6 +128,12 @@ const stylesOf = themedStyles(({ colors }: ResolvedTheme) =>
     bodyRingOff: {
       outlineStyle: 'solid',
       outlineWidth: 0,
+    },
+    // The surface's content, inside the listener measuring the window's safe
+    // area, which takes no touches itself.
+    content: {
+      ...StyleSheet.absoluteFill,
+      pointerEvents: 'box-none',
     },
     // The scrim role at full strength. The token is a black that carries its
     // own opacity, 40% in light and 60% in dark, so it is drawn as it is
@@ -143,12 +185,17 @@ type ModalWindowProps = {
   readonly labelledBy: string | undefined
   /** What the back gesture and Escape call. */
   readonly onClose: () => void
+  /**
+   * Takes the window's own safe area on iOS and Android, as it is measured
+   * and each time it changes; see the header.
+   */
+  readonly onInsetsChange?: (insets: EdgeInsets) => void
   /** What a press on the scrim calls, or nothing where it closes nothing. */
   readonly onScrimPress: (() => void) | undefined
   /**
    * The surface's panel, which a screen reader is sent to once the window
-   * shows where it has no headline, no action that is not destructive and no
-   * text in its body.
+   * shows where it has no headline, no text in its body and no action that
+   * is not destructive.
    */
   readonly panel?: HostInstance | null
   /**
@@ -180,30 +227,44 @@ function boxKeyOf(panel: unknown) {
 
 // Sends the screen reader to the headline once the window has shown, which
 // is the start of the question and never an action. A dialog or a sheet,
-// which hands over its panel, sends it with no headline to its first action
-// that is not destructive, or else to the first text in its body, where
-// Kanso puts the question when there is no headline, so it never opens on a
+// which hands over its panel, sends it with no headline to the first text in
+// its body, where Kanso puts the question when there is no headline, or else
+// to its first action that is not destructive, so it never opens on a
 // destructive action written first, as the system's own placement, the first
-// element it can read, would. The panel is last: it is no element a screen
-// reader lands on, so VoiceOver moves on from it to the first one inside,
-// which may be that action. On the web, keyboard focus is placed by
-// `useInitialFocus` instead.
+// element it can read, would. The text comes before a safe action because a
+// screen reader's focus is a reading cursor: one that lands on Cancel reads
+// "Cancel" alone, and never what it cancels. The panel is last: it is no
+// element a screen reader lands on, so VoiceOver moves on from it to the
+// first one inside, which may be that action. On the web, keyboard focus is
+// placed by `useInitialFocus` instead, on the safe action the alert dialog
+// pattern asks for.
+//
+// A field the surface focused as it opened, through its own `autoFocus`,
+// keeps the screen reader instead, as it keeps keyboard focus on the web: the
+// keyboard is up on it, and its own focus event, which a screen reader would
+// have followed, may have come while TalkBack was held off. A field focused
+// once the window was open is one in it, since the window covers the screen;
+// one focused before, `before`, is behind it.
 function focusOf(
   title: HostInstance | null,
   panel: HostInstance | null,
   actions: ReadonlyMap<HostInstance, boolean>,
   bodyText: () => HostInstance | null,
+  before: HostInstance | null,
 ) {
   return () => {
     if (Platform.OS === 'web') {
       return
     }
 
+    const field = TextInput.State.currentlyFocusedInput() ?? null
     const action = [...actions].find(([, critical]) => !critical)?.[0]
     const target =
-      title ?? (panel === null ? null : (action ?? bodyText() ?? panel))
+      (field === before ? null : field) ??
+      title ??
+      (panel === null ? null : (bodyText() ?? action ?? panel))
     if (target !== null) {
-      AccessibilityInfo.sendAccessibilityEvent(target, 'focus')
+      sendScreenReaderTo(target)
     }
   }
 }
@@ -237,6 +298,7 @@ function ModalWindow({
   label,
   labelledBy,
   onClose,
+  onInsetsChange,
   onScrimPress,
   panel = null,
   part,
@@ -247,11 +309,31 @@ function ModalWindow({
   const critical = useCriticalActions()
   const texts = useBodyTexts()
   const ready = focus?.ready === true
+  // The field focused as the window opened, which is not one in it.
+  const [before] = useState(() =>
+    Platform.OS === 'web'
+      ? null
+      : (TextInput.State.currentlyFocusedInput() ?? null),
+  )
+  const sendFocus = focusOf(title, panel, critical.drawn, texts.first, before)
+  // On Android a dialog's and a sheet's content, which name their part, is
+  // held from TalkBack while it settles, unless no screen reader is running;
+  // see the header.
+  const settles = Platform.OS === 'android' && part !== undefined
+  const talkBack = useTalkBackSettling(
+    sendFocus,
+    settles,
+    useScreenReader() !== false,
+  )
+  // The content is held in views of its own where it settles or measures the
+  // window's safe area, and in none otherwise.
+  const held =
+    settles || (Platform.OS !== 'web' && onInsetsChange !== undefined)
 
   useInitialFocus(focus, critical.marked)
 
   // A surface with no headline has no name to open on, so a screen reader
-  // starts at its first safe action rather than at the question.
+  // starts at the first text in its body rather than at the question's name.
   useEffect(() => {
     if (__DEV__ && part !== undefined && ready && title === null) {
       warnUntitled(part)
@@ -265,7 +347,7 @@ function ModalWindow({
       aria-labelledby={Platform.OS === 'web' ? labelledBy : undefined}
       navigationBarTranslucent
       onRequestClose={isKeyboardDismissDisabled ? ignore : onClose}
-      onShow={focusOf(title, panel, critical.drawn, texts.first)}
+      onShow={talkBack.onShow ?? sendFocus}
       statusBarTranslucent
       supportedOrientations={ORIENTATIONS}
       transparent
@@ -306,7 +388,26 @@ function ModalWindow({
                             )}
                             tabIndex={-1}
                           />
-                          {children}
+                          {held ? (
+                            <SafeAreaListener
+                              onChange={reportOf(onInsetsChange)}
+                              style={styles.content}
+                            >
+                              <View
+                                collapsable={false}
+                                importantForAccessibility={
+                                  talkBack.settling
+                                    ? 'no-hide-descendants'
+                                    : 'auto'
+                                }
+                                style={styles.content}
+                              >
+                                {children}
+                              </View>
+                            </SafeAreaListener>
+                          ) : (
+                            children
+                          )}
                         </OverlayHost>
                       </StandardIconColorContext>
                     </SeparatorOrientationContext>
@@ -359,6 +460,14 @@ function registerOf<Part extends string>(
     return () => {
       setParts((parts) => ({ ...parts, [part]: parts[part] - 1 }))
     }
+  }
+}
+
+// What the listener measuring the window's safe area reports to: the
+// surface's own handler, with the insets alone.
+function reportOf(onInsetsChange: ModalWindowProps['onInsetsChange']) {
+  return ({ insets }: { readonly insets: EdgeInsets }) => {
+    onInsetsChange?.(insets)
   }
 }
 
@@ -566,9 +675,58 @@ function useReturnFocus(present: boolean, outer: ModalTrigger | null) {
 
     shown.current = present
     if (gone && trigger !== null && Platform.OS !== 'web') {
-      AccessibilityInfo.sendAccessibilityEvent(trigger, 'focus')
+      sendScreenReaderTo(trigger)
     }
   }, [outer, present])
+}
+
+/**
+ * Keeps a window's content from TalkBack, where it `settles` and a screen
+ * reader may be `reading`, until TalkBack has placed its own cursor, then
+ * shows it and sends the screen reader where `send` does; see the header.
+ * Where no screen reader is running the content is never hidden, and focus is
+ * sent as the window shows. `settling` is whether the content is hidden, and
+ * `onShow` the window's, or nothing where it does not settle and the window
+ * sends focus as it shows.
+ */
+function useTalkBackSettling(
+  send: () => void,
+  settles: boolean,
+  reading: boolean,
+) {
+  const [settled, setSettled] = useState(false)
+  const [shown, setShown] = useState(false)
+  const sent = useRef(false)
+  const settling = settles && reading && !settled
+  const show = useCallback(() => {
+    setShown(true)
+  }, [])
+
+  useEffect(() => {
+    if (!shown || !settling) {
+      return undefined
+    }
+    const timer = setTimeout(() => {
+      setSettled(true)
+    }, TALKBACK_SETTLES)
+
+    return () => {
+      clearTimeout(timer)
+    }
+  }, [settling, shown])
+
+  // Sent once the content shows, after the commit that shows it, so the
+  // element it is sent to is one TalkBack can reach. Settled from then on, so
+  // a screen reader turned on later hides nothing.
+  useEffect(() => {
+    if (settles && shown && !settling && !sent.current) {
+      sent.current = true
+      setSettled(true)
+      send()
+    }
+  }, [send, settles, settling, shown])
+
+  return { onShow: settles ? show : undefined, settling }
 }
 
 /**
@@ -598,7 +756,7 @@ function useTitleName(
  */
 function warnUntitled(part: string) {
   console.warn(
-    `react-native-kanso-ui: ${part} opened with no title, so it has no name and a screen reader starts at its first action that is not destructive. Give it a ${part.replace('.Content', '.Title')}.`,
+    `react-native-kanso-ui: ${part} opened with no title, so it has no name and a screen reader starts at the first text in its body. Give it a ${part.replace('.Content', '.Title')}.`,
   )
 }
 

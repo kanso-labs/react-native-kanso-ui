@@ -172,6 +172,18 @@ describe('Breadcrumbs', () => {
       })
     })
 
+    // kanso-ui's trail is a `nav`, which a screen reader lists among the
+    // page's landmarks.
+    it('is a navigation landmark named by its label on the web', async () => {
+      Platform.OS = 'web'
+      await render(<Trail />)
+
+      expect(parentOf(item('first')).props).toMatchObject({
+        'aria-label': 'Label',
+        role: 'navigation',
+      })
+    })
+
     // React Aria names web's trail "Breadcrumbs" in the locale's words when
     // its call site names it nothing.
     it('names a trail its call site leaves unnamed Breadcrumbs, in the locale’s words', async () => {
@@ -211,6 +223,56 @@ describe('Breadcrumbs', () => {
       )
 
       expect(screen.getByTestId('trail').props['aria-label']).toBeUndefined()
+    })
+
+    // Now that each crumb is an element of its own, TalkBack stops on the
+    // named group and then on each crumb, so the call site's name is kept.
+    it('keeps the name the call site gives on Android', async () => {
+      Platform.OS = 'android'
+      await render(<Trail />)
+
+      expect(parentOf(item('first')).props).toMatchObject({
+        'aria-label': 'Label',
+        role: 'group',
+      })
+
+      await render(
+        <Breadcrumbs accessibilityLabel="Path" testID="trail">
+          <BreadcrumbsItem>First item</BreadcrumbsItem>
+        </Breadcrumbs>,
+      )
+
+      expect(screen.getByTestId('trail').props.accessibilityLabel).toBe('Path')
+    })
+
+    // TalkBack lands on no link inside a text, so on Android the crumb's
+    // reach is the link it lands on, and the current item a stop of its own.
+    it('makes each crumb a link on Android, and the current item an element of its own', async () => {
+      Platform.OS = 'android'
+      const navigate = jest.fn()
+      await render(
+        <Routed navigate={navigate}>
+          <Trail />
+        </Routed>,
+      )
+
+      expect(reachOf('First item').props).toMatchObject({
+        accessible: true,
+        role: 'link',
+      })
+      expect(
+        reachOf('First item').props.importantForAccessibility,
+      ).toBeUndefined()
+      expect(
+        screen.getByLabelText('Third item, current page').props,
+      ).toMatchObject({ accessible: true })
+      expect(
+        screen.getByLabelText('Third item, current page').props.role,
+      ).toBeUndefined()
+
+      await fireEvent.press(reachOf('Second item'))
+
+      expect(navigate.mock.calls).toEqual([['/second']])
     })
 
     it('draws every item before the last as a link', async () => {

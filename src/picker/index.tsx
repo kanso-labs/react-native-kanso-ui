@@ -10,7 +10,6 @@ import type { EdgeInsets } from 'react-native-safe-area-context'
 
 import { use, useEffect, useEffectEvent, useState } from 'react'
 import {
-  AccessibilityInfo,
   View as NativeView,
   Platform,
   ScrollView,
@@ -35,6 +34,7 @@ import {
   usePanelStyle,
   useReturnFocus,
 } from '../overlay/panel'
+import { sendScreenReaderTo } from '../screen-reader'
 import { useTheme } from '../theme/scope'
 import { composeStyles, themedStyles } from '../theme/styles'
 
@@ -356,7 +356,7 @@ function roomTo(set: (height: number) => void) {
 function useFocusOnceReady(ready: boolean, target: HostInstance | null) {
   const sendFocus = useEffectEvent(() => {
     if (target !== null && Platform.OS !== 'web') {
-      AccessibilityInfo.sendAccessibilityEvent(target, 'focus')
+      sendScreenReaderTo(target)
     }
   })
 

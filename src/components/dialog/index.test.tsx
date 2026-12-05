@@ -34,6 +34,7 @@ import {
   Platform,
   StyleSheet,
   Text,
+  TextInput,
 } from 'react-native'
 import { getAnimatedStyle } from 'react-native-reanimated'
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context'
@@ -71,6 +72,11 @@ const MEDIUM = 800
 
 const INSETS: EdgeInsets = { bottom: 34, left: 12, right: 8, top: 47 }
 
+const NO_INSETS: EdgeInsets = { bottom: 0, left: 0, right: 0, top: 0 }
+
+// The window's frame, which the listener reports beside its insets.
+const FRAME = { height: 800, width: 360, x: 0, y: 0 }
+
 // How much of the screen the software keyboard covers once it is up, taller
 // than the home indicator's inset.
 const KEYBOARD = 300
@@ -87,6 +93,33 @@ async function advance(milliseconds: number) {
   await act(() => {
     jest.advanceTimersByTime(milliseconds)
   })
+}
+
+function held() {
+  let node = screen.getByTestId('panel', { includeHiddenElements: true }).parent
+  while (node !== null && node.props.importantForAccessibility === undefined) {
+    node = node.parent
+  }
+  const said: unknown = node?.props.importantForAccessibility
+  return said
+}
+
+// What the view holding a surface's content says to TalkBack about it: the
+// nearest view above the panel that says anything.
+// Whether TalkBack is running, as the platform answers a surface that asks.
+function talkBack(running: boolean) {
+  jest
+    .spyOn(AccessibilityInfo, 'isScreenReaderEnabled')
+    .mockResolvedValue(running)
+}
+
+// The view inside the Modal measuring the window's safe area.
+function window() {
+  let node = screen.getByTestId('panel', { includeHiddenElements: true }).parent
+  while (node !== null && node.type !== 'RNCSafeAreaProvider') {
+    node = node.parent
+  }
+  return child(node ?? undefined)
 }
 
 // The padding the body hands its scroll view's content.
@@ -210,8 +243,13 @@ async function keyboardUp() {
 // The `Modal` the dialog is drawn in, which carries the back gesture and the
 // moment the dialog shows.
 // The Modal, around the view its overlay host keeps the window's content in.
+// The `Modal` the surface is drawn in: the nearest one above the panel.
 function modal() {
-  return child(screen.getByTestId('panel').parent?.parent?.parent ?? undefined)
+  let node = screen.getByTestId('panel', { includeHiddenElements: true }).parent
+  while (node !== null && node.type !== 'Modal') {
+    node = node.parent
+  }
+  return child(node ?? undefined)
 }
 
 // Where in a row of parts one of them is drawn: the index of the row's child
@@ -969,6 +1007,39 @@ describe('Dialog', () => {
       })
     })
 
+    // The provider around the place a dialog is declared may sit below the
+    // status bar, and read a top inset of 0 there, while the window it is
+    // drawn in fills the screen.
+    it('keeps its content inside the safe area of the window it is drawn in', async () => {
+      await renderDialog({}, { defaultOpen: true, insets: NO_INSETS })
+
+      await fireEvent(window(), 'insetsChange', {
+        nativeEvent: { frame: FRAME, insets: INSETS },
+      })
+
+      expect(styleOf(screen.getByTestId('panel'))).toMatchObject({
+        paddingBottom: INSETS.bottom,
+        paddingEnd: INSETS.right,
+        paddingStart: INSETS.left,
+        paddingTop: INSETS.top,
+      })
+    })
+
+    it('reads the safe area in context under React Native Web', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
+      await renderDialog({}, { defaultOpen: true, insets: INSETS })
+
+      let node = screen.getByTestId('panel').parent
+      const between: string[] = []
+      while (node !== null && node.type !== 'Modal') {
+        between.push(node.type)
+        node = node.parent
+      }
+
+      expect(between).not.toContain('RNCSafeAreaProvider')
+      expect(styleOf(screen.getByTestId('panel')).paddingTop).toBe(INSETS.top)
+    })
+
     it('turns into the basic dialog as the window widens', async () => {
       await renderDialog({}, { defaultOpen: true })
 
@@ -1547,13 +1618,255 @@ describe('Dialog', () => {
       expect(send).toHaveBeenCalledWith(ref.current, 'focus')
     })
 
-    it('sends it to the first action that is not destructive when it has no title', async () => {
+    // TalkBack drops a focus event within 200ms of a window appearing, then
+    // places its own cursor, passing over the window's title, which is the
+    // first text in it. With nothing to place it on, it waits for this.
+    it('keeps its content from TalkBack until TalkBack has settled, then sends it to the title', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android')
+      talkBack(true)
+      const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      const ref = createRef<ComponentRef<typeof Text>>()
+      await render(
+        <Dialog.Content defaultOpen testID="panel">
+          <Dialog.Header>
+            <Dialog.Title ref={ref}>Headline</Dialog.Title>
+          </Dialog.Header>
+        </Dialog.Content>,
+      )
+
+      expect(held()).toBe('no-hide-descendants')
+
+      await fireEvent(modal(), 'show')
+      await advance(1499)
+
+      expect(held()).toBe('no-hide-descendants')
+      expect(send).not.toHaveBeenCalled()
+
+      await advance(1)
+
+      expect(held()).toBe('auto')
+      expect(send).toHaveBeenCalledTimes(1)
+      expect(send).toHaveBeenCalledWith(ref.current, 'focus')
+
+      await advance(1000)
+
+      expect(send).toHaveBeenCalledTimes(1)
+    })
+
+    // The headline in place when the hold began has gone, and React Native's
+    // renderer would log that it isn't a native component.
+    it('sends TalkBack to the headline drawn once it has settled, when it was replaced mid-hold', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android')
+      talkBack(true)
+      const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      const first = createRef<ComponentRef<typeof Text>>()
+      const second = createRef<ComponentRef<typeof Text>>()
+      const headline = (key: string, ref: typeof first) => (
+        <Dialog.Content defaultOpen testID="panel">
+          <Dialog.Header>
+            <Dialog.Title key={key} ref={ref}>
+              Headline
+            </Dialog.Title>
+          </Dialog.Header>
+        </Dialog.Content>
+      )
+      await render(headline('first', first))
+      const gone = first.current
+
+      await fireEvent(modal(), 'show')
+      await advance(500)
+      await screen.rerender(headline('second', second))
+      await advance(1000)
+
+      expect(gone).not.toBe(null)
+      expect(second.current).not.toBe(null)
+      expect(send).toHaveBeenCalledTimes(1)
+      // Compared by identity, since a failure would print the whole tree.
+      expect(send.mock.calls[0][0] === second.current).toBe(true)
+    })
+
+    it('sends TalkBack to the body’s text once it has settled, when it has no title and only a destructive action', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android')
+      talkBack(true)
+      jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      await render(
+        <Dialog.Content defaultOpen role="alertdialog" testID="panel">
+          <Dialog.Body>It can’t be undone.</Dialog.Body>
+          <Dialog.Footer>
+            <Button variant="critical">Delete</Button>
+          </Dialog.Footer>
+        </Dialog.Content>,
+      )
+
+      await fireEvent(modal(), 'show')
+
+      expect(send).not.toHaveBeenCalled()
+
+      await advance(1500)
+
+      expect(send).toHaveBeenCalledTimes(1)
+      expect(String(textOfNode(send.mock.calls[0][0]))).toBe(
+        'It can’t be undone.',
+      )
+    })
+
+    // Switch Access, Voice Access and a test reading the accessibility tree
+    // have no cursor to wait for, and would find an empty dialog.
+    it('hides nothing on Android while no screen reader is running, and sends focus to the title as it shows', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android')
+      talkBack(false)
+      const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      const ref = createRef<ComponentRef<typeof Text>>()
+      await render(
+        <Dialog.Content defaultOpen testID="panel">
+          <Dialog.Header>
+            <Dialog.Title ref={ref}>Headline</Dialog.Title>
+          </Dialog.Header>
+        </Dialog.Content>,
+      )
+
+      expect(held()).toBe('auto')
+
+      await fireEvent(modal(), 'show')
+
+      expect(held()).toBe('auto')
+      expect(send).toHaveBeenCalledTimes(1)
+      expect(send).toHaveBeenCalledWith(ref.current, 'focus')
+    })
+
+    it('shows its content at once when TalkBack turns off mid-hold', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android')
+      talkBack(true)
+      const listeners: ((running: boolean) => void)[] = []
+      jest
+        .spyOn(AccessibilityInfo, 'addEventListener')
+        .mockImplementation((_event, listener) => {
+          listeners.push(listener)
+
+          return { remove: () => undefined }
+        })
+      const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      await renderDialog({}, { defaultOpen: true })
+
+      await fireEvent(modal(), 'show')
+      await advance(500)
+
+      expect(held()).toBe('no-hide-descendants')
+      expect(send).not.toHaveBeenCalled()
+
+      await act(() => {
+        for (const listener of listeners) {
+          listener(false)
+        }
+      })
+
+      expect(held()).toBe('auto')
+      expect(send).toHaveBeenCalledTimes(1)
+    })
+
+    // The keyboard is up on the field, and its own focus event, which
+    // TalkBack would have followed, came while the content was held.
+    it('sends TalkBack to a field the dialog focused as it opened, not the title', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android')
+      talkBack(true)
+      const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      const field = createRef<ComponentRef<typeof TextInput>>()
+      jest
+        .spyOn(TextInput.State, 'currentlyFocusedInput')
+        .mockImplementation(() => field.current ?? undefined)
+      await render(
+        <Dialog.Content defaultOpen testID="panel">
+          <Dialog.Header>
+            <Dialog.Title>Headline</Dialog.Title>
+          </Dialog.Header>
+          <Dialog.Body>
+            <TextInput accessibilityLabel="Label" autoFocus ref={field} />
+          </Dialog.Body>
+        </Dialog.Content>,
+      )
+
+      await fireEvent(modal(), 'show')
+      await advance(1500)
+
+      expect(field.current).not.toBe(null)
+      expect(send).toHaveBeenCalledTimes(1)
+      // Compared by identity, since a failure would print the whole tree.
+      expect(send.mock.calls[0][0] === field.current).toBe(true)
+    })
+
+    it('sends it to the title past a field focused before it opened', async () => {
+      const user = setUpUser()
+      const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      // A field on the screen behind, focused all along.
+      const behind = createRef<ComponentRef<typeof TextInput>>()
+      const ref = createRef<ComponentRef<typeof Text>>()
+      jest
+        .spyOn(TextInput.State, 'currentlyFocusedInput')
+        .mockImplementation(() => behind.current ?? undefined)
+      await render(
+        <>
+          <TextInput accessibilityLabel="Behind" ref={behind} />
+          <Dialog>
+            <Button>Open</Button>
+            <Dialog.Content testID="panel">
+              <Dialog.Header>
+                <Dialog.Title ref={ref}>Headline</Dialog.Title>
+              </Dialog.Header>
+            </Dialog.Content>
+          </Dialog>
+        </>,
+      )
+
+      await user.press(screen.getByRole('button', { name: 'Open' }))
+      await fireEvent(modal(), 'show')
+
+      expect(send).toHaveBeenCalledTimes(1)
+      // Compared by identity, since a failure would print the whole tree.
+      expect(send.mock.calls[0][0] === ref.current).toBe(true)
+    })
+
+    it('hides nothing from VoiceOver, and sends it to the title as it shows', async () => {
+      jest.replaceProperty(Platform, 'OS', 'ios')
+      const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      await renderDialog({}, { defaultOpen: true })
+
+      expect(held()).toBe('auto')
+
+      await fireEvent(modal(), 'show')
+
+      expect(send).toHaveBeenCalledTimes(1)
+    })
+
+    // A screen reader that lands on Cancel reads "Cancel" alone, and never
+    // what it cancels.
+    it('sends it to the body’s text, not a safe action, when it has no title', async () => {
+      jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      await render(
+        <Dialog.Content defaultOpen role="alertdialog" testID="panel">
+          <Dialog.Body>It can’t be undone.</Dialog.Body>
+          <Dialog.Footer>
+            <Button variant="text">Cancel</Button>
+            <Button variant="critical">Delete</Button>
+          </Dialog.Footer>
+        </Dialog.Content>,
+      )
+
+      await fireEvent(modal(), 'show')
+
+      expect(send).toHaveBeenCalledTimes(1)
+      expect(String(textOfNode(send.mock.calls[0][0]))).toBe(
+        'It can’t be undone.',
+      )
+    })
+
+    it('sends it to the first action that is not destructive when it has no title and no text', async () => {
       jest.spyOn(console, 'warn').mockImplementation(() => undefined)
       const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
       const cancel = createRef<HostInstance>()
       await render(
         <Dialog.Content defaultOpen role="alertdialog" testID="panel">
-          <Dialog.Body>It can’t be undone.</Dialog.Body>
           <Dialog.Footer>
             <Button variant="critical">Delete</Button>
             <Button ref={cancel} variant="text">
