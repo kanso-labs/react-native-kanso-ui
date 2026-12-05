@@ -398,7 +398,9 @@ describe('Breadcrumbs', () => {
       Platform.OS = 'web'
       await render(<Trail isDisabled />)
 
-      expect(reachOf('First item').props.role).toBeUndefined()
+      // The link is the item's own text there, with nothing round it.
+      expect(textOf('First item').props.role).toBe('link')
+      expect(parentOf(textOf('First item')).props.role).toBeUndefined()
     })
 
     it('disables every link while the trail is disabled', async () => {
@@ -501,9 +503,9 @@ describe('Breadcrumbs', () => {
 
       const link = screen.getByRole('link', { name: 'First item' })
 
-      expect(styleOf(parentOf(parentOf(link)))).toMatchObject({
-        justifyContent: 'center',
+      expect(styleOf(link)).toMatchObject({
         minHeight: 32,
+        paddingVertical: (32 - typography.tBodySmallLineHeight) / 2,
       })
     })
 

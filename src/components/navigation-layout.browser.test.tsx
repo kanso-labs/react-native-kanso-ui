@@ -2,6 +2,7 @@
 import type { ReactElement } from 'react'
 
 import { AppRegistry, View } from 'react-native'
+import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { afterEach, describe, expect, it } from 'vitest'
 import { page } from 'vitest/browser'
 
@@ -109,15 +110,24 @@ async function settled() {
   await new Promise((resolve) => setTimeout(resolve, 400))
 }
 
-// The first element drawing `text` itself.
+// The first element drawing `text` itself, a heading among them, which React
+// Native Web draws as a heading element.
 function textBox(text: string) {
-  const found = [...document.querySelectorAll('div, span')].find(
+  const found = [
+    ...document.querySelectorAll('div, span, h1, h2, h3, h4, h5, h6'),
+  ].find(
     (node) => node.childElementCount === 0 && node.textContent.startsWith(text),
   )
   if (found === undefined) {
     throw new Error(`expected ${text}`)
   }
   return found.getBoundingClientRect()
+}
+
+// The safe area an app bar reads, none, as the Storybook's canvas hands it.
+const METRICS = {
+  frame: { height: 896, width: 414, x: 0, y: 0 },
+  insets: { bottom: 0, left: 0, right: 0, top: 0 },
 }
 
 // A phone's width, which every sample is drawn in.
@@ -149,7 +159,9 @@ describe('AppBar', () => {
       'navigation-bar-sm',
       <ThemeScope scheme="light">
         <View style={PHONE}>
-          <AppBar headline="Headline" leading={PLUS} size="sm" testID="bar" />
+          <SafeAreaProvider initialMetrics={METRICS}>
+            <AppBar headline="Headline" leading={PLUS} size="sm" testID="bar" />
+          </SafeAreaProvider>
         </View>
       </ThemeScope>,
     )
@@ -162,13 +174,15 @@ describe('AppBar', () => {
       'navigation-bar-md',
       <ThemeScope scheme="light">
         <View style={PHONE}>
-          <AppBar
-            headline="Headline"
-            leading={PLUS}
-            size="md"
-            subtitle="Supporting line"
-            testID="bar"
-          />
+          <SafeAreaProvider initialMetrics={METRICS}>
+            <AppBar
+              headline="Headline"
+              leading={PLUS}
+              size="md"
+              subtitle="Supporting line"
+              testID="bar"
+            />
+          </SafeAreaProvider>
         </View>
       </ThemeScope>,
     )
@@ -186,7 +200,9 @@ describe('AppBar', () => {
       'navigation-bar-scrolled',
       <ThemeScope scheme="light">
         <View style={PHONE}>
-          <AppBar headline="Headline" scrolled size="sm" testID="bar" />
+          <SafeAreaProvider initialMetrics={METRICS}>
+            <AppBar headline="Headline" scrolled size="sm" testID="bar" />
+          </SafeAreaProvider>
         </View>
       </ThemeScope>,
     )

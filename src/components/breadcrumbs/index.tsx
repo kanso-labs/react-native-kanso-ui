@@ -164,10 +164,15 @@ const stylesOf = themedStyles(({ colors, sizing, typography }) =>
       flexShrink: 1,
       fontWeight: nativeWeight(typography.weightMedium),
     },
-    // A link on the web, at least Kanso's 32dp web target, its words centred.
+    // A link on the web, Kanso's 32dp web target: the link itself, a flex
+    // item of the crumb's row, padded above and below its one line to 32, so
+    // what a pointer can press is the 32dp box and not a wrapper round it.
     link: {
-      justifyContent: 'center',
       minHeight: sizing.kansoControlSm,
+      paddingVertical: Math.max(
+        0,
+        (sizing.kansoControlSm - typography.tBodySmallLineHeight) / 2,
+      ),
     },
     // The view a crumb's 48dp reach is taken from, which shrinks with the
     // label inside it.
@@ -312,7 +317,7 @@ function BreadcrumbsItem({
               {crumbOf(label, crumb)}
             </View>
           ) : Platform.OS === 'web' ? (
-            <View style={own.link}>{crumbOf(label, crumb)}</View>
+            crumbOf(composeStyles<TextStyle>(label, own.link), crumb, true)
           ) : (
             crumbOf(label, crumb)
           )}
@@ -343,7 +348,24 @@ function crumbOf(
     readonly isDisabled: boolean
     readonly rule: ColorValue
   },
+  whole = false,
 ) {
+  // On the web the link is its own text, which a flex row can size; elsewhere
+  // it sits in a text of its own, which carries the label's style.
+  if (whole) {
+    return (
+      <Link
+        href={href}
+        isDisabled={isDisabled}
+        onPress={action}
+        style={label}
+        tone="inherit"
+        underlineColor={rule}
+      >
+        {children}
+      </Link>
+    )
+  }
   return (
     <NativeText style={label}>
       <Link
