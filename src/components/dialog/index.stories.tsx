@@ -59,11 +59,12 @@ const Default: Story = {
 
 // The default dialog in a compact window, where it fills the window as the
 // full-screen dialog Kanso keeps from Material Design: square corners and a
-// 56dp header over a `divider` hairline, leading with the close button and ending in the confirming action,
-// with no action bar below the body. The close button is written after the
-// headline, where it trails in the basic dialog, and the action in the
-// footer, where the basic dialog draws it; the footer holds that one action,
-// since the close button is the dismissive one.
+// 56dp header over a `divider` hairline, leading with the close button and
+// ending in the confirming action, with no action bar below the body. The
+// close button is written after the headline, where it trails in the basic
+// dialog, and the action in the footer, where the basic dialog draws it; the
+// footer holds that one action, since the close button is the dismissive
+// one.
 const FullScreen: Story = {
   globals: COMPACT,
   render: () => (
