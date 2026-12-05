@@ -66,8 +66,23 @@ type ButtonTooltip = {
   readonly ref: RefObject<HostInstance | null>
 }
 
+/**
+ * Where a modal surface keeps the actions drawn in it, so it never opens with
+ * focus on a destructive one: a Button marks its node here while it is drawn,
+ * with whether it is `critical`, and the mark is taken away by the function
+ * `mark` returns. Kanso's
+ * Dialog page asks that a destructive dialog never open with focus on its
+ * destructive button. kanso-ui reads a `data-critical` attribute in the DOM
+ * for the same; React Native has no attributes to read, so the Button tells
+ * the surface itself, on every platform.
+ */
+type CriticalActions = {
+  readonly mark: (node: HostInstance, critical: boolean) => () => void
+}
+
 const ButtonSlotContext = createContext<ButtonSlots | null>(null)
 const ButtonTooltipContext = createContext<ButtonTooltip | null>(null)
+const CriticalActionsContext = createContext<CriticalActions | null>(null)
 
-export { ButtonSlotContext, ButtonTooltipContext }
-export type { ButtonSlots, ButtonSlotTrigger, ButtonTooltip }
+export { ButtonSlotContext, ButtonTooltipContext, CriticalActionsContext }
+export type { ButtonSlots, ButtonSlotTrigger, ButtonTooltip, CriticalActions }

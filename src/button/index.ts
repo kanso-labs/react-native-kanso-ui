@@ -7,7 +7,7 @@ import type {
 } from 'react-native'
 import type { SharedValue } from 'react-native-reanimated'
 
-import { use, useState } from 'react'
+import { use, useCallback, useRef, useState } from 'react'
 import { Platform, Pressable, StyleSheet } from 'react-native'
 import Animated, {
   Easing,
@@ -25,7 +25,11 @@ import { FormContext } from '../form'
 import { refsOf } from '../ref'
 import { useOpenLink } from '../router'
 import { useTheme } from '../theme/scope'
-import { ButtonSlotContext, ButtonTooltipContext } from './slots'
+import {
+  ButtonSlotContext,
+  ButtonTooltipContext,
+  CriticalActionsContext,
+} from './slots'
 
 // What every button does past its own styles, shared by Button and
 // IconButton as web's src/button is: the three forms a button takes, the
@@ -368,6 +372,27 @@ function useCorner(
 }
 
 /**
+ * The ref a Button lands on its node, which marks it in the modal surface
+ * around it, if any, while it is drawn, with whether it is `critical`; see
+ * `CriticalActionsContext`.
+ */
+function useCriticalMark(critical: boolean) {
+  const actions = use(CriticalActionsContext)
+  const held = useRef<(() => void) | null>(null)
+
+  return useCallback(
+    (node: HostInstance | null) => {
+      held.current?.()
+      held.current = null
+      if (node !== null && actions !== null) {
+        held.current = actions.mark(node, critical)
+      }
+    },
+    [actions, critical],
+  )
+}
+
+/**
  * What a button filling the default slot of an overlay drawn beside it takes
  * on, as src/button's slots.ts sets out: its node is kept for the overlay to
  * be placed against, alongside the call site's own `ref`, `aria-expanded`
@@ -443,6 +468,7 @@ export {
   toggleState,
   useButtonAction,
   useCorner,
+  useCriticalMark,
   useSlotTrigger,
 }
 export type { ButtonLinkForm, ButtonPressForm, ButtonToggleForm, ControlSize }

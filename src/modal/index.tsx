@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 import type {
+  BlurEvent,
+  FocusEvent,
   GestureResponderEvent,
   HostInstance,
   ModalProps,
@@ -11,6 +13,8 @@ import type { EdgeInsets } from 'react-native-safe-area-context'
 import type { OverlayTriggerState } from 'react-stately/useOverlayTriggerState'
 
 import {
+  createContext,
+  use,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -27,17 +31,24 @@ import {
 } from 'react-native'
 import { useOverlayTriggerState } from 'react-stately/useOverlayTriggerState'
 
-import type { ButtonSlots } from '../button/slots'
+import type { ButtonSlots, CriticalActions } from '../button/slots'
 import type { ResolvedTheme } from '../theme/scope'
+import type { PanelFocusParts } from './initial-focus'
 
 import { AnimatedPressable } from '../button'
-import { ButtonSlotContext, ButtonTooltipContext } from '../button/slots'
+import {
+  ButtonSlotContext,
+  ButtonTooltipContext,
+  CriticalActionsContext,
+} from '../button/slots'
 import { StandardIconColorContext } from '../button/standard'
 import { OverlayHost } from '../overlay'
 import { textOf } from '../plain-text'
+import { focusVisibleOn } from '../press'
 import { SeparatorOrientationContext } from '../separator'
 import { useTheme } from '../theme/scope'
 import { composeStyles, themedStyles } from '../theme/styles'
+import { placeInitialFocus } from './initial-focus'
 
 // The window a modal surface is drawn in, and what a dialog and a sheet share
 // around it: the trigger that opens it, the open state, the scrim, and where
@@ -66,6 +77,22 @@ const ORIENTATIONS: ModalProps['supportedOrientations'] = [
 
 const stylesOf = themedStyles(({ colors }: ResolvedTheme) =>
   StyleSheet.create({
+    // A scrolling body's ring while a keyboard has focused it: Kanso's
+    // `focus-ring`, 2dp wide as every ring is, and drawn inside the body's
+    // edge rather than outside it, since a full-screen dialog's body meets
+    // the hairline under its header.
+    bodyRing: {
+      outlineColor: colors.focusRing,
+      outlineOffset: -2,
+      outlineStyle: 'solid',
+      outlineWidth: 2,
+    },
+    // No ring: React Native Web's focusable view keeps the browser's own
+    // otherwise.
+    bodyRingOff: {
+      outlineStyle: 'solid',
+      outlineWidth: 0,
+    },
     // The scrim role at full strength. The token is a black that carries its
     // own opacity, 40% in light and 60% in dark, so it is drawn as it is
     // rather than dimmed to the 32% Material Design lays an opaque scrim at,
@@ -99,6 +126,12 @@ type ModalTrigger = {
 
 type ModalWindowProps = {
   readonly children?: ReactNode
+  /**
+   * The surface's parts that decide where keyboard focus goes as it opens on
+   * the web, and whether they are laid out yet; see src/modal's
+   * initial-focus.ts.
+   */
+  readonly focus?: PanelFocusParts & { readonly ready: boolean }
   /** Whether Android's back gesture and Escape on web leave it open. */
   readonly isKeyboardDismissDisabled: boolean
   /**
@@ -112,18 +145,59 @@ type ModalWindowProps = {
   readonly onClose: () => void
   /** What a press on the scrim calls, or nothing where it closes nothing. */
   readonly onScrimPress: (() => void) | undefined
+  /**
+   * The surface's panel, which a screen reader is sent to once the window
+   * shows where it has no headline and no action that is not destructive.
+   */
+  readonly panel?: HostInstance | null
+  /**
+   * The part that draws a dialog or a sheet, which a development warning
+   * names when it opens with no headline.
+   */
+  readonly part?: 'Dialog.Content' | 'Sheet.Content'
   /** The scrim's motion. */
   readonly scrim: AnimatedStyle<ViewStyle>
   /** The headline, which a screen reader is sent to once the window shows. */
   readonly title: HostInstance | null
 }
 
-// Sends the screen reader to the headline once the window has shown. React
-// Native Web's `Modal` moves focus into itself.
-function focusOf(title: HostInstance | null) {
+/**
+ * Places keyboard focus in the surface once it is laid out on the web, two
+ * frames after its parts are ready: one for React Native Web's `Modal` to
+ * show what it mounted hidden, and one for the browser to lay it out. Once
+ * per opening, since the window mounts with the surface and goes with it.
+ */
+// The panel's place and size as a key two frames can compare, or nothing
+// where the panel is no DOM element.
+function boxKeyOf(panel: unknown) {
+  if (typeof HTMLElement === 'undefined' || !(panel instanceof HTMLElement)) {
+    return ''
+  }
+  const { height, left, top, width } = panel.getBoundingClientRect()
+  return `${left},${top},${width},${height}`
+}
+
+// Sends the screen reader to the headline once the window has shown, which
+// is the start of the question and never an action. A dialog or a sheet,
+// which hands over its panel, sends it with no headline to its first action
+// that is not destructive, or else to the panel, so it never opens on a
+// destructive action written first, as the system's own placement, the first
+// element it can read, would. On the web, keyboard focus is placed by
+// `useInitialFocus` instead.
+function focusOf(
+  title: HostInstance | null,
+  panel: HostInstance | null,
+  actions: ReadonlyMap<HostInstance, boolean>,
+) {
   return () => {
-    if (title !== null && Platform.OS !== 'web') {
-      AccessibilityInfo.sendAccessibilityEvent(title, 'focus')
+    if (Platform.OS === 'web') {
+      return
+    }
+
+    const action = [...actions].find(([, critical]) => !critical)?.[0]
+    const target = title ?? (panel === null ? null : (action ?? panel))
+    if (target !== null) {
+      AccessibilityInfo.sendAccessibilityEvent(target, 'focus')
     }
   }
 }
@@ -152,15 +226,31 @@ function insetsOf(insets: EdgeInsets): ViewStyle {
  */
 function ModalWindow({
   children,
+  focus,
   isKeyboardDismissDisabled,
   label,
   labelledBy,
   onClose,
   onScrimPress,
+  panel = null,
+  part,
   scrim,
   title,
 }: ModalWindowProps) {
   const styles = stylesOf(useTheme())
+  const critical = useCriticalActions()
+  const ready = focus?.ready === true
+  const nesting = useNesting(focus?.panel)
+
+  useInitialFocus(focus, critical.marked, nesting.panels)
+
+  // A surface with no headline has no name to open on, so a screen reader
+  // starts at its first safe action rather than at the question.
+  useEffect(() => {
+    if (__DEV__ && part !== undefined && ready && title === null) {
+      warnUntitled(part)
+    }
+  }, [part, ready, title])
 
   return (
     <Modal
@@ -169,7 +259,7 @@ function ModalWindow({
       aria-labelledby={Platform.OS === 'web' ? labelledBy : undefined}
       navigationBarTranslucent
       onRequestClose={isKeyboardDismissDisabled ? ignore : onClose}
-      onShow={focusOf(title)}
+      onShow={focusOf(title, panel, critical.drawn)}
       statusBarTranslucent
       supportedOrientations={ORIENTATIONS}
       transparent
@@ -182,30 +272,34 @@ function ModalWindow({
           a rule in it run the way the toolbar that opened it set, or an
           icon button in it take the colour that toolbar gives its own. */}
       <ButtonSlotContext value={null}>
-        <ButtonTooltipContext value={null}>
-          <SeparatorOrientationContext value={null}>
-            <StandardIconColorContext value={null}>
-              <OverlayHost>
-                {/* A screen reader and a keyboard skip the scrim: the first
+        <NestedSurfacesContext value={nesting.register}>
+          <CriticalActionsContext value={critical.actions}>
+            <ButtonTooltipContext value={null}>
+              <SeparatorOrientationContext value={null}>
+                <StandardIconColorContext value={null}>
+                  <OverlayHost>
+                    {/* A screen reader and a keyboard skip the scrim: the first
               closes the surface with the back or escape gesture, the second
               with Escape. React Native Web's Pressable is a tab stop unless
               told otherwise, whatever `focusable` says. */}
-                <AnimatedPressable
-                  accessible={false}
-                  aria-hidden
-                  focusable={false}
-                  onPress={onScrimPress}
-                  style={composeStyles<AnimatedStyle<ViewStyle>>(
-                    styles.scrim,
-                    scrim,
-                  )}
-                  tabIndex={-1}
-                />
-                {children}
-              </OverlayHost>
-            </StandardIconColorContext>
-          </SeparatorOrientationContext>
-        </ButtonTooltipContext>
+                    <AnimatedPressable
+                      accessible={false}
+                      aria-hidden
+                      focusable={false}
+                      onPress={onScrimPress}
+                      style={composeStyles<AnimatedStyle<ViewStyle>>(
+                        styles.scrim,
+                        scrim,
+                      )}
+                      tabIndex={-1}
+                    />
+                    {children}
+                  </OverlayHost>
+                </StandardIconColorContext>
+              </SeparatorOrientationContext>
+            </ButtonTooltipContext>
+          </CriticalActionsContext>
+        </NestedSurfacesContext>
       </ButtonSlotContext>
     </Modal>
   )
@@ -251,6 +345,156 @@ function registerOf<Part extends string>(
     }
   }
 }
+
+/**
+ * The ring a surface's scrolling body draws on the web, where a keyboard can
+ * focus it to scroll: Kanso's, shown by the browser's `:focus-visible` rule as
+ * a control's is, and none otherwise. The call site's `onFocus` and `onBlur`
+ * run after the body's own.
+ */
+function useBodyRing(
+  onFocus: ((event: FocusEvent) => void) | null | undefined,
+  onBlur: ((event: BlurEvent) => void) | null | undefined,
+) {
+  const styles = stylesOf(useTheme())
+  const [shown, setShown] = useState(false)
+
+  return {
+    onBlur: (event: BlurEvent) => {
+      setShown(false)
+      onBlur?.(event)
+    },
+    onFocus: (event: FocusEvent) => {
+      setShown(focusVisibleOn(event) === true)
+      onFocus?.(event)
+    },
+    ring:
+      Platform.OS === 'web'
+        ? shown
+          ? styles.bodyRing
+          : styles.bodyRingOff
+        : undefined,
+  }
+}
+
+/**
+ * The actions drawn in a surface, which its Buttons mark as they are drawn,
+ * in the order they are drawn: `drawn` holds each with whether it is
+ * destructive, and `marked` the destructive ones, so it never opens with
+ * focus on one.
+ */
+function useCriticalActions() {
+  const [drawn] = useState(() => new Map<HostInstance, boolean>())
+  const [marked] = useState(() => new Set<unknown>())
+  const actions = useMemo<CriticalActions>(
+    () => ({
+      mark: (node, critical) => {
+        drawn.set(node, critical)
+        if (critical) {
+          marked.add(node)
+        }
+        return () => {
+          drawn.delete(node)
+          marked.delete(node)
+        }
+      },
+    }),
+    [drawn, marked],
+  )
+
+  return { actions, drawn, marked }
+}
+
+function useInitialFocus(
+  focus: (PanelFocusParts & { readonly ready: boolean }) | undefined,
+  critical: ReadonlySet<unknown>,
+  nested: () => readonly unknown[],
+) {
+  // Where focus was placed, or undefined until it has been, and when; and
+  // whether focus became the call site's or another surface's, which ends the
+  // placing for this opening.
+  const placed = useRef<Element | null | undefined>(undefined)
+  const placedAt = useRef(0)
+  const deferred = useRef(false)
+  // The surface's parts as last rendered. A placement waits frames for the
+  // panel to settle, and a part such as a sheet's handle can arrive in that
+  // time, so it reads them here rather than as they were when it started.
+  const latest = useRef(focus)
+  const marked = useRef(critical)
+  useLayoutEffect(() => {
+    latest.current = focus
+    marked.current = critical
+  })
+
+  useEffect(() => {
+    if (
+      focus === undefined ||
+      Platform.OS !== 'web' ||
+      !focus.ready ||
+      deferred.current
+    ) {
+      return undefined
+    }
+    // For a second after it is first placed, a change in the surface's
+    // layout places focus again: a bottom sheet settles at the height it
+    // rests at once its body is measured, its handle mounts after its panel,
+    // and a part that is drawn again drops focus to the page. Focus someone
+    // else moved to a control inside the surface, or into another surface, is
+    // theirs to keep, which `placeInitialFocus` says, and so is any focus once
+    // that second is up.
+    if (
+      placed.current !== undefined &&
+      performance.now() - placedAt.current > 1000
+    ) {
+      return undefined
+    }
+
+    // Placed once the panel has stopped moving: a bottom sheet is laid out
+    // whole before it settles at the height it rests at, and a control that
+    // shows for those frames may rest below its fold. Two frames with the
+    // panel's box unchanged, or a second at most, is settled.
+    let frame = 0
+    let last = ''
+    let still = 0
+    const started = performance.now()
+    const step = () => {
+      const box = boxKeyOf(focus.panel)
+      still = box === last ? still + 1 : 0
+      last = box
+      if (still >= 2 || performance.now() - started > 1000) {
+        const own = placeInitialFocus(
+          { ...(latest.current ?? focus), nested: nested() },
+          marked.current,
+          placed.current ?? null,
+        )
+        if (own === null) {
+          deferred.current = true
+          return
+        }
+        if (placed.current === undefined) {
+          placedAt.current = performance.now()
+        }
+        placed.current = own
+        return
+      }
+      frame = requestAnimationFrame(step)
+    }
+    frame = requestAnimationFrame(step)
+
+    return () => {
+      cancelAnimationFrame(frame)
+    }
+  }, [focus, nested])
+}
+
+/**
+ * Where a surface opened from inside another registers its panel with the
+ * one it was opened from, while it is open, so the outer one leaves focus in
+ * it; see `focusTakenFrom` in initial-focus.ts.
+ */
+const NestedSurfacesContext = createContext<
+  ((panel: () => unknown) => () => void) | null
+>(null)
 
 /**
  * The open state a surface's content part reads: its trigger's, inside one,
@@ -305,6 +549,33 @@ function useModalTrigger(props: ModalOpenProps) {
   return { context, slots }
 }
 
+/**
+ * The panels of the surfaces opened from inside this one, as `panels` reads
+ * them, and this surface's own registration with the one it was opened from.
+ */
+function useNesting(panel: unknown) {
+  const outer = use(NestedSurfacesContext)
+  const [inner] = useState(() => new Set<() => unknown>())
+  const own = useRef(panel)
+  useLayoutEffect(() => {
+    own.current = panel
+  })
+  useEffect(() => outer?.(() => own.current), [outer])
+
+  const register = useCallback(
+    (get: () => unknown) => {
+      inner.add(get)
+      return () => {
+        inner.delete(get)
+      }
+    },
+    [inner],
+  )
+  const panels = useCallback(() => [...inner].map((get) => get()), [inner])
+
+  return { panels, register }
+}
+
 // Sends the screen reader back to the button that opened the surface once it
 // has gone. React Native Web's `Modal` restores focus itself.
 function useReturnFocus(present: boolean, outer: ModalTrigger | null) {
@@ -341,12 +612,24 @@ function useTitleName(
   }, [name, setName])
 }
 
+/**
+ * Warns in a development build, each time it opens, that a dialog or a sheet
+ * has no headline, which names it and is where a screen reader starts on iOS
+ * and Android.
+ */
+function warnUntitled(part: string) {
+  console.warn(
+    `react-native-kanso-ui: ${part} opened with no title, so it has no name and a screen reader starts at its first action that is not destructive. Give it a ${part.replace('.Content', '.Title')}.`,
+  )
+}
+
 export {
   insetsOf,
   ModalWindow,
   NO_INSETS,
   panelRoleOf,
   registerOf,
+  useBodyRing,
   useModalState,
   useModalTrigger,
   useTitleName,

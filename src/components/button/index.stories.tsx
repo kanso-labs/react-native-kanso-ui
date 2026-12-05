@@ -93,6 +93,25 @@ const Pending: Story = {
   ),
 }
 
+// The ring at Kanso's 24dp in the extra-small, medium and large buttons, on
+// the ink fill and on the accent fill, so its fit in the 32dp button and its
+// colour on each fill can be read side by side.
+const PendingSizes: Story = {
+  render: () => (
+    <Stack gap="md">
+      {(['filled', 'accent'] as const).map((variant) => (
+        <Stack align="center" direction="row" gap="md" key={variant} wrap>
+          {(['xs', 'md', 'lg'] as const).map((size) => (
+            <Button isPending key={size} size={size} variant={variant}>
+              Label
+            </Button>
+          ))}
+        </Stack>
+      ))}
+    </Stack>
+  ),
+}
+
 const Square: Story = {
   args: { shape: 'square' },
 }
@@ -235,6 +254,7 @@ export {
   LongLabels,
   OutlinedBesideFilled,
   Pending,
+  PendingSizes,
   Square,
   Toggle,
   Variants,

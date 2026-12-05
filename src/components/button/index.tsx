@@ -8,12 +8,7 @@ import type {
 import type { AnimatedStyle } from 'react-native-reanimated'
 
 import { use } from 'react'
-import {
-  Text as NativeText,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-} from 'react-native'
+import { Text as NativeText, StyleSheet, View } from 'react-native'
 import Animated, { useSharedValue } from 'react-native-reanimated'
 
 import type {
@@ -37,6 +32,7 @@ import {
   toggleState,
   useButtonAction,
   useCorner,
+  useCriticalMark,
   useSlotTrigger,
 } from '../../button'
 import {
@@ -60,6 +56,7 @@ import {
 import { drawnSize } from '../../button/size'
 import { IconStyleContext } from '../../glyphs/icon-style'
 import { hitSlop, usePressFeedback } from '../../press'
+import { refsOf } from '../../ref'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 import { nativeWeight, useTypeRole } from '../../typography/roles'
@@ -504,10 +501,12 @@ function Button({
   const isDisabled = ownDisabled || group?.isDisabled === true
   const membership = groupSelectionOf(group, id)
   const role = useTypeRole(ROLES[size])
-  const { fontScale } = useWindowDimensions()
   // A link is never pending, as on web, where its props have no such state.
   const pending = href === undefined && isPending
   const ringLabel = usePending(pending, pendingLabel)
+  // A destructive action tells the dialog or sheet around it, which never
+  // opens with focus on it.
+  const criticalMark = useCriticalMark(variant === 'critical')
 
   // The three props that make this a toggle, read as web reads them. The
   // types keep them off an `accent`, `critical` or `text` button; the check
@@ -626,6 +625,7 @@ function Button({
             ? action.onPress
             : pressThen(action.onPress, membership.toggle)
       }
+      ref={refsOf(triggerProps.ref, criticalMark)}
       style={composeStyles<AnimatedStyle<ViewStyle>>(
         styles.base,
         sizesOf(theme)[size],
@@ -677,15 +677,7 @@ function Button({
         </ButtonLabel>
       )}
       {pending ? (
-        <PendingRing
-          color={colors.content}
-          diameter={
-            (size === 'xs'
-              ? theme.typography.tBodySmallSize
-              : theme.typography[`${ROLES[size]}Size`]) * fontScale
-          }
-          label={ringLabel}
-        />
+        <PendingRing color={colors.content} label={ringLabel} />
       ) : null}
     </AnimatedPressable>
   )

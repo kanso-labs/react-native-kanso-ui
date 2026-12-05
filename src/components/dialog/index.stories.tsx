@@ -4,19 +4,15 @@ import { Dialog } from '.'
 import { CloseGlyph } from '../../glyphs'
 import { Button } from '../button'
 import { IconButton } from '../icon-button'
-import { Text } from '../text'
 
 // The library's own close glyph, hoisted so it is one stable element per
 // render, which is what react-perf's no-jsx-as-prop is after.
 const CLOSE = <CloseGlyph />
 
 // Forty lines of body: more than the dialog has room for at any width, so
-// the story shows what the body does when it runs out.
-const LONG_BODY = Array.from({ length: 40 }, (_, index) => (
-  <Text key={index} tone="muted" variant="bodyMedium">
-    Supporting line
-  </Text>
-))
+// the story shows what the body does when it runs out. A string, so the body
+// draws it in its own `t-body` on `ink-muted`.
+const LONG_BODY = Array.from({ length: 40 }, () => 'Supporting line').join('\n')
 
 // Each story opens its dialog as it renders, so on the Overview page it is
 // drawn in a frame of its own, sized to hold it, rather than over the page.
@@ -33,6 +29,8 @@ const meta = {
 
 type Story = StoryObj<typeof meta>
 
+// Kanso's question: Cancel first as a text button, and the confirming action
+// last as the ink one.
 const Default: Story = {
   render: () => (
     <Dialog defaultOpen>
@@ -52,9 +50,7 @@ const Default: Story = {
           <Button slot="close" variant="text">
             Cancel
           </Button>
-          <Button slot="close" variant="text">
-            Confirm
-          </Button>
+          <Button slot="close">Confirm</Button>
         </Dialog.Footer>
       </Dialog.Content>
     </Dialog>
@@ -62,12 +58,13 @@ const Default: Story = {
 }
 
 // The default dialog in a compact window, where it fills the window as the
-// page's full-screen dialog: square corners and a 56dp header over a
-// divider, leading with the close button and ending in the confirming action,
-// with no action bar below the body. The close button is written after the
-// headline, where it trails in the basic dialog, and the action in the
-// footer, where the basic dialog draws it; the footer holds that one action,
-// since the close button is the dismissive one.
+// full-screen dialog Kanso keeps from Material Design: square corners and a
+// 56dp header over a `divider` hairline, leading with the close button and
+// ending in the confirming action, with no action bar below the body. The
+// close button is written after the headline, where it trails in the basic
+// dialog, and the action in the footer, where the basic dialog draws it; the
+// footer holds that one action, since the close button is the dismissive
+// one.
 const FullScreen: Story = {
   globals: COMPACT,
   render: () => (
@@ -113,38 +110,56 @@ const LongBody: Story = {
           <Button slot="close" variant="text">
             Cancel
           </Button>
-          <Button slot="close" variant="text">
-            Confirm
-          </Button>
+          <Button slot="close">Confirm</Button>
         </Dialog.Footer>
       </Dialog.Content>
     </Dialog>
   ),
 }
 
-// A question that has to be answered: neither the scrim nor the back gesture
-// closes it, so one of its actions has to.
+// Kanso's confirm dialog: the title is the question, with its verb, the body
+// says what will happen, and the action names its outcome. Cancel, Escape,
+// the back gesture and the scrim all cancel it, as Kanso's page asks.
 const AlertDialog: Story = {
   render: () => (
     <Dialog defaultOpen>
       <Button variant="outlined">Open alert</Button>
-      <Dialog.Content
-        isDismissable={false}
-        isKeyboardDismissDisabled
-        role="alertdialog"
-      >
+      <Dialog.Content role="alertdialog">
         <Dialog.Header>
-          <Dialog.Title>Headline</Dialog.Title>
+          <Dialog.Title>Skip this item?</Dialog.Title>
         </Dialog.Header>
         <Dialog.Body>
-          Supporting text explains what happens either way.
+          It moves to the end of the list for you and Ada.
         </Dialog.Body>
         <Dialog.Footer>
           <Button slot="close" variant="text">
             Cancel
           </Button>
+          <Button slot="close">Skip item</Button>
+        </Dialog.Footer>
+      </Dialog.Content>
+    </Dialog>
+  ),
+}
+
+// Kanso's destructive dialog: the action is `critical` and says what it does
+// in words, so it never rests on its colour alone, and the dialog never opens
+// with focus on it.
+const Destructive: Story = {
+  render: () => (
+    <Dialog defaultOpen>
+      <Button variant="outlined">Open alert</Button>
+      <Dialog.Content role="alertdialog">
+        <Dialog.Header>
+          <Dialog.Title>Delete this file?</Dialog.Title>
+        </Dialog.Header>
+        <Dialog.Body>It can’t be undone.</Dialog.Body>
+        <Dialog.Footer>
           <Button slot="close" variant="text">
-            Confirm
+            Cancel
+          </Button>
+          <Button slot="close" variant="critical">
+            Delete
           </Button>
         </Dialog.Footer>
       </Dialog.Content>
@@ -152,8 +167,14 @@ const AlertDialog: Story = {
   ),
 }
 
+// The destructive dialog on a phone, where an alert dialog stays centred.
+const DestructiveCompact: Story = {
+  globals: COMPACT,
+  render: Destructive.render,
+}
+
 // The same alert dialog in a compact window, where a dialog of the default
-// role fills the window. An alert dialog stays the basic one there: rounded,
+// role fills the window. An alert dialog stays centred there: rounded,
 // centred over the scrim, and only as tall as its question.
 const AlertDialogCompact: Story = {
   globals: COMPACT,
@@ -168,11 +189,7 @@ const ThreeActions: Story = {
   render: () => (
     <Dialog defaultOpen>
       <Button variant="outlined">Open alert</Button>
-      <Dialog.Content
-        isDismissable={false}
-        isKeyboardDismissDisabled
-        role="alertdialog"
-      >
+      <Dialog.Content role="alertdialog">
         <Dialog.Header>
           <Dialog.Title>Headline</Dialog.Title>
         </Dialog.Header>
@@ -200,6 +217,8 @@ export {
   AlertDialog,
   AlertDialogCompact,
   Default,
+  Destructive,
+  DestructiveCompact,
   FullScreen,
   LongBody,
   ThreeActions,

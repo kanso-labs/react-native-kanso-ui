@@ -528,5 +528,5 @@ function usePressFeedback({
   }
 }
 
-export { hitSlop, TARGET_SIZE, usePressFeedback }
+export { focusVisibleOn, hitSlop, TARGET_SIZE, usePressFeedback }
 export type { Corners, PressFeedback, PressFeedbackOptions }
