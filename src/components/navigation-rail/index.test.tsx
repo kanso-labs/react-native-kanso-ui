@@ -1,3 +1,4 @@
+/* oxlint-disable typescript/no-deprecated -- tests the deprecated rail until it is removed */
 import type { ReactNode } from 'react'
 import type { StyleProp, TextStyle, ViewStyle } from 'react-native'
 import type { TestInstance, TestNode } from 'test-renderer'
@@ -30,6 +31,7 @@ import { getAnimatedStyle } from 'react-native-reanimated'
 import type { NavigationRailItemProps } from '.'
 
 import { NavigationRail } from '.'
+import { warnOnce } from '../../deprecation'
 import { useIconStyle } from '../../glyphs/icon-style'
 import { RouterProvider } from '../../router'
 import { scopeFor } from '../../theme/scope'
@@ -40,6 +42,12 @@ let mockReducedMotion = false
 // which duration and curve its width moved over. The destinations' active
 // indicators move between 0 and 1, which are no rail's width.
 const mockTimings: unknown[] = []
+
+// The warning is said once per run, so each case reads the call instead.
+jest.mock('../../deprecation', () => ({
+  warnDeprecated: jest.fn(),
+  warnOnce: jest.fn(),
+}))
 
 jest.mock('react-native-reanimated', () => {
   const actual = jest.requireActual<typeof import('react-native-reanimated')>(
@@ -283,6 +291,15 @@ async function widthOf() {
 }
 
 describe('NavigationRail', () => {
+  it('warns that it is deprecated, and that NavigationPane replaces it', async () => {
+    await renderRail()
+
+    expect(warnOnce).toHaveBeenCalledWith(
+      'NavigationRail',
+      expect.stringContaining('Use NavigationPane'),
+    )
+  })
+
   describe('semantics', () => {
     it('is a tab list of its destinations, named by its label', async () => {
       await renderRail()

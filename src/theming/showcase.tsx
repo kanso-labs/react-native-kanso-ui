@@ -66,6 +66,7 @@ import { LoadingIndicator } from '../components/loading-indicator'
 import { Menu } from '../components/menu'
 import { Meter } from '../components/meter'
 import { NavigationBar } from '../components/navigation-bar'
+import { NavigationPane } from '../components/navigation-pane'
 import { NavigationRail } from '../components/navigation-rail'
 import { NavigationTree } from '../components/navigation-tree'
 import { NumberField } from '../components/number-field'
@@ -1354,7 +1355,7 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="Items on a popover surface, with a rule between the ones that belong apart. The trigger is a button placed directly inside it."
+        description="Items in ink on the Kanso surface with its 12px corner and shadow, icons in ink-muted, a divider hairline between the ones that belong apart, and a critical item last. The trigger is a button placed directly inside it."
         title="Menu"
       >
         <View style={styles.row}>
@@ -1364,7 +1365,9 @@ function Showcase({ name }: ShowcaseProps) {
               <Menu.Item id="first">First item</Menu.Item>
               <Menu.Item id="second">Second item</Menu.Item>
               <Menu.Separator />
-              <Menu.Item id="third">Third item</Menu.Item>
+              <Menu.Item id="third" isCritical>
+                Third item
+              </Menu.Item>
             </Menu.Content>
           </Menu>
         </View>
@@ -1408,7 +1411,7 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="The current destination's pill is the secondary container a scheme sets, its label the secondary role; below 600dp each destination is vertical, and from there each is a horizontal pill."
+        description="Kanso's bar on the surface a scheme sets, a divider hairline along its top: the current destination's pill is ink with its icon in on-ink and its label ink at 700, every other in ink-muted, and a badge's ring is the bar's own surface."
         title="NavigationBar"
       >
         <NavigationBar selectedRoute="/first">
@@ -1416,8 +1419,8 @@ function Showcase({ name }: ShowcaseProps) {
             First item
           </NavigationBar.Item>
           <NavigationBar.Item
-            aria-label="Second item, 3 new"
             badge={3}
+            badgeLabel="3 new"
             href="/second"
             icon={SEARCH}
           >
@@ -1428,6 +1431,32 @@ function Showcase({ name }: ShowcaseProps) {
           </NavigationBar.Item>
         </NavigationBar>
       </Section>
+
+      <Section
+        description="Kanso's pane on the paper a scheme sets: the current row lifted onto the surface with its shadow and the accent selection bar, its label ink at 600, every other row in ink-muted, and a section headed in ink-muted."
+        title="NavigationPane"
+      >
+        <NavigationPane aria-label="Fourth label" selectedRoute="/first">
+          <NavigationPane.Item href="/first" icon={DOT}>
+            First item
+          </NavigationPane.Item>
+          <NavigationPane.Item
+            badge={3}
+            badgeLabel="3 new"
+            href="/second"
+            icon={SEARCH}
+          >
+            Second item
+          </NavigationPane.Item>
+          <NavigationPane.Section title="Headline">
+            <NavigationPane.Item href="/third" icon={PLUS} trailing="+01">
+              Third item
+            </NavigationPane.Item>
+          </NavigationPane.Section>
+        </NavigationPane>
+      </Section>
+
+      {/* oxlint-disable typescript/no-deprecated -- deprecated, and shown under each scheme for as long as it ships */}
 
       <Section
         description="The same destinations down the leading edge, collapsed and expanded, on the surface role a scheme sets."
@@ -1478,6 +1507,7 @@ function Showcase({ name }: ShowcaseProps) {
           </NavigationTree>
         </Card>
       </Section>
+      {/* oxlint-enable typescript/no-deprecated */}
 
       <Section
         description="Kanso's field around a value the field formats itself, in the tabular figures the type scale carries. The stacked steppers sit inside the box's end, under its corner radius; the side-by-side ones share the value's line, which a scheme's own line heights and padding move. A value at its bound disables the stepper that would pass it."

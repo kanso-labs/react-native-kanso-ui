@@ -74,8 +74,7 @@ const Default: Story = {
   ),
 }
 
-// Content before each label, which takes the label's colour at the menus
-// page's 24dp.
+// Content before each label, an icon in ink-muted at Kanso's 20dp.
 const Leading: Story = {
   render: (args) => (
     <View style={styles.frame}>
@@ -112,9 +111,8 @@ const Loading: Story = {
 }
 
 // Any number chosen at once, each marked by the check at the end of its row
-// as well as the container: the check is what carries the choice where the
-// container is hard to tell from the surface. A press here toggles an item
-// and leaves the menu open.
+// and its label at 600, on no container. A press here toggles an item and
+// leaves the menu open.
 const MultipleSelection: Story = {
   render: (args) => (
     <View style={styles.frame}>
@@ -133,8 +131,8 @@ const MultipleSelection: Story = {
   ),
 }
 
-// Two named groups with one choice between them, the heading in title small
-// above each.
+// Two named groups with one choice between them, the heading in t-label
+// and ink-muted above each.
 const Sections: Story = {
   render: (args) => (
     <View style={styles.frame}>
@@ -178,6 +176,31 @@ const Submenu: Story = {
   ),
 }
 
+// The destructive item last, after the divider, its label and icon in
+// critical, its verb saying what it does so the colour is never the only
+// cue.
+const Critical: Story = {
+  render: (args) => (
+    <View style={styles.frame}>
+      <Menu {...args} defaultOpen>
+        <Button variant="outlined">Actions</Button>
+        <Menu.Content>
+          <Menu.Item id="first" leading={PERSON}>
+            First item
+          </Menu.Item>
+          <Menu.Item id="second" leading={PLUS}>
+            Second item
+          </Menu.Item>
+          <Menu.Separator />
+          <Menu.Item id="delete" isCritical leading={PLUS}>
+            Delete
+          </Menu.Item>
+        </Menu.Content>
+      </Menu>
+    </View>
+  ),
+}
+
 // An item given an `href` follows it when chosen, through the app's router,
 // drawn exactly as the items beside it are: a menu's items are all followed
 // the same way, so none of them is set apart as a link.
@@ -200,6 +223,7 @@ const WithLink: Story = {
 
 export {
   ChipTrigger,
+  Critical,
   Default,
   Leading,
   Loading,

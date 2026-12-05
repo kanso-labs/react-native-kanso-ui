@@ -2,22 +2,44 @@ import { StyleSheet } from 'react-native'
 
 import { themedStyles } from '../theme/styles'
 
-// The page's active indicator in a vertical destination: 56dp by 32dp, the
-// icon centred in it.
+// The pill a bar's or a collapsed rail's destination holds its icon in:
+// 56dp by 32dp, the icon centred in it, the same in Kanso's bar and in the
+// rail's Material Design page.
 const INDICATOR = { height: 32, width: 56 } as const
 
-// A horizontal destination's pill, the page's 40dp, which its press reaches
-// past to the 48dp target, and an expanded rail's, the rail page's 56dp.
-const PILL_HEIGHT = 40
+// Kanso's pill is rounded to half its height, 16dp, which no radius step
+// holds: `radius-kanso-lg` is 16 by value, not by meaning.
+const BAR_PILL_RADIUS = INDICATOR.height / 2
+
+// Kanso's bar destination: at least the 52dp the bar's 8dp above and 12dp
+// below leave of its 72.
+const BAR_ITEM_HEIGHT = 52
+
+// Kanso's pane row, 44dp, and the 22dp icon it holds, which no sizing step
+// holds: Kanso's icon steps are 16, 20, 24 and 40.
+const PANE_ROW_HEIGHT = 44
+const PANE_ICON = 22
+
+// Kanso's pane row's label, 14/20, which is none of its type roles:
+// `t-body` is 15/20 and `t-label` 13/18. The page's own figures, as
+// kanso-ui writes them.
+const PANE_LABEL = { lineHeight: 20, size: 14 } as const
+
+// The pane's selection bar, 3dp by 18dp with 2dp corners, 4dp inside the
+// current row's start edge.
+const SELECTION_BAR = { height: 18, radius: 2, width: 3 } as const
+
+// An expanded rail's pill, the rail page's 56dp.
 const EXPANDED_PILL_HEIGHT = 56
 
-// A vertical destination's padding above the indicator and below the label,
-// which puts the two in the bar's 64dp: 6, 32, 4 and 16, then 6.
+// A collapsed rail destination's padding above the indicator and below the
+// label: 6, 32, 4 and 16, then 6, the rail page's 64dp.
 const VERTICAL_PADDING = 6
 
 const styles = StyleSheet.create({
-  // The active indicator's fill, behind the icon in a vertical or collapsed
-  // destination and behind the whole pill in a horizontal or expanded one.
+  // The current destination's fill: behind the icon in the bar's pill and a
+  // collapsed rail's indicator, and behind the whole of an expanded rail's
+  // pill.
   fill: {
     bottom: 0,
     end: 0,
@@ -39,8 +61,8 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     maxWidth: '100%',
   },
-  // A vertical destination's label once the text is enlarged, on as many
-  // lines as it takes, each centred under the indicator. It spans the
+  // A bar's or a collapsed rail's label once the text is enlarged, on as
+  // many lines as it takes, each centred under the pill. It spans the
   // destination rather than its own width, so Android lays it out at the
   // width it measured it at: laid out again at its own width, rounded to the
   // pixel, a word that fit by a fraction lost its last letter to a line the
@@ -61,8 +83,37 @@ const styles = StyleSheet.create({
   },
 })
 
-const stylesOf = themedStyles(({ radii, spacing }) =>
+const stylesOf = themedStyles(({ colors, radii, spacing }) =>
   StyleSheet.create({
+    // Kanso's bar destination: an equal column of the bar, the pill with the
+    // label 4dp under it, 4dp in from either side of its column so a label
+    // cut short never touches the next, at least 52dp tall and taller with
+    // an enlarged label. Its corners are the focus ring's. Reversed, since
+    // the label comes first in the tree; its content starts at the top, the
+    // end of a reversed column, so a label wrapped onto more lines than its
+    // neighbours' hangs under a pill still in line with theirs.
+    bar: {
+      alignItems: 'center',
+      borderRadius: radii.kansoMd,
+      flexBasis: 0,
+      flexDirection: 'column-reverse',
+      flexGrow: 1,
+      gap: spacing.kansoXs,
+      justifyContent: 'flex-end',
+      minHeight: BAR_ITEM_HEIGHT,
+      minWidth: 0,
+      paddingHorizontal: spacing.kansoXs,
+    },
+    // Kanso's 56 by 32 pill, which holds the icon, the fill, the layers and
+    // the ripple.
+    barPill: {
+      alignItems: 'center',
+      borderRadius: BAR_PILL_RADIUS,
+      flexShrink: 0,
+      height: INDICATOR.height,
+      justifyContent: 'center',
+      width: INDICATOR.width,
+    },
     // A collapsed rail's destination: the indicator with the label 4dp under
     // it, as wide as the rail and 4dp in from either edge, which leaves a
     // label 88dp of the rail's 96. It keeps its 64dp in a rail too short for
@@ -94,21 +145,8 @@ const stylesOf = themedStyles(({ radii, spacing }) =>
       minHeight: EXPANDED_PILL_HEIGHT,
       paddingHorizontal: spacing.lg,
     },
-    // A horizontal destination: the pill, holding the icon and the label side
-    // by side, 16dp in at either end and 4dp between the two, as wide as what
-    // it holds. Reversed, since the label comes first in the tree.
-    horizontal: {
-      alignItems: 'center',
-      borderRadius: radii.pill,
-      flexDirection: 'row-reverse',
-      flexShrink: 0,
-      gap: spacing.xs,
-      justifyContent: 'center',
-      minHeight: PILL_HEIGHT,
-      paddingHorizontal: spacing.lg,
-    },
-    // The active indicator of a vertical destination, which draws the layers
-    // and the ring as well as the fill.
+    // The active indicator of a collapsed rail's destination, which draws the
+    // layers and the ring as well as the fill.
     indicator: {
       alignItems: 'center',
       borderRadius: radii.pill,
@@ -117,37 +155,57 @@ const stylesOf = themedStyles(({ radii, spacing }) =>
       justifyContent: 'center',
       width: INDICATOR.width,
     },
+    // Kanso's pane row: 44dp with 12dp corners, 16dp in at its start and
+    // 12dp at its end, its icon and label 12dp apart. A minimum rather than
+    // a height, so an enlarged label grows the row.
+    pane: {
+      alignItems: 'center',
+      borderRadius: radii.kansoMd,
+      flexDirection: 'row',
+      gap: spacing.kansoMd,
+      minHeight: PANE_ROW_HEIGHT,
+      paddingEnd: spacing.kansoMd,
+      paddingStart: spacing.kansoLg,
+    },
+    // The current row, lifted onto the surface.
+    paneCurrent: {
+      backgroundColor: colors.kansoSurface,
+    },
+    // A row whose label the reader has enlarged, padded above and below so
+    // its lines keep clear of the corners, as web's is.
+    paneEnlarged: {
+      paddingVertical: spacing.kansoSm,
+    },
+    // The 22dp icon's box.
+    paneIcon: {
+      alignItems: 'center',
+      flexShrink: 0,
+      height: PANE_ICON,
+      justifyContent: 'center',
+      width: PANE_ICON,
+    },
     // The fill's corners, the pill's.
     pill: {
       borderRadius: radii.pill,
     },
-    // A vertical destination: the indicator with the label 4dp under it,
-    // sharing the bar's width with the others, 4dp in from either end of its
-    // share, as a collapsed rail's is. Its press is the whole of that share,
-    // so it needs no reach of its own. Reversed, since the label comes first
-    // in the tree.
-    //
-    // The 4dp is the library's own: web's destination runs to the ends of
-    // its share, and there labels cut short on a phone ran into each other
-    // with nothing between, "First destin…Second de…". A label that fits is
-    // centred as before.
-    //
-    // Its content starts at the top, which is the end of a reversed column,
-    // so once enlarged text wraps one label onto more lines than its
-    // neighbours', every indicator stays on one line across the bar and the
-    // labels hang under them.
-    vertical: {
-      alignItems: 'center',
-      flexBasis: 0,
-      flexDirection: 'column-reverse',
-      flexGrow: 1,
-      gap: spacing.xs,
-      justifyContent: 'flex-end',
-      minWidth: 0,
-      paddingHorizontal: spacing.xs,
-      paddingVertical: VERTICAL_PADDING,
+    // The selection bar, centred on the row's height, 4dp inside its start.
+    selectionBar: {
+      backgroundColor: colors.accent,
+      borderRadius: SELECTION_BAR.radius,
+      height: SELECTION_BAR.height,
+      marginTop: -SELECTION_BAR.height / 2,
+      pointerEvents: 'none',
+      position: 'absolute',
+      start: spacing.kansoXs,
+      top: '50%',
+      width: SELECTION_BAR.width,
+    },
+    // The trailing figure, at the row's end.
+    trailing: {
+      flexShrink: 0,
+      marginStart: 'auto',
     },
   }),
 )
 
-export { INDICATOR, PILL_HEIGHT, styles, stylesOf }
+export { BAR_PILL_RADIUS, INDICATOR, PANE_ICON, PANE_LABEL, styles, stylesOf }

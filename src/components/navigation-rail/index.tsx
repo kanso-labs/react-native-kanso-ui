@@ -8,7 +8,7 @@ import type {
 import type { AnimatedStyle, SharedValue } from 'react-native-reanimated'
 import type { Edge } from 'react-native-safe-area-context'
 
-import { use, useMemo } from 'react'
+import { use, useEffect, useMemo } from 'react'
 import { I18nManager, ScrollView, StyleSheet, View } from 'react-native'
 import Animated, {
   Easing,
@@ -22,6 +22,7 @@ import type { NavigationItemProps } from '../../navigation'
 import type { ResolvedTheme } from '../../theme/scope'
 import type { FabProps } from '../fab'
 
+import { warnOnce } from '../../deprecation'
 import { GroundContext } from '../../ground'
 import { scrollNameOf } from '../../group'
 import { NavigationContext, NavigationItem } from '../../navigation'
@@ -260,6 +261,11 @@ function edgesOf(): readonly Edge[] {
 }
 
 /**
+ * Deprecated: Kanso draws the same destinations in a `NavigationPane`, which
+ * replaces this rail and `NavigationTree`. The rail keeps working, drawn as
+ * before, and a development build warns once; it will be removed in a later
+ * breaking release.
+ *
  * The column of top-level destinations a medium or wider window keeps at its
  * leading edge, collapsed or, with `isExpanded`, expanded. Each destination
  * goes to its `href` through the app's router, see `RouterProvider`.
@@ -286,6 +292,9 @@ function edgesOf(): readonly Edge[] {
  *
  * `aria-label` names the destinations' tab list. `style`, `ref` and `testID`
  * land on the rail's own view, its surface.
+ *
+ * @deprecated Use `NavigationPane`, which replaces this rail and
+ *   `NavigationTree`.
  */
 function NavigationRail({
   'aria-label': ariaLabel,
@@ -297,6 +306,12 @@ function NavigationRail({
   style,
   ...props
 }: NavigationRailProps) {
+  useEffect(() => {
+    warnOnce(
+      'NavigationRail',
+      'NavigationRail is deprecated. Use NavigationPane, with the same destinations as NavigationPane.Item; it will be removed in a later breaking release.',
+    )
+  }, [])
   const theme = useTheme()
   const own = stylesOf(theme)
   const reduceMotion = useReducedMotion()
@@ -309,7 +324,6 @@ function NavigationRail({
   const context = useMemo(
     () => ({
       form: isExpanded ? ('expanded' as const) : ('collapsed' as const),
-      measuring: false,
       selectedRoute,
     }),
     [isExpanded, selectedRoute],
@@ -446,7 +460,9 @@ function widthThen(
   }
 }
 
+// oxlint-disable-next-line typescript/no-deprecated -- the deprecated component, defined here
 NavigationRail.Fab = NavigationRailFab
+// oxlint-disable-next-line typescript/no-deprecated -- the deprecated component, defined here
 NavigationRail.Item = NavigationRailItem
 
 export type {
@@ -455,4 +471,5 @@ export type {
   NavigationRailProps,
 }
 
+// oxlint-disable-next-line typescript/no-deprecated -- the deprecated component, defined here
 export { NavigationRail, NavigationRailFab, NavigationRailItem }

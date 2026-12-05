@@ -50,4 +50,21 @@ function warnIgnored(component: string, what: string, instead: string) {
   }
 }
 
-export { warnDeprecated, warnIgnored }
+/**
+ * Warns once per `key` in a development build with `message` as written,
+ * for a deprecation no prop names: a whole component.
+ *
+ * ```ts
+ * warnOnce('NavigationRail', 'NavigationRail is deprecated. …')
+ * ```
+ */
+function warnOnce(key: string, message: string) {
+  const once = `once:${key}`
+
+  if (__DEV__ && !warned.has(once)) {
+    warned.add(once)
+    console.warn(`react-native-kanso-ui: ${message}`)
+  }
+}
+
+export { warnDeprecated, warnIgnored, warnOnce }

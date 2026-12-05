@@ -1,3 +1,4 @@
+/* oxlint-disable typescript/no-deprecated -- tests the deprecated tree until it is removed */
 import type { ReactNode } from 'react'
 import type { StyleProp, TextStyle, ViewStyle } from 'react-native'
 import type { Key } from 'react-stately'
@@ -12,11 +13,18 @@ import { FlatList, Linking, Platform, StyleSheet, Text } from 'react-native'
 import type { KuiTheme } from '../../tokens/defaults'
 
 import { NavigationTree } from '.'
+import { warnOnce } from '../../deprecation'
 import { RouterProvider } from '../../router'
 import { ThemeScope } from '../../theme-scope'
 import { withOpacity } from '../../theme/color'
 import { scopeFor } from '../../theme/scope'
 import { nativeWeight } from '../../typography/roles'
+
+// The warning is said once per run, so each case reads the call instead.
+jest.mock('../../deprecation', () => ({
+  warnDeprecated: jest.fn(),
+  warnOnce: jest.fn(),
+}))
 
 const { theme } = scopeFor('light', {})
 const { colors, radii, sizing, spacing, stateLayerOpacity, typography } = theme
@@ -194,6 +202,19 @@ function tree() {
 }
 
 describe('NavigationTree', () => {
+  it('warns that it is deprecated, and that NavigationPane replaces it', async () => {
+    await render(
+      <NavigationTree aria-label="Label" defaultExpandedKeys={FIRST}>
+        {ROWS}
+      </NavigationTree>,
+    )
+
+    expect(warnOnce).toHaveBeenCalledWith(
+      'NavigationTree',
+      expect.stringContaining('Use NavigationPane'),
+    )
+  })
+
   describe('naming', () => {
     it('is found by its label, and each row as a link by its label', async () => {
       await render(

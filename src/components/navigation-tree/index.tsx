@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { Key } from 'react-stately'
 import type { TreeProps as StatelyTreeProps } from 'react-stately/useTreeState'
 
+import { useEffect } from 'react'
 import { useTreeState } from 'react-stately/useTreeState'
 
 import type {
@@ -11,6 +12,7 @@ import type {
 } from '../../collection'
 
 import { CollectionView, nestedRowNode, sectionNode } from '../../collection'
+import { warnOnce } from '../../deprecation'
 
 // kanso-ui's NavigationTree: the navigation drawer page's contents, a nested
 // set of links with the current one marked. It is Tree's shape, drawn by
@@ -111,6 +113,11 @@ type NavigationTreeProps<T extends object = object> = Omit<
 type NavigationTreeSectionProps = CollectionSectionProps
 
 /**
+ * Deprecated: Kanso's NavigationPane replaces this tree and
+ * `NavigationRail`, and nests nothing: deeper pages take Breadcrumbs. The
+ * tree keeps working, drawn as before, and a development build warns once;
+ * it will be removed in a later breaking release.
+ *
  * A nested set of links, with the current one marked. Give the tree a
  * `selectedRoute` and each row an `href`, and the row whose `href` matches is
  * the current one, drawn on the drawer's pill, while each row it sits under
@@ -137,6 +144,9 @@ type NavigationTreeSectionProps = CollectionSectionProps
  * that scrolls takes `scrollEnabled={false}` and is laid out at its full
  * length. It has no ground of its own, so it takes the drawer's, and `style`
  * and `ref` land on the `FlatList`.
+ *
+ * @deprecated Use `NavigationPane`, which replaces this tree and
+ *   `NavigationRail`.
  */
 function NavigationTree<T extends object = object>({
   children,
@@ -148,6 +158,12 @@ function NavigationTree<T extends object = object>({
   selectedRoute,
   ...props
 }: NavigationTreeProps<T>) {
+  useEffect(() => {
+    warnOnce(
+      'NavigationTree',
+      'NavigationTree is deprecated. Use NavigationPane, with a NavigationPane.Section for a group and Breadcrumbs for deeper pages; it will be removed in a later breaking release.',
+    )
+  }, [])
   const state = useTreeState<T>({
     // Each part builds its own entry in the collection; see
     // `navigationItemNode` and the one src/collection gives. The collection
@@ -216,9 +232,12 @@ function nothing() {
   return null
 }
 
+// oxlint-disable-next-line typescript/no-deprecated -- the deprecated component, defined here
 NavigationTree.Item = NavigationTreeItem
+// oxlint-disable-next-line typescript/no-deprecated -- the deprecated component, defined here
 NavigationTree.Section = NavigationTreeSection
 
+// oxlint-disable-next-line typescript/no-deprecated -- the deprecated component, defined here
 export { NavigationTree, NavigationTreeItem, NavigationTreeSection }
 export type {
   NavigationTreeItemProps,

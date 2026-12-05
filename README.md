@@ -808,6 +808,86 @@ component that has not moved and silently stops reaching these:
 | `--kui-radius-*`, for a tab's state layer                                                                            | `--kui-radius-kanso-sm`                                                                                                                                                                                  |
 | `--kui-motion-duration-medium1`, `--kui-motion-easing-emphasized`, for the app bar's fill                            | Nothing: the bar's rule appears at once. The tabs' indicator still reads both                                                                                                                            |
 
+### Upgrading to Kanso's Menu, NavigationBar and NavigationPane
+
+Menu and NavigationBar take Kanso's look, as kanso-ui's do, NavigationPane is
+new, and NavigationRail and NavigationTree are deprecated in its favour. Every
+name and prop still compiles, but these change what a call site draws:
+
+- **NavigationBar is Kanso's 72dp bar at every width.** It is `kanso-surface`
+  with a 1dp `divider` hairline along its top, where it was surface container at
+  64dp, padded 8dp above its destinations, 12dp below and 4dp at either end.
+  Each destination is an equal column, its icon in a 56dp by 32dp pill and its
+  label under it in `t-caption`. The current pill is `ink` with its icon in
+  `on-ink`, and its label `ink` at weight 700; every other icon and label is
+  `ink-muted` at 500, where they were secondary container, secondary and on
+  surface variant. The fill fades in and out over `duration-short2` as the
+  current destination changes, where it grew from 40% over `duration-long2`, and
+  moves at once under reduced motion. The layers are Kanso's 8, 10 and 12% in
+  the pill's content colour, and the ring Kanso's, round the whole destination.
+  A badge's ring is the bar's surface.
+- **The bar no longer turns horizontal from the medium window size class.** Each
+  destination's label stays under its icon however wide the window is, and the
+  bar measures nothing off screen. Put the same destinations in a
+  `NavigationPane` on a wide screen instead. No prop brings the horizontal form
+  back.
+- **A destination takes `currentIcon`, `isCurrent` and `badgeLabel`.**
+  `currentIcon` is drawn while the destination is current, in place of `icon`,
+  so its shape changes as well as its colour. `isCurrent` marks a destination
+  current in place of the exact `selectedRoute` match, for a route nested under
+  it. `badgeLabel` is what the badge says in words, which follows the label in
+  the destination's name while the badge is drawn: a call site that wrote the
+  count into `aria-label`, `aria-label="Second item, 3 new"`, can pass
+  `badgeLabel="3 new"` instead. `NavigationTabBar` hands `tabBarIcon` and a
+  `tabBarLabel` function `on-ink` or `ink-muted`, and `ink` or `ink-muted`,
+  where it handed on secondary container and on surface variant, and always
+  `below-icon`.
+- **NavigationPane is new**: Kanso's 248dp column at the start of a wide screen,
+  flat on `paper`, holding 44dp rows of an icon and a label in `ink-muted`, and
+  under a `NavigationPane.Section` heading a short list of places the reader
+  returns to, each led by an avatar and ending in a mono `trailing` figure. The
+  current row is lifted onto `kanso-surface` with `shadow-1`, carries an
+  `accent` selection bar, and sets its label in `ink` at 600. A count stands at
+  the row's end; a dot stays on the icon. Each row is a link; the current one
+  reports itself selected on iOS and Android and as the page on the web.
+- **Menu is Kanso's surface**: `kanso-surface` with Kanso's 12dp corner and
+  `shadow-2`, between 220dp and 280dp wide, where it was surface container low
+  with the 4dp corner and the second elevation, between 112dp and 280dp, with
+  4dp above and below its items, where it had 8. An item is 16dp in at either
+  end, where it was 12, at least 48dp tall, with its label in `t-body` and
+  `ink`, its icons at 20dp in `ink-muted`, and Kanso's layers and ring. A chosen
+  item keeps the surface, its check and a label at 600 saying so, where it took
+  tertiary container. A disabled item is `ink` at 38%. A section's heading is
+  `t-label` in `ink-muted`, and a separator the `divider` hairline with 4dp
+  either side.
+- **`isCritical` on `Menu.Item` is new**, and draws a destructive item's label
+  and icon in `critical`. Put it last, after a `Menu.Separator`.
+
+**Deprecated:** NavigationRail and NavigationTree. Both keep working, drawn as
+before, and a development build warns once; they will be removed in a later
+breaking release. Put their destinations in a `NavigationPane`, a group in a
+`NavigationPane.Section`, and a page deeper than the pane in `Breadcrumbs`.
+
+**`--kui-*` overrides aimed at these need Kanso's names.** As for the families
+above, an override of a Material Design property still reaches every component
+that has not moved and silently stops reaching these:
+
+| No longer reaches Menu or NavigationBar                                    | Override instead                                                  |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `--kui-color-surface-container` (NavigationBar)                            | `--kui-color-kanso-surface`                                       |
+| `--kui-color-surface-container-low` (Menu)                                 | `--kui-color-kanso-surface`                                       |
+| `--kui-color-secondary-container`, `--kui-color-on-secondary-container`    | `--kui-color-ink`, `--kui-color-on-ink`, for the current pill     |
+| `--kui-color-secondary`, `--kui-color-on-surface-variant`                  | `--kui-color-ink`, `--kui-color-ink-muted`                        |
+| `--kui-color-tertiary-container`, `--kui-color-on-tertiary-container`      | none: a chosen menu item has no container                         |
+| `--kui-color-on-surface` (Menu)                                            | `--kui-color-ink`                                                 |
+| `--kui-color-outline-variant`, for a menu's separator                      | `--kui-color-divider`                                             |
+| `--kui-radius-xs` (Menu), `--kui-radius-pill` (NavigationBar's pill)       | `--kui-radius-kanso-md`; the pill's 16dp is half its height       |
+| `--kui-shadow-elevation2` (Menu)                                           | `--kui-shadow-kanso-2`                                            |
+| `--kui-typography-label-medium-*`, `--kui-typography-label-large-*`        | `--kui-typography-t-caption-*` (NavigationBar), `t-body-*` (Menu) |
+| `--kui-typography-title-small-*`, for a menu's section heading             | `--kui-typography-t-label-*`                                      |
+| `--kui-spacing-*`                                                          | `--kui-spacing-kanso-*`                                           |
+| `--kui-motion-duration-long2`, `--kui-motion-easing-emphasized` (the pill) | `--kui-motion-duration-short2`, `--kui-motion-easing-standard`    |
+
 ### Upgrading to a product's own colour
 
 From 0.20.0 the library carries no product's colours. `ThemeScope`'s `product`

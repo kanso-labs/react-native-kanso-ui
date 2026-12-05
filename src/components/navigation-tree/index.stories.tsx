@@ -1,3 +1,4 @@
+/* oxlint-disable typescript/no-deprecated -- the deprecated tree, shown until it is removed */
 import type { Decorator, Meta, StoryObj } from '@storybook/react'
 import type { ColorValue, ViewStyle } from 'react-native'
 

@@ -44,12 +44,13 @@ import {
 import { useTreeState } from 'react-stately/useTreeState'
 
 import type { ButtonSlots } from '../../button/slots'
-import type { IconStep } from '../../glyphs/icon-style'
+import type { IconStyle, KansoIconStep } from '../../glyphs/icon-style'
 import type { OverlayAlign, OverlaySide } from '../../overlay'
 import type { ResolvedTheme } from '../../theme/scope'
 
 import { ButtonSlotContext } from '../../button/slots'
 import { CheckGlyph, ChevronEndGlyph } from '../../glyphs'
+import { IconStyleContext } from '../../glyphs/icon-style'
 import { GROUP } from '../../group'
 import { useMessages } from '../../i18n/provider'
 import { Overlay, useAnchoredPlacement } from '../../overlay'
@@ -64,21 +65,46 @@ import {
 import { usePressFeedback } from '../../press'
 import { refsOf } from '../../ref'
 import { useOpenLink } from '../../router'
-import { RowContent, rowContentColor, rowStyleOf, rowStyles } from '../../row'
+import { hasContent } from '../../row'
+import { withOpacity } from '../../theme/color'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
-import { useTypeRole } from '../../typography/roles'
+import { useFontFamily } from '../../typography/fonts'
+import { familyStyle, nativeWeight, useTypeRole } from '../../typography/roles'
 import { ProgressIndicator } from '../progress-indicator'
 import { Separator } from '../separator'
 
-// kanso-ui's Menu, from the menus page: a surface between 112 and 280dp wide
-// with the 4dp corner and the second elevation, 8dp above and below its
-// items, holding rows 48dp tall with a label in label large, on tertiary
-// container when selected, with a check beside the label. The container
-// colour is the Expressive column's surface container low, as web's is,
-// rather than the baseline's surface container. The container alone sits as
-// close as 1.1:1 to the surface, so the check is what carries the selection
-// for a reader who cannot tell the two apart.
+// Kanso's menu, from its Menu page and the `k-menu` classes, as kanso-ui's
+// draws it: a short list of actions floating over the page from a button.
+// The surface is `kanso-surface` with Kanso's 12dp corner and `shadow-2`, at
+// least 220dp wide and at most 280, with 4dp above and below its items.
+//
+// An item is 16dp in at either end with 12dp between its parts: a 20dp icon
+// in `ink-muted`, the label in `t-body` and `ink`, and what trails it. Hover,
+// focus and press lay Kanso's 8%, 10% and 12% layers of the item's colour
+// over it, through src/press, and the ring is Kanso's 2dp `focus-ring`,
+// drawn inside the item rather than 2dp outside it, since the item runs the
+// surface's whole width and the surface clips what scrolls. A separator is
+// the `divider` hairline with 4dp either side. `isCritical` draws the
+// destructive item, label and icon, in `critical`; the page puts it last,
+// after a separator, and its verb says what it does, so the colour is never
+// the only cue.
+//
+// **An item is at least 48dp tall, where Kanso's page gives 44.** A menu
+// here is used by touch, and 48dp is the least a touch target measures,
+// src/press's `TARGET_SIZE`; the item runs the surface's width, so its
+// height is the one measure short of it, and the row grows rather than
+// reaching past its neighbours.
+//
+// Kanso's menu has no chosen item and no disabled one. The library keeps
+// both: a chosen item carries the check in `ink` with its label at weight
+// 600, on no container, and a disabled item is `ink` at 38%. A section's
+// heading, which the page names none of, is `t-label` in `ink-muted`.
+//
+// The surface arrives as every panel of the library does, faded and scaled
+// from the edge facing its trigger, where web's Kanso menu fades alone:
+// Kanso keeps Material Design's motion, and one panel moving apart from the
+// others would read as a different kind of thing.
 //
 // Six parts, as on web: `Menu.Content`, `Menu.Item`, `Menu.Section`,
 // `Menu.Separator`, `Menu.Submenu` and `Menu.LoadMore`. A `Button`,
@@ -120,17 +146,22 @@ import { Separator } from '../separator'
 // submenu, once it has gone. Items are `menuitem` rows; a selecting menu's
 // report whether they are checked, and on the web they are web's
 // `menuitemradio` and `menuitemcheckbox`. Typeahead and the keycap
-// shortcuts web draws need a hardware keyboard, which this pass leaves out,
-// so the items take no `shortcut`.
+// shortcuts web draws, with the keys web's `keyShortcuts` names to a screen
+// reader, need a hardware keyboard, which this pass leaves out, so the items
+// take neither `shortcut` nor `keyShortcuts`.
 
-// The menus page's width range.
-const MENU_MIN = 112
+// Kanso's width range, which no sizing step holds.
+const MENU_MIN = 220
 const MENU_MAX = 280
 
-// The check at the menus page's 24dp icon size, the icon scale's large step,
-// and the chevron at web's 20dp, its medium step.
-const CHECK_SIZE = 'iconLg' satisfies IconStep
-const CHEVRON_SIZE = 'iconMd' satisfies IconStep
+// The check, the chevron and a leading icon at Kanso's 20dp.
+const ICON_SIZE = 'kansoIconMd' satisfies KansoIconStep
+
+// An item's least height, the touch target's, as the comment above says.
+const ITEM_HEIGHT = 48
+
+// An item's ring, inside its edge rather than outside.
+const RING_INSIDE: ViewStyle = { outlineOffset: -2 }
 
 // The loading ring at 24dp, the smallest in Kanso's range of 24 to 40, as
 // the other collections draw it; an item's row holds it with room to spare.
@@ -156,39 +187,59 @@ const styles = StyleSheet.create({
 })
 
 const stylesOf = themedStyles(
-  ({ colors, radii, shadows, sizing, spacing }: ResolvedTheme) =>
+  ({ colors, radii, shadows, spacing }: ResolvedTheme) =>
     StyleSheet.create({
-      // The page's 8dp above and below the items.
+      // Kanso's 4dp above and below the items.
       content: {
-        paddingVertical: spacing.sm,
+        paddingVertical: spacing.kansoXs,
       },
       empty: {
-        color: colors.onSurfaceVariant,
+        color: colors.inkMuted,
       },
       // A section's heading, at the item's own inline padding so it lines up
-      // with the labels under it. The menus page names no subhead, so the
-      // type is the lists page's, title small in on surface variant, with
-      // more room above than below so it reads as belonging to what follows.
+      // with the labels under it, with more room above than below so it
+      // reads as belonging to what follows.
       header: {
-        color: colors.onSurfaceVariant,
-        paddingBottom: spacing.xxs,
-        paddingHorizontal: spacing.md,
-        paddingTop: spacing.md,
+        color: colors.inkMuted,
+        paddingBottom: spacing.kansoXs,
+        paddingHorizontal: spacing.kansoLg,
+        paddingTop: spacing.kansoMd,
+      },
+      // Kanso's item: 16dp in at either end, 12dp between its parts, and at
+      // least the touch target tall.
+      item: {
+        alignItems: 'center',
+        flexDirection: 'row',
+        gap: spacing.kansoMd,
+        minHeight: ITEM_HEIGHT,
+        paddingHorizontal: spacing.kansoLg,
+        paddingVertical: spacing.kanso2xs,
+      },
+      // The label takes what the slots leave, and wraps past it.
+      label: {
+        flexGrow: 1,
+        flexShrink: 1,
+        minWidth: 0,
       },
       // The ring on its own, centred in a row an item's height.
       loading: {
         alignItems: 'center',
         justifyContent: 'center',
-        minHeight: sizing.rowXs,
+        minHeight: ITEM_HEIGHT,
       },
-      // The menus page's divider: the rule with 8dp either side of it.
+      // Kanso's separator: the hairline with 4dp either side of it.
       separator: {
-        marginVertical: spacing.sm,
+        marginVertical: spacing.kansoXs,
+      },
+      slot: {
+        alignItems: 'center',
+        flexShrink: 0,
+        justifyContent: 'center',
       },
       surface: {
-        backgroundColor: colors.surfaceContainerLow,
-        borderRadius: radii.xs,
-        boxShadow: shadows.elevation2,
+        backgroundColor: colors.kansoSurface,
+        borderRadius: radii.kansoMd,
+        boxShadow: shadows.kanso2,
         maxWidth: MENU_MAX,
         minWidth: MENU_MIN,
         overflow: 'hidden',
@@ -299,14 +350,22 @@ type MenuItemProps = Omit<
    */
   readonly id?: Key
   /**
+   * Draws the item as destructive, its label and icon in `critical`. Put it
+   * last, after a `Menu.Separator`, and let its verb say what it does, so
+   * the colour is never the only cue.
+   * @default false
+   */
+  readonly isCritical?: boolean
+  /**
    * Draws the item disabled, and takes no presses on it, as a key in the
    * menu's `disabledKeys` does.
    * @default false
    */
   readonly isDisabled?: boolean
   /**
-   * Content before the label, usually an icon, which takes the label's
-   * colour at 24dp. A selected item draws the check here in its place.
+   * Content before the label, usually an icon, which takes `ink-muted` at
+   * 20dp, or `critical` on a destructive item. A selected item draws the
+   * check here in its place.
    */
   readonly leading?: ReactNode
   /**
@@ -679,16 +738,16 @@ function activationOf<T>(panel: PanelValue<T>, node: Node<T>) {
 
 /**
  * The muted row a menu shows when nothing is in it: an item's box and label
- * in on surface variant, with no press of its own.
+ * in `ink-muted`, with no press of its own.
  */
 function EmptyRow() {
   const theme = useTheme()
   const own = stylesOf(theme)
-  const label = useTypeRole('labelLarge')
+  const label = useTypeRole('tBody')
   const messages = useMessages()
 
   return (
-    <View style={rowStyleOf(theme, { variant: 'menu' })}>
+    <View style={own.item}>
       <NativeText style={composeStyles<TextStyle>(label, own.empty)}>
         {messages.noResults}
       </NativeText>
@@ -713,6 +772,36 @@ function firstItemKey<T>(state: TreeState<T>) {
   }
 
   return null
+}
+
+// Built by a call rather than written inline, which is what react-perf's
+// jsx-no-new-object-as-prop is after; the React Compiler memoises the result
+// on its inputs.
+function iconStyleOf(color: string, size: number): IconStyle {
+  return { color, size }
+}
+
+/**
+ * The colours an item draws its label and its icons in: `ink` and
+ * `ink-muted`, `critical` for both on a destructive item, and Kanso's
+ * disabled `ink` at 38% for both on a disabled one, which wins.
+ */
+function itemColorsOf(
+  { colors, stateLayerOpacity }: ResolvedTheme,
+  isDisabled: boolean,
+  isCritical: boolean,
+): { readonly color: string; readonly icon: string } {
+  if (isDisabled) {
+    const faded = withOpacity(
+      colors.ink,
+      stateLayerOpacity.kansoDisabledContent,
+    )
+    return { color: faded, icon: faded }
+  }
+  if (isCritical) {
+    return { color: colors.critical, icon: colors.critical }
+  }
+  return { color: colors.ink, icon: colors.inkMuted }
 }
 
 /**
@@ -912,7 +1001,7 @@ function MenuPanel<T extends object>({
   })
   const placement = useAnchoredPlacement({
     align,
-    alignOffset: alignOffset ?? (submenu ? -theme.spacing.sm : undefined),
+    alignOffset: alignOffset ?? (submenu ? -theme.spacing.kansoXs : undefined),
     anchor,
     side: side ?? (submenu ? (I18nManager.isRTL ? 'left' : 'right') : 'bottom'),
     sideOffset: sideOffset ?? (submenu ? 0 : undefined),
@@ -1014,8 +1103,8 @@ function MenuPanel<T extends object>({
 
 /**
  * An item's row: the state layer, the ripple and the focus ring over the
- * leading slot, the label and the trailing slot, on tertiary container while
- * selected.
+ * leading slot, the label and the trailing slot, with the check and a
+ * semibold label while selected.
  */
 function MenuRow<T>({
   anchor,
@@ -1033,11 +1122,14 @@ function MenuRow<T>({
   readonly panel: PanelValue<T>
 }) {
   const theme = useTheme()
+  const own = stylesOf(theme)
+  const labelRole = useTypeRole('tBody')
   // oxlint-disable-next-line typescript/no-unsafe-assignment -- a node carries the props its item was written with, which React Stately types as `any`
   const {
     children,
     href: _href,
     id: _id,
+    isCritical = false,
     isDisabled: _isDisabled,
     leading,
     onAction: _onAction,
@@ -1061,14 +1153,17 @@ function MenuRow<T>({
   const disabled = selectionManager.isDisabled(node.key)
   const selectable = selectionManager.selectionMode !== 'none'
   const selected = selectable && selectionManager.isSelected(node.key)
-  const content = rowContentColor(theme, {
-    isDisabled: disabled,
-    isSelected: selected,
-    variant: 'menu',
-  })
+  const { color, icon } = itemColorsOf(theme, disabled, isCritical)
+  const weight = selected
+    ? theme.typography.weightSemibold
+    : theme.typography.tBodyWeight
+  const face = familyStyle(useFontFamily(theme.typography.tBodyFont, weight))
+  const size = theme.sizing[ICON_SIZE]
+  const icons = iconStyleOf(icon, size)
   const feedback = usePressFeedback({
-    color: content,
+    color,
     disabled,
+    kanso: true,
     onBlur,
     onFocus,
     onHoverIn,
@@ -1077,10 +1172,8 @@ function MenuRow<T>({
     onPressOut,
   })
 
-  const hasLeading = leading !== undefined && leading !== null
-  const check = selected ? (
-    <CheckGlyph color={content} size={theme.sizing[CHECK_SIZE]} />
-  ) : null
+  const hasLeading = hasContent(leading)
+  const check = selected ? <CheckGlyph color={color} size={size} /> : null
   const lead = hasLeading ? (check ?? leading) : null
   const end =
     submenu === undefined ? (
@@ -1091,12 +1184,12 @@ function MenuRow<T>({
     ) : (
       <>
         {trailing}
-        <ChevronEndGlyph color={content} size={theme.sizing[CHEVRON_SIZE]} />
+        <ChevronEndGlyph color={icon} size={size} />
       </>
     )
   const hasEnd =
     submenu !== undefined ||
-    (trailing !== undefined && trailing !== null) ||
+    hasContent(trailing) ||
     (!hasLeading && check !== null)
 
   return (
@@ -1116,22 +1209,25 @@ function MenuRow<T>({
         ref,
       )}
       style={composeStyles<ViewStyle>(
-        rowStyleOf(theme, { isSelected: selected, variant: 'menu' }),
+        own.item,
         feedback.ring,
-        feedback.ring === undefined ? undefined : rowStyles.ring,
+        feedback.ring === undefined ? undefined : RING_INSIDE,
         style,
       )}
     >
       {feedback.layer}
-      <RowContent
-        isDisabled={disabled}
-        isSelected={selected}
-        leading={lead}
-        trailing={hasEnd ? end : undefined}
-        variant="menu"
-      >
-        {children}
-      </RowContent>
+      <IconStyleContext value={icons}>
+        {lead === null ? null : <View style={own.slot}>{lead}</View>}
+        <NativeText
+          style={composeStyles<TextStyle>(labelRole, own.label, face, {
+            color,
+            fontWeight: nativeWeight(weight),
+          })}
+        >
+          {children}
+        </NativeText>
+        {hasEnd ? <View style={own.slot}>{end}</View> : null}
+      </IconStyleContext>
     </Pressable>
   )
 }
@@ -1157,7 +1253,7 @@ function SectionNode<T>({
   readonly panel: PanelValue<T>
 }) {
   const own = stylesOf(useTheme())
-  const titleRole = useTypeRole('titleSmall')
+  const titleRole = useTypeRole('tLabel')
   const id = useId()
   const header = node.rendered
   const named = header !== undefined && header !== null

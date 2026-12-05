@@ -36,6 +36,7 @@ import type { MenuContentProps, MenuProps } from '.'
 
 import { Menu } from '.'
 import { PersonGlyph } from '../../glyphs'
+import { useIconStyle } from '../../glyphs/icon-style'
 import { RouterProvider } from '../../router'
 import { ThemeScope } from '../../theme-scope'
 import { withOpacity } from '../../theme/color'
@@ -64,8 +65,7 @@ type MockedView = Pick<HostInstance, 'measureInWindow'> & {
 }
 
 const { theme } = scopeFor('light', {})
-const { colors, motion, radii, shadows, sizing, spacing, stateLayerOpacity } =
-  theme
+const { colors, motion, radii, shadows, spacing, stateLayerOpacity } = theme
 
 const INITIAL = {
   screen: Dimensions.get('screen'),
@@ -90,6 +90,8 @@ const ENTRIES = [
   { id: 'first', name: 'First item' },
   { id: 'second', name: 'Second item' },
 ]
+const PROBE = <IconProbe />
+
 const NO_ENTRIES: readonly { id: string }[] = []
 const PERSON = <PersonGlyph testID="person" />
 const OTHER = <PersonGlyph testID="other" />
@@ -134,7 +136,6 @@ function contentStyleOf(scroll: {
   return StyleSheet.flatten([scroll.props.contentContainerStyle]) ?? {}
 }
 
-// The glyphs drawing `path`, within `scope` or anywhere.
 function glyphsOf(path: string, scope?: TestInstance) {
   const matches = (node: TestInstance) =>
     node.type === 'RNSVGPath' && node.props.d === path
@@ -145,6 +146,14 @@ function glyphsOf(path: string, scope?: TestInstance) {
 // The views the renderer holds that match `predicate`, hidden ones included.
 function hostsWhere(predicate: (node: TestInstance) => boolean) {
   return screen.root?.queryAll(predicate) ?? []
+}
+
+// The glyphs drawing `path`, within `scope` or anywhere.
+// What a slot hands an icon, written out where a case can read it.
+function IconProbe() {
+  const { color, size } = useIconStyle()
+
+  return <Text testID="probe">{`${String(color)} ${String(size)}`}</Text>
 }
 
 function isMockedView(value: unknown): value is MockedView {
@@ -196,6 +205,17 @@ function onlyHost(predicate: (node: TestInstance) => boolean) {
 
 function panel() {
   return screen.getByTestId('panel')
+}
+
+// What the probe in a leading slot was handed: its colour, then its size.
+function probeOf() {
+  const text: unknown = screen.getByTestId('probe', {
+    includeHiddenElements: true,
+  }).props.children
+  if (typeof text !== 'string') {
+    throw new TypeError('expected the probe to write a string')
+  }
+  return text
 }
 
 // A menu of two choices opened from an assist chip, the shape a chip that
@@ -765,7 +785,7 @@ describe('Menu', () => {
       expect(checkedOf(item('First item'))).toBeUndefined()
     })
 
-    it("draws a selected item on tertiary container, in its on-colour, with the check at the row's end", async () => {
+    it("draws a selected item on no container, its label in ink at 600, with the check at the row's end", async () => {
       await render(
         withScope(
           <Menu defaultOpen>
@@ -782,15 +802,14 @@ describe('Menu', () => {
         ),
       )
 
-      expect(styleOf(screen.getByTestId('first'))).toMatchObject({
-        backgroundColor: colors.tertiaryContainer,
-      })
       expect(
-        styleOf(screen.getByTestId('second')).backgroundColor,
+        styleOf(screen.getByTestId('first')).backgroundColor,
       ).toBeUndefined()
-      expect(textStyleOf(screen.getByText('First item')).color).toBe(
-        colors.onTertiaryContainer,
-      )
+      expect(textStyleOf(screen.getByText('First item'))).toMatchObject({
+        color: colors.ink,
+        fontWeight: 600,
+      })
+      expect(textStyleOf(screen.getByText('Second item')).fontWeight).toBe(400)
       expect(glyphsOf(checkPath)).toHaveLength(1)
       expect(glyphsOf(checkPath, screen.getByTestId('first'))).toHaveLength(1)
     })
@@ -946,7 +965,7 @@ describe('Menu', () => {
 
       expect(styleOf(screen.getByTestId('submenu'))).toMatchObject({
         left: 460,
-        top: 400 - spacing.sm,
+        top: 400 - spacing.kansoXs,
         transformOrigin: 'left',
       })
     })
@@ -1020,15 +1039,15 @@ describe('Menu', () => {
       )
 
       expect(textStyleOf(screen.getByText('Order'))).toMatchObject({
-        color: colors.onSurfaceVariant,
-        fontSize: theme.typography.titleSmallSize,
-        paddingBottom: spacing.xxs,
-        paddingHorizontal: spacing.md,
-        paddingTop: spacing.md,
+        color: colors.inkMuted,
+        fontSize: theme.typography.tLabelSize,
+        paddingBottom: 4,
+        paddingHorizontal: 16,
+        paddingTop: 12,
       })
     })
 
-    it('draws a rule with 8dp either side', async () => {
+    it('draws the divider hairline with 4dp either side', async () => {
       await render(
         withScope(
           <Menu defaultOpen>
@@ -1044,8 +1063,8 @@ describe('Menu', () => {
 
       expect(screen.getByTestId('rule').props.role).toBe('separator')
       expect(styleOf(screen.getByTestId('rule'))).toMatchObject({
-        backgroundColor: colors.outlineVariant,
-        marginVertical: spacing.sm,
+        backgroundColor: colors.divider,
+        marginVertical: 4,
       })
     })
   })
@@ -1084,14 +1103,14 @@ describe('Menu', () => {
       )
 
       expect(textStyleOf(screen.getByText('No results'))).toMatchObject({
-        color: colors.onSurfaceVariant,
+        color: colors.inkMuted,
       })
       // In a row inset as an item is, so it starts where a label would.
       const row = screen.getByText('No results').parent
 
       expect(row === null ? {} : styleOf(row)).toMatchObject({
-        minHeight: sizing.rowXs,
-        paddingHorizontal: spacing.md,
+        minHeight: 48,
+        paddingHorizontal: 16,
       })
     })
 
@@ -1128,7 +1147,7 @@ describe('Menu', () => {
       // The name is for a screen reader, and the ring draws no text beside it.
       expect(screen.queryByText('Loading more')).toBe(null)
       expect(styleOf(screen.getByTestId('loader'))).toMatchObject({
-        minHeight: sizing.rowXs,
+        minHeight: 48,
       })
       expect(screen.getByTestId('loader').props.role).toBe('menuitem')
     })
@@ -1275,32 +1294,31 @@ describe('Menu', () => {
   })
 
   describe('appearance', () => {
-    it('is the menus page surface: surface container low, the 4dp corner, the second elevation', async () => {
+    it('is Kanso’s surface: its 12dp corner and shadow-2, 220dp to 280dp wide', async () => {
       await renderMenu({ defaultOpen: true })
 
       expect(styleOf(panel())).toMatchObject({
-        backgroundColor: colors.surfaceContainerLow,
-        borderRadius: radii.xs,
-        boxShadow: shadows.elevation2,
+        backgroundColor: colors.kansoSurface,
+        borderRadius: radii.kansoMd,
+        boxShadow: shadows.kanso2,
         maxWidth: 280,
-        minWidth: 112,
+        minWidth: 220,
       })
     })
 
-    it('is 8dp above and below its items', async () => {
+    it('is 4dp above and below its items', async () => {
       await renderMenu({ defaultOpen: true })
 
       const scroll = onlyHost((node) => node.type === 'RCTScrollView')
 
       expect(contentStyleOf(scroll)).toMatchObject({
-        paddingVertical: spacing.sm,
+        paddingVertical: 4,
       })
     })
 
-    // The menus page's 12dp, where the lists page's row gives 16: from the
-    // surface's edge to the item's content at either end, and from the
-    // leading icon to the label.
-    it('draws each item 48dp tall in label large, inset 12dp', async () => {
+    // Kanso's page gives 44dp; a touch target is 48, and the item runs the
+    // surface's width, so its height is what grows.
+    it('draws each item at least 48dp tall in t-body and ink, 16dp in, 12dp between its parts', async () => {
       await render(
         withScope(
           <Menu defaultOpen>
@@ -1315,16 +1333,84 @@ describe('Menu', () => {
       )
 
       expect(styleOf(screen.getByTestId('first'))).toMatchObject({
-        gap: spacing.md,
-        minHeight: sizing.rowXs,
-        paddingHorizontal: spacing.md,
-        paddingVertical: spacing.md,
+        gap: 12,
+        minHeight: 48,
+        paddingHorizontal: 16,
+        paddingVertical: 2,
       })
-      expect(spacing.md).toBe(12)
       expect(textStyleOf(screen.getByText('First item'))).toMatchObject({
-        color: colors.onSurface,
-        fontSize: theme.typography.labelLargeSize,
+        color: colors.ink,
+        fontSize: theme.typography.tBodySize,
+        lineHeight: theme.typography.tBodyLineHeight,
       })
+    })
+
+    it('draws a leading icon at 20dp in ink-muted', async () => {
+      await render(
+        withScope(
+          <Menu defaultOpen>
+            <Button>Open</Button>
+            <Menu.Content>
+              <Menu.Item id="first" leading={PROBE}>
+                First item
+              </Menu.Item>
+            </Menu.Content>
+          </Menu>,
+        ),
+      )
+
+      expect(probeOf()).toBe(`${colors.inkMuted} 20`)
+    })
+
+    it('draws a critical item’s label and icon in critical', async () => {
+      await render(
+        withScope(
+          <Menu defaultOpen>
+            <Button>Open</Button>
+            <Menu.Content>
+              <Menu.Item id="first" isCritical leading={PROBE}>
+                First item
+              </Menu.Item>
+            </Menu.Content>
+          </Menu>,
+        ),
+      )
+
+      expect(textStyleOf(screen.getByText('First item')).color).toBe(
+        colors.critical,
+      )
+      expect(probeOf()).toBe(`${colors.critical} 20`)
+    })
+
+    it('lays Kanso’s layers in the item’s colour, and rings it inside its edge', async () => {
+      await render(
+        withScope(
+          <Menu defaultOpen>
+            <Button>Open</Button>
+            <Menu.Content>
+              <Menu.Item id="first" isCritical testID="first">
+                First item
+              </Menu.Item>
+            </Menu.Content>
+          </Menu>,
+        ),
+      )
+
+      await fireEvent(screen.getByTestId('first'), 'focus')
+
+      expect(styleOf(screen.getByTestId('first'))).toMatchObject({
+        outlineColor: colors.focusRing,
+        outlineOffset: -2,
+        outlineWidth: 2,
+      })
+      const hovered = hostsWhere((node) => {
+        const style = styleOf(node)
+        return (
+          style.backgroundColor === colors.critical &&
+          style.opacity === stateLayerOpacity.kansoFocus
+        )
+      })
+      expect(hovered).toHaveLength(1)
     })
 
     it('fades a disabled item', async () => {
@@ -1342,7 +1428,7 @@ describe('Menu', () => {
       )
 
       expect(textStyleOf(screen.getByText('First item')).color).toBe(
-        withOpacity(colors.onSurface, stateLayerOpacity.disabledContent),
+        withOpacity(colors.ink, stateLayerOpacity.kansoDisabledContent),
       )
     })
 

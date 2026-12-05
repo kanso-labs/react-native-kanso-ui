@@ -1,14 +1,18 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals'
 
-import { warnDeprecated, warnIgnored } from '.'
+import { warnDeprecated, warnIgnored, warnOnce } from '.'
 
 afterEach(() => {
   jest.restoreAllMocks()
 })
 
+function spyOnWarn() {
+  return jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+}
+
 describe('warnDeprecated', () => {
   it('says once per component and prop that the prop is deprecated', () => {
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    const warn = spyOnWarn()
 
     warnDeprecated('Sample', 'one', 'draws the default. Leave it out')
     warnDeprecated('Sample', 'one', 'draws the default. Leave it out')
@@ -22,7 +26,7 @@ describe('warnDeprecated', () => {
 
 describe('warnIgnored', () => {
   it("says once per component and prop that kanso-ui's web prop does nothing here", () => {
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    const warn = spyOnWarn()
 
     warnIgnored('Sample', 'two', 'draws nothing on a phone')
     warnIgnored('Sample', 'two', 'draws nothing on a phone')
@@ -34,10 +38,33 @@ describe('warnIgnored', () => {
   })
 
   it('keeps its own count apart from a deprecation of the same name', () => {
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    const warn = spyOnWarn()
 
     warnDeprecated('Sample', 'three', 'draws the default')
     warnIgnored('Sample', 'three', 'draws nothing')
+
+    expect(warn).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('warnOnce', () => {
+  it('says its message once per key, as written', () => {
+    const warn = spyOnWarn()
+
+    warnOnce('Whole', 'Whole is deprecated.')
+    warnOnce('Whole', 'Whole is deprecated.')
+
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn).toHaveBeenCalledWith(
+      'react-native-kanso-ui: Whole is deprecated.',
+    )
+  })
+
+  it('keeps its keys apart from a prop’s', () => {
+    const warn = spyOnWarn()
+
+    warnDeprecated('Other', 'prop', 'draws nothing')
+    warnOnce('Other:prop', 'Other is deprecated.')
 
     expect(warn).toHaveBeenCalledTimes(2)
   })
