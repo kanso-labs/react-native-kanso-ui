@@ -172,6 +172,18 @@ describe('Breadcrumbs', () => {
       })
     })
 
+    // kanso-ui's trail is a `nav`, which a screen reader lists among the
+    // page's landmarks.
+    it('is a navigation landmark named by its label on the web', async () => {
+      Platform.OS = 'web'
+      await render(<Trail />)
+
+      expect(parentOf(item('first')).props).toMatchObject({
+        'aria-label': 'Label',
+        role: 'navigation',
+      })
+    })
+
     // React Aria names web's trail "Breadcrumbs" in the locale's words when
     // its call site names it nothing.
     it('names a trail its call site leaves unnamed Breadcrumbs, in the locale’s words', async () => {

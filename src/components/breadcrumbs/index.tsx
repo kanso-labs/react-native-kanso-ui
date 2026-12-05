@@ -90,6 +90,9 @@ import { Link } from '../link'
 // The trail is one group named by its `aria-label`, or "Breadcrumbs" in the
 // locale's words, as web's React Aria names a trail its call site leaves
 // unnamed, and it wraps onto further lines rather than running off the edge.
+// On the web the group is a navigation landmark, which React Native Web draws
+// as a `nav`, as kanso-ui's trail is, so a screen reader finds it in the
+// page's list of landmarks. iOS and Android have no landmarks for a view.
 // On Android the group takes no name: TalkBack made the named group one stop
 // that read its name alone, and never reached the crumbs inside it.
 
@@ -275,7 +278,7 @@ function Breadcrumbs({
       aria-label={named ? undefined : messages.breadcrumbs}
       {...props}
       {...(Platform.OS === 'android' ? NAMELESS : undefined)}
-      role="group"
+      role={Platform.OS === 'web' ? 'navigation' : 'group'}
       style={composeStyles<ViewStyle>(
         stylesOf(theme).root,
         Platform.OS === 'web'
