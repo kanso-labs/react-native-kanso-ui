@@ -4,6 +4,7 @@ import { Dialog } from '.'
 import { CloseGlyph } from '../../glyphs'
 import { Button } from '../button'
 import { IconButton } from '../icon-button'
+import { Text } from '../text'
 
 // The library's own close glyph, hoisted so it is one stable element per
 // render, which is what react-perf's no-jsx-as-prop is after.
@@ -167,6 +168,66 @@ const Destructive: Story = {
   ),
 }
 
+// A dialog with no title has no name, which is what the development build
+// warns of and what axe's aria-dialog-name fails on the web. The two stories
+// below are untitled on purpose, to show where a screen reader starts in
+// such a dialog, so the rule is turned off for them and for no other.
+const UNTITLED_ON_PURPOSE = {
+  a11y: {
+    config: {
+      rules: [{ enabled: false, id: 'aria-dialog-name' }],
+    },
+  },
+}
+
+// A destructive dialog with no title and Delete its only action. With no
+// title to start on, the screen reader should start on the body, "It can’t be
+// undone.", and never on Delete.
+const UntitledDestructive: Story = {
+  parameters: UNTITLED_ON_PURPOSE,
+  render: () => (
+    <Dialog defaultOpen>
+      <Button variant="outlined">Open alert</Button>
+      <Dialog.Content role="alertdialog">
+        <Dialog.Body>It can’t be undone.</Dialog.Body>
+        <Dialog.Footer>
+          <Button slot="close" variant="critical">
+            Delete
+          </Button>
+        </Dialog.Footer>
+      </Dialog.Content>
+    </Dialog>
+  ),
+}
+
+// The same dialog, its body a sentence with one word set apart in a run of
+// its own. The screen reader should start on the whole sentence and read it
+// as one line, "It can’t be undone.", never stopping on "undone" alone.
+const UntitledWithEmphasis: Story = {
+  parameters: UNTITLED_ON_PURPOSE,
+  render: () => (
+    <Dialog defaultOpen>
+      <Button variant="outlined">Open alert</Button>
+      <Dialog.Content role="alertdialog">
+        <Dialog.Body>
+          <Text tone="muted" variant="tBody">
+            It can’t be{' '}
+            <Text tone="inherit" variant="tBodyStrong">
+              undone
+            </Text>
+            .
+          </Text>
+        </Dialog.Body>
+        <Dialog.Footer>
+          <Button slot="close" variant="critical">
+            Delete
+          </Button>
+        </Dialog.Footer>
+      </Dialog.Content>
+    </Dialog>
+  ),
+}
+
 // The destructive dialog on a phone, where an alert dialog stays centred.
 const DestructiveCompact: Story = {
   globals: COMPACT,
@@ -222,4 +283,6 @@ export {
   FullScreen,
   LongBody,
   ThreeActions,
+  UntitledDestructive,
+  UntitledWithEmphasis,
 }

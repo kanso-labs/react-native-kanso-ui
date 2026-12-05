@@ -1,15 +1,21 @@
 import type { Decorator, Meta, StoryObj } from '@storybook/react'
 import type { ReactNode } from 'react'
 
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import { List } from '.'
 import { useTheme } from '../../theme/scope'
 import { themedStyles } from '../../theme/styles'
 import { Avatar } from '../avatar'
+import { Button } from '../button'
 import { Card } from '../card'
 
 const styles = StyleSheet.create({
+  // The button keeps its own width rather than the column's.
+  actions: {
+    alignItems: 'flex-start',
+  },
   // A list that scrolls by itself needs a height it can be taller than,
   // which is what makes it draw only the rows in view.
   scroller: {
@@ -23,8 +29,12 @@ const styles = StyleSheet.create({
   },
 })
 
-const stylesOf = themedStyles(({ colors }) =>
+const stylesOf = themedStyles(({ colors, spacing }) =>
   StyleSheet.create({
+    // The button over the list that `LoadingAppears` loads more rows with.
+    column: {
+      gap: spacing.kansoMd,
+    },
     // The view `InAView` draws its second row inside, with a dashed border so
     // it shows. An app's own draws nothing: it is the view a screen
     // transition library measures.
@@ -70,13 +80,16 @@ const MANY = Array.from({ length: 1000 }, (_unused, index) => ({
 // sample has an edge and a width. A decorator rather than a `render`, which
 // leaves most stories below nothing but `args`, and so every prop live in
 // the Controls panel.
-const Framed: Decorator = (Story) => (
-  <View style={styles.width}>
-    <Card padding="none" variant="outlined">
-      <Story />
-    </Card>
-  </View>
-)
+const Framed: Decorator = (Story, { parameters }) =>
+  parameters.framed === false ? (
+    <Story />
+  ) : (
+    <View style={styles.width}>
+      <Card padding="none" variant="outlined">
+        <Story />
+      </Card>
+    </View>
+  )
 
 // A row's `render`: the row it is handed, inside a view of the story's own.
 function inAView(row: ReactNode) {
@@ -214,6 +227,76 @@ const Loading: Story = {
   },
 }
 
+// How long the story's stand-in for a server takes to send the next rows.
+const LOAD_MS = 3000
+
+// The rows the story starts with, and the rows each load adds after them.
+const FIRST_ROWS = 2
+const ROWS_PER_LOAD = 2
+
+// A list whose loading row is empty until "Load more" is pressed, then holds
+// the ring until the next rows arrive.
+function LoadOnPressStory() {
+  const [count, setCount] = useState(FIRST_ROWS)
+  const [isLoading, setLoading] = useState(false)
+  const load = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const loadMore = useCallback(() => {
+    setLoading(true)
+    clearTimeout(load.current)
+    load.current = setTimeout(() => {
+      setCount((rows) => rows + ROWS_PER_LOAD)
+      setLoading(false)
+    }, LOAD_MS)
+  }, [])
+
+  useEffect(
+    () => () => {
+      clearTimeout(load.current)
+    },
+    [],
+  )
+
+  // A list reads its parts straight off its children, so the rows and the
+  // loading row after them are one array.
+  const children = useMemo(
+    () => [
+      ...Array.from({ length: count }, (_unused, index) => (
+        <List.Item id={`row${String(index)}`} key={`row${String(index)}`}>
+          {`Item ${String(index + 1)}`}
+        </List.Item>
+      )),
+      <List.LoadMore isLoading={isLoading} key="loader" />,
+    ],
+    [count, isLoading],
+  )
+
+  return (
+    <View style={stylesOf(useTheme()).column}>
+      <View style={styles.actions}>
+        <Button onPress={loadMore} variant="outlined">
+          Load more
+        </Button>
+      </View>
+      <View style={styles.width}>
+        <Card padding="none" variant="outlined">
+          <List aria-label="Label" selectionMode="none">
+            {children}
+          </List>
+        </Card>
+      </View>
+    </View>
+  )
+}
+
+// The loading row appearing: "Load more" turns the ring on, and about 3
+// seconds later two more rows arrive and it goes. Press it and listen. The
+// screen reader should say "Loading more", in the device's language, as the
+// ring appears, while its cursor stays on the button.
+const LoadingAppears: Story = {
+  parameters: { framed: false },
+  render: () => <LoadOnPressStory />,
+}
+
 // The second row drawn inside a view of the story's own, through the row's
 // `render`, which is where an app puts the view a screen transition library
 // measures to open a page out of the row that was pressed. The row inside
@@ -253,6 +336,7 @@ export {
   Disabled,
   InAView,
   Loading,
+  LoadingAppears,
   Long,
   Sections,
   Selected,
