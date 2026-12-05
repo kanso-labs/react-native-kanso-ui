@@ -24,7 +24,7 @@ import {
   userEvent,
 } from '@testing-library/react-native'
 import { createRef, useCallback, useState } from 'react'
-import { Dimensions, StyleSheet, Text, View } from 'react-native'
+import { Dimensions, Platform, StyleSheet, Text, View } from 'react-native'
 import { getAnimatedStyle } from 'react-native-reanimated'
 
 import type { TooltipProps } from '.'
@@ -223,6 +223,7 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
+  Reflect.deleteProperty(globalThis, 'matchMedia')
   Dimensions.set(INITIAL)
   jest.clearAllMocks()
   jest.restoreAllMocks()
@@ -548,6 +549,32 @@ describe('Tooltip', () => {
         fontSize: typography.tCaptionSize,
         lineHeight: typography.tCaptionLineHeight,
       })
+    })
+
+    // The ink fill is painted over under forced colours, so the surface
+    // keeps a border the mode recolours.
+    it('keeps a 1dp edge under forced colours on the web', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
+      Object.defineProperty(globalThis, 'matchMedia', {
+        configurable: true,
+        value: () => ({
+          addEventListener() {},
+          matches: true,
+          removeEventListener() {},
+        }),
+      })
+      await renderTooltip({ defaultOpen: true })
+
+      expect(styleOf(surface())).toMatchObject({
+        borderColor: colors.ink,
+        borderWidth: 1,
+      })
+    })
+
+    it('keeps no edge without forced colours', async () => {
+      await renderTooltip({ defaultOpen: true })
+
+      expect(styleOf(surface()).borderWidth).toBeUndefined()
     })
 
     it("lands the call site's style and ref on the tooltip", async () => {

@@ -23,6 +23,7 @@ import type { OverlayAlign, OverlaySide } from '../../overlay'
 import type { ResolvedTheme } from '../../theme/scope'
 
 import { ButtonTooltipContext } from '../../button/slots'
+import { useForcedColors } from '../../field/contrast'
 import { Overlay, useAnchoredPlacement } from '../../overlay'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
@@ -40,6 +41,11 @@ import { useTypeRole } from '../../typography/roles'
 // **It is placed by src/overlay's anchored placement**, in the overlay host
 // above the screen: on `side`, lined up by `align`, flipped to the opposite
 // side at the edge of the window and kept inside the safe area.
+//
+// **Under forced colours on the web** the ink fill is painted over, so the
+// surface keeps a 1dp border in its place, which the mode recolours, as web's
+// overlay popup does. iOS and Android keep the fill under their own contrast
+// settings.
 //
 // **Touch has no hover, so a long press on the trigger opens it**, at the
 // platform's long-press time, React Native's 500ms, as Android's own
@@ -83,6 +89,11 @@ const PADDING_INLINE = 10
 
 const stylesOf = themedStyles(({ colors, radii, shadows }: ResolvedTheme) =>
   StyleSheet.create({
+    // The surface's edge under forced colours on the web; see the header.
+    forcedEdge: {
+      borderColor: colors.ink,
+      borderWidth: 1,
+    },
     label: {
       color: colors.onInk,
     },
@@ -342,6 +353,7 @@ function TooltipSurface({
   const theme = useTheme()
   const styles = stylesOf(theme)
   const role = useTypeRole('tCaption')
+  const forced = useForcedColors()
   const placement = useAnchoredPlacement({
     align,
     alignOffset,
@@ -358,6 +370,7 @@ function TooltipSurface({
       ref={ref}
       style={composeStyles<AnimatedStyle<ViewStyle>>(
         styles.surface,
+        forced ? styles.forcedEdge : undefined,
         placement.style,
         motion,
         style,
