@@ -1031,7 +1031,9 @@ describe('Snackbar', () => {
       await advance(0)
 
       expect(onClose).toHaveBeenCalledTimes(1)
-      expect(screen.getByText('Label')).toBeTruthy()
+      expect(
+        screen.getByText('Label', { includeHiddenElements: true }),
+      ).toBeTruthy()
       expect(styleOf(strip()).pointerEvents).toBe('none')
 
       await advance(motion.durationShort2 / 2)
@@ -1043,6 +1045,46 @@ describe('Snackbar', () => {
       await advance(motion.durationShort2 / 2)
 
       expect(region().children).toEqual([])
+    })
+
+    // `onClose` has run as the fade starts, so nothing may reach Undo after
+    // it: neither a screen reader nor the keyboard.
+    it('hides a message fading out from screen readers and disables its controls', async () => {
+      const queue = new Snackbar.Queue()
+      const onClose = jest.fn()
+      const onPress = jest.fn()
+      await renderSnackbar(queue)
+      const key = await announce(queue, 'Label', {
+        action: { label: 'Undo', onPress },
+        onClose,
+        showCloseButton: true,
+      })
+      await advance(motion.durationMedium2)
+
+      expect(strip().props['aria-hidden']).toBeUndefined()
+
+      await act(() => {
+        queue.close(key)
+      })
+      await advance(0)
+
+      expect(strip().props['aria-hidden']).toBe(true)
+      expect(strip().props.importantForAccessibility).toBe(
+        'no-hide-descendants',
+      )
+      expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+      const controls = screen.getAllByRole('button', {
+        includeHiddenElements: true,
+      })
+
+      expect(controls).toHaveLength(2)
+      expect(controls[0]).toBeDisabled()
+      expect(controls[1]).toBeDisabled()
+      await fireEvent.press(controls[0])
+      await fireEvent.press(controls[1])
+      expect(onPress).not.toHaveBeenCalled()
+      expect(onClose).toHaveBeenCalledTimes(1)
+      await expectGone('Label')
     })
 
     it('lets a newer message take the place of one fading out at once', async () => {

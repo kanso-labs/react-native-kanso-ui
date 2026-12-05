@@ -48,7 +48,8 @@ import { focusVisibleOn } from '../press'
 import { SeparatorOrientationContext } from '../separator'
 import { useTheme } from '../theme/scope'
 import { composeStyles, themedStyles } from '../theme/styles'
-import { placeInitialFocus } from './initial-focus'
+import { BodyTextContext, SurfaceTextsContext, useBodyTexts } from './body-text'
+import { placeInitialFocus, windowOf } from './initial-focus'
 
 // The window a modal surface is drawn in, and what a dialog and a sheet share
 // around it: the trigger that opens it, the open state, the scrim, and where
@@ -147,7 +148,8 @@ type ModalWindowProps = {
   readonly onScrimPress: (() => void) | undefined
   /**
    * The surface's panel, which a screen reader is sent to once the window
-   * shows where it has no headline and no action that is not destructive.
+   * shows where it has no headline, no action that is not destructive and no
+   * text in its body.
    */
   readonly panel?: HostInstance | null
   /**
@@ -180,14 +182,18 @@ function boxKeyOf(panel: unknown) {
 // Sends the screen reader to the headline once the window has shown, which
 // is the start of the question and never an action. A dialog or a sheet,
 // which hands over its panel, sends it with no headline to its first action
-// that is not destructive, or else to the panel, so it never opens on a
+// that is not destructive, or else to the first text in its body, where
+// Kanso puts the question when there is no headline, so it never opens on a
 // destructive action written first, as the system's own placement, the first
-// element it can read, would. On the web, keyboard focus is placed by
+// element it can read, would. The panel is last: it is no element a screen
+// reader lands on, so VoiceOver moves on from it to the first one inside,
+// which may be that action. On the web, keyboard focus is placed by
 // `useInitialFocus` instead.
 function focusOf(
   title: HostInstance | null,
   panel: HostInstance | null,
   actions: ReadonlyMap<HostInstance, boolean>,
+  bodyText: () => HostInstance | null,
 ) {
   return () => {
     if (Platform.OS === 'web') {
@@ -195,7 +201,8 @@ function focusOf(
     }
 
     const action = [...actions].find(([, critical]) => !critical)?.[0]
-    const target = title ?? (panel === null ? null : (action ?? panel))
+    const target =
+      title ?? (panel === null ? null : (action ?? bodyText() ?? panel))
     if (target !== null) {
       AccessibilityInfo.sendAccessibilityEvent(target, 'focus')
     }
@@ -239,10 +246,19 @@ function ModalWindow({
 }: ModalWindowProps) {
   const styles = stylesOf(useTheme())
   const critical = useCriticalActions()
+  const texts = useBodyTexts()
   const ready = focus?.ready === true
-  const nesting = useNesting(focus?.panel)
+  // The window itself is what registers with a surface this one was opened
+  // from, whatever is drawn in it, a picker's or a popover's as much as a
+  // dialog's, so focus anywhere in it counts as taken; the panel stands in
+  // where the window is no DOM element.
+  const scrimRef = useRef<HostInstance | null>(null)
+  const panelOf = focus?.panel
+  const nesting = useNesting(
+    useCallback(() => windowOf(scrimRef.current) ?? panelOf, [panelOf]),
+  )
 
-  useInitialFocus(focus, critical.marked, nesting.panels)
+  useInitialFocus(focus, critical.marked, nesting.windows)
 
   // A surface with no headline has no name to open on, so a screen reader
   // starts at its first safe action rather than at the question.
@@ -259,7 +275,7 @@ function ModalWindow({
       aria-labelledby={Platform.OS === 'web' ? labelledBy : undefined}
       navigationBarTranslucent
       onRequestClose={isKeyboardDismissDisabled ? ignore : onClose}
-      onShow={focusOf(title, panel, critical.drawn)}
+      onShow={focusOf(title, panel, critical.drawn, texts.first)}
       statusBarTranslucent
       supportedOrientations={ORIENTATIONS}
       transparent
@@ -273,32 +289,37 @@ function ModalWindow({
           icon button in it take the colour that toolbar gives its own. */}
       <ButtonSlotContext value={null}>
         <NestedSurfacesContext value={nesting.register}>
-          <CriticalActionsContext value={critical.actions}>
-            <ButtonTooltipContext value={null}>
-              <SeparatorOrientationContext value={null}>
-                <StandardIconColorContext value={null}>
-                  <OverlayHost>
-                    {/* A screen reader and a keyboard skip the scrim: the first
+          <SurfaceTextsContext value={texts.register}>
+            <BodyTextContext value={null}>
+              <CriticalActionsContext value={critical.actions}>
+                <ButtonTooltipContext value={null}>
+                  <SeparatorOrientationContext value={null}>
+                    <StandardIconColorContext value={null}>
+                      <OverlayHost>
+                        {/* A screen reader and a keyboard skip the scrim: the first
               closes the surface with the back or escape gesture, the second
               with Escape. React Native Web's Pressable is a tab stop unless
               told otherwise, whatever `focusable` says. */}
-                    <AnimatedPressable
-                      accessible={false}
-                      aria-hidden
-                      focusable={false}
-                      onPress={onScrimPress}
-                      style={composeStyles<AnimatedStyle<ViewStyle>>(
-                        styles.scrim,
-                        scrim,
-                      )}
-                      tabIndex={-1}
-                    />
-                    {children}
-                  </OverlayHost>
-                </StandardIconColorContext>
-              </SeparatorOrientationContext>
-            </ButtonTooltipContext>
-          </CriticalActionsContext>
+                        <AnimatedPressable
+                          accessible={false}
+                          aria-hidden
+                          focusable={false}
+                          onPress={onScrimPress}
+                          ref={scrimRef}
+                          style={composeStyles<AnimatedStyle<ViewStyle>>(
+                            styles.scrim,
+                            scrim,
+                          )}
+                          tabIndex={-1}
+                        />
+                        {children}
+                      </OverlayHost>
+                    </StandardIconColorContext>
+                  </SeparatorOrientationContext>
+                </ButtonTooltipContext>
+              </CriticalActionsContext>
+            </BodyTextContext>
+          </SurfaceTextsContext>
         </NestedSurfacesContext>
       </ButtonSlotContext>
     </Modal>
@@ -488,12 +509,12 @@ function useInitialFocus(
 }
 
 /**
- * Where a surface opened from inside another registers its panel with the
+ * Where a surface opened from inside another registers its window with the
  * one it was opened from, while it is open, so the outer one leaves focus in
  * it; see `focusTakenFrom` in initial-focus.ts.
  */
 const NestedSurfacesContext = createContext<
-  ((panel: () => unknown) => () => void) | null
+  ((window: () => unknown) => () => void) | null
 >(null)
 
 /**
@@ -550,17 +571,17 @@ function useModalTrigger(props: ModalOpenProps) {
 }
 
 /**
- * The panels of the surfaces opened from inside this one, as `panels` reads
+ * The windows of the surfaces opened from inside this one, as `windows` reads
  * them, and this surface's own registration with the one it was opened from.
  */
-function useNesting(panel: unknown) {
+function useNesting(window: () => unknown) {
   const outer = use(NestedSurfacesContext)
   const [inner] = useState(() => new Set<() => unknown>())
-  const own = useRef(panel)
+  const own = useRef(window)
   useLayoutEffect(() => {
-    own.current = panel
+    own.current = window
   })
-  useEffect(() => outer?.(() => own.current), [outer])
+  useEffect(() => outer?.(() => own.current()), [outer])
 
   const register = useCallback(
     (get: () => unknown) => {
@@ -571,9 +592,9 @@ function useNesting(panel: unknown) {
     },
     [inner],
   )
-  const panels = useCallback(() => [...inner].map((get) => get()), [inner])
+  const windows = useCallback(() => [...inner].map((get) => get()), [inner])
 
-  return { panels, register }
+  return { register, windows }
 }
 
 // Sends the screen reader back to the button that opened the surface once it

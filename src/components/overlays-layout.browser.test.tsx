@@ -415,6 +415,44 @@ describe('Sheet', () => {
     expect(Math.round(panel.right)).toBe(1280)
   })
 
+  it('rings a body that scrolls in focus-ring, inside its edge, from a key alone', async () => {
+    await page.viewport(1280, 800)
+    await mounted(
+      'sheet-body-ring',
+      <Sheet.Content defaultOpen>
+        <Sheet.Header>
+          <Sheet.Title>Headline</Sheet.Title>
+        </Sheet.Header>
+        <Sheet.Body testID="body">{LONG}</Sheet.Body>
+        <Sheet.Footer>
+          <TextField label="Label" testID="field" />
+        </Sheet.Footer>
+      </Sheet.Content>,
+    )
+    await pastSettling()
+    const body = elementOf('body')
+    const field = elementOf('field')
+
+    await userEvent.click(field)
+
+    expect(getComputedStyle(body).outlineWidth).toBe('0px')
+
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+    await expect.poll(focused).toBe(body)
+    const ring = getComputedStyle(body)
+
+    expect(ring.outlineStyle).toBe('solid')
+    expect(ring.outlineWidth).toBe('2px')
+    expect(ring.outlineOffset).toBe('-2px')
+    expect(ring.outlineColor).toBe(computed(light['--kui-color-focus-ring']))
+
+    await userEvent.click(field)
+    await userEvent.click(body)
+
+    expect(focused()).toBe(body)
+    expect(getComputedStyle(body).outlineWidth).toBe('0px')
+  })
+
   it('focuses the handle of a collapsed sheet whose first control is below its fold', async () => {
     await page.viewport(412, 800)
     await mounted(
@@ -502,6 +540,31 @@ describe('Sheet, focus that is not its own', () => {
           <OpensOnMount />
         </Sheet.Body>
       </Sheet.Content>,
+    )
+    await pastSettling()
+
+    expect(focused()).toBe(elementOf('cancel'))
+  })
+
+  // An app that lifts the dialog's state to the screen draws it beside the
+  // sheet, outside its tree, but shows it above it.
+  it('leaves focus in a dialog drawn beside a sheet as it settles', async () => {
+    await page.viewport(412, 800)
+    await mounted(
+      'sheet-sibling',
+      <View>
+        <Sheet.Content defaultOpen>
+          <Sheet.Handle />
+          <Sheet.Header>
+            <Sheet.Title>Headline</Sheet.Title>
+          </Sheet.Header>
+          <Sheet.Body>
+            <TextField label="Label" testID="field" />
+            <View style={TALL} />
+          </Sheet.Body>
+        </Sheet.Content>
+        <OpensOnMount />
+      </View>,
     )
     await pastSettling()
 

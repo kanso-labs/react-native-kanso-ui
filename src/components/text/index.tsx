@@ -6,6 +6,8 @@ import { Text as NativeText, Platform, StyleSheet } from 'react-native'
 
 import type { TypeRole } from '../../typography/roles'
 
+import { useBodyText } from '../../modal/body-text'
+import { refsOf } from '../../ref'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 import { useTypeRole } from '../../typography/roles'
@@ -125,11 +127,16 @@ function Text({
     props.accessibilityLabel ??
     (props['aria-label'] === undefined ? sentenceLabel(children) : undefined)
 
+  // A text in a dialog's or a sheet's body is where a screen reader starts
+  // in one with no headline; see src/modal/body-text.ts.
+  const bodyText = useBodyText()
+
   const lone = loneLinkOf(children)
   const own = {
     ...props,
     accessibilityLabel: label,
     onTextLayout: keyed ? descentTo(setDescent, onTextLayout) : onTextLayout,
+    ref: refsOf(bodyText, props.ref),
     style: composed,
   }
   // The children, or a lone link's, under the size and line set out above.

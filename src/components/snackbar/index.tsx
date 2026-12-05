@@ -102,7 +102,10 @@ import { IconButton } from '../icon-button'
 // **A message leaves with a fade**, Kanso's exit: the strip fades out over
 // `duration-short2` on the emphasized-accelerate curve, kanso-ui's
 // `--k-ease-exit`, letting a touch through to what is under it meanwhile.
-// Its `onClose` runs as the fade starts. A message added during the fade takes
+// Its `onClose` runs as the fade starts, so for the fade the strip is hidden
+// from screen readers and its controls are disabled: neither a reader nor the
+// keyboard can reach Undo after `onClose` has run. Their colours are the
+// strip's own either way, so nothing changes on screen but the fade. A message added during the fade takes
 // the strip's place at once, and under reduced motion a message goes at once.
 //
 // **Under forced colours on the web** the ink fill is painted over, so the
@@ -694,6 +697,8 @@ function SnackbarStrip({
 
   return (
     <Animated.View
+      aria-hidden={leaving ? true : undefined}
+      importantForAccessibility={leaving ? 'no-hide-descendants' : undefined}
       onPointerEnter={flagOf(setHovered, true)}
       onPointerLeave={flagOf(setHovered, false)}
       style={composeStyles<AnimatedStyle<ViewStyle>>(
@@ -721,6 +726,7 @@ function SnackbarStrip({
           {action === undefined ? null : (
             <ButtonStylesContext value={actionStylesOf(colors, forced)}>
               <Button
+                isDisabled={leaving}
                 onBlur={flagOf(setFocused, false)}
                 onFocus={flagOf(setFocused, true)}
                 onPress={actionOf(action, close)}
@@ -735,6 +741,7 @@ function SnackbarStrip({
               <IconButton
                 aria-label={closeLabel}
                 hitSlop={closeReachOf(spacing)}
+                isDisabled={leaving}
                 onBlur={flagOf(setFocused, false)}
                 onFocus={flagOf(setFocused, true)}
                 onPress={close}

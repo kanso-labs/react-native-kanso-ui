@@ -42,8 +42,9 @@ type PanelFocusParts = {
   readonly footer: unknown
   readonly handle: unknown
   /**
-   * The panels of the surfaces opened from inside this one that are open,
-   * such as a dialog drawn in a sheet's body, where focus is theirs.
+   * The windows of the surfaces opened from inside this one that are open,
+   * such as a dialog or a picker drawn in a sheet's body, where focus is
+   * theirs.
    */
   readonly nested?: readonly unknown[]
   readonly panel: unknown
@@ -58,6 +59,9 @@ type PanelFocusParts = {
 
 const FOCUSABLE =
   'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])'
+
+// What React Native Web draws a `Modal`'s window as.
+const WINDOW = '[aria-modal="true"]'
 
 // The DOM element React Native Web hands a ref, or nothing on iOS and
 // Android, where a ref is a native view.
@@ -83,11 +87,15 @@ function focusablesIn(root: HTMLElement | null): HTMLElement[] {
 
 /**
  * Whether focus is someone else's to keep: on a control inside the panel that
- * the surface did not put there, or inside a surface opened from inside this
+ * the surface did not put there, inside a surface opened from inside this
  * one, such as a dialog drawn in a sheet's body, which React Native Web draws
- * as a `Modal` of its own beside this one's rather than inside it. Focus in
- * the surface this one was opened from is not, so the dialog takes focus from
- * the sheet whichever is laid out first.
+ * as a `Modal` of its own beside this one's rather than inside it, or inside
+ * any modal window shown after this one's. React Native Web appends each
+ * `Modal` to the document as it renders, so a later window is one above this
+ * one, such as a picker opened in a sheet or a dialog the app draws beside
+ * it. Focus in the surface this one was opened from, or in any window shown
+ * before it, is not, so the dialog takes focus from the sheet whichever is
+ * laid out first.
  */
 function focusTakenFrom(
   panel: HTMLElement,
@@ -99,8 +107,10 @@ function focusTakenFrom(
     return false
   }
 
-  return [panel, ...nested.map(elementOf)].some(
-    (root) => root?.contains(active) === true,
+  return (
+    [panel, ...nested.map(elementOf)].some(
+      (root) => root?.contains(active) === true,
+    ) || inLaterWindow(panel, active)
   )
 }
 
@@ -175,6 +185,21 @@ function initialFocusOf(
   return handle !== null && onScreen(handle) ? handle : panel
 }
 
+// Whether `active` is inside a modal window that comes after the one `panel`
+// is in, which is one shown above it.
+function inLaterWindow(panel: HTMLElement, active: Element) {
+  const window = active.closest(WINDOW)
+  if (window === null || window.contains(panel)) {
+    return false
+  }
+
+  return (
+    (panel.compareDocumentPosition(window) &
+      Node.DOCUMENT_POSITION_FOLLOWING) !==
+    0
+  )
+}
+
 /**
  * Moves focus into a surface that has just been laid out on the web, by the
  * rules above, and hands back where it went, or nothing where focus is the
@@ -212,5 +237,13 @@ function scrollNodeOf(view: null | { getScrollableNode: () => unknown }) {
   return view === null ? null : view.getScrollableNode()
 }
 
-export { initialFocusOf, placeInitialFocus, scrollNodeOf }
+/**
+ * The modal window a node is drawn in on the web, or nothing on iOS and
+ * Android, where a ref is a native view.
+ */
+function windowOf(node: unknown): Element | null {
+  return elementOf(node)?.closest(WINDOW) ?? null
+}
+
+export { initialFocusOf, placeInitialFocus, scrollNodeOf, windowOf }
 export type { PanelFocusParts }

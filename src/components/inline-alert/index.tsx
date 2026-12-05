@@ -92,9 +92,11 @@ import { Button } from '../button'
 // as well as while the keyboard's focus is on it. A press leaves the reader's
 // cursor on the button, but a reader that moves on sends no blur, so the press
 // counts only until the alert first answers it: the first commit after it that
-// changes the alert's tone, its action or its words ends it, whether or not
-// that takes the action out. An answer that takes a while, such as a retry over
-// a slow network, still finds the cursor where the press left it. A press
+// changes the alert's tone or its words, or takes the action out, ends it. The
+// action's label is left out of that, since a call site that relabels the
+// action while a retry runs, to "Trying…" say, leaves the cursor on the same
+// button. An answer that takes a while, such as a retry over a slow network,
+// still finds the cursor where the press left it. A press
 // nothing answers is given up after `PRESS_CEILING`, so an action taken out
 // long afterwards leaves the cursor wherever the reader has since put it. Web's
 // alert moves focus to itself; here it moves to the words, which are one
@@ -384,10 +386,12 @@ function InlineAlert({
       ? undefined
       : parts.filter((part) => part !== '').join(' ')
   }, [children, title])
-  // What the alert says and offers, a change to which answers a press. Words
-  // that cannot be read off it are left out, since they are drawn anew on
-  // every render whether they changed or not.
-  const content = [tone, action?.label ?? '', spoken ?? ''].join('\u0000')
+  // What the alert says and whether it offers an action, a change to which
+  // answers a press. The action's label is left out, since relabelling it
+  // leaves the cursor on the same button, and so are words that cannot be
+  // read off the alert, since they are drawn anew on every render whether
+  // they changed or not.
+  const content = [tone, hasAction ? 'action' : '', spoken ?? ''].join('\u0000')
   // Whether the button holds focus on iOS and Android, by the keyboard or a
   // press, what the alert was as it was pressed, and whether the action held
   // focus as it left — see the comment at the top.

@@ -58,6 +58,11 @@ import {
   useModalTrigger,
   useTitleName,
 } from '../../modal'
+import {
+  BodyTextContext,
+  SurfaceTextsContext,
+  useBodyText,
+} from '../../modal/body-text'
 import { scrollNodeOf } from '../../modal/initial-focus'
 import { useKeyboardInset } from '../../overlay/keyboard'
 import { roomOf } from '../../picker'
@@ -622,6 +627,8 @@ function DialogBody({
 }: DialogBodyProps) {
   const layout = useLayout('Dialog.Body')
   const { ring, ...focusHandlers } = useBodyRing(onFocus, onBlur)
+  const bodyTexts = use(SurfaceTextsContext)
+  const bodyText = useBodyText(bodyTexts)
   const theme = useTheme()
   const styles = stylesOf(theme)
   const text = useTypeRole('tBody')
@@ -668,13 +675,18 @@ function DialogBody({
         props.style,
       )}
     >
-      {typeof children === 'string' ? (
-        <NativeText style={composeStyles<TextStyle>(text, styles.bodyText)}>
-          {children}
-        </NativeText>
-      ) : (
-        children
-      )}
+      <BodyTextContext value={bodyTexts}>
+        {typeof children === 'string' ? (
+          <NativeText
+            ref={bodyText}
+            style={composeStyles<TextStyle>(text, styles.bodyText)}
+          >
+            {children}
+          </NativeText>
+        ) : (
+          children
+        )}
+      </BodyTextContext>
     </ScrollView>
   )
 }
