@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.22.0](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.21.0...v0.22.0) (2026-12-05)
+
+
+### ⚠ BREAKING CHANGES
+
+* **snackbar:** Snackbar, Tooltip and EmptyState draw Kanso's look. Snackbar is an `ink` strip at most 560dp wide with its action and close drawn by Button and IconButton; a message stays 6 seconds, 10 with an action, so with no screen reader running an action snackbar now leaves after 10 seconds where it stayed until closed, and `timeout: 0` keeps it; it still stays until closed while a screen reader runs, and always on the web; a shorter `timeout` is held to that; Android reads it from a polite live region and still announces it, so TalkBack may read it twice; a message fades out over 150ms, and `onClose` runs as the fade starts. Tooltip is an `ink` label at most 240dp wide that opens 4dp below the control after 500ms and fades in and out over 150ms, and by default no longer hands its label to the control as its accessibility hint; pass `purpose="hint"` for that. EmptyState draws the four status marks with a 48dp accent or tonal button, and `icon` on its column layouts is deprecated and draws nothing. Overrides of `--kui-color-inverse-surface`, `--kui-color-inverse-on-surface`, `--kui-color-inverse-primary` and the other Material Design properties the README lists no longer reach them. See "Upgrading to Kanso's Snackbar, Tooltip and EmptyState" in the README.
+* update @kanso-labs/kanso-ui-core to 0.8.0 ([#959](https://github.com/kanso-labs/react-native-kanso-ui/issues/959))
+* **dialog:** `defineProductTheme`, re-exported from kanso-ui-core, throws a `ProductThemeError` for a palette whose `accentOnInk` falls below 4.5:1 on `ink` under the 12% pressed state layer. Pick an `accentOnInk` that holds 4.5:1 there, in light and in dark. See "Upgrading to kanso-ui-core 0.8.0" in the README.
+
+### Features
+
+* **dialog:** move Dialog and Sheet to Kanso ([#959](https://github.com/kanso-labs/react-native-kanso-ui/issues/959)) ([5ddb45b](https://github.com/kanso-labs/react-native-kanso-ui/commit/5ddb45b6a681a5a57d8230e766cc7f08009d724a))
+* **snackbar:** move Snackbar, Tooltip and EmptyState to Kanso ([#960](https://github.com/kanso-labs/react-native-kanso-ui/issues/960)) ([7472b0b](https://github.com/kanso-labs/react-native-kanso-ui/commit/7472b0bb5b42c038eba4dcad22703cebc080b758))
+
+
+### Bug Fixes
+
+* **dialog:** keep focus and the screen reader where they belong in Dialog, Sheet, Snackbar and InlineAlert ([#963](https://github.com/kanso-labs/react-native-kanso-ui/issues/963)) ([c839336](https://github.com/kanso-labs/react-native-kanso-ui/commit/c839336d5660c3d291a4842bfce1b65328bfcf6f))
+* **inline-alert:** count a press as focus until the alert answers it, not until a blur ([#960](https://github.com/kanso-labs/react-native-kanso-ui/issues/960)) ([7472b0b](https://github.com/kanso-labs/react-native-kanso-ui/commit/7472b0bb5b42c038eba4dcad22703cebc080b758))
+* **meter:** draw a target at the value inside the fill's end, or after a fill too narrow to hold it ([#960](https://github.com/kanso-labs/react-native-kanso-ui/issues/960)) ([7472b0b](https://github.com/kanso-labs/react-native-kanso-ui/commit/7472b0bb5b42c038eba4dcad22703cebc080b758))
+
+
+### Dependencies
+
+* update @kanso-labs/kanso-ui-core to 0.8.0 ([#959](https://github.com/kanso-labs/react-native-kanso-ui/issues/959)) ([5ddb45b](https://github.com/kanso-labs/react-native-kanso-ui/commit/5ddb45b6a681a5a57d8230e766cc7f08009d724a))
+* update dependency @kanso-labs/kanso-ui-core to v0.8.0 ([#957](https://github.com/kanso-labs/react-native-kanso-ui/issues/957)) ([b734f81](https://github.com/kanso-labs/react-native-kanso-ui/commit/b734f8122f9efe840fa623093d2bd098db5e23c9))
+
 ## [0.21.0](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.20.0...v0.21.0) (2026-12-04)
 
 
