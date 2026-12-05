@@ -21,7 +21,6 @@ import {
   useState,
 } from 'react'
 import {
-  AccessibilityInfo,
   I18nManager,
   Modal,
   Platform,
@@ -46,7 +45,7 @@ import { StandardIconColorContext } from '../button/standard'
 import { OverlayHost } from '../overlay'
 import { textOf } from '../plain-text'
 import { focusVisibleOn } from '../press'
-import { useScreenReader } from '../screen-reader'
+import { sendScreenReaderTo, useScreenReader } from '../screen-reader'
 import { SeparatorOrientationContext } from '../separator'
 import { useTheme } from '../theme/scope'
 import { composeStyles, themedStyles } from '../theme/styles'
@@ -265,7 +264,7 @@ function focusOf(
       title ??
       (panel === null ? null : (bodyText() ?? action ?? panel))
     if (target !== null) {
-      AccessibilityInfo.sendAccessibilityEvent(target, 'focus')
+      sendScreenReaderTo(target)
     }
   }
 }
@@ -676,7 +675,7 @@ function useReturnFocus(present: boolean, outer: ModalTrigger | null) {
 
     shown.current = present
     if (gone && trigger !== null && Platform.OS !== 'web') {
-      AccessibilityInfo.sendAccessibilityEvent(trigger, 'focus')
+      sendScreenReaderTo(trigger)
     }
   }, [outer, present])
 }

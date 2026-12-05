@@ -1,9 +1,28 @@
+import type { HostInstance } from 'react-native'
+
 import { useEffect, useState } from 'react'
 import { AccessibilityInfo, Platform } from 'react-native'
 
 // Whether a screen reader is running, which a snackbar's timeout and a modal
-// surface's opening on Android both wait on. Internal: nothing here is
-// exported from the package.
+// surface's opening on Android both wait on, and the one way the library
+// sends a screen reader to an element. Internal: nothing here is exported
+// from the package.
+
+/**
+ * Sends VoiceOver or TalkBack to `target`, unless it has left the screen.
+ * React Native's renderer logs "sendAccessibilityEvent was called with a ref
+ * that isn't a native component" for an element that has unmounted, which a
+ * development build shows as an error, and moves nothing: a headline
+ * replaced while a dialog waits for TalkBack, or the button that opened a
+ * surface gone by the time it closes. An element with no `isConnected`, as a
+ * test renderer draws, is sent to.
+ */
+function sendScreenReaderTo(target: HostInstance) {
+  if ('isConnected' in target && !target.isConnected) {
+    return
+  }
+  AccessibilityInfo.sendAccessibilityEvent(target, 'focus')
+}
 
 /**
  * Whether VoiceOver or TalkBack is running, `null` until the platform has
@@ -46,4 +65,4 @@ function useScreenReader(): boolean | null {
   return running
 }
 
-export { useScreenReader }
+export { sendScreenReaderTo, useScreenReader }

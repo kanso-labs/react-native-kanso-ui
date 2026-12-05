@@ -1653,6 +1653,38 @@ describe('Dialog', () => {
       expect(send).toHaveBeenCalledTimes(1)
     })
 
+    // The headline in place when the hold began has gone, and React Native's
+    // renderer would log that it isn't a native component.
+    it('sends TalkBack to the headline drawn once it has settled, when it was replaced mid-hold', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android')
+      talkBack(true)
+      const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      const first = createRef<ComponentRef<typeof Text>>()
+      const second = createRef<ComponentRef<typeof Text>>()
+      const headline = (key: string, ref: typeof first) => (
+        <Dialog.Content defaultOpen testID="panel">
+          <Dialog.Header>
+            <Dialog.Title key={key} ref={ref}>
+              Headline
+            </Dialog.Title>
+          </Dialog.Header>
+        </Dialog.Content>
+      )
+      await render(headline('first', first))
+      const gone = first.current
+
+      await fireEvent(modal(), 'show')
+      await advance(500)
+      await screen.rerender(headline('second', second))
+      await advance(1000)
+
+      expect(gone).not.toBe(null)
+      expect(second.current).not.toBe(null)
+      expect(send).toHaveBeenCalledTimes(1)
+      // Compared by identity, since a failure would print the whole tree.
+      expect(send.mock.calls[0][0] === second.current).toBe(true)
+    })
+
     it('sends TalkBack to the body’s text once it has settled, when it has no title and only a destructive action', async () => {
       jest.replaceProperty(Platform, 'OS', 'android')
       talkBack(true)

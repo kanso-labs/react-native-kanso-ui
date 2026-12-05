@@ -36,6 +36,7 @@ import {
 } from '../../glyphs'
 import { IconStyleContext } from '../../glyphs/icon-style'
 import { spokenTextOf } from '../../plain-text'
+import { sendScreenReaderTo } from '../../screen-reader'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 import { nativeWeight, useTypeRole } from '../../typography/roles'
@@ -501,7 +502,7 @@ function InlineAlert({
         return undefined
       }
       const frame = requestAnimationFrame(() => {
-        AccessibilityInfo.sendAccessibilityEvent(body, 'focus')
+        sendScreenReaderTo(body)
       })
       return () => {
         cancelAnimationFrame(frame)

@@ -4,7 +4,6 @@ import type { SharedValue } from 'react-native-reanimated'
 
 import { useEffect, useRef } from 'react'
 import {
-  AccessibilityInfo,
   BackHandler,
   I18nManager,
   Platform,
@@ -22,6 +21,7 @@ import {
 
 import type { OverlaySide, Rect } from './placement'
 
+import { sendScreenReaderTo } from '../screen-reader'
 import { useTheme } from '../theme/scope'
 import { useHiddenBelow } from './host'
 
@@ -324,7 +324,7 @@ function useBackToClose(close: () => void, active: boolean) {
 function useFocusOnPlaced(ready: boolean, target: HostInstance | null) {
   useEffect(() => {
     if (ready && target !== null && Platform.OS !== 'web') {
-      AccessibilityInfo.sendAccessibilityEvent(target, 'focus')
+      sendScreenReaderTo(target)
     }
   }, [ready, target])
 }
@@ -442,7 +442,7 @@ function useReturnFocus(
       return undefined
     }
     if (Platform.OS !== 'web') {
-      AccessibilityInfo.sendAccessibilityEvent(target, 'focus')
+      sendScreenReaderTo(target)
       return undefined
     }
 
