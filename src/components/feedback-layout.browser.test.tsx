@@ -1,7 +1,10 @@
 /// <reference lib="dom" />
 import type { ReactElement } from 'react'
+import type { HostInstance } from 'react-native'
 
+import { createRef } from 'react'
 import { AppRegistry } from 'react-native'
+import Animated from 'react-native-reanimated'
 import { afterEach, describe, expect, it } from 'vitest'
 import { page } from 'vitest/browser'
 
@@ -115,6 +118,22 @@ function textBox(text: string) {
 }
 
 describe('Snackbar', () => {
+  // A leaving strip is made `inert` through its ref, which Reanimated hands
+  // the caller as the wrapped view's own: under React Native Web, the DOM
+  // node. Jest has no DOM, so its test stands an `HTMLElement` in; this pins
+  // the node itself. The strip's fade cannot be caught here, since the run
+  // asks for reduced motion and a strip then leaves at once.
+  it('reaches the DOM node through a ref on Reanimated’s view', async () => {
+    const ref = createRef<HostInstance>()
+    await mounted(
+      'feedback-animated-ref',
+      <Animated.View ref={ref} testID="animated" />,
+    )
+
+    expect(ref.current).toBeInstanceOf(HTMLElement)
+    expect(ref.current).toBe(elementOf('animated'))
+  })
+
   it('is a 48dp strip with its 36dp controls inside it', async () => {
     const queue = new Snackbar.Queue()
     queue.add('Label', { action: ACTION, showCloseButton: true })
