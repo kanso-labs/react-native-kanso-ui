@@ -101,7 +101,10 @@ const NO_ERRORS: Errors = {}
  * A form whose submission goes out to a stand-in for a server and comes back
  * with an error for the headline.
  */
-function AsyncSubmitForm(args: ComponentProps<typeof Form>) {
+function AsyncSubmitForm({
+  focusesError = true,
+  ...args
+}: ComponentProps<typeof Form> & { readonly focusesError?: boolean }) {
   const [errors, setErrors] = useState(NO_ERRORS)
   const headline = useRef<ComponentRef<typeof TextInput>>(null)
 
@@ -110,10 +113,10 @@ function AsyncSubmitForm(args: ComponentProps<typeof Form>) {
   // Moved after they render rather than with the reply, so the field is
   // already marked invalid when focus lands on it.
   useEffect(() => {
-    if (errors.headline !== undefined) {
+    if (focusesError && errors.headline !== undefined) {
       headline.current?.focus()
     }
-  }, [errors])
+  }, [errors, focusesError])
 
   return (
     <View style={styles.sample}>
@@ -155,6 +158,22 @@ const AsyncSubmit: Story = {
   render: (args) => <AsyncSubmitForm {...args} />,
 }
 
-export { AsyncSubmit, Default, NativeValidation, ServerErrors }
+// The same round trip, with focus left where it was. The error appears under
+// the headline while the screen reader's cursor stays on Submit, and is
+// announced as it appears: by a live region on Android and under React
+// Native Web, and by an announcement on iOS. Where focus moves to the field
+// instead, as in Async Submit, the field reads the error as part of its own
+// name, and that reading takes the place of the region's.
+const AsyncSubmitInPlace: Story = {
+  render: (args) => <AsyncSubmitForm {...args} focusesError={false} />,
+}
+
+export {
+  AsyncSubmit,
+  AsyncSubmitInPlace,
+  Default,
+  NativeValidation,
+  ServerErrors,
+}
 
 export default meta
