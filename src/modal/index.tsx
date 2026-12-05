@@ -26,6 +26,7 @@ import {
   Modal,
   Platform,
   StyleSheet,
+  TextInput,
   View,
 } from 'react-native'
 import { SafeAreaListener } from 'react-native-safe-area-context'
@@ -238,20 +239,31 @@ function boxKeyOf(panel: unknown) {
 // first one inside, which may be that action. On the web, keyboard focus is
 // placed by `useInitialFocus` instead, on the safe action the alert dialog
 // pattern asks for.
+//
+// A field the surface focused as it opened, through its own `autoFocus`,
+// keeps the screen reader instead, as it keeps keyboard focus on the web: the
+// keyboard is up on it, and its own focus event, which a screen reader would
+// have followed, may have come while TalkBack was held off. A field focused
+// once the window was open is one in it, since the window covers the screen;
+// one focused before, `before`, is behind it.
 function focusOf(
   title: HostInstance | null,
   panel: HostInstance | null,
   actions: ReadonlyMap<HostInstance, boolean>,
   bodyText: () => HostInstance | null,
+  before: HostInstance | null,
 ) {
   return () => {
     if (Platform.OS === 'web') {
       return
     }
 
+    const field = TextInput.State.currentlyFocusedInput() ?? null
     const action = [...actions].find(([, critical]) => !critical)?.[0]
     const target =
-      title ?? (panel === null ? null : (bodyText() ?? action ?? panel))
+      (field === before ? null : field) ??
+      title ??
+      (panel === null ? null : (bodyText() ?? action ?? panel))
     if (target !== null) {
       AccessibilityInfo.sendAccessibilityEvent(target, 'focus')
     }
@@ -298,7 +310,13 @@ function ModalWindow({
   const critical = useCriticalActions()
   const texts = useBodyTexts()
   const ready = focus?.ready === true
-  const sendFocus = focusOf(title, panel, critical.drawn, texts.first)
+  // The field focused as the window opened, which is not one in it.
+  const [before] = useState(() =>
+    Platform.OS === 'web'
+      ? null
+      : (TextInput.State.currentlyFocusedInput() ?? null),
+  )
+  const sendFocus = focusOf(title, panel, critical.drawn, texts.first, before)
   // On Android a dialog's and a sheet's content, which name their part, is
   // held from TalkBack while it settles, unless no screen reader is running;
   // see the header.

@@ -5,6 +5,7 @@ import { CloseGlyph } from '../../glyphs'
 import { Button } from '../button'
 import { IconButton } from '../icon-button'
 import { Text } from '../text'
+import { TextField } from '../text-field'
 
 // The library's own close glyph, hoisted so it is one stable element per
 // render, which is what react-perf's no-jsx-as-prop is after.
@@ -297,6 +298,33 @@ const ThreeActions: Story = {
   ),
 }
 
+// A dialog whose field takes focus as it opens, through its own `autoFocus`.
+// The keyboard is up on the field, and a screen reader should start there
+// too, on "Label", not on the headline.
+const WithField: Story = {
+  render: () => (
+    <Dialog defaultOpen>
+      <Button variant="outlined">Open dialog</Button>
+      <Dialog.Content>
+        <Dialog.Header>
+          <Dialog.Title>Headline</Dialog.Title>
+        </Dialog.Header>
+        <Dialog.Body>
+          <TextField autoFocus label="Label" />
+        </Dialog.Body>
+        <Dialog.Footer>
+          <Button slot="close" variant="text">
+            Cancel
+          </Button>
+          <Button slot="close" variant="text">
+            Save
+          </Button>
+        </Dialog.Footer>
+      </Dialog.Content>
+    </Dialog>
+  ),
+}
+
 export default meta
 export {
   AlertDialog,
@@ -310,4 +338,5 @@ export {
   UntitledDestructive,
   UntitledWithCancel,
   UntitledWithEmphasis,
+  WithField,
 }

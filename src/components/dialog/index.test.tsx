@@ -34,6 +34,7 @@ import {
   Platform,
   StyleSheet,
   Text,
+  TextInput,
 } from 'react-native'
 import { getAnimatedStyle } from 'react-native-reanimated'
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context'
@@ -1730,6 +1731,67 @@ describe('Dialog', () => {
 
       expect(held()).toBe('auto')
       expect(send).toHaveBeenCalledTimes(1)
+    })
+
+    // The keyboard is up on the field, and its own focus event, which
+    // TalkBack would have followed, came while the content was held.
+    it('sends TalkBack to a field the dialog focused as it opened, not the title', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android')
+      talkBack(true)
+      const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      const field = createRef<ComponentRef<typeof TextInput>>()
+      jest
+        .spyOn(TextInput.State, 'currentlyFocusedInput')
+        .mockImplementation(() => field.current ?? undefined)
+      await render(
+        <Dialog.Content defaultOpen testID="panel">
+          <Dialog.Header>
+            <Dialog.Title>Headline</Dialog.Title>
+          </Dialog.Header>
+          <Dialog.Body>
+            <TextInput accessibilityLabel="Label" autoFocus ref={field} />
+          </Dialog.Body>
+        </Dialog.Content>,
+      )
+
+      await fireEvent(modal(), 'show')
+      await advance(1500)
+
+      expect(field.current).not.toBe(null)
+      expect(send).toHaveBeenCalledTimes(1)
+      // Compared by identity, since a failure would print the whole tree.
+      expect(send.mock.calls[0][0] === field.current).toBe(true)
+    })
+
+    it('sends it to the title past a field focused before it opened', async () => {
+      const user = setUpUser()
+      const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      // A field on the screen behind, focused all along.
+      const behind = createRef<ComponentRef<typeof TextInput>>()
+      const ref = createRef<ComponentRef<typeof Text>>()
+      jest
+        .spyOn(TextInput.State, 'currentlyFocusedInput')
+        .mockImplementation(() => behind.current ?? undefined)
+      await render(
+        <>
+          <TextInput accessibilityLabel="Behind" ref={behind} />
+          <Dialog>
+            <Button>Open</Button>
+            <Dialog.Content testID="panel">
+              <Dialog.Header>
+                <Dialog.Title ref={ref}>Headline</Dialog.Title>
+              </Dialog.Header>
+            </Dialog.Content>
+          </Dialog>
+        </>,
+      )
+
+      await user.press(screen.getByRole('button', { name: 'Open' }))
+      await fireEvent(modal(), 'show')
+
+      expect(send).toHaveBeenCalledTimes(1)
+      // Compared by identity, since a failure would print the whole tree.
+      expect(send.mock.calls[0][0] === ref.current).toBe(true)
     })
 
     it('hides nothing from VoiceOver, and sends it to the title as it shows', async () => {
