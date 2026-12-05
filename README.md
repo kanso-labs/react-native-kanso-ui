@@ -608,8 +608,10 @@ compiles, but these change what a call site draws:
   focus as it mounted, while still hidden. On iOS and Android the screen reader
   is still sent to the title as the surface shows, and back to its opener as it
   goes; a surface with no title sends it to its first action that is not
-  `critical`, or else to the first text in its body, or else to the panel, and
-  warns in a development build.
+  `critical`, or else to the body's text, or else to the panel, and warns in a
+  development build. The body's text is a string body, or the first of the
+  library's `Text` in it, the outer one where one is drawn inside another; a
+  body written with React Native's own `Text` sends it to the panel.
 - **A dialog's or a sheet's body that scrolls draws Kanso's `focus-ring`** when
   a keyboard focuses it, 2dp inside its edge, where it drew the browser's own
   outline.
@@ -664,9 +666,10 @@ and prop still compiles, but these change what a call site draws:
   It rises 16dp as it fades in over 300ms, and under reduced motion only fades;
   it used to rise its own height, and appear at once under reduced motion. It
   fades out over 150ms as it closes, where it went at once, and still goes at
-  once under reduced motion; `onClose` runs as the fade starts. Under forced
-  colours on the web it keeps a 1dp border, and its controls' ring is
-  `Highlight`.
+  once under reduced motion; `onClose` runs as the fade starts, and for the fade
+  the message is hidden from screen readers and its controls are disabled, so a
+  test that queries Undo by role then finds none. Under forced colours on the
+  web it keeps a 1dp border, and its controls' ring is `Highlight`.
 - **A snackbar with an action now leaves on its own when no screen reader is
   running.** 0.21.0 and earlier kept every message with an action until it was
   closed; now, with neither VoiceOver nor TalkBack running, it leaves after ten

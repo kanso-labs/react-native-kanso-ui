@@ -1078,6 +1078,9 @@ describe('Snackbar', () => {
       })
 
       expect(controls).toHaveLength(2)
+      // What pins the keyboard's and a reader's path: the presses below go
+      // nowhere without it too, since a leaving strip takes no pointer
+      // events, which Testing Library honours.
       expect(controls[0]).toBeDisabled()
       expect(controls[1]).toBeDisabled()
       await fireEvent.press(controls[0])
@@ -1085,6 +1088,50 @@ describe('Snackbar', () => {
       expect(onPress).not.toHaveBeenCalled()
       expect(onClose).toHaveBeenCalledTimes(1)
       await expectGone('Label')
+    })
+
+    // A browser refuses `aria-hidden` over a control that still holds focus,
+    // and Chrome warns of it, so the web takes `inert` instead, set on the
+    // element the strip's ref holds. Jest has no DOM, so whatever reaches the
+    // check stands in for an element.
+    it('makes a message fading out inert on the web, rather than aria-hidden', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
+      const nodes = new Set<{ inert?: boolean }>()
+      Object.defineProperty(globalThis, 'HTMLElement', {
+        configurable: true,
+        value: {
+          [Symbol.hasInstance](node: unknown) {
+            if (typeof node === 'object' && node !== null) {
+              nodes.add(node)
+            }
+            return true
+          },
+        },
+      })
+      try {
+        const queue = new Snackbar.Queue()
+        await renderSnackbar(queue)
+        const key = await announce(queue, 'Label', {
+          action: { label: 'Undo', onPress: () => undefined },
+        })
+        await advance(motion.durationMedium2)
+
+        // The one node `inert` was set on, among those other checks read.
+        const inert = [...nodes].filter((node) => 'inert' in node)
+        expect(inert).toHaveLength(1)
+        const [node] = inert
+        expect(node.inert).toBe(false)
+
+        await act(() => {
+          queue.close(key)
+        })
+        await advance(0)
+
+        expect(node.inert).toBe(true)
+        expect(strip().props['aria-hidden']).toBeUndefined()
+      } finally {
+        Reflect.deleteProperty(globalThis, 'HTMLElement')
+      }
     })
 
     it('lets a newer message take the place of one fading out at once', async () => {
