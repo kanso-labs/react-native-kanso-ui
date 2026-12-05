@@ -46,6 +46,7 @@ import { focusVisibleOn } from '../press'
 import { SeparatorOrientationContext } from '../separator'
 import { useTheme } from '../theme/scope'
 import { composeStyles, themedStyles } from '../theme/styles'
+import { TextLineContext, TextSizeContext } from '../typography/size'
 import { BodyTextContext, SurfaceTextsContext, useBodyTexts } from './body-text'
 import { placeInitialFocus } from './initial-focus'
 
@@ -275,36 +276,44 @@ function ModalWindow({
           opens nothing; only the surface's buttons take the close slot. Nor
           does a button in it take the tooltip of the one that opened it, nor
           a rule in it run the way the toolbar that opened it set, or an
-          icon button in it take the colour that toolbar gives its own. */}
+          icon button in it take the colour that toolbar gives its own. A
+          surface declared inside a text is a window of its own, so neither
+          that text's line nor its size reaches it: its body's text is never
+          a nested run, a link in it never inline, and a keycap in it never
+          the sentence's size. */}
       <ButtonSlotContext value={null}>
         <SurfaceTextsContext value={texts.register}>
           <BodyTextContext value={null}>
-            <CriticalActionsContext value={critical.actions}>
-              <ButtonTooltipContext value={null}>
-                <SeparatorOrientationContext value={null}>
-                  <StandardIconColorContext value={null}>
-                    <OverlayHost>
-                      {/* A screen reader and a keyboard skip the scrim: the first
+            <TextLineContext value={undefined}>
+              <TextSizeContext value={undefined}>
+                <CriticalActionsContext value={critical.actions}>
+                  <ButtonTooltipContext value={null}>
+                    <SeparatorOrientationContext value={null}>
+                      <StandardIconColorContext value={null}>
+                        <OverlayHost>
+                          {/* A screen reader and a keyboard skip the scrim: the first
               closes the surface with the back or escape gesture, the second
               with Escape. React Native Web's Pressable is a tab stop unless
               told otherwise, whatever `focusable` says. */}
-                      <AnimatedPressable
-                        accessible={false}
-                        aria-hidden
-                        focusable={false}
-                        onPress={onScrimPress}
-                        style={composeStyles<AnimatedStyle<ViewStyle>>(
-                          styles.scrim,
-                          scrim,
-                        )}
-                        tabIndex={-1}
-                      />
-                      {children}
-                    </OverlayHost>
-                  </StandardIconColorContext>
-                </SeparatorOrientationContext>
-              </ButtonTooltipContext>
-            </CriticalActionsContext>
+                          <AnimatedPressable
+                            accessible={false}
+                            aria-hidden
+                            focusable={false}
+                            onPress={onScrimPress}
+                            style={composeStyles<AnimatedStyle<ViewStyle>>(
+                              styles.scrim,
+                              scrim,
+                            )}
+                            tabIndex={-1}
+                          />
+                          {children}
+                        </OverlayHost>
+                      </StandardIconColorContext>
+                    </SeparatorOrientationContext>
+                  </ButtonTooltipContext>
+                </CriticalActionsContext>
+              </TextSizeContext>
+            </TextLineContext>
           </BodyTextContext>
         </SurfaceTextsContext>
       </ButtonSlotContext>
