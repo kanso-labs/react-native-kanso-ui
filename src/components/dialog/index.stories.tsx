@@ -169,7 +169,7 @@ const Destructive: Story = {
 }
 
 // A dialog with no title has no name, which is what the development build
-// warns of and what axe's aria-dialog-name fails on the web. The two stories
+// warns of and what axe's aria-dialog-name fails on the web. The three stories
 // below are untitled on purpose, to show where a screen reader starts in
 // such a dialog, so the rule is turned off for them and for no other.
 const UNTITLED_ON_PURPOSE = {
@@ -200,7 +200,31 @@ const UntitledDestructive: Story = {
   ),
 }
 
-// The same dialog, its body a sentence with one word set apart in a run of
+// The same dialog with Cancel before Delete. A screen reader on iOS and
+// Android should still start on the body, "It can’t be undone.", since one
+// that lands on Cancel reads "Cancel" alone and never what it cancels. On the
+// web keyboard focus goes to Cancel, as the alert dialog pattern asks.
+const UntitledWithCancel: Story = {
+  parameters: UNTITLED_ON_PURPOSE,
+  render: () => (
+    <Dialog defaultOpen>
+      <Button variant="outlined">Open alert</Button>
+      <Dialog.Content role="alertdialog">
+        <Dialog.Body>It can’t be undone.</Dialog.Body>
+        <Dialog.Footer>
+          <Button slot="close" variant="text">
+            Cancel
+          </Button>
+          <Button slot="close" variant="critical">
+            Delete
+          </Button>
+        </Dialog.Footer>
+      </Dialog.Content>
+    </Dialog>
+  ),
+}
+
+// The first untitled dialog, its body a sentence with one word set apart in a run of
 // its own. The screen reader should start on the whole sentence and read it
 // as one line, "It can’t be undone.", never stopping on "undone" alone.
 const UntitledWithEmphasis: Story = {
@@ -284,5 +308,6 @@ export {
   LongBody,
   ThreeActions,
   UntitledDestructive,
+  UntitledWithCancel,
   UntitledWithEmphasis,
 }

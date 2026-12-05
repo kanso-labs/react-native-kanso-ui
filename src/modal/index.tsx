@@ -194,8 +194,8 @@ type ModalWindowProps = {
   readonly onScrimPress: (() => void) | undefined
   /**
    * The surface's panel, which a screen reader is sent to once the window
-   * shows where it has no headline, no action that is not destructive and no
-   * text in its body.
+   * shows where it has no headline, no text in its body and no action that
+   * is not destructive.
    */
   readonly panel?: HostInstance | null
   /**
@@ -227,14 +227,17 @@ function boxKeyOf(panel: unknown) {
 
 // Sends the screen reader to the headline once the window has shown, which
 // is the start of the question and never an action. A dialog or a sheet,
-// which hands over its panel, sends it with no headline to its first action
-// that is not destructive, or else to the first text in its body, where
-// Kanso puts the question when there is no headline, so it never opens on a
+// which hands over its panel, sends it with no headline to the first text in
+// its body, where Kanso puts the question when there is no headline, or else
+// to its first action that is not destructive, so it never opens on a
 // destructive action written first, as the system's own placement, the first
-// element it can read, would. The panel is last: it is no element a screen
-// reader lands on, so VoiceOver moves on from it to the first one inside,
-// which may be that action. On the web, keyboard focus is placed by
-// `useInitialFocus` instead.
+// element it can read, would. The text comes before a safe action because a
+// screen reader's focus is a reading cursor: one that lands on Cancel reads
+// "Cancel" alone, and never what it cancels. The panel is last: it is no
+// element a screen reader lands on, so VoiceOver moves on from it to the
+// first one inside, which may be that action. On the web, keyboard focus is
+// placed by `useInitialFocus` instead, on the safe action the alert dialog
+// pattern asks for.
 function focusOf(
   title: HostInstance | null,
   panel: HostInstance | null,
@@ -248,7 +251,7 @@ function focusOf(
 
     const action = [...actions].find(([, critical]) => !critical)?.[0]
     const target =
-      title ?? (panel === null ? null : (action ?? bodyText() ?? panel))
+      title ?? (panel === null ? null : (bodyText() ?? action ?? panel))
     if (target !== null) {
       AccessibilityInfo.sendAccessibilityEvent(target, 'focus')
     }
@@ -313,7 +316,7 @@ function ModalWindow({
   useInitialFocus(focus, critical.marked)
 
   // A surface with no headline has no name to open on, so a screen reader
-  // starts at its first safe action rather than at the question.
+  // starts at the first text in its body rather than at the question's name.
   useEffect(() => {
     if (__DEV__ && part !== undefined && ready && title === null) {
       warnUntitled(part)
@@ -736,7 +739,7 @@ function useTitleName(
  */
 function warnUntitled(part: string) {
   console.warn(
-    `react-native-kanso-ui: ${part} opened with no title, so it has no name and a screen reader starts at its first action that is not destructive. Give it a ${part.replace('.Content', '.Title')}.`,
+    `react-native-kanso-ui: ${part} opened with no title, so it has no name and a screen reader starts at the first text in its body. Give it a ${part.replace('.Content', '.Title')}.`,
   )
 }
 

@@ -1744,13 +1744,35 @@ describe('Dialog', () => {
       expect(send).toHaveBeenCalledTimes(1)
     })
 
-    it('sends it to the first action that is not destructive when it has no title', async () => {
+    // A screen reader that lands on Cancel reads "Cancel" alone, and never
+    // what it cancels.
+    it('sends it to the body’s text, not a safe action, when it has no title', async () => {
+      jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      await render(
+        <Dialog.Content defaultOpen role="alertdialog" testID="panel">
+          <Dialog.Body>It can’t be undone.</Dialog.Body>
+          <Dialog.Footer>
+            <Button variant="text">Cancel</Button>
+            <Button variant="critical">Delete</Button>
+          </Dialog.Footer>
+        </Dialog.Content>,
+      )
+
+      await fireEvent(modal(), 'show')
+
+      expect(send).toHaveBeenCalledTimes(1)
+      expect(String(textOfNode(send.mock.calls[0][0]))).toBe(
+        'It can’t be undone.',
+      )
+    })
+
+    it('sends it to the first action that is not destructive when it has no title and no text', async () => {
       jest.spyOn(console, 'warn').mockImplementation(() => undefined)
       const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
       const cancel = createRef<HostInstance>()
       await render(
         <Dialog.Content defaultOpen role="alertdialog" testID="panel">
-          <Dialog.Body>It can’t be undone.</Dialog.Body>
           <Dialog.Footer>
             <Button variant="critical">Delete</Button>
             <Button ref={cancel} variant="text">

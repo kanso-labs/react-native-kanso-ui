@@ -382,13 +382,31 @@ describe('Sheet', () => {
       expect(send).toHaveBeenCalledWith(ref.current, 'focus')
     })
 
-    it('sends it to the first action that is not destructive when it has no title', async () => {
+    it('sends it to the body’s text, not a safe action, when it has no title', async () => {
+      jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      await render(
+        <Sheet.Content defaultOpen testID="panel">
+          <Sheet.Body>Supporting line</Sheet.Body>
+          <Sheet.Footer>
+            <Button>Keep</Button>
+            <Button variant="critical">Delete</Button>
+          </Sheet.Footer>
+        </Sheet.Content>,
+      )
+
+      await fireEvent(modal(), 'show')
+
+      expect(send).toHaveBeenCalledTimes(1)
+      expect(String(textOfNode(send.mock.calls[0][0]))).toBe('Supporting line')
+    })
+
+    it('sends it to the first action that is not destructive when it has no title and no text', async () => {
       jest.spyOn(console, 'warn').mockImplementation(() => undefined)
       const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
       const keep = createRef<HostInstance>()
       await render(
         <Sheet.Content defaultOpen testID="panel">
-          <Sheet.Body>Supporting line</Sheet.Body>
           <Sheet.Footer>
             <Button variant="critical">Delete</Button>
             <Button ref={keep}>Keep</Button>
