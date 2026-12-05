@@ -607,7 +607,8 @@ compiles, but these change what a call site draws:
   focus as it mounted, while still hidden. On iOS and Android the screen reader
   is still sent to the title as the surface shows, and back to its opener as it
   goes; a surface with no title sends it to its first action that is not
-  `critical`, or else to the panel, and warns in a development build.
+  `critical`, or else to the first text in its body, or else to the panel, and
+  warns in a development build.
 - **A dialog's or a sheet's body that scrolls draws Kanso's `focus-ring`** when
   a keyboard focuses it, 2dp inside its edge, where it drew the browser's own
   outline.

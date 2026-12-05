@@ -266,6 +266,18 @@ function styleOf(element: {
   return StyleSheet.flatten([element.props.style]) ?? {}
 }
 
+// The words a text a ref was handed holds, through the context providers
+// React Native's Text wraps them in.
+function textOfNode(node: unknown): unknown {
+  if (typeof node !== 'object' || node === null || !('props' in node)) {
+    return node
+  }
+  const { props } = node
+  return typeof props === 'object' && props !== null && 'children' in props
+    ? textOfNode(props.children)
+    : undefined
+}
+
 function textStyleOf(element: {
   props: { style?: StyleProp<TextStyle> }
 }): TextStyle {
@@ -385,6 +397,24 @@ describe('Sheet', () => {
 
       expect(keep.current).not.toBe(null)
       expect(send).toHaveBeenCalledWith(keep.current, 'focus')
+    })
+
+    it('sends it to the body’s text when it has no title and only a destructive action', async () => {
+      jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      await render(
+        <Sheet.Content defaultOpen testID="panel">
+          <Sheet.Body>Supporting line</Sheet.Body>
+          <Sheet.Footer>
+            <Button variant="critical">Delete</Button>
+          </Sheet.Footer>
+        </Sheet.Content>,
+      )
+
+      await fireEvent(modal(), 'show')
+
+      expect(send).toHaveBeenCalledTimes(1)
+      expect(String(textOfNode(send.mock.calls[0][0]))).toBe('Supporting line')
     })
 
     it('warns in development when it opens with no title', async () => {

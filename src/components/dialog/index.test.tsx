@@ -46,6 +46,7 @@ import { Overlay } from '../../overlay'
 import { scopeFor } from '../../theme/scope'
 import { Button } from '../button'
 import { IconButton } from '../icon-button'
+import { Text as KuiText } from '../text'
 
 // What the next dialog the device draws is told about reduced motion.
 let mockReducedMotion = false
@@ -306,6 +307,18 @@ function styleOf(element: {
 }
 
 // A compact window at another text size, as the platform reports it.
+// The words a text a ref was handed holds, through the context providers
+// React Native's Text wraps them in.
+function textOfNode(node: unknown): unknown {
+  if (typeof node !== 'object' || node === null || !('props' in node)) {
+    return node
+  }
+  const { props } = node
+  return typeof props === 'object' && props !== null && 'children' in props
+    ? textOfNode(props.children)
+    : undefined
+}
+
 function textScaled(fontScale: number) {
   Dimensions.set({
     ...INITIAL,
@@ -1557,7 +1570,53 @@ describe('Dialog', () => {
       expect(send).toHaveBeenCalledWith(cancel.current, 'focus')
     })
 
-    it('sends it to its panel when it has no title and only a destructive action', async () => {
+    // A panel is no element a screen reader lands on, so VoiceOver would
+    // move on from it to the first one inside, which may be Delete.
+    it('sends it to the body’s text when it has no title and only a destructive action', async () => {
+      jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      await render(
+        <Dialog.Content defaultOpen role="alertdialog" testID="panel">
+          <Dialog.Body>It can’t be undone.</Dialog.Body>
+          <Dialog.Footer>
+            <Button variant="critical">Delete</Button>
+          </Dialog.Footer>
+        </Dialog.Content>,
+      )
+
+      await fireEvent(modal(), 'show')
+
+      expect(send).toHaveBeenCalledTimes(1)
+      expect(String(textOfNode(send.mock.calls[0][0]))).toBe(
+        'It can’t be undone.',
+      )
+    })
+
+    it('sends it to the first text in a body it draws itself', async () => {
+      jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      const first = createRef<ComponentRef<typeof Text>>()
+      await render(
+        <Dialog.Content defaultOpen role="alertdialog" testID="panel">
+          <Dialog.Body>
+            <KuiText ref={first}>Supporting line</KuiText>
+            <KuiText>It can’t be undone.</KuiText>
+          </Dialog.Body>
+          <Dialog.Footer>
+            <Button variant="critical">Delete</Button>
+          </Dialog.Footer>
+        </Dialog.Content>,
+      )
+
+      await fireEvent(modal(), 'show')
+
+      expect(first.current).not.toBe(null)
+      expect(send).toHaveBeenCalledTimes(1)
+      // Compared by identity, since a failure would print the whole tree.
+      expect(send.mock.calls[0][0] === first.current).toBe(true)
+    })
+
+    it('sends it to its panel when it has no title, no text and only a destructive action', async () => {
       jest.spyOn(console, 'warn').mockImplementation(() => undefined)
       const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
       const panel = createRef<HostInstance>()
@@ -1568,7 +1627,6 @@ describe('Dialog', () => {
           role="alertdialog"
           testID="panel"
         >
-          <Dialog.Body>It can’t be undone.</Dialog.Body>
           <Dialog.Footer>
             <Button variant="critical">Delete</Button>
           </Dialog.Footer>

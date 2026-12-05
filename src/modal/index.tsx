@@ -48,6 +48,7 @@ import { focusVisibleOn } from '../press'
 import { SeparatorOrientationContext } from '../separator'
 import { useTheme } from '../theme/scope'
 import { composeStyles, themedStyles } from '../theme/styles'
+import { BodyTextContext, SurfaceTextsContext, useBodyTexts } from './body-text'
 import { placeInitialFocus } from './initial-focus'
 
 // The window a modal surface is drawn in, and what a dialog and a sheet share
@@ -147,7 +148,8 @@ type ModalWindowProps = {
   readonly onScrimPress: (() => void) | undefined
   /**
    * The surface's panel, which a screen reader is sent to once the window
-   * shows where it has no headline and no action that is not destructive.
+   * shows where it has no headline, no action that is not destructive and no
+   * text in its body.
    */
   readonly panel?: HostInstance | null
   /**
@@ -180,14 +182,18 @@ function boxKeyOf(panel: unknown) {
 // Sends the screen reader to the headline once the window has shown, which
 // is the start of the question and never an action. A dialog or a sheet,
 // which hands over its panel, sends it with no headline to its first action
-// that is not destructive, or else to the panel, so it never opens on a
+// that is not destructive, or else to the first text in its body, where
+// Kanso puts the question when there is no headline, so it never opens on a
 // destructive action written first, as the system's own placement, the first
-// element it can read, would. On the web, keyboard focus is placed by
+// element it can read, would. The panel is last: it is no element a screen
+// reader lands on, so VoiceOver moves on from it to the first one inside,
+// which may be that action. On the web, keyboard focus is placed by
 // `useInitialFocus` instead.
 function focusOf(
   title: HostInstance | null,
   panel: HostInstance | null,
   actions: ReadonlyMap<HostInstance, boolean>,
+  bodyText: () => HostInstance | null,
 ) {
   return () => {
     if (Platform.OS === 'web') {
@@ -195,7 +201,8 @@ function focusOf(
     }
 
     const action = [...actions].find(([, critical]) => !critical)?.[0]
-    const target = title ?? (panel === null ? null : (action ?? panel))
+    const target =
+      title ?? (panel === null ? null : (action ?? bodyText() ?? panel))
     if (target !== null) {
       AccessibilityInfo.sendAccessibilityEvent(target, 'focus')
     }
@@ -239,6 +246,7 @@ function ModalWindow({
 }: ModalWindowProps) {
   const styles = stylesOf(useTheme())
   const critical = useCriticalActions()
+  const texts = useBodyTexts()
   const ready = focus?.ready === true
   const nesting = useNesting(focus?.panel)
 
@@ -259,7 +267,7 @@ function ModalWindow({
       aria-labelledby={Platform.OS === 'web' ? labelledBy : undefined}
       navigationBarTranslucent
       onRequestClose={isKeyboardDismissDisabled ? ignore : onClose}
-      onShow={focusOf(title, panel, critical.drawn)}
+      onShow={focusOf(title, panel, critical.drawn, texts.first)}
       statusBarTranslucent
       supportedOrientations={ORIENTATIONS}
       transparent
@@ -273,32 +281,36 @@ function ModalWindow({
           icon button in it take the colour that toolbar gives its own. */}
       <ButtonSlotContext value={null}>
         <NestedSurfacesContext value={nesting.register}>
-          <CriticalActionsContext value={critical.actions}>
-            <ButtonTooltipContext value={null}>
-              <SeparatorOrientationContext value={null}>
-                <StandardIconColorContext value={null}>
-                  <OverlayHost>
-                    {/* A screen reader and a keyboard skip the scrim: the first
+          <SurfaceTextsContext value={texts.register}>
+            <BodyTextContext value={null}>
+              <CriticalActionsContext value={critical.actions}>
+                <ButtonTooltipContext value={null}>
+                  <SeparatorOrientationContext value={null}>
+                    <StandardIconColorContext value={null}>
+                      <OverlayHost>
+                        {/* A screen reader and a keyboard skip the scrim: the first
               closes the surface with the back or escape gesture, the second
               with Escape. React Native Web's Pressable is a tab stop unless
               told otherwise, whatever `focusable` says. */}
-                    <AnimatedPressable
-                      accessible={false}
-                      aria-hidden
-                      focusable={false}
-                      onPress={onScrimPress}
-                      style={composeStyles<AnimatedStyle<ViewStyle>>(
-                        styles.scrim,
-                        scrim,
-                      )}
-                      tabIndex={-1}
-                    />
-                    {children}
-                  </OverlayHost>
-                </StandardIconColorContext>
-              </SeparatorOrientationContext>
-            </ButtonTooltipContext>
-          </CriticalActionsContext>
+                        <AnimatedPressable
+                          accessible={false}
+                          aria-hidden
+                          focusable={false}
+                          onPress={onScrimPress}
+                          style={composeStyles<AnimatedStyle<ViewStyle>>(
+                            styles.scrim,
+                            scrim,
+                          )}
+                          tabIndex={-1}
+                        />
+                        {children}
+                      </OverlayHost>
+                    </StandardIconColorContext>
+                  </SeparatorOrientationContext>
+                </ButtonTooltipContext>
+              </CriticalActionsContext>
+            </BodyTextContext>
+          </SurfaceTextsContext>
         </NestedSurfacesContext>
       </ButtonSlotContext>
     </Modal>
