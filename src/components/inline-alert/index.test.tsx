@@ -55,6 +55,7 @@ const DRAWN = {
 } as const
 
 const RETRY = { label: 'Try again' }
+const TRYING = { label: 'Trying…' }
 const OPEN = { href: '/next', label: 'Open' }
 const CLOCK = <ClockGlyph />
 const OFFSET = { marginTop: 4 }
@@ -590,6 +591,39 @@ describe('InlineAlert', () => {
       )
       jest.useFakeTimers()
       await fireEvent.press(screen.getByRole('button', { name: 'Try again' }))
+      await act(() => {
+        jest.advanceTimersByTime(3000)
+      })
+      await rerender(
+        <InlineAlert title="Saved" tone="positive">
+          Supporting line.
+        </InlineAlert>,
+      )
+      await act(() => {
+        jest.runOnlyPendingTimers()
+      })
+
+      expect(send).toHaveBeenCalledTimes(1)
+      expect(send.mock.calls[0][1]).toBe('focus')
+      jest.useRealTimers()
+    })
+
+    // Relabelling the action while a retry runs leaves the cursor on the same
+    // button, so it does not answer the press.
+    it('sends the screen reader to the words when the action is relabelled before it goes', async () => {
+      const send = spyOn('sendAccessibilityEvent')
+      const { rerender } = await render(
+        <InlineAlert action={RETRY} title="Failed" tone="critical">
+          Supporting line.
+        </InlineAlert>,
+      )
+      jest.useFakeTimers()
+      await fireEvent.press(screen.getByRole('button', { name: 'Try again' }))
+      await rerender(
+        <InlineAlert action={TRYING} title="Failed" tone="critical">
+          Supporting line.
+        </InlineAlert>,
+      )
       await act(() => {
         jest.advanceTimersByTime(3000)
       })

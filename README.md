@@ -521,8 +521,9 @@ name and prop still compiles, but these change what a call site draws:
   and Android say as it arrives, when its lead and detail are text. If its
   action goes while it holds focus, focus moves to its words. On iOS and Android
   a press, which is how a VoiceOver or TalkBack double-tap reaches it, counts as
-  focus until the alert first changes its tone, action or words after it, so a
-  slow retry still finds the cursor, or for 10 seconds when nothing changes.
+  focus until the alert first changes its tone or words after it, or takes the
+  action out, so a slow retry still finds the cursor, relabelled action and all,
+  or for 10 seconds when nothing changes.
 - **StatusMark is new**: a small shape before a label, four shapes for a row's
   type and four states, `done`, `next`, `late` and `now`, at two sizes. The mark
   is hidden from screen readers, so the label says the state in words.
