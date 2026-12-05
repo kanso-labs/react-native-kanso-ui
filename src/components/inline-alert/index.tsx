@@ -80,29 +80,32 @@ import { Button } from '../button'
 // its parent's bounds, where Android hit-tests it, and the alert's 12dp of
 // padding holds it.
 //
-// If the action goes while it holds focus — the alert turning positive once
-// it is fixed, say — focus moves to the alert's words rather than falling to
-// the screen. Whether it held focus is read as the button leaves, when its
-// wrapper's ref is handed `null`, which React does before it takes the
-// element out. That is the ref's `null` rather than a cleanup it returns,
-// since React Native Web's view merges the refs it is given and drops a
-// cleanup. It is read on the web from the document's active element, as
-// web's does. On iOS and Android no event says where a screen reader's
-// cursor is, so the action counts as holding focus for `PRESS_WINDOW` after
-// it is pressed, which a VoiceOver or TalkBack double-tap is, as well as
-// while the keyboard's focus is on it. A press leaves the reader's cursor on
-// the button, but a reader that moves on sends no blur, so the press is given
-// up when the window closes: an action taken out later, by an answer that
-// took longer, leaves the cursor wherever the reader has since put it. Web's alert moves focus to itself; here it
-// moves to the words, which are one element on every platform, so a screen
-// reader on iOS and Android, sent there, reads what the alert now says. That
-// is sent a frame after the commit that takes the action out, once the
-// reader has the new layout, so its own answer to the change does not land
-// after the handoff and move the cursor again. On the web the words take
-// `tabIndex={-1}` only for that handoff and give it up with focus, so a click
-// on them otherwise moves focus nowhere. An alert that goes away whole
-// cannot do this for itself, which is why the component's documentation asks
-// the call site to.
+// If the action goes while it holds focus — the alert turning positive once it
+// is fixed, say — focus moves to the alert's words rather than falling to the
+// screen. Whether it held focus is read as the button leaves, when its
+// wrapper's ref is handed `null`, which React does before it takes the element
+// out. That is the ref's `null` rather than a cleanup it returns, since React
+// Native Web's view merges the refs it is given and drops a cleanup. It is read
+// on the web from the document's active element, as web's does. On iOS and
+// Android no event says where a screen reader's cursor is, so the action counts
+// as holding focus from a press, which a VoiceOver or TalkBack double-tap is,
+// as well as while the keyboard's focus is on it. A press leaves the reader's
+// cursor on the button, but a reader that moves on sends no blur, so the press
+// counts only until the alert first answers it: the first commit after it that
+// changes the alert's tone, its action or its words ends it, whether or not
+// that takes the action out. An answer that takes a while, such as a retry over
+// a slow network, still finds the cursor where the press left it. A press
+// nothing answers is given up after `PRESS_CEILING`, so an action taken out
+// long afterwards leaves the cursor wherever the reader has since put it. Web's
+// alert moves focus to itself; here it moves to the words, which are one
+// element on every platform, so a screen reader on iOS and Android, sent there,
+// reads what the alert now says. That is sent a frame after the commit that
+// takes the action out, once the reader has the new layout, so its own answer
+// to the change does not land after the handoff and move the cursor again. On
+// the web the words take `tabIndex={-1}` only for that handoff and give it up
+// with focus, so a click on them otherwise moves focus nowhere. An alert that
+// goes away whole cannot do this for itself, which is why the component's
+// documentation asks the call site to.
 //
 // An alert there when the screen opens takes no role. One added afterwards
 // is `live`: it takes `role="status"`, and a critical one `role="alert"`.
@@ -133,10 +136,10 @@ import { Button } from '../button'
 // Web's gap between the icon, the words and the action.
 const GAP = 10
 
-// How long a press of the action counts as holding a screen reader's
-// cursor on iOS and Android, long enough for an answer that takes the action
-// out at once; see the comment at the top.
-const PRESS_WINDOW = 1500
+// The longest a press of the action counts as holding a screen reader's
+// cursor on iOS and Android while nothing in the alert changes; see the
+// comment at the top.
+const PRESS_CEILING = 10_000
 
 // The 48dp target's reach past the 32dp button, above and below.
 const TARGET_REACH = 8
@@ -375,59 +378,84 @@ function InlineAlert({
   const actionHidden =
     hidden === true && revealedFor === undefined ? true : undefined
   const [body, setBody] = useState<HostInstance | null>(null)
-  // Whether the button holds focus on iOS and Android, by the keyboard or a
-  // press, and
-  // whether the action held focus as it left — see the comment at the top.
-  const actionFocused = useRef(false)
-  const actionPressed = useRef(false)
-  const pressWindow = useRef<ReturnType<typeof setTimeout> | undefined>(
-    undefined,
-  )
-  const actionHadFocus = useRef(false)
-  const onActionFocus = useCallback((focused: boolean) => {
-    actionFocused.current = focused
-    // A blur says focus has gone elsewhere, a press's included.
-    if (!focused) {
-      actionPressed.current = false
-    }
-  }, [])
-  const onActionPressed = useCallback(() => {
-    actionPressed.current = true
-    clearTimeout(pressWindow.current)
-    pressWindow.current = setTimeout(() => {
-      actionPressed.current = false
-    }, PRESS_WINDOW)
-  }, [])
-
-  useEffect(
-    () => () => {
-      clearTimeout(pressWindow.current)
-    },
-    [],
-  )
   const spoken = useMemo(() => {
     const parts = [spokenTextOf(title), spokenTextOf(children)]
     return parts.some((part) => part === undefined)
       ? undefined
       : parts.filter((part) => part !== '').join(' ')
   }, [children, title])
+  // What the alert says and offers, a change to which answers a press. Words
+  // that cannot be read off it are left out, since they are drawn anew on
+  // every render whether they changed or not.
+  const content = [tone, action?.label ?? '', spoken ?? ''].join('\u0000')
+  // Whether the button holds focus on iOS and Android, by the keyboard or a
+  // press, what the alert was as it was pressed, and whether the action held
+  // focus as it left — see the comment at the top.
+  const actionFocused = useRef(false)
+  const actionPressed = useRef(false)
+  const pressedOn = useRef<string | undefined>(undefined)
+  const pressCeiling = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  )
+  const latestContent = useRef(content)
+  const actionHadFocus = useRef(false)
+  const endPress = useCallback(() => {
+    actionPressed.current = false
+    pressedOn.current = undefined
+    clearTimeout(pressCeiling.current)
+  }, [])
+  const onActionFocus = useCallback(
+    (focused: boolean) => {
+      actionFocused.current = focused
+      // A blur says focus has gone elsewhere, a press's included.
+      if (!focused) {
+        endPress()
+      }
+    },
+    [endPress],
+  )
+  const onActionPressed = useCallback(() => {
+    actionPressed.current = true
+    pressedOn.current = latestContent.current
+    clearTimeout(pressCeiling.current)
+    pressCeiling.current = setTimeout(endPress, PRESS_CEILING)
+  }, [endPress])
+
+  // The first commit that changes the alert after a press answers it, and
+  // ends the press. The action's ref has already read the press by then
+  // where that commit takes the action out.
+  useLayoutEffect(() => {
+    latestContent.current = content
+    if (pressedOn.current !== undefined && pressedOn.current !== content) {
+      endPress()
+    }
+  }, [content, endPress])
+
+  useEffect(
+    () => () => {
+      clearTimeout(pressCeiling.current)
+    },
+    [],
+  )
 
   const actionWrapper = useRef<HostInstance | null>(null)
-  const actionRef = useCallback((wrapper: HostInstance | null) => {
-    if (wrapper !== null) {
-      actionWrapper.current = wrapper
-      return
-    }
-    const element = webElementOf(actionWrapper.current)
-    actionHadFocus.current =
-      element === undefined
-        ? actionFocused.current || actionPressed.current
-        : element.contains(pageFocus()?.active)
-    actionFocused.current = false
-    actionPressed.current = false
-    clearTimeout(pressWindow.current)
-    actionWrapper.current = null
-  }, [])
+  const actionRef = useCallback(
+    (wrapper: HostInstance | null) => {
+      if (wrapper !== null) {
+        actionWrapper.current = wrapper
+        return
+      }
+      const element = webElementOf(actionWrapper.current)
+      actionHadFocus.current =
+        element === undefined
+          ? actionFocused.current || actionPressed.current
+          : element.contains(pageFocus()?.active)
+      actionFocused.current = false
+      endPress()
+      actionWrapper.current = null
+    },
+    [endPress],
+  )
 
   useEffect(() => {
     if (!web || role === undefined) {

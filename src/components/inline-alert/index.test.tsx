@@ -579,9 +579,9 @@ describe('InlineAlert', () => {
       jest.useRealTimers()
     })
 
-    // A reader that moves on sends no blur, so a press counts for a short
-    // window only, and an action taken out later leaves the cursor alone.
-    it('leaves focus alone when the action goes after the press window', async () => {
+    // An answer that takes a while still finds the cursor where the press
+    // left it: nothing ends the press but a change to the alert.
+    it('sends the screen reader to the words when a slow answer takes the action out', async () => {
       const send = spyOn('sendAccessibilityEvent')
       const { rerender } = await render(
         <InlineAlert action={RETRY} title="Failed" tone="critical">
@@ -591,7 +591,63 @@ describe('InlineAlert', () => {
       jest.useFakeTimers()
       await fireEvent.press(screen.getByRole('button', { name: 'Try again' }))
       await act(() => {
-        jest.advanceTimersByTime(2000)
+        jest.advanceTimersByTime(3000)
+      })
+      await rerender(
+        <InlineAlert title="Saved" tone="positive">
+          Supporting line.
+        </InlineAlert>,
+      )
+      await act(() => {
+        jest.runOnlyPendingTimers()
+      })
+
+      expect(send).toHaveBeenCalledTimes(1)
+      expect(send.mock.calls[0][1]).toBe('focus')
+      jest.useRealTimers()
+    })
+
+    // A reader that moves on sends no blur, so the alert's first answer to a
+    // press ends it, and an action taken out by a later change leaves the
+    // cursor alone.
+    it('leaves focus alone when the action goes after a change has answered the press', async () => {
+      const send = spyOn('sendAccessibilityEvent')
+      const { rerender } = await render(
+        <InlineAlert action={RETRY} title="Failed" tone="critical">
+          Supporting line.
+        </InlineAlert>,
+      )
+      jest.useFakeTimers()
+      await fireEvent.press(screen.getByRole('button', { name: 'Try again' }))
+      await rerender(
+        <InlineAlert action={RETRY} title="Still failing" tone="critical">
+          Supporting line.
+        </InlineAlert>,
+      )
+      await rerender(
+        <InlineAlert title="Saved" tone="positive">
+          Supporting line.
+        </InlineAlert>,
+      )
+      await act(() => {
+        jest.runOnlyPendingTimers()
+      })
+
+      expect(send).not.toHaveBeenCalled()
+      jest.useRealTimers()
+    })
+
+    it('leaves focus alone when the action goes after a press nothing answered for 10 seconds', async () => {
+      const send = spyOn('sendAccessibilityEvent')
+      const { rerender } = await render(
+        <InlineAlert action={RETRY} title="Failed" tone="critical">
+          Supporting line.
+        </InlineAlert>,
+      )
+      jest.useFakeTimers()
+      await fireEvent.press(screen.getByRole('button', { name: 'Try again' }))
+      await act(() => {
+        jest.advanceTimersByTime(10_001)
       })
       await rerender(
         <InlineAlert title="Saved" tone="positive">
