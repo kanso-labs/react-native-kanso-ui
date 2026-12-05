@@ -13,8 +13,6 @@ import type { EdgeInsets } from 'react-native-safe-area-context'
 import type { OverlayTriggerState } from 'react-stately/useOverlayTriggerState'
 
 import {
-  createContext,
-  use,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -49,7 +47,7 @@ import { SeparatorOrientationContext } from '../separator'
 import { useTheme } from '../theme/scope'
 import { composeStyles, themedStyles } from '../theme/styles'
 import { BodyTextContext, SurfaceTextsContext, useBodyTexts } from './body-text'
-import { placeInitialFocus, windowOf } from './initial-focus'
+import { placeInitialFocus } from './initial-focus'
 
 // The window a modal surface is drawn in, and what a dialog and a sheet share
 // around it: the trigger that opens it, the open state, the scrim, and where
@@ -248,17 +246,8 @@ function ModalWindow({
   const critical = useCriticalActions()
   const texts = useBodyTexts()
   const ready = focus?.ready === true
-  // The window itself is what registers with a surface this one was opened
-  // from, whatever is drawn in it, a picker's or a popover's as much as a
-  // dialog's, so focus anywhere in it counts as taken; the panel stands in
-  // where the window is no DOM element.
-  const scrimRef = useRef<HostInstance | null>(null)
-  const panelOf = focus?.panel
-  const nesting = useNesting(
-    useCallback(() => windowOf(scrimRef.current) ?? panelOf, [panelOf]),
-  )
 
-  useInitialFocus(focus, critical.marked, nesting.windows)
+  useInitialFocus(focus, critical.marked)
 
   // A surface with no headline has no name to open on, so a screen reader
   // starts at its first safe action rather than at the question.
@@ -288,39 +277,36 @@ function ModalWindow({
           a rule in it run the way the toolbar that opened it set, or an
           icon button in it take the colour that toolbar gives its own. */}
       <ButtonSlotContext value={null}>
-        <NestedSurfacesContext value={nesting.register}>
-          <SurfaceTextsContext value={texts.register}>
-            <BodyTextContext value={null}>
-              <CriticalActionsContext value={critical.actions}>
-                <ButtonTooltipContext value={null}>
-                  <SeparatorOrientationContext value={null}>
-                    <StandardIconColorContext value={null}>
-                      <OverlayHost>
-                        {/* A screen reader and a keyboard skip the scrim: the first
+        <SurfaceTextsContext value={texts.register}>
+          <BodyTextContext value={null}>
+            <CriticalActionsContext value={critical.actions}>
+              <ButtonTooltipContext value={null}>
+                <SeparatorOrientationContext value={null}>
+                  <StandardIconColorContext value={null}>
+                    <OverlayHost>
+                      {/* A screen reader and a keyboard skip the scrim: the first
               closes the surface with the back or escape gesture, the second
               with Escape. React Native Web's Pressable is a tab stop unless
               told otherwise, whatever `focusable` says. */}
-                        <AnimatedPressable
-                          accessible={false}
-                          aria-hidden
-                          focusable={false}
-                          onPress={onScrimPress}
-                          ref={scrimRef}
-                          style={composeStyles<AnimatedStyle<ViewStyle>>(
-                            styles.scrim,
-                            scrim,
-                          )}
-                          tabIndex={-1}
-                        />
-                        {children}
-                      </OverlayHost>
-                    </StandardIconColorContext>
-                  </SeparatorOrientationContext>
-                </ButtonTooltipContext>
-              </CriticalActionsContext>
-            </BodyTextContext>
-          </SurfaceTextsContext>
-        </NestedSurfacesContext>
+                      <AnimatedPressable
+                        accessible={false}
+                        aria-hidden
+                        focusable={false}
+                        onPress={onScrimPress}
+                        style={composeStyles<AnimatedStyle<ViewStyle>>(
+                          styles.scrim,
+                          scrim,
+                        )}
+                        tabIndex={-1}
+                      />
+                      {children}
+                    </OverlayHost>
+                  </StandardIconColorContext>
+                </SeparatorOrientationContext>
+              </ButtonTooltipContext>
+            </CriticalActionsContext>
+          </BodyTextContext>
+        </SurfaceTextsContext>
       </ButtonSlotContext>
     </Modal>
   )
@@ -429,7 +415,6 @@ function useCriticalActions() {
 function useInitialFocus(
   focus: (PanelFocusParts & { readonly ready: boolean }) | undefined,
   critical: ReadonlySet<unknown>,
-  nested: () => readonly unknown[],
 ) {
   // Where focus was placed, or undefined until it has been, and when; and
   // whether focus became the call site's or another surface's, which ends the
@@ -484,7 +469,7 @@ function useInitialFocus(
       last = box
       if (still >= 2 || performance.now() - started > 1000) {
         const own = placeInitialFocus(
-          { ...(latest.current ?? focus), nested: nested() },
+          latest.current ?? focus,
           marked.current,
           placed.current ?? null,
         )
@@ -505,17 +490,8 @@ function useInitialFocus(
     return () => {
       cancelAnimationFrame(frame)
     }
-  }, [focus, nested])
+  }, [focus])
 }
-
-/**
- * Where a surface opened from inside another registers its window with the
- * one it was opened from, while it is open, so the outer one leaves focus in
- * it; see `focusTakenFrom` in initial-focus.ts.
- */
-const NestedSurfacesContext = createContext<
-  ((window: () => unknown) => () => void) | null
->(null)
 
 /**
  * The open state a surface's content part reads: its trigger's, inside one,
@@ -568,33 +544,6 @@ function useModalTrigger(props: ModalOpenProps) {
   )
 
   return { context, slots }
-}
-
-/**
- * The windows of the surfaces opened from inside this one, as `windows` reads
- * them, and this surface's own registration with the one it was opened from.
- */
-function useNesting(window: () => unknown) {
-  const outer = use(NestedSurfacesContext)
-  const [inner] = useState(() => new Set<() => unknown>())
-  const own = useRef(window)
-  useLayoutEffect(() => {
-    own.current = window
-  })
-  useEffect(() => outer?.(() => own.current()), [outer])
-
-  const register = useCallback(
-    (get: () => unknown) => {
-      inner.add(get)
-      return () => {
-        inner.delete(get)
-      }
-    },
-    [inner],
-  )
-  const windows = useCallback(() => [...inner].map((get) => get()), [inner])
-
-  return { register, windows }
 }
 
 // Sends the screen reader back to the button that opened the surface once it

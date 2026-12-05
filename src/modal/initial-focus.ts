@@ -41,12 +41,6 @@ type PanelFocusParts = {
   readonly body: unknown
   readonly footer: unknown
   readonly handle: unknown
-  /**
-   * The windows of the surfaces opened from inside this one that are open,
-   * such as a dialog or a picker drawn in a sheet's body, where focus is
-   * theirs.
-   */
-  readonly nested?: readonly unknown[]
   readonly panel: unknown
   readonly role: 'alertdialog' | 'dialog'
   /**
@@ -87,19 +81,18 @@ function focusablesIn(root: HTMLElement | null): HTMLElement[] {
 
 /**
  * Whether focus is someone else's to keep: on a control inside the panel that
- * the surface did not put there, inside a surface opened from inside this
- * one, such as a dialog drawn in a sheet's body, which React Native Web draws
- * as a `Modal` of its own beside this one's rather than inside it, or inside
- * any modal window shown after this one's. React Native Web appends each
- * `Modal` to the document as it renders, so a later window is one above this
- * one, such as a picker opened in a sheet or a dialog the app draws beside
- * it. Focus in the surface this one was opened from, or in any window shown
- * before it, is not, so the dialog takes focus from the sheet whichever is
- * laid out first.
+ * the surface did not put there, or inside any modal window shown after this
+ * one's. React Native Web appends each `Modal` to the document as it renders
+ * and removes it as it goes, so a later window is one above this one: a
+ * surface opened from inside this one, such as a dialog or a picker drawn in
+ * a sheet's body, which React Native Web draws as a `Modal` of its own beside
+ * this one's rather than inside it, and mounts only after this one, or a
+ * dialog the app draws beside it. Focus in the surface this one was opened
+ * from, or in any window shown before it, is not, so the dialog takes focus
+ * from the sheet whichever is laid out first.
  */
 function focusTakenFrom(
   panel: HTMLElement,
-  nested: readonly unknown[],
   active: Element | null,
   placed: Element | null,
 ): boolean {
@@ -107,11 +100,7 @@ function focusTakenFrom(
     return false
   }
 
-  return (
-    [panel, ...nested.map(elementOf)].some(
-      (root) => root?.contains(active) === true,
-    ) || inLaterWindow(panel, active)
-  )
+  return panel.contains(active) || inLaterWindow(panel, active)
 }
 
 /**
@@ -133,7 +122,7 @@ function initialFocusOf(
     return null
   }
 
-  if (focusTakenFrom(panel, parts.nested ?? [], active, placed)) {
+  if (focusTakenFrom(panel, active, placed)) {
     return null
   }
 
@@ -237,13 +226,5 @@ function scrollNodeOf(view: null | { getScrollableNode: () => unknown }) {
   return view === null ? null : view.getScrollableNode()
 }
 
-/**
- * The modal window a node is drawn in on the web, or nothing on iOS and
- * Android, where a ref is a native view.
- */
-function windowOf(node: unknown): Element | null {
-  return elementOf(node)?.closest(WINDOW) ?? null
-}
-
-export { initialFocusOf, placeInitialFocus, scrollNodeOf, windowOf }
+export { initialFocusOf, placeInitialFocus, scrollNodeOf }
 export type { PanelFocusParts }
