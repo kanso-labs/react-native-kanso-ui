@@ -94,6 +94,17 @@ async function advance(milliseconds: number) {
   })
 }
 
+// What the view holding a surface's content says to TalkBack about it: the
+// nearest view above the panel that says anything.
+function held() {
+  let node = screen.getByTestId('panel', { includeHiddenElements: true }).parent
+  while (node !== null && node.props.importantForAccessibility === undefined) {
+    node = node.parent
+  }
+  const said: unknown = node?.props.importantForAccessibility
+  return said
+}
+
 // The view inside the Modal measuring the window's safe area.
 function window() {
   let node = screen.getByTestId('panel', { includeHiddenElements: true }).parent
@@ -1597,6 +1608,77 @@ describe('Dialog', () => {
 
       expect(ref.current).not.toBe(null)
       expect(send).toHaveBeenCalledWith(ref.current, 'focus')
+    })
+
+    // TalkBack drops a focus event within 200ms of a window appearing, then
+    // places its own cursor, passing over the window's title, which is the
+    // first text in it. With nothing to place it on, it waits for this.
+    it('keeps its content from TalkBack until TalkBack has settled, then sends it to the title', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android')
+      const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      const ref = createRef<ComponentRef<typeof Text>>()
+      await render(
+        <Dialog.Content defaultOpen testID="panel">
+          <Dialog.Header>
+            <Dialog.Title ref={ref}>Headline</Dialog.Title>
+          </Dialog.Header>
+        </Dialog.Content>,
+      )
+
+      expect(held()).toBe('no-hide-descendants')
+
+      await fireEvent(modal(), 'show')
+      await advance(1499)
+
+      expect(held()).toBe('no-hide-descendants')
+      expect(send).not.toHaveBeenCalled()
+
+      await advance(1)
+
+      expect(held()).toBe('auto')
+      expect(send).toHaveBeenCalledTimes(1)
+      expect(send).toHaveBeenCalledWith(ref.current, 'focus')
+
+      await advance(1000)
+
+      expect(send).toHaveBeenCalledTimes(1)
+    })
+
+    it('sends TalkBack to the body’s text once it has settled, when it has no title and only a destructive action', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android')
+      jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      await render(
+        <Dialog.Content defaultOpen role="alertdialog" testID="panel">
+          <Dialog.Body>It can’t be undone.</Dialog.Body>
+          <Dialog.Footer>
+            <Button variant="critical">Delete</Button>
+          </Dialog.Footer>
+        </Dialog.Content>,
+      )
+
+      await fireEvent(modal(), 'show')
+
+      expect(send).not.toHaveBeenCalled()
+
+      await advance(1500)
+
+      expect(send).toHaveBeenCalledTimes(1)
+      expect(String(textOfNode(send.mock.calls[0][0]))).toBe(
+        'It can’t be undone.',
+      )
+    })
+
+    it('hides nothing from VoiceOver, and sends it to the title as it shows', async () => {
+      jest.replaceProperty(Platform, 'OS', 'ios')
+      const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      await renderDialog({}, { defaultOpen: true })
+
+      expect(held()).toBe('auto')
+
+      await fireEvent(modal(), 'show')
+
+      expect(send).toHaveBeenCalledTimes(1)
     })
 
     it('sends it to the first action that is not destructive when it has no title', async () => {

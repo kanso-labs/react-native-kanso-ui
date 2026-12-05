@@ -26,6 +26,7 @@ import {
   Modal,
   Platform,
   StyleSheet,
+  View,
 } from 'react-native'
 import { SafeAreaListener } from 'react-native-safe-area-context'
 import { useOverlayTriggerState } from 'react-stately/useOverlayTriggerState'
@@ -66,6 +67,18 @@ import { placeInitialFocus } from './initial-focus'
 // where it meets them, edge to edge included. React Native Web draws the
 // window in the page, and keeps the insets in context.
 //
+// **On Android a dialog's or a sheet's content shows to TalkBack only once
+// TalkBack has placed its cursor.** TalkBack drops a focus event that comes
+// within 200ms of a window appearing, and then puts its cursor on the
+// window's first element itself, passing over one whose text is the window's
+// title, which for a dialog is the first text in it. So the headline of an
+// alert dialog, or the only text of one with no headline, was passed over
+// for the next element, Delete among them, and the focus event that should
+// have put the cursor on the headline was dropped about half the time. So
+// for `TALKBACK_SETTLES` after the window shows its content is hidden from
+// TalkBack, which then finds nothing to put its cursor on, and once it shows
+// the screen reader is sent to the headline, which TalkBack takes.
+//
 // **It is a React Native `Modal`**, which keeps React context, so the surface
 // keeps the `ThemeScope` around it, and which is a window of its own on iOS
 // and Android, above the screen and its overlays. The window therefore hosts
@@ -75,6 +88,13 @@ import { placeInitialFocus } from './initial-focus'
 // Outside a SafeAreaProvider the insets are unknown, and the window's own edge
 // is the best bound there is.
 const NO_INSETS: EdgeInsets = { bottom: 0, left: 0, right: 0, top: 0 }
+
+// How long after the window shows its content is hidden from TalkBack on
+// Android. TalkBack places its own cursor once the windows have held still
+// for 550ms of its own reckoning, which it counts in steps that run long on
+// a busy device: on an emulator it placed it 930 to 1040ms after the window
+// appeared, and ignored a focus event sent at 960ms. See the header.
+const TALKBACK_SETTLES = 1500
 
 // iOS presents a `Modal` in portrait alone unless told otherwise, which would
 // turn an app held sideways round as the surface opened.
@@ -270,6 +290,15 @@ function ModalWindow({
   const critical = useCriticalActions()
   const texts = useBodyTexts()
   const ready = focus?.ready === true
+  const sendFocus = focusOf(title, panel, critical.drawn, texts.first)
+  // On Android a dialog's and a sheet's content, which name their part, is
+  // held from TalkBack while it settles; see the header.
+  const settles = Platform.OS === 'android' && part !== undefined
+  const talkBack = useTalkBackSettling(sendFocus, settles)
+  // The content is held in views of its own where it settles or measures the
+  // window's safe area, and in none otherwise.
+  const held =
+    settles || (Platform.OS !== 'web' && onInsetsChange !== undefined)
 
   useInitialFocus(focus, critical.marked)
 
@@ -288,7 +317,7 @@ function ModalWindow({
       aria-labelledby={Platform.OS === 'web' ? labelledBy : undefined}
       navigationBarTranslucent
       onRequestClose={isKeyboardDismissDisabled ? ignore : onClose}
-      onShow={focusOf(title, panel, critical.drawn, texts.first)}
+      onShow={talkBack.onShow ?? sendFocus}
       statusBarTranslucent
       supportedOrientations={ORIENTATIONS}
       transparent
@@ -329,13 +358,22 @@ function ModalWindow({
                             )}
                             tabIndex={-1}
                           />
-                          {Platform.OS !== 'web' &&
-                          onInsetsChange !== undefined ? (
+                          {held ? (
                             <SafeAreaListener
                               onChange={reportOf(onInsetsChange)}
                               style={styles.content}
                             >
-                              {children}
+                              <View
+                                collapsable={false}
+                                importantForAccessibility={
+                                  talkBack.settling
+                                    ? 'no-hide-descendants'
+                                    : 'auto'
+                                }
+                                style={styles.content}
+                              >
+                                {children}
+                              </View>
                             </SafeAreaListener>
                           ) : (
                             children
@@ -610,6 +648,46 @@ function useReturnFocus(present: boolean, outer: ModalTrigger | null) {
       AccessibilityInfo.sendAccessibilityEvent(trigger, 'focus')
     }
   }, [outer, present])
+}
+
+/**
+ * Keeps a window's content from TalkBack, where it `settles`, until TalkBack
+ * has placed its own cursor, then shows it and sends the screen reader where
+ * `send` does; see the header. `settling` is whether the content is hidden,
+ * and `onShow` the window's, or nothing where it does not settle and the
+ * window sends focus as it shows.
+ */
+function useTalkBackSettling(send: () => void, settles: boolean) {
+  const [settling, setSettling] = useState(settles)
+  const [shown, setShown] = useState(false)
+  const sent = useRef(false)
+  const show = useCallback(() => {
+    setShown(true)
+  }, [])
+
+  useEffect(() => {
+    if (!shown || !settling) {
+      return undefined
+    }
+    const timer = setTimeout(() => {
+      setSettling(false)
+    }, TALKBACK_SETTLES)
+
+    return () => {
+      clearTimeout(timer)
+    }
+  }, [settling, shown])
+
+  // Sent once the content shows, after the commit that shows it, so the
+  // element it is sent to is one TalkBack can reach.
+  useEffect(() => {
+    if (settles && shown && !settling && !sent.current) {
+      sent.current = true
+      send()
+    }
+  }, [send, settles, settling, shown])
+
+  return { onShow: settles ? show : undefined, settling }
 }
 
 /**

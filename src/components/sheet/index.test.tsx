@@ -181,10 +181,13 @@ async function layOut(height: number) {
   })
 }
 
-// The `Modal` the sheet is drawn in, two hosts above the panel: the Gesture
-// Handler root sits between.
+// The `Modal` the surface is drawn in: the nearest one above the panel.
 function modal() {
-  return parentOf(root())
+  let node = screen.getByTestId('panel', { includeHiddenElements: true }).parent
+  while (node !== null && node.type !== 'Modal') {
+    node = node.parent
+  }
+  return child(node ?? undefined)
 }
 
 // How far the bottom sheet's panel is moved down, as it stands.
@@ -257,7 +260,7 @@ function root() {
 
 // The scrim, the first thing the `Modal` draws.
 function scrim() {
-  return child(modal().children[0])
+  return child(child(modal().children[0]).children[0])
 }
 
 function styleOf(element: {
