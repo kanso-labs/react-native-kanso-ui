@@ -188,7 +188,8 @@ function NavigationPaneItem(props: NavigationPaneItemProps) {
 /**
  * A titled group of a navigation pane's destinations, such as the reader's
  * projects, under a heading. A screen reader hears the heading, which names
- * the group on the web. `style`, `ref` and `testID` land on the section's own view.
+ * the group on the web unless the call site names it. `style`, `ref` and
+ * `testID` land on the section's own view.
  */
 function NavigationPaneSection({
   children,
@@ -201,10 +202,18 @@ function NavigationPaneSection({
   const role = useTypeRole('tLabel')
   const headingId = useId()
   const web = Platform.OS === 'web'
+  // Any name the call site gives, in either spelling: the browser reads
+  // `aria-labelledby` ahead of `aria-label`, so the heading's reference beside
+  // one would silently replace it.
+  const named =
+    props['aria-label'] !== undefined ||
+    props['aria-labelledby'] !== undefined ||
+    props.accessibilityLabel !== undefined ||
+    props.accessibilityLabelledBy !== undefined
 
   return (
     <View
-      aria-labelledby={web ? headingId : undefined}
+      aria-labelledby={web && !named ? headingId : undefined}
       role="group"
       {...props}
       style={style}
