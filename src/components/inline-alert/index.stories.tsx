@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react'
 
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import { InlineAlert } from '.'
@@ -119,6 +119,82 @@ const FixedByItsAction: Story = {
   render: () => <FixedByItsActionStory />,
 }
 
+// The same alert, with the answer to "Try again" arriving `delay` ms after the
+// press, as a retry over a slow network does. "Show the alert" resets it, and
+// drops an answer still on its way.
+function FixedLaterStory({ delay }: { readonly delay: number }) {
+  const [shown, setShown] = useState(false)
+  const [fixed, setFixed] = useState(false)
+  const answer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const show = useCallback(() => {
+    clearTimeout(answer.current)
+    setShown(true)
+    setFixed(false)
+  }, [])
+  const retry = useMemo(
+    () => ({
+      label: 'Try again',
+      onPress: () => {
+        clearTimeout(answer.current)
+        answer.current = setTimeout(() => {
+          setFixed(true)
+        }, delay)
+      },
+    }),
+    [delay],
+  )
+
+  useEffect(
+    () => () => {
+      clearTimeout(answer.current)
+    },
+    [],
+  )
+
+  return (
+    <View style={stylesOf(useTheme()).column}>
+      <View style={styles.start}>
+        <Button onPress={show} variant="outlined">
+          Show the alert
+        </Button>
+      </View>
+      {shown ? (
+        fixed ? (
+          <InlineAlert live title="Saved" tone="positive">
+            · The file is up to date.
+          </InlineAlert>
+        ) : (
+          <InlineAlert
+            action={retry}
+            live
+            title="Couldn't save the file."
+            tone="critical"
+          >
+            Check the connection and try again.
+          </InlineAlert>
+        )
+      ) : null}
+    </View>
+  )
+}
+
+// A slow answer: "Try again" fixes the alert about 3 seconds after the press.
+// Leave the screen reader's cursor on the button and wait. When the alert
+// turns positive, the cursor should move to "Saved · The file is up to date."
+// and read it, as it does when the answer is at once.
+const FixedAfterASlowRetry: Story = {
+  render: () => <FixedLaterStory delay={3000} />,
+}
+
+// An answer after the reader has moved on: "Try again" fixes the alert about
+// 12 seconds after the press, past the 10 seconds a press is held for. Swipe
+// away from the button after the press and wait. When the alert turns
+// positive its new words are announced, but the cursor should stay where it
+// was rather than be pulled back to the alert.
+const FixedAfterTheReaderMovesOn: Story = {
+  render: () => <FixedLaterStory delay={12_000} />,
+}
+
 // A closer icon in the same tone, drawn in the tone's box and colour.
 const WithItsOwnIcon: Story = {
   args: {
@@ -129,6 +205,14 @@ const WithItsOwnIcon: Story = {
   },
 }
 
-export { Default, FixedByItsAction, Tones, WithAction, WithItsOwnIcon }
+export {
+  Default,
+  FixedAfterASlowRetry,
+  FixedAfterTheReaderMovesOn,
+  FixedByItsAction,
+  Tones,
+  WithAction,
+  WithItsOwnIcon,
+}
 
 export default meta

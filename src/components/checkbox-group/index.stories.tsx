@@ -1,13 +1,20 @@
 import type { Meta, StoryObj } from '@storybook/react'
 
+import { useCallback, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import { CheckboxGroup } from '.'
+import { Button } from '../button'
 import { Checkbox } from '../checkbox'
 import { Form } from '../form'
+import { Stack } from '../stack'
 import { TextField } from '../text-field'
 
 const styles = StyleSheet.create({
+  // The button keeps its own width rather than the column's.
+  actions: {
+    alignItems: 'flex-start',
+  },
   // A group fills its container, so the samples need a width to fill.
   sample: {
     maxWidth: 420,
@@ -97,6 +104,48 @@ const InAForm: Story = {
   ),
 }
 
-export { Default, Disabled, InAForm, WithError }
+// A required group whose error appears only once Submit is pressed with
+// nothing chosen, and goes as soon as something is.
+function ErrorOnSubmitStory() {
+  const [value, setValue] = useState<readonly string[]>(NONE)
+  const [error, setError] = useState<string | undefined>(undefined)
+  const choose = useCallback((next: readonly string[]) => {
+    setValue(next)
+    if (next.length > 0) {
+      setError(undefined)
+    }
+  }, [])
+  const submit = useCallback(() => {
+    setError(value.length === 0 ? 'Choose at least one.' : undefined)
+  }, [value])
+
+  return (
+    <View style={styles.sample}>
+      <Stack gap="md">
+        <CheckboxGroup
+          error={error}
+          isRequired
+          label="Label"
+          onChange={choose}
+          value={value}
+        >
+          <Items />
+        </CheckboxGroup>
+        <View style={styles.actions}>
+          <Button onPress={submit}>Submit</Button>
+        </View>
+      </Stack>
+    </View>
+  )
+}
+
+// The error appearing: press Submit with nothing chosen. The screen reader
+// should say "Choose at least one." as it appears under the group, while its
+// cursor stays on Submit, since nothing moves it.
+const ErrorAppears: Story = {
+  render: () => <ErrorOnSubmitStory />,
+}
+
+export { Default, Disabled, ErrorAppears, InAForm, WithError }
 
 export default meta
