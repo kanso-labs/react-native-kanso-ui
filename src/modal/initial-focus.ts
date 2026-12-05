@@ -5,13 +5,14 @@
 //
 // React Native Web's `Modal` tries to focus its first focusable descendant
 // as it mounts, while it is still hidden, so the attempt lands nowhere and
-// focus stays on the button that opened it, outside the surface. And its
-// first focusable descendant is the scrim, which takes no focus from a
-// keyboard but does from a script. So the surface places focus itself, once
-// it is laid out, by Kanso's rules:
+// focus stays on the button that opened it, outside the surface. And the
+// `Modal`'s first focusable descendant is the scrim, which takes no focus
+// from a keyboard but does from a script. So the surface places focus itself,
+// once it is laid out, by Kanso's rules:
 //
 // - a control the call site focused itself, such as a field given
-//   `autoFocus`, keeps it;
+//   `autoFocus`, keeps it, and so does focus in a surface opened from inside
+//   this one, such as a dialog drawn in a sheet's body;
 // - an alert dialog focuses its footer's first action that is not
 //   destructive, which is Cancel in Kanso's order;
 // - a dialog or a sheet focuses the first control in its body, or else the
@@ -22,8 +23,10 @@
 // - with nothing to focus, the surface's own panel takes focus, so it is
 //   never left on the page behind.
 //
-// A destructive action is never chosen: a `critical` Button marks itself in
-// the surface's `CriticalActionsContext`, which is the set this reads.
+// The first is the call site's choice, so once it holds the surface stops
+// placing focus for that opening. A destructive action is never chosen by the
+// surface: a `critical` Button marks itself in the surface's
+// `CriticalActionsContext`, which is the set this reads.
 //
 // On iOS and Android nothing here runs. There the screen reader is sent to
 // the headline as the surface shows, which is the start of the question and
@@ -38,6 +41,11 @@ type PanelFocusParts = {
   readonly body: unknown
   readonly footer: unknown
   readonly handle: unknown
+  /**
+   * The panels of the surfaces opened from inside this one that are open,
+   * such as a dialog drawn in a sheet's body, where focus is theirs.
+   */
+  readonly nested?: readonly unknown[]
   readonly panel: unknown
   readonly role: 'alertdialog' | 'dialog'
   /**
@@ -74,10 +82,33 @@ function focusablesIn(root: HTMLElement | null): HTMLElement[] {
 }
 
 /**
+ * Whether focus is someone else's to keep: on a control inside the panel that
+ * the surface did not put there, or inside a surface opened from inside this
+ * one, such as a dialog drawn in a sheet's body, which React Native Web draws
+ * as a `Modal` of its own beside this one's rather than inside it. Focus in
+ * the surface this one was opened from is not, so the dialog takes focus from
+ * the sheet whichever is laid out first.
+ */
+function focusTakenFrom(
+  panel: HTMLElement,
+  nested: readonly unknown[],
+  active: Element | null,
+  placed: Element | null,
+): boolean {
+  if (active === null || active === panel || active === placed) {
+    return false
+  }
+
+  return [panel, ...nested.map(elementOf)].some(
+    (root) => root?.contains(active) === true,
+  )
+}
+
+/**
  * Where focus goes in a surface that has just been laid out, or nothing where
- * it stays: on a control the call site focused inside it already. `placed` is
- * where this put focus before, which is no call site's choice, so a surface
- * whose layout changed under it is placed again.
+ * it stays: on a control the call site focused inside it already, or in
+ * another surface. `placed` is where this put focus before, which is no call
+ * site's choice, so a surface whose layout changed under it is placed again.
  */
 function initialFocusOf(
   parts: PanelFocusParts,
@@ -92,12 +123,7 @@ function initialFocusOf(
     return null
   }
 
-  if (
-    active !== null &&
-    active !== panel &&
-    active !== placed &&
-    panel.contains(active)
-  ) {
+  if (focusTakenFrom(panel, parts.nested ?? [], active, placed)) {
     return null
   }
 
@@ -151,8 +177,14 @@ function initialFocusOf(
 
 /**
  * Moves focus into a surface that has just been laid out on the web, by the
- * rules above, and hands back where it went. Never scrolls the page or the
- * body to reach the control.
+ * rules above, and hands back where it went, or nothing where focus is the
+ * call site's or another surface's, which ends the placing for this opening.
+ * Never scrolls the page or the body to reach the control.
+ *
+ * Whether the control shows its ring is the browser's `:focus-visible` rule:
+ * focus moved by a script after a pointer press shows none, and after a key
+ * shows one, so a surface opened with a pointer focuses without a ring, as
+ * kanso-ui's does after React Aria's pointer modality.
  */
 function placeInitialFocus(
   parts: PanelFocusParts,
@@ -164,8 +196,12 @@ function placeInitialFocus(
   }
 
   const target = initialFocusOf(parts, critical, document.activeElement, placed)
-  target?.focus({ preventScroll: true })
-  return target ?? document.activeElement
+  if (target === null) {
+    return null
+  }
+
+  target.focus({ preventScroll: true })
+  return target
 }
 
 /**

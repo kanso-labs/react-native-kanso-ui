@@ -53,6 +53,7 @@ import {
   NO_INSETS,
   panelRoleOf,
   registerOf,
+  useBodyRing,
   useModalState,
   useModalTrigger,
   useTitleName,
@@ -606,17 +607,21 @@ function Dialog({ children, defaultOpen, isOpen, onOpenChange }: DialogProps) {
  * the `ScrollView`.
  *
  * A body its content runs past, or not yet measured, takes focus, as web's is
- * a tab stop, so a keyboard can scroll it when nothing inside it takes focus;
- * a call site's own `focusable` still wins.
+ * a tab stop, so a keyboard can scroll it when nothing inside it takes focus,
+ * and draws Kanso's `focus-ring` inside its edge while it has it; a call
+ * site's own `focusable` still wins.
  */
 function DialogBody({
   children,
   contentContainerStyle,
+  onBlur,
   onContentSizeChange,
+  onFocus,
   onLayout,
   ...props
 }: DialogBodyProps) {
   const layout = useLayout('Dialog.Body')
+  const { ring, ...focusHandlers } = useBodyRing(onFocus, onBlur)
   const theme = useTheme()
   const styles = stylesOf(theme)
   const text = useTypeRole('tBody')
@@ -650,6 +655,7 @@ function DialogBody({
       focusable={reachable}
       onContentSizeChange={measureContent}
       onLayout={measureRoom}
+      {...focusHandlers}
       {...props}
       contentContainerStyle={composeStyles<ViewStyle>(
         bodyPaddingOf(layout, spacing),
@@ -658,6 +664,7 @@ function DialogBody({
       ref={refsOf(bodyRefOf(layout.setBody), props.ref)}
       style={composeStyles<ViewStyle>(
         bodyMarginOf(layout, scrolling),
+        ring,
         props.style,
       )}
     >
@@ -712,7 +719,7 @@ function DialogContent({
   const [actions, setActions] = useState<ReactNode>(null)
   const [body, setBody] = useState<unknown>(null)
   const [footer, setFooter] = useState<unknown>(null)
-  const [panel, setPanel] = useState<unknown>(null)
+  const [panel, setPanel] = useState<HostInstance | null>(null)
   const forced = useForcedColors()
   const { fontScale, width } = useWindowDimensions()
   const [fit, setFit] = useState<HeadlineFit | null>(null)
@@ -789,6 +796,8 @@ function DialogContent({
       labelledBy={labelledBy}
       onClose={close}
       onScrimPress={isDismissable && state.isOpen ? close : undefined}
+      panel={panel}
+      part="Dialog.Content"
       scrim={motion.scrim}
       title={title}
     >

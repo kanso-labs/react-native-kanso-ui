@@ -367,6 +367,43 @@ describe('Sheet', () => {
       expect(send).toHaveBeenCalledWith(ref.current, 'focus')
     })
 
+    it('sends it to the first action that is not destructive when it has no title', async () => {
+      jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      const keep = createRef<HostInstance>()
+      await render(
+        <Sheet.Content defaultOpen testID="panel">
+          <Sheet.Body>Supporting line</Sheet.Body>
+          <Sheet.Footer>
+            <Button variant="critical">Delete</Button>
+            <Button ref={keep}>Keep</Button>
+          </Sheet.Footer>
+        </Sheet.Content>,
+      )
+
+      await fireEvent(modal(), 'show')
+
+      expect(keep.current).not.toBe(null)
+      expect(send).toHaveBeenCalledWith(keep.current, 'focus')
+    })
+
+    it('warns in development when it opens with no title', async () => {
+      const warn = jest
+        .spyOn(console, 'warn')
+        .mockImplementation(() => undefined)
+      await render(
+        <Sheet.Content defaultOpen testID="panel">
+          <Sheet.Body>Supporting line</Sheet.Body>
+        </Sheet.Content>,
+      )
+      await layOut(400)
+
+      expect(warn).toHaveBeenCalledTimes(1)
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('Sheet.Content opened with no title'),
+      )
+    })
+
     it('sends it back to the button that opened it once it has gone', async () => {
       const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
       await renderSheet()
@@ -575,7 +612,7 @@ describe('Sheet', () => {
   })
 
   describe('parts', () => {
-    it('draws its title in title large on on-surface variant', async () => {
+    it('draws its title in ink at t-section', async () => {
       await renderSheet({}, { defaultOpen: true })
 
       expect(textStyleOf(screen.getByText('Headline'))).toMatchObject({

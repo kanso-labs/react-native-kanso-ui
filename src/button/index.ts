@@ -372,9 +372,9 @@ function useCorner(
 }
 
 /**
- * The ref a `critical` Button lands on its node, which marks it in the modal
- * surface around it, if any, while it is drawn; see `CriticalActionsContext`.
- * A button of any other variant marks nothing.
+ * The ref a Button lands on its node, which marks it in the modal surface
+ * around it, if any, while it is drawn, with whether it is `critical`; see
+ * `CriticalActionsContext`.
  */
 function useCriticalMark(critical: boolean) {
   const actions = use(CriticalActionsContext)
@@ -384,8 +384,8 @@ function useCriticalMark(critical: boolean) {
     (node: HostInstance | null) => {
       held.current?.()
       held.current = null
-      if (node !== null && critical && actions !== null) {
-        held.current = actions.mark(node)
+      if (node !== null && actions !== null) {
+        held.current = actions.mark(node, critical)
       }
     },
     [actions, critical],

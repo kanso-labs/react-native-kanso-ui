@@ -598,10 +598,16 @@ compiles, but these change what a call site draws:
   the first control in its body, or else the first in its footer that is not
   `critical`, and passes over a control below a collapsed bottom sheet's fold,
   focusing its handle instead. With nothing else to focus, the panel takes focus
-  itself. A field's own `autoFocus` still wins. Focus used to stay on the button
-  that opened the surface, since React Native Web's `Modal` tried to focus as it
-  mounted, while still hidden. On iOS and Android the screen reader is still
-  sent to the title as the surface shows, and back to its opener as it goes.
+  itself. A field's own `autoFocus` still wins, and so does focus the call site
+  moves or a dialog opened from inside the surface takes. Focus used to stay on
+  the button that opened the surface, since React Native Web's `Modal` tried to
+  focus as it mounted, while still hidden. On iOS and Android the screen reader
+  is still sent to the title as the surface shows, and back to its opener as it
+  goes; a surface with no title sends it to its first action that is not
+  `critical`, or else to the panel, and warns in a development build.
+- **A dialog's or a sheet's body that scrolls draws Kanso's `focus-ring`** when
+  a keyboard focuses it, 2dp inside its edge, where it drew the browser's own
+  outline.
 - **Escape, the scrim and Android's back gesture cancel a dialog**, a
   destructive one included, as Kanso's page asks. They always did by default;
   the stories that turned them off for an alert dialog no longer do.
@@ -631,7 +637,9 @@ every component that has not moved and silently stops reaching these two:
 `--kui-sizing-row-sm` still sets the full-screen dialog's 56dp bars,
 `--kui-motion-duration-medium1` still times a bottom sheet settling after a
 drag, and the exit and the scrim's fade still take
-`--kui-motion-duration-short2` and `-short3`.
+`--kui-motion-duration-short2` and `-short3`, on
+`--kui-motion-easing-emphasized-accelerate` for the exit and
+`--kui-motion-easing-standard` for the fade.
 
 Nothing is deprecated: no prop or value of either component changes.
 

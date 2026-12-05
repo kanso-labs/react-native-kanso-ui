@@ -61,6 +61,7 @@ import {
   ModalWindow,
   NO_INSETS,
   panelRoleOf,
+  useBodyRing,
   useModalState,
   useModalTrigger,
   useTitleName,
@@ -578,19 +579,24 @@ function Sheet({ children, defaultOpen, isOpen, onOpenChange }: SheetProps) {
  * `ScrollView`.
  *
  * A body its content runs past, or not yet measured, takes focus, as web's is
- * a tab stop, so a keyboard can scroll it when nothing inside it takes focus;
- * a call site's own `focusable` still wins. A bottom sheet's body scrolls only once the
- * sheet is at its whole height, and holds the sheet's drag off while it does.
+ * a tab stop, so a keyboard can scroll it when nothing inside it takes focus,
+ * and draws Kanso's `focus-ring` inside its edge while it has it; a call
+ * site's own `focusable` still wins. A bottom sheet's body scrolls only once
+ * the sheet is at its whole height, and holds the sheet's drag off while it
+ * does.
  */
 function SheetBody({
   children,
   contentContainerStyle,
+  onBlur,
   onContentSizeChange,
+  onFocus,
   onLayout,
   scrollEnabled = true,
   ...props
 }: SheetBodyProps) {
   const layout = useLayout('Sheet.Body')
+  const { ring, ...focusHandlers } = useBodyRing(onFocus, onBlur)
   const theme = useTheme()
   const styles = stylesOf(theme)
   const text = useTypeRole('tBody')
@@ -626,6 +632,7 @@ function SheetBody({
         focusable={scrolls && (!measured || overflows)}
         onContentSizeChange={measureContent}
         onLayout={measureRoom}
+        {...focusHandlers}
         {...props}
         contentContainerStyle={composeStyles<ViewStyle>(
           bodyPaddingOf(layout, theme.spacing, scrolls && overflows),
@@ -635,6 +642,7 @@ function SheetBody({
         scrollEnabled={scrolls}
         style={composeStyles<ViewStyle>(
           bodyMarginOf(layout, theme.spacing, scrolls && overflows),
+          ring,
           props.style,
         )}
       >
@@ -859,7 +867,7 @@ function SheetWindow({
   const [body, setBody] = useState<unknown>(null)
   const [footer, setFooter] = useState<unknown>(null)
   const [handle, setHandle] = useState<unknown>(null)
-  const [panel, setPanel] = useState<unknown>(null)
+  const [panel, setPanel] = useState<HostInstance | null>(null)
   const registerFooter = useCallback(() => {
     setFooters((count) => count + 1)
     return () => {
@@ -960,6 +968,8 @@ function SheetWindow({
       labelledBy={labelledBy}
       onClose={close}
       onScrimPress={isDismissable && isOpen ? close : undefined}
+      panel={panel}
+      part="Sheet.Content"
       scrim={motion.scrim}
       title={title}
     >

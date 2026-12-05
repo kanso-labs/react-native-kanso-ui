@@ -1,6 +1,7 @@
 import type { ComponentRef, ReactNode } from 'react'
 import type {
   GestureResponderEvent,
+  HostInstance,
   StyleProp,
   TextStyle,
   ViewStyle,
@@ -1531,6 +1532,76 @@ describe('Dialog', () => {
 
       expect(ref.current).not.toBe(null)
       expect(send).toHaveBeenCalledWith(ref.current, 'focus')
+    })
+
+    it('sends it to the first action that is not destructive when it has no title', async () => {
+      jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      const cancel = createRef<HostInstance>()
+      await render(
+        <Dialog.Content defaultOpen role="alertdialog" testID="panel">
+          <Dialog.Body>It can’t be undone.</Dialog.Body>
+          <Dialog.Footer>
+            <Button variant="critical">Delete</Button>
+            <Button ref={cancel} variant="text">
+              Cancel
+            </Button>
+          </Dialog.Footer>
+        </Dialog.Content>,
+      )
+
+      await fireEvent(modal(), 'show')
+
+      expect(cancel.current).not.toBe(null)
+      expect(send).toHaveBeenCalledTimes(1)
+      expect(send).toHaveBeenCalledWith(cancel.current, 'focus')
+    })
+
+    it('sends it to its panel when it has no title and only a destructive action', async () => {
+      jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      const panel = createRef<HostInstance>()
+      await render(
+        <Dialog.Content
+          defaultOpen
+          ref={panel}
+          role="alertdialog"
+          testID="panel"
+        >
+          <Dialog.Body>It can’t be undone.</Dialog.Body>
+          <Dialog.Footer>
+            <Button variant="critical">Delete</Button>
+          </Dialog.Footer>
+        </Dialog.Content>,
+      )
+
+      await fireEvent(modal(), 'show')
+
+      expect(panel.current).not.toBe(null)
+      expect(send).toHaveBeenCalledWith(panel.current, 'focus')
+    })
+
+    it('warns in development when it opens with no title', async () => {
+      const warn = jest
+        .spyOn(console, 'warn')
+        .mockImplementation(() => undefined)
+      await render(
+        <Dialog.Content defaultOpen>
+          <Dialog.Body>Supporting line</Dialog.Body>
+        </Dialog.Content>,
+      )
+
+      expect(warn).toHaveBeenCalledTimes(1)
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('Dialog.Content opened with no title'),
+      )
+    })
+
+    it('warns of nothing when it has a title', async () => {
+      const warn = jest.spyOn(console, 'warn')
+      await renderDialog({}, { defaultOpen: true })
+
+      expect(warn).not.toHaveBeenCalled()
     })
 
     it('sends it back to the button that opened it once it has gone', async () => {
