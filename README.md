@@ -665,15 +665,16 @@ and prop still compiles, but these change what a call site draws:
   colours on the web it keeps a 1dp border, and its controls' ring is
   `Highlight`.
 - **A snackbar with an action now leaves on its own when no screen reader is
-  running.** Main kept every message with an action until it was closed; now,
-  with neither VoiceOver nor TalkBack running, it leaves after ten seconds, so a
-  call site counting on Undo staying on screen adds it with `timeout: 0`. While
-  a screen reader is running it still stays until it is closed, and under React
-  Native Web, which cannot tell whether one is running, it always does, as
-  kanso-ui's does. A message alone leaves after six seconds, where it left after
-  five. A `timeout` shorter than six seconds, or ten with an action, is held to
-  that, and a development build warns once; `0` is still until closed. A message
-  that stays never holds up the next: a newer message still replaces it.
+  running.** 0.21.0 and earlier kept every message with an action until it was
+  closed; now, with neither VoiceOver nor TalkBack running, it leaves after ten
+  seconds, so a call site counting on Undo staying on screen adds it with
+  `timeout: 0`. While a screen reader is running it still stays until it is
+  closed, and under React Native Web, which cannot tell whether one is running,
+  it always does, as kanso-ui's does. A message alone leaves after six seconds,
+  where it left after five. A `timeout` shorter than six seconds, or ten with an
+  action, is held to that, and a development build warns once; `0` is still
+  until closed. A message that stays never holds up the next: a newer message
+  still replaces it.
 - **A snackbar's region is a live region on Android.** The region it appears in
   is a polite live region, kept a native view of its own so it is not flattened
   away, and TalkBack reads the message as it appears there. It is still
