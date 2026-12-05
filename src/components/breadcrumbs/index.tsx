@@ -93,8 +93,8 @@ import { Link } from '../link'
 // On the web the group is a navigation landmark, which React Native Web draws
 // as a `nav`, as kanso-ui's trail is, so a screen reader finds it in the
 // page's list of landmarks. iOS and Android have no landmarks for a view.
-// On Android the group takes no name: TalkBack made the named group one stop
-// that read its name alone, and never reached the crumbs inside it.
+// On Android TalkBack stops on the named group first, reading its name, and
+// then on each crumb, as it does on a tab list's name before its tabs.
 
 type BreadcrumbsItemProps = Omit<ViewProps, 'children' | 'id' | 'style'> & {
   /** The item's label. */
@@ -150,15 +150,6 @@ const DISABLED_LINK = {
   accessible: true,
   'aria-disabled': true,
   role: 'link',
-} as const
-
-// What takes the trail's name away on Android, where a named group is one
-// stop that hides the crumbs inside it; see the header.
-const NAMELESS = {
-  accessibilityLabel: undefined,
-  accessibilityLabelledBy: undefined,
-  'aria-label': undefined,
-  'aria-labelledby': undefined,
 } as const
 
 // What a crumb's reach is to a screen reader: on Android the link it lands
@@ -277,7 +268,6 @@ function Breadcrumbs({
       {...GROUP}
       aria-label={named ? undefined : messages.breadcrumbs}
       {...props}
-      {...(Platform.OS === 'android' ? NAMELESS : undefined)}
       role={Platform.OS === 'web' ? 'navigation' : 'group'}
       style={composeStyles<ViewStyle>(
         stylesOf(theme).root,

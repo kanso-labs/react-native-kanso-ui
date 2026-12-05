@@ -225,14 +225,16 @@ describe('Breadcrumbs', () => {
       expect(screen.getByTestId('trail').props['aria-label']).toBeUndefined()
     })
 
-    // TalkBack made a named group one stop that read its name alone, and
-    // never reached the crumbs inside it.
-    it('takes no name on Android, whatever the call site gives', async () => {
+    // Now that each crumb is an element of its own, TalkBack stops on the
+    // named group and then on each crumb, so the call site's name is kept.
+    it('keeps the name the call site gives on Android', async () => {
       Platform.OS = 'android'
       await render(<Trail />)
 
-      expect(parentOf(item('first')).props).toMatchObject({ role: 'group' })
-      expect(parentOf(item('first')).props['aria-label']).toBeUndefined()
+      expect(parentOf(item('first')).props).toMatchObject({
+        'aria-label': 'Label',
+        role: 'group',
+      })
 
       await render(
         <Breadcrumbs accessibilityLabel="Path" testID="trail">
@@ -240,12 +242,7 @@ describe('Breadcrumbs', () => {
         </Breadcrumbs>,
       )
 
-      const { props } = screen.getByTestId('trail')
-
-      expect([props.accessibilityLabel, props['aria-label']]).toEqual([
-        undefined,
-        undefined,
-      ])
+      expect(screen.getByTestId('trail').props.accessibilityLabel).toBe('Path')
     })
 
     // TalkBack lands on no link inside a text, so on Android the crumb's
