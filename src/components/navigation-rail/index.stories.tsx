@@ -1,3 +1,4 @@
+/* oxlint-disable typescript/no-deprecated -- the deprecated rail, shown until it is removed */
 import type { Meta, StoryObj } from '@storybook/react'
 import type { ReactNode } from 'react'
 import type { ColorValue, ViewStyle } from 'react-native'

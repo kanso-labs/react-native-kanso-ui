@@ -1094,6 +1094,9 @@ describe('Snackbar', () => {
     // and Chrome warns of it, so the web takes `inert` instead, set on the
     // element the strip's ref holds. Jest has no DOM, so whatever reaches the
     // check stands in for an element.
+    // The stand-in `HTMLElement` takes any node, so this pins the effect and
+    // not that the ref is the DOM node; that is pinned in Chromium, in
+    // src/components/feedback-layout.browser.test.tsx.
     it('makes a message fading out inert on the web, rather than aria-hidden', async () => {
       jest.replaceProperty(Platform, 'OS', 'web')
       const nodes = new Set<{ inert?: boolean }>()

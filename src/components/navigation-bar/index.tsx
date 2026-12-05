@@ -1,24 +1,18 @@
 import type { ComponentRef, ReactNode, Ref } from 'react'
-import type {
-  LayoutChangeEvent,
-  StyleProp,
-  ViewProps,
-  ViewStyle,
-} from 'react-native'
+import type { StyleProp, ViewProps, ViewStyle } from 'react-native'
 import type { Edge } from 'react-native-safe-area-context'
 
-import { use, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
 
-import type { IconStep } from '../../glyphs/icon-style'
+import type { KansoIconStep } from '../../glyphs/icon-style'
 import type { NavigationItemProps } from '../../navigation'
 
+import { useForcedColors } from '../../field/contrast'
 import { GroundContext } from '../../ground'
 import { GROUP } from '../../group'
-import { useWindowSizeClass } from '../../hooks/useWindowSizeClass'
 import {
-  iconColorOf,
-  labelColorOf,
+  barContentColorOf,
   NavigationContext,
   NavigationDestination,
   NavigationItem,
@@ -27,34 +21,32 @@ import { SafeArea } from '../../safe-area'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 
-// kanso-ui's NavigationBar, the navigation bar page's flexible bar: three to
-// five destinations across the bottom of a compact window, on the surface
-// container, 64dp tall. In a compact window each destination is vertical and
-// the destinations share the bar's width equally; from the medium window
-// size class each is the page's horizontal pill, as wide as what it holds,
-// and the group sits centred with the spare width at the bar's ends, 8dp
-// between two pills. The destinations are src/navigation's, which holds the
-// two forms' values.
+// Kanso's navigation bar, from its NavigationBar page and the `k-navbar`
+// classes, as kanso-ui's draws it: three to five destinations across the
+// bottom of a phone's screen, on `kanso-surface` with a `divider` hairline
+// along its top, at least 72dp tall: 8dp above the destinations, 12dp below
+// them, and 4dp at either end. Each destination takes an equal column, its
+// icon in a 56dp by 32dp pill and its one-word label under it; the
+// destinations are src/navigation's, which holds their values.
 //
-// The 8dp between two horizontal pills is the library's own, as on web. The
-// page puts each pill in an item of a fixed width it does not give, and with
-// no space at all the pills met edge to edge.
+// **The bar keeps that form at every width.** Kanso puts the same
+// destinations in a NavigationPane on a wide screen, so the bar has no wider
+// form of its own: the pills side by side that it drew from the medium
+// window size class are gone.
 //
-// **A bar too narrow for its horizontal form keeps the vertical one.** A
-// horizontal destination is as wide as its icon, its label and 16dp either
-// side, so five of them need far more than the 600dp the medium class starts
-// at, and drawn anyway every label would be cut short the moment the window
-// crossed into it. So from that class the bar draws its destinations a
-// second time, off screen in the horizontal form at their own widths, and
-// draws that form only while the bar is at least as wide as they are. Web
-// measures the labels it cuts short instead, which native has no way to ask.
-// The horizontal form is drawn until the first measurement arrives, so a bar
-// that fits never draws the other form for a frame.
+// The hairline is a view of its own over the bar's top edge, so it adds
+// nothing to the 72; under forced colours on the web it is a border in the
+// mode's text colour instead, since the mode paints a view's fill over.
+//
+// The bar hands a badge its own `kanso-surface` as the ground its ring is
+// drawn in, through src/ground, so the ring reads as a gap in the bar and,
+// over the current destination's `ink` pill, as a cut between the pill and
+// the `ink` mark that would otherwise sink into it.
 //
 // The bar paints its surface to the screen's bottom edge, under the home
-// indicator, and keeps its destinations inside the safe area: a
-// `SafeAreaView` pads it by the home indicator and a landscape notch
-// wherever the bar meets them, and by nothing where it does not.
+// indicator, and keeps its destinations inside the safe area: its 12dp
+// below them sits above the home indicator rather than in place of it, and
+// a landscape notch pads the bar's sides wherever the bar meets one.
 //
 // The bar is a `tablist` and each destination a `tab`, which is how both
 // platforms' own tab bars are announced. Web's is a landmark of links with
@@ -183,13 +175,11 @@ type TabRoute = {
   readonly params?: object | undefined
 }
 
-// Where the destinations are drawn off screen to be measured. Wider than any
-// bar, so each one is measured at its own width rather than squeezed.
-const MEASURING_ROOM = 10_000
+// The size a tab's icon is drawn at, Kanso's 24dp.
+const ICON_SIZE = 'kansoIconLg' satisfies KansoIconStep
 
-// The size a tab's icon is drawn at, the page's 24dp, the icon scale's large
-// step.
-const ICON_SIZE = 'iconLg' satisfies IconStep
+// Kanso's 72dp bar, a minimum, so an enlarged label grows it.
+const BAR_HEIGHT = 72
 
 // A route its navigator handed no options for.
 const NO_OPTIONS: TabOptions = {}
@@ -201,51 +191,36 @@ const DIGITS = /^\d+$/u
 // The top is the screen's.
 const EDGES: readonly Edge[] = ['bottom', 'left', 'right']
 
-const styles = StyleSheet.create({
-  // Holds the destinations measured off screen. It has no size and clips what
-  // it holds, so they are laid out and never drawn, and take no touches.
-  measurer: {
-    height: 0,
-    overflow: 'hidden',
-    pointerEvents: 'none',
-    position: 'absolute',
-    start: 0,
-    top: 0,
-    width: 0,
-  },
-  // The room the destinations are measured in, with the row of them at its
-  // start, at the row's own width.
-  room: {
-    alignItems: 'flex-start',
-    width: MEASURING_ROOM,
-  },
-  // The vertical form: each destination its share of the bar's height.
-  vertical: {
-    alignItems: 'stretch',
-  },
-})
-
 const stylesOf = themedStyles(({ colors, spacing }) =>
   StyleSheet.create({
     bar: {
-      backgroundColor: colors.surfaceContainer,
+      backgroundColor: colors.kansoSurface,
     },
-    // The horizontal form: the pills centred, 8dp apart.
-    horizontal: {
-      alignItems: 'center',
-      gap: spacing.sm,
+    // Under forced colours on the web, the hairline as a border, in the
+    // colour the mode keeps for text.
+    forcedEdge: {
+      borderTopColor: 'CanvasText',
+      borderTopWidth: 1,
     },
-    // The destinations, measured in the horizontal form.
-    measured: {
-      flexDirection: 'row',
-      gap: spacing.sm,
+    // The `divider` hairline over the bar's top edge, inside its 72.
+    hairline: {
+      backgroundColor: colors.divider,
+      height: 1,
+      left: 0,
+      pointerEvents: 'none',
+      position: 'absolute',
+      right: 0,
+      top: 0,
     },
-    // The page's 64dp, a minimum rather than a height, so a larger text size
-    // the device asks for grows the bar rather than cutting the labels off.
+    // The destinations' row: 8dp above, 12dp below, 4dp at either end, and
+    // each destination an equal column of what is left.
     row: {
+      alignItems: 'stretch',
       flexDirection: 'row',
-      justifyContent: 'center',
-      minHeight: 64,
+      minHeight: BAR_HEIGHT,
+      paddingBottom: spacing.kansoMd,
+      paddingHorizontal: spacing.kansoXs,
+      paddingTop: spacing.kansoSm,
     },
   }),
 )
@@ -293,7 +268,8 @@ function badgeOf(
 
 /**
  * Reports a long press on a tab. Built by a call rather than written inline
- * at the prop, for the reason `widthThen` gives.
+ * at the prop, which is what react-perf's jsx-no-new-function-as-prop is
+ * after; the React Compiler memoises the result on its inputs.
  */
 function longPressThen(actions: TabActions, route: TabRoute) {
   return () => {
@@ -322,19 +298,20 @@ function longPressThen(actions: TabActions, route: TabRoute) {
  *
  * Draw it below the screen's content, at the bottom of the window: it paints
  * its surface to the bottom edge and keeps its destinations clear of the home
- * indicator itself. From the medium window size class each destination puts
- * its label beside its icon, where the bar is wide enough for every label.
+ * indicator itself. On a wide screen, put the same destinations in a
+ * `NavigationPane` instead, in the same order.
  *
- * **What a label holds.** In a compact window the destinations share the
- * bar's width, and each label has its share less 4dp either side. With five
- * destinations that is 64dp on a 360dp phone and 74dp on a 411dp one: about
- * 9 and 11 characters of the label-medium role in Roboto Flex, whose
- * lowercase letters average some 6.6dp at the default text size. At that
- * size a longer label is cut short with an ellipsis: in Roboto Flex a
- * twelve-letter word, some 87dp, keeps about eight letters at 411dp. An app
- * that has not registered Roboto Flex draws in the system font, which
- * measures differently, and wider on iOS. So keep a five-destination label
- * to a short word. Once the text is enlarged a label wraps between its words
+ * Each destination is its icon over a one-word label, in an equal column of
+ * the bar. The current one fills its pill with `ink`, takes `currentIcon`
+ * where it is given, and sets its label at weight 700. Give a badge its
+ * words in `badgeLabel`, since the badge itself is hidden from a screen
+ * reader.
+ *
+ * **What a label holds.** The destinations share the bar's width less its
+ * 4dp ends, and each label has its share less 4dp either side. With five
+ * destinations that is 63dp on a 360dp phone: about ten characters of
+ * `t-caption`. A longer label is cut short with an ellipsis, so keep it to a
+ * short word. Once the text is enlarged a label wraps between its words
  * instead, with no hyphen, and a word too wide for its line is usually drawn
  * smaller rather than broken, see `Label` in src/navigation.
  *
@@ -349,25 +326,9 @@ function NavigationBar({
 }: NavigationBarProps) {
   const theme = useTheme()
   const own = stylesOf(theme)
-  const sizeClass = useWindowSizeClass()
-  // The width the destinations have, and the width the horizontal form
-  // takes, while each is known.
-  const [room, setRoom] = useState<number | undefined>(undefined)
-  const [needed, setNeeded] = useState<number | undefined>(undefined)
-
-  const wide = sizeClass !== 'compact'
-  const horizontal =
-    wide && (room === undefined || needed === undefined || needed <= room)
+  const forced = useForcedColors()
   const context = useMemo(
-    () => ({
-      form: horizontal ? ('horizontal' as const) : ('vertical' as const),
-      measuring: false,
-      selectedRoute,
-    }),
-    [horizontal, selectedRoute],
-  )
-  const measuring = useMemo(
-    () => ({ form: 'horizontal' as const, measuring: true, selectedRoute }),
+    () => ({ form: 'bar' as const, selectedRoute }),
     [selectedRoute],
   )
 
@@ -376,45 +337,35 @@ function NavigationBar({
       {...GROUP}
       role="tablist"
       {...props}
-      style={composeStyles<ViewStyle>(own.bar, style)}
+      style={composeStyles<ViewStyle>(
+        own.bar,
+        forced ? own.forcedEdge : undefined,
+        style,
+      )}
     >
+      {forced ? null : (
+        <View style={own.hairline} testID="navigation-bar-hairline" />
+      )}
       <SafeArea edges={EDGES}>
-        <View
-          onLayout={widthThen(setRoom)}
-          style={composeStyles<ViewStyle>(
-            own.row,
-            horizontal ? own.horizontal : styles.vertical,
-          )}
-        >
+        <View style={own.row}>
           {/* A badge on a destination rings in the bar's own fill. */}
           <GroundContext
             value={
               StyleSheet.flatten(style)?.backgroundColor ??
-              theme.colors.surfaceContainer
+              theme.colors.kansoSurface
             }
           >
             <NavigationContext value={context}>{children}</NavigationContext>
           </GroundContext>
         </View>
       </SafeArea>
-      {wide ? (
-        <View aria-hidden style={styles.measurer}>
-          <View style={styles.room}>
-            <View onLayout={widthThen(setNeeded)} style={own.measured}>
-              <NavigationContext value={measuring}>
-                {children}
-              </NavigationContext>
-            </View>
-          </View>
-        </View>
-      ) : null}
     </View>
   )
 }
 
 /**
- * One destination of a navigation bar: an icon, a label and, while it is the
- * current one, the active indicator behind the icon. Pressing it calls
+ * One destination of a navigation bar: an icon in its pill and a label, the
+ * pill filled with `ink` while it is the current one. Pressing it calls
  * `onPress`, then goes to its `href`. Renders nothing of its own outside a
  * `NavigationBar`, whose `selectedRoute` says whether it is selected.
  *
@@ -475,7 +426,7 @@ function NavigationTabBar({
 /**
  * Moves to a tab once the navigator has heard the press, unless a listener
  * prevented it or the tab is already focused. Built by a call rather than
- * written inline at the prop, for the reason `widthThen` gives.
+ * written inline at the prop, for the reason `longPressThen` gives.
  */
 function pressThen(actions: TabActions, route: TabRoute, focused: boolean) {
   return () => {
@@ -520,7 +471,6 @@ function TabDestination({
   readonly route: TabRoute
 }) {
   const theme = useTheme()
-  const { form } = use(NavigationContext)
   const { tabBarLabel } = options
   const title =
     typeof tabBarLabel === 'string'
@@ -532,7 +482,7 @@ function TabDestination({
       aria-label={options.tabBarAccessibilityLabel ?? title}
       badge={badgeOf(options.tabBarBadge)}
       icon={options.tabBarIcon?.({
-        color: iconColorOf(theme, false, focused),
+        color: barContentColorOf(theme, false, focused),
         focused,
         size: theme.sizing[ICON_SIZE],
       })}
@@ -544,25 +494,13 @@ function TabDestination({
       {typeof tabBarLabel === 'function'
         ? tabBarLabel({
             children: title,
-            color: labelColorOf(theme, form, false, focused),
+            color: focused ? theme.colors.ink : theme.colors.inkMuted,
             focused,
-            position: form === 'horizontal' ? 'beside-icon' : 'below-icon',
+            position: 'below-icon',
           })
         : title}
     </NavigationDestination>
   )
-}
-
-/**
- * Records a view's width, as React Native lays it out. Built by a call
- * rather than written inline at the prop, which is what react-perf's
- * jsx-no-new-function-as-prop is after; the React Compiler memoises the
- * result on its inputs.
- */
-function widthThen(setWidth: (width: number) => void) {
-  return (event: LayoutChangeEvent) => {
-    setWidth(event.nativeEvent.layout.width)
-  }
 }
 
 NavigationBar.Item = NavigationBarItem

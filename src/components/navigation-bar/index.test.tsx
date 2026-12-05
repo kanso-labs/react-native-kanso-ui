@@ -31,6 +31,13 @@ import { withOpacity } from '../../theme/color'
 import { scopeFor } from '../../theme/scope'
 import { breakpoints } from '../../tokens/defaults'
 
+let mockForced = false
+
+jest.mock('../../field/contrast', () => ({
+  ...jest.requireActual<object>('../../field/contrast'),
+  useForcedColors: () => mockForced,
+}))
+
 let mockReducedMotion = false
 
 // Every timing a destination asks Reanimated for, so a case can read which
@@ -53,18 +60,20 @@ jest.mock('react-native-reanimated', () => {
 })
 
 const { theme } = scopeFor('light', {})
-const { colors, motion, spacing, stateLayerOpacity, typography } = theme
+const { colors, motion, stateLayerOpacity, typography } = theme
 
-const FADED = withOpacity(colors.onSurface, stateLayerOpacity.disabledContent)
+const FADED = withOpacity(colors.ink, stateLayerOpacity.kansoDisabledContent)
 
 const INITIAL = {
   screen: Dimensions.get('screen'),
   window: Dimensions.get('window'),
 }
 
-// A window a dp short of the medium class, and one at its lower bound.
+// A window a dp short of the medium class, one at its lower bound, and one
+// of an expanded window.
 const COMPACT = breakpoints.medium - 1
 const MEDIUM = breakpoints.medium
+const EXPANDED = breakpoints.expanded
 
 const ICON = <Icon />
 
@@ -95,6 +104,7 @@ type ItemOverrides = Partial<
 
 afterEach(() => {
   Dimensions.set(INITIAL)
+  mockForced = false
   mockReducedMotion = false
   mockTimings.length = 0
   jest.useRealTimers()
@@ -126,25 +136,9 @@ function countOf(name: string) {
   return child(markOf(name).children[1])
 }
 
-// The fill a destination's active indicator draws, behind its icon.
+// The fill in a destination's pill, behind its icon.
 function fillOf(name: string) {
-  return child(pillOf(name).children[0])
-}
-
-// How grown a destination's indicator is: its opacity and its width as a
-// share of the whole, once the frame has run.
-async function growthOf(name: string) {
-  await act(() => {
-    jest.advanceTimersByTime(0)
-  })
-  const style = getAnimatedStyle(fillOf(name))
-  const transform: unknown = style.transform
-  const scale: unknown = Array.isArray(transform) ? transform.at(0) : undefined
-  const scaleX: unknown =
-    typeof scale === 'object' && scale !== null && 'scaleX' in scale
-      ? scale.scaleX
-      : undefined
-  return { opacity: style.opacity, scaleX }
+  return within(tab(name)).getByTestId('navigation-fill')
 }
 
 // What a destination's slot hands an icon, written out where a case can
@@ -184,34 +178,13 @@ function iconSlotOf(name: string) {
   return child(pillOf(name).children.at(-1))
 }
 
-// A destination's label, which comes first in the tree in either form.
+// A destination's label, which comes first in the tree.
 function labelOf(name: string) {
   return child(
     tab(name).children.find(
       (node) => typeof node !== 'string' && node.type === 'Text',
     ),
   )
-}
-
-// Lays the bar out at the given width for its destinations, and measures the
-// horizontal form at the width it needs.
-async function layOut({
-  needed,
-  room,
-}: {
-  readonly needed?: number
-  readonly room?: number
-}) {
-  if (room !== undefined) {
-    await fireEvent(rowOf(), 'layout', {
-      nativeEvent: { layout: { height: 64, width: room, x: 0, y: 0 } },
-    })
-  }
-  if (needed !== undefined) {
-    await fireEvent(measuredOf(), 'layout', {
-      nativeEvent: { layout: { height: 40, width: needed, x: 0, y: 0 } },
-    })
-  }
 }
 
 // The badge's mark on a destination's icon. The large badge over a corner is
@@ -221,22 +194,10 @@ function markOf(name: string) {
   return last.props['aria-hidden'] === true ? last : child(last.children[0])
 }
 
-// The destinations drawn off screen in the horizontal form, to be measured.
-function measuredOf() {
-  return child(child(measurerOf().children[0]).children[0])
-}
-
-function measurerOf() {
-  return child(screen.getByTestId('bar').children[1])
-}
-
-// What a destination draws its layers, its ring and its fill on: the
-// indicator in the vertical form, and the whole destination in the
-// horizontal one.
+// The 56dp by 32dp pill a destination holds its icon, its fill and its
+// layers in, after its label.
 function pillOf(name: string) {
-  const destination = tab(name)
-  const last = child(destination.children.at(-1))
-  return last.children.length > 1 ? last : destination
+  return child(tab(name).children.at(-1))
 }
 
 // What follows a destination's icon in its badge: the mark, or the pin
@@ -327,9 +288,10 @@ function rowOf() {
   return child(safeAreaOf().children[0])
 }
 
-// The safe area, inside the provider of its own it reads its insets from.
+// The safe area, inside the provider of its own it reads its insets from,
+// after the hairline.
 function safeAreaOf() {
-  return child(child(screen.getByTestId('bar').children[0]).children[0])
+  return child(child(screen.getByTestId('bar').children.at(-1)).children[0])
 }
 
 function Sample({
@@ -352,6 +314,14 @@ function Sample({
       </NavigationBar.Item>
     </NavigationBar>
   )
+}
+
+// How opaque a destination's fill is, once the frame has run.
+async function shownOf(name: string) {
+  await act(() => {
+    jest.advanceTimersByTime(0)
+  })
+  return getAnimatedStyle(fillOf(name)).opacity
 }
 
 function styleOf(element: {
@@ -397,12 +367,39 @@ describe('NavigationBar', () => {
       expect(screen.queryByRole('tab', { selected: true })).toBeNull()
     })
 
-    it('takes a name of its own for a destination', async () => {
+    it('takes `isCurrent` over the match, for a route nested under one', async () => {
       await renderBar({
-        items: { first: { 'aria-label': 'First item, 3 new', badge: 3 } },
+        items: { first: { isCurrent: true }, second: { isCurrent: false } },
+        selectedRoute: '/second',
       })
 
-      expect(tab('First item, 3 new')).toBeTruthy()
+      expect(screen.getByRole('tab', { selected: true })).toBe(
+        tab('First item'),
+      )
+    })
+
+    it('follows its label with the badge’s words in its name', async () => {
+      await renderBar({ items: { first: { badge: 3, badgeLabel: '3 new' } } })
+
+      expect(tab('First item 3 new')).toBeTruthy()
+    })
+
+    it('leaves the badge’s words out once the badge is gone', async () => {
+      await renderBar({
+        items: { first: { badge: false, badgeLabel: '3 new' } },
+      })
+
+      expect(tab('First item')).toBeTruthy()
+    })
+
+    it('takes a name of its own over the label and the badge’s words', async () => {
+      await renderBar({
+        items: {
+          first: { 'aria-label': 'Label', badge: 3, badgeLabel: '3 new' },
+        },
+      })
+
+      expect(tab('Label')).toBeTruthy()
     })
 
     it('says a disabled destination is disabled', async () => {
@@ -451,22 +448,49 @@ describe('NavigationBar', () => {
   })
 
   describe('the bar', () => {
-    it('is the surface container, at least 64dp tall', async () => {
+    it('is Kanso’s surface, at least 72dp tall: 8dp above, 12dp below, 4dp at either end', async () => {
       await renderBar()
 
       expect(styleOf(screen.getByTestId('bar')).backgroundColor).toBe(
-        colors.surfaceContainer,
+        colors.kansoSurface,
       )
       expect(styleOf(rowOf())).toMatchObject({
         flexDirection: 'row',
-        minHeight: 64,
+        minHeight: 72,
+        paddingBottom: 12,
+        paddingHorizontal: 4,
+        paddingTop: 8,
+      })
+    })
+
+    it('draws a 1dp divider hairline over its top edge, inside its height', async () => {
+      await renderBar()
+
+      expect(
+        styleOf(screen.getByTestId('navigation-bar-hairline')),
+      ).toMatchObject({
+        backgroundColor: colors.divider,
+        height: 1,
+        position: 'absolute',
+        top: 0,
+      })
+    })
+
+    it('draws the hairline as a border in the mode’s text colour under forced colours', async () => {
+      mockForced = true
+      await renderBar()
+
+      expect(screen.queryByTestId('navigation-bar-hairline')).toBeNull()
+      expect(styleOf(screen.getByTestId('bar'))).toMatchObject({
+        borderTopColor: 'CanvasText',
+        borderTopWidth: 1,
       })
     })
 
     it('keeps its destinations clear of the bottom and the sides', async () => {
       await renderBar()
 
-      expect(child(screen.getByTestId('bar').children[0]).type).toBe(
+      expect(child(screen.getByTestId('bar').children.at(-1)).type).toBe(
         'RNCSafeAreaProvider',
       )
       expect(safeAreaOf().type).toBe('RNCSafeAreaView')
@@ -489,244 +513,144 @@ describe('NavigationBar', () => {
       await render(<NavigationBar style={CALL_SITE} testID="bar" />)
 
       expect(styleOf(screen.getByTestId('bar'))).toMatchObject({
-        backgroundColor: colors.surfaceContainer,
+        backgroundColor: colors.kansoSurface,
         marginTop: 4,
       })
     })
+
+    // Kanso puts the same destinations in a NavigationPane on a wide screen,
+    // so the bar has no wider form.
+    it.each([COMPACT, MEDIUM, EXPANDED])(
+      'keeps the same form in a window %pdp wide',
+      async (width) => {
+        await renderBar({ width })
+
+        expect(styleOf(tab('First item'))).toMatchObject({
+          flexDirection: 'column-reverse',
+          flexGrow: 1,
+        })
+        expect(screen.getByTestId('bar').children).toHaveLength(2)
+      },
+    )
   })
 
-  describe('in a compact window', () => {
-    it('draws each destination vertical, sharing the bar’s width', async () => {
+  describe('a destination', () => {
+    it('takes an equal column of the bar, at least 52dp tall, 4dp in from either side', async () => {
       await renderBar()
 
       expect(styleOf(tab('First item'))).toMatchObject({
         alignItems: 'center',
+        borderRadius: 12,
         flexBasis: 0,
         flexGrow: 1,
-        gap: spacing.xs,
-        paddingVertical: 6,
-      })
-      expect(styleOf(tab('First item')).flexDirection).toBe('column-reverse')
-      expect(styleOf(rowOf()).alignItems).toBe('stretch')
-    })
-
-    // Without it, labels cut short on a phone ran into each other. With the
-    // equal shares and nothing else across the row, it is what the bar's
-    // documentation promises a label of five, which the last two lines pin
-    // against the token: 64dp of a 360dp phone, 74dp of a 411dp one.
-    it('keeps each destination 4dp in from either end of its share', async () => {
-      await renderBar()
-      const style = styleOf(tab('First item'))
-
-      expect(style).toMatchObject({
-        flexBasis: 0,
-        flexGrow: 1,
+        gap: 4,
+        minHeight: 52,
         minWidth: 0,
-        paddingHorizontal: spacing.xs,
+        paddingHorizontal: 4,
       })
-      expect(styleOf(rowOf()).gap).toBeUndefined()
-      expect(styleOf(rowOf()).paddingHorizontal).toBeUndefined()
-      expect(360 / 5 - 2 * Number(style.paddingHorizontal)).toBe(64)
-      expect(411 / 5 - 2 * Number(style.paddingHorizontal)).toBeCloseTo(74, 0)
     })
 
-    it('puts the label under a 56dp by 32dp indicator', async () => {
+    it('holds its icon in a 56dp by 32dp pill, rounded to half its height', async () => {
       await renderBar()
 
       expect(styleOf(pillOf('First item'))).toMatchObject({
+        borderRadius: 16,
         height: 32,
         width: 56,
       })
-      expect(labelOf('First item').type).toBe('Text')
-      expect(labelOf('First item').children).toEqual(['First item'])
+      expect(within(iconSlotOf('First item')).getByTestId('icon')).toBeTruthy()
     })
 
-    it('puts the label first in the tree, ahead of a badge’s count', async () => {
+    it('puts the label first in the tree, drawn under the pill', async () => {
       await renderBar({ items: { first: { badge: 3 } } })
 
-      expect(tab('First item').children[0]).toBe(labelOf('First item'))
-      expect(tab('First item').children[1]).toBe(pillOf('First item'))
-    })
-
-    it('reaches no further than itself', async () => {
-      await renderBar()
-
-      expect(tab('First item').props.hitSlop).toBeUndefined()
-    })
-
-    it('measures nothing', async () => {
-      await renderBar()
-
-      expect(screen.getByTestId('bar').children).toHaveLength(1)
-    })
-  })
-
-  describe('from the medium window size class', () => {
-    it('draws each destination as a horizontal pill, label beside icon', async () => {
-      await renderBar({ width: MEDIUM })
-
-      expect(styleOf(tab('First item'))).toMatchObject({
-        alignItems: 'center',
-        flexDirection: 'row-reverse',
-        gap: spacing.xs,
-        minHeight: 40,
-        paddingHorizontal: spacing.lg,
-      })
-      expect(pillOf('First item')).toBe(tab('First item'))
-      expect(labelOf('First item').children).toEqual(['First item'])
-    })
-
-    it('puts the label first in the tree, ahead of a badge’s count', async () => {
-      await renderBar({ items: { first: { badge: 3 } }, width: MEDIUM })
-
-      const parts = tab('First item').children
-      expect(parts.indexOf(labelOf('First item'))).toBe(2)
-      expect(parts.at(-1)).toBe(iconSlotOf('First item'))
-    })
-
-    it('centres the pills, 8dp apart', async () => {
-      await renderBar({ width: MEDIUM })
-
-      expect(styleOf(rowOf())).toMatchObject({
-        alignItems: 'center',
-        gap: spacing.sm,
-        justifyContent: 'center',
-      })
-    })
-
-    it('reaches 4dp above and below the 40dp pill, to the 48dp target', async () => {
-      await renderBar({ width: MEDIUM })
-
-      expect(tab('First item').props.hitSlop).toEqual({
-        bottom: 4,
-        left: 0,
-        right: 0,
-        top: 4,
-      })
-    })
-
-    it('measures its destinations off screen, hidden from a screen reader', async () => {
-      await renderBar({ width: MEDIUM })
-
-      expect(measurerOf().props['aria-hidden']).toBe(true)
-      expect(styleOf(measurerOf())).toMatchObject({
-        height: 0,
-        overflow: 'hidden',
-        position: 'absolute',
-        width: 0,
-      })
-      expect(styleOf(measuredOf())).toMatchObject({
-        flexDirection: 'row',
-        gap: spacing.sm,
-      })
-      expect(within(measuredOf()).queryAllByRole('tab')).toHaveLength(0)
-      expect(measuredOf().children).toHaveLength(3)
-      expect(styleOf(child(measuredOf().children[0]))).toMatchObject({
-        flexDirection: 'row-reverse',
-        paddingHorizontal: spacing.lg,
-      })
-    })
-
-    it('stays horizontal where the bar is as wide as the pills', async () => {
-      await renderBar({ width: MEDIUM })
-
-      await layOut({ needed: 560, room: 560 })
-
-      expect(styleOf(tab('First item')).flexDirection).toBe('row-reverse')
-    })
-
-    it('turns vertical where the pills would not fit', async () => {
-      await renderBar({ width: MEDIUM })
-
-      await layOut({ needed: 561, room: 560 })
-
+      expect(child(tab('First item').children[0])).toBe(labelOf('First item'))
       expect(styleOf(tab('First item')).flexDirection).toBe('column-reverse')
-      expect(styleOf(tab('First item')).flexGrow).toBe(1)
-      expect(styleOf(rowOf()).alignItems).toBe('stretch')
     })
 
-    it('turns horizontal again once the bar is wide enough', async () => {
-      await renderBar({ width: MEDIUM })
-      await layOut({ needed: 700, room: 560 })
-
-      await layOut({ room: 700 })
-
-      expect(styleOf(tab('First item')).flexDirection).toBe('row-reverse')
-    })
-
-    it.each([{ room: 10 }, { needed: 10_000 }])(
-      'stays horizontal until both widths are known, given only %p',
-      async (widths) => {
-        await renderBar({ width: MEDIUM })
-
-        await layOut(widths)
-
-        expect(styleOf(tab('First item')).flexDirection).toBe('row-reverse')
-      },
-    )
-
-    it('is vertical in a compact window, however wide the pills would fit', async () => {
-      await renderBar({ width: MEDIUM })
-      await layOut({ needed: 100, room: 560 })
-
-      resize(COMPACT)
-      await act(() => {
-        jest.advanceTimersByTime(0)
+    it('draws `currentIcon` while current, and `icon` otherwise', async () => {
+      const current = <Text testID="current-icon">Current</Text>
+      await renderBar({
+        items: {
+          first: { currentIcon: current },
+          second: { currentIcon: current },
+        },
       })
 
-      expect(styleOf(tab('First item')).flexDirection).toBe('column-reverse')
+      expect(
+        within(tab('Second item')).getByTestId('current-icon'),
+      ).toBeTruthy()
+      expect(within(tab('First item')).queryByTestId('current-icon')).toBeNull()
+      expect(within(tab('First item')).getByTestId('icon')).toBeTruthy()
     })
   })
 
   describe('colours', () => {
-    it('draws the current destination’s icon in on secondary container and its label in secondary', async () => {
+    it('fills the current pill with ink and draws its icon in on-ink', async () => {
       await renderBar()
 
-      expect(iconOf('Second item')).toBe(`${colors.onSecondaryContainer} 24`)
-      expect(textStyleOf(labelOf('Second item')).color).toBe(colors.secondary)
+      expect(styleOf(fillOf('Second item')).backgroundColor).toBe(colors.ink)
+      expect(await shownOf('Second item')).toBe(1)
+      expect(iconOf('Second item')).toBe(`${colors.onInk} 24`)
     })
 
-    it('draws every other in on surface variant', async () => {
+    it('sets the current label in ink at 700', async () => {
       await renderBar()
 
-      expect(iconOf('First item')).toBe(`${colors.onSurfaceVariant} 24`)
-      expect(textStyleOf(labelOf('First item')).color).toBe(
-        colors.onSurfaceVariant,
-      )
+      expect(textStyleOf(labelOf('Second item'))).toMatchObject({
+        color: colors.ink,
+        fontWeight: 700,
+      })
     })
 
-    it('draws the label inside the pill in on secondary container', async () => {
-      await renderBar({ width: MEDIUM })
+    it('draws every other in ink-muted, its label at 500, its pill unfilled', async () => {
+      await renderBar()
 
-      expect(textStyleOf(labelOf('Second item')).color).toBe(
-        colors.onSecondaryContainer,
-      )
-      expect(textStyleOf(labelOf('First item')).color).toBe(
-        colors.onSurfaceVariant,
-      )
+      expect(iconOf('First item')).toBe(`${colors.inkMuted} 24`)
+      expect(textStyleOf(labelOf('First item'))).toMatchObject({
+        color: colors.inkMuted,
+        fontWeight: 500,
+      })
+      expect(await shownOf('First item')).toBe(0)
     })
 
     it('fades a disabled destination’s icon and label, current or not', async () => {
       await renderBar({ items: { second: { isDisabled: true } } })
 
       expect(iconOf('Second item')).toBe(`${FADED} 24`)
-      expect(textStyleOf(labelOf('Second item')).color).toBe(FADED)
+      expect(textStyleOf(labelOf('Second item'))).toMatchObject({
+        color: FADED,
+        fontWeight: 500,
+      })
     })
 
-    it('sets the label in label medium, on one line', async () => {
+    it('borders the current pill in Highlight under forced colours', async () => {
+      mockForced = true
+      await renderBar()
+
+      expect(styleOf(pillOf('Second item'))).toMatchObject({
+        borderColor: 'Highlight',
+        borderWidth: 2,
+      })
+      expect(styleOf(pillOf('First item')).borderWidth).toBeUndefined()
+    })
+  })
+
+  describe('the label', () => {
+    it('is set in t-caption, on one line', async () => {
       atFontScale(1)
       await renderBar()
 
       expect(textStyleOf(labelOf('First item'))).toMatchObject({
-        fontSize: typography.labelMediumSize,
-        lineHeight: typography.labelMediumLineHeight,
+        fontSize: typography.tCaptionSize,
+        lineHeight: typography.tCaptionLineHeight,
       })
       expect(labelOf('First item').props.numberOfLines).toBe(1)
     })
 
     // An ellipsis would cut the name a reader asked to see larger, so a
-    // vertical destination's label takes the lines it needs, as web's does.
-    it('lets a vertical destination’s label wrap, centred, once the text is enlarged', async () => {
+    // label takes the lines it needs, as web's does.
+    it('wraps, centred, once the text is enlarged', async () => {
       atFontScale(1.3)
       await renderBar()
 
@@ -736,8 +660,8 @@ describe('NavigationBar', () => {
         alignSelf: 'stretch',
         textAlign: 'center',
       })
-      // From the top, the end of the reversed column, so the indicators stay
-      // on one line when one label wraps onto more lines than another.
+      // From the top, the end of the reversed column, so the pills stay on
+      // one line when one label wraps onto more lines than another.
       expect(styleOf(tab('First item'))).toMatchObject({
         flexDirection: 'column-reverse',
         justifyContent: 'flex-end',
@@ -759,9 +683,6 @@ describe('NavigationBar', () => {
       })
     })
 
-    // A word is what lies between spaces or after a hyphen or a zero-width
-    // space, which is where the platform breaks a line; a no-break space
-    // joins its neighbours.
     it('gives an enlarged label a line for each word it can break between', async () => {
       atFontScale(1.3)
       resize(COMPACT)
@@ -771,17 +692,17 @@ describe('NavigationBar', () => {
             Long-form label text
           </NavigationBar.Item>
           <NavigationBar.Item href="/second" icon={ICON}>
-            {'Joined\u00A0label'}
+            {'Joined label'}
           </NavigationBar.Item>
           <NavigationBar.Item href="/third" icon={ICON}>
-            {'Zero\u200Bwidth'}
+            {'Zero​width'}
           </NavigationBar.Item>
         </NavigationBar>,
       )
 
       expect(labelOf('Long-form label text').props.numberOfLines).toBe(4)
-      expect(labelOf('Joined\u00A0label').props.numberOfLines).toBe(1)
-      expect(labelOf('Zero\u200Bwidth').props.numberOfLines).toBe(2)
+      expect(labelOf('Joined label').props.numberOfLines).toBe(1)
+      expect(labelOf('Zero​width').props.numberOfLines).toBe(2)
     })
 
     it('lets an enlarged label that is not a string wrap as it needs', async () => {
@@ -805,81 +726,30 @@ describe('NavigationBar', () => {
 
       expect(labelOf('First item').props.adjustsFontSizeToFit).toBeUndefined()
     })
-
-    it('keeps a pill’s label on one line however large the text', async () => {
-      atFontScale(2)
-      await renderBar({ width: MEDIUM })
-
-      expect(labelOf('First item').props.numberOfLines).toBe(1)
-      expect(labelOf('First item').props.adjustsFontSizeToFit).toBeUndefined()
-    })
   })
 
-  describe('the active indicator', () => {
-    it('is the secondary container, drawn whole behind the current icon', async () => {
-      await renderBar()
-
-      expect(styleOf(fillOf('Second item'))).toMatchObject({
-        backgroundColor: colors.secondaryContainer,
-        position: 'absolute',
-      })
-      expect(await growthOf('Second item')).toEqual({ opacity: 1, scaleX: 1 })
-      expect(await growthOf('First item')).toEqual({
-        opacity: 0,
-        scaleX: 0.4,
-      })
-    })
-
-    it('grows from 40% behind a destination as it becomes current', async () => {
+  describe('the fill', () => {
+    it('fades in behind a destination as it becomes current, over short2 on the standard curve', async () => {
       await renderBar()
 
       await screen.rerender(<Sample selectedRoute="/first" />)
       await act(() => {
-        jest.advanceTimersByTime(motion.durationLong2 / 4)
+        jest.advanceTimersByTime(motion.durationShort2 / 2)
       })
 
-      const growing = await growthOf('First item')
-      expect(growing.scaleX).toBeGreaterThan(0.4)
-      expect(growing.scaleX).toBeLessThan(1)
-
-      await act(() => {
-        jest.advanceTimersByTime(motion.durationLong2)
-      })
-
-      expect(await growthOf('First item')).toEqual({ opacity: 1, scaleX: 1 })
+      const fading = await shownOf('First item')
+      expect(fading).toBeGreaterThan(0)
+      expect(fading).toBeLessThan(1)
       expect(mockTimings.at(-1)).toMatchObject({
-        duration: motion.durationLong2,
+        duration: motion.durationShort2,
       })
-    })
 
-    it('shrinks back behind the destination that was current', async () => {
-      await renderBar()
-
-      await screen.rerender(<Sample selectedRoute="/first" />)
       await act(() => {
-        jest.advanceTimersByTime(motion.durationLong2)
+        jest.advanceTimersByTime(motion.durationShort2)
       })
 
-      expect(await growthOf('Second item')).toEqual({
-        opacity: 0,
-        scaleX: 0.4,
-      })
-    })
-
-    it('fades in over the first fifth of its growth', async () => {
-      await renderBar()
-
-      await screen.rerender(<Sample selectedRoute="/first" />)
-      await act(() => {
-        jest.advanceTimersByTime(motion.durationLong2 / 50)
-      })
-
-      // How far it has grown, read off its width, says how opaque it is.
-      const { opacity, scaleX } = await growthOf('First item')
-      const grown = (Number(scaleX) - 0.4) / 0.6
-      expect(grown).toBeGreaterThan(0)
-      expect(grown).toBeLessThan(0.2)
-      expect(opacity).toBeCloseTo(grown / 0.2)
+      expect(await shownOf('First item')).toBe(1)
+      expect(await shownOf('Second item')).toBe(0)
     })
 
     it('moves at once under reduced motion', async () => {
@@ -888,23 +758,14 @@ describe('NavigationBar', () => {
 
       await screen.rerender(<Sample selectedRoute="/first" />)
 
-      expect(await growthOf('First item')).toEqual({ opacity: 1, scaleX: 1 })
-      expect(await growthOf('Second item')).toEqual({
-        opacity: 0,
-        scaleX: 0.4,
-      })
-    })
-
-    it('is the whole pill in the horizontal form', async () => {
-      await renderBar({ width: MEDIUM })
-
-      expect(child(tab('Second item').children[0])).toBe(fillOf('Second item'))
-      expect(await growthOf('Second item')).toEqual({ opacity: 1, scaleX: 1 })
+      expect(await shownOf('First item')).toBe(1)
+      expect(await shownOf('Second item')).toBe(0)
+      expect(mockTimings).toEqual([])
     })
   })
 
   describe('feedback', () => {
-    it('draws the layers on the indicator in on secondary container', async () => {
+    it('lays Kanso’s layers on the pill in ink-muted', async () => {
       await renderBar()
 
       await fireEvent(tab('First item'), 'hoverIn')
@@ -912,51 +773,33 @@ describe('NavigationBar', () => {
       const layer = child(pillOf('First item').children[1])
       expect(layer.props.importantForAccessibility).toBe('no-hide-descendants')
       expect(styleOf(child(layer.children[0]))).toMatchObject({
-        backgroundColor: colors.onSecondaryContainer,
-        opacity: stateLayerOpacity.hover,
+        backgroundColor: colors.inkMuted,
+        opacity: stateLayerOpacity.kansoHover,
       })
     })
 
-    it('grows the ripple from the indicator’s centre in the vertical form, measuring nothing', async () => {
+    it('lays them in on-ink over the current pill', async () => {
       await renderBar()
-      const measure = jest.fn()
 
-      await fireEvent(tab('First item'), 'pressIn', {
-        currentTarget: { measure },
-        nativeEvent: { pageX: 300, pageY: 30 },
-      })
-      await act(() => {
-        jest.advanceTimersByTime(motion.durationLong1)
-      })
+      await fireEvent(tab('Second item'), 'hoverIn')
 
-      const surface = child(pillOf('First item').children[1])
-      const side = Math.floor(56 * 0.2)
-      expect(measure).not.toHaveBeenCalled()
-      expect(getAnimatedStyle(child(surface.children[1]))).toMatchObject({
-        height: side,
-        transform: [
-          { translateX: (56 - side) / 2 },
-          { translateY: (32 - side) / 2 },
-          { scale: (Math.hypot(56, 32) + spacing.sm) / side },
-        ],
-      })
+      const layer = child(pillOf('Second item').children[1])
+      expect(styleOf(child(layer.children[0])).backgroundColor).toBe(
+        colors.onInk,
+      )
     })
 
-    it('rings the indicator in the vertical form', async () => {
+    it('rings the whole destination with Kanso’s ring, 2dp outside', async () => {
       await renderBar()
 
       await fireEvent(tab('First item'), 'focus')
 
-      expect(styleOf(pillOf('First item')).outlineWidth).toBe(2)
-      expect(styleOf(tab('First item')).outlineWidth).toBe(0)
-    })
-
-    it('rings the whole pill in the horizontal form', async () => {
-      await renderBar({ width: MEDIUM })
-
-      await fireEvent(tab('First item'), 'focus')
-
-      expect(styleOf(tab('First item')).outlineWidth).toBe(2)
+      expect(styleOf(tab('First item'))).toMatchObject({
+        outlineColor: colors.focusRing,
+        outlineOffset: 2,
+        outlineWidth: 2,
+      })
+      expect(styleOf(pillOf('First item')).outlineWidth).toBeUndefined()
     })
 
     it('draws no layer on a disabled destination', async () => {
@@ -970,13 +813,12 @@ describe('NavigationBar', () => {
   })
 
   describe('badges', () => {
-    it('draws the small dot for `true`, on the icon’s top trailing corner', async () => {
+    it('draws the small dot for `true`, ringed in the bar’s own surface', async () => {
       await renderBar({ items: { first: { badge: true } } })
 
-      // Ringed in the bar's own fill, which the bar tells it.
       expect(styleOf(markOf('First item'))).toMatchObject({
         backgroundColor: colors.ink,
-        boxShadow: `0 0 0 2px ${colors.surfaceContainer}`,
+        boxShadow: `0 0 0 2px ${colors.kansoSurface}`,
         end: 0,
         height: 6,
         position: 'absolute',
@@ -986,7 +828,15 @@ describe('NavigationBar', () => {
       expect(markOf('First item').children).toHaveLength(0)
     })
 
-    it('draws the large badge holding a number, its bottom 18dp down the icon and 12dp in', async () => {
+    it('rings a count over the current pill in the bar’s surface too', async () => {
+      await renderBar({ items: { second: { badge: 3 } } })
+
+      expect(styleOf(markOf('Second item')).boxShadow).toBe(
+        `0 0 0 2px ${colors.kansoSurface}`,
+      )
+    })
+
+    it('draws Kanso’s count holding a number, on the icon’s corner', async () => {
       await renderBar({ items: { first: { badge: 3 } } })
 
       expect(styleOf(markOf('First item'))).toMatchObject({
@@ -998,36 +848,14 @@ describe('NavigationBar', () => {
       expect(styleOf(pinOf('First item'))).toMatchObject({
         end: 12,
         position: 'absolute',
-        top: 18,
-        width: 0,
       })
-      const count = countOf('First item')
-      expect(count.children).toEqual(['3'])
-      expect(textStyleOf(count)).toMatchObject({
-        color: colors.onInk,
-        fontSize: typography.labelSmallSize,
-        fontVariant: ['tabular-nums'],
-      })
-    })
-
-    it('sets the count apart from the label with a space out of the flow', async () => {
-      await renderBar({ items: { first: { badge: 3 } } })
-
-      const space = child(markOf('First item').children[0])
-      expect(space.children).toEqual([' '])
-      expect(textStyleOf(space)).toMatchObject({ position: 'absolute' })
+      expect(countOf('First item').children).toEqual(['3'])
     })
 
     it('caps a count at 999+', async () => {
       await renderBar({ items: { first: { badge: 1000 } } })
 
       expect(countOf('First item').children).toEqual(['999+'])
-    })
-
-    it('draws a count of 999 as itself', async () => {
-      await renderBar({ items: { first: { badge: 999 } } })
-
-      expect(countOf('First item').children).toEqual(['999'])
     })
 
     it('hides the badge from a screen reader, so the label stays the name', async () => {
@@ -1042,25 +870,6 @@ describe('NavigationBar', () => {
 
       expect(iconSlotOf('First item').children).toHaveLength(1)
       expect(within(iconSlotOf('First item')).getByTestId('icon')).toBeTruthy()
-    })
-
-    it('joins the flow beside the label in the horizontal form', async () => {
-      await renderBar({ items: { first: { badge: 3 } }, width: MEDIUM })
-
-      expect(styleOf(markOf('First item'))).toMatchObject({
-        marginStart: -12,
-        position: 'relative',
-        top: -2,
-      })
-    })
-
-    it('keeps the small dot on the corner in the horizontal form', async () => {
-      await renderBar({ items: { first: { badge: true } }, width: MEDIUM })
-
-      expect(styleOf(markOf('First item'))).toMatchObject({
-        end: 0,
-        position: 'absolute',
-      })
     })
   })
 
@@ -1138,7 +947,7 @@ describe('NavigationTabBar', () => {
 
     expect(tabBarLabel).toHaveBeenLastCalledWith({
       children: 'First item',
-      color: colors.secondary,
+      color: colors.ink,
       focused: true,
       position: 'below-icon',
     })
@@ -1146,31 +955,11 @@ describe('NavigationTabBar', () => {
     expect(labelOf('First item').children).toEqual(['Drawn'])
   })
 
-  it('tells a label function it is beside the icon in the horizontal form', async () => {
-    const tabBarLabel = jest.fn(() => 'Drawn')
-    await renderTabs({
-      descriptors: {
-        ...DESCRIPTORS,
-        'first-key': { options: { tabBarLabel, title: 'First item' } },
-      },
-      width: MEDIUM,
-    })
-
-    expect(tabBarLabel).toHaveBeenCalledWith({
-      children: 'First item',
-      color: colors.onSecondaryContainer,
-      focused: true,
-      position: 'beside-icon',
-    })
-  })
-
   it('draws each icon at 24dp in the destination’s colour', async () => {
     await renderTabs()
 
-    expect(iconOf('First item')).toBe(
-      `${colors.onSecondaryContainer} 24 focused`,
-    )
-    expect(iconOf('Second item')).toBe(`${colors.onSurfaceVariant} 24`)
+    expect(iconOf('First item')).toBe(`${colors.onInk} 24 focused`)
+    expect(iconOf('Second item')).toBe(`${colors.inkMuted} 24`)
   })
 
   it('names a route by its accessibility label, and lands its test id', async () => {

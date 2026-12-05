@@ -362,7 +362,7 @@ describe('rows', () => {
     expect(glyphSides(chevronEndPath)).toEqual([STEP.lg])
   })
 
-  it('draws a menu item’s check at the large step and its submenu chevron at the medium', async () => {
+  it('draws a menu item’s check and its submenu chevron at Kanso’s medium step', async () => {
     await renderRestated(
       <Menu defaultOpen>
         <Button>Open</Button>
@@ -379,8 +379,8 @@ describe('rows', () => {
     )
     await advance()
 
-    expect(glyphSides(checkPath)).toEqual([STEP.lg])
-    expect(glyphSides(chevronEndPath)).toEqual([STEP.md])
+    expect(glyphSides(checkPath)).toEqual([KANSO_STEP.md])
+    expect(glyphSides(chevronEndPath)).toEqual([KANSO_STEP.md])
   })
 
   it('sizes a table cell’s icon at the large step and its sort arrow at Kanso’s small', async () => {
@@ -405,7 +405,7 @@ describe('rows', () => {
 })
 
 describe('navigation', () => {
-  it('sizes a navigation bar’s icons at the large step', async () => {
+  it('sizes a navigation bar’s icons at Kanso’s large step', async () => {
     await renderRestated(
       <NavigationBar selectedRoute="/first">
         <NavigationBar.Item href="/first" icon={ICON}>
@@ -414,8 +414,7 @@ describe('navigation', () => {
       </NavigationBar>,
     )
 
-    // The bar draws each destination twice, once to measure it.
-    expect(new Set(probed())).toEqual(new Set([String(STEP.lg)]))
+    expect(probed()).toEqual([String(KANSO_STEP.lg)])
   })
 
   it('sizes a tab’s icon at Kanso’s medium step', async () => {

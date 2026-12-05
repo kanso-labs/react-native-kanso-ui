@@ -108,8 +108,8 @@ import { composeStyles, themedStyles } from '../../theme/styles'
 //
 // **The count is announced,** as React Aria's ComboBox announces it on web:
 // how many options are listed, as the list opens and each time a search
-// changes the number, through a polite live region on Android and under
-// React Native Web and `AccessibilityInfo` on iOS. A screen reader stays in
+// changes the number, through `AccessibilityInfo` on iOS and Android and a
+// polite live region under React Native Web. A screen reader stays in
 // the input while the list opens from typing, so typing goes on, and is
 // sent to the chosen option, or the first, where the chevron opens it, and
 // back to the input as it closes.

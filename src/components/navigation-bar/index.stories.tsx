@@ -123,19 +123,14 @@ const BADGED = (
       First item
     </NavigationBar.Item>
     <NavigationBar.Item
-      aria-label="Second item, 3 new"
       badge={3}
+      badgeLabel="3 new"
       href="/second"
       icon={SQUARE}
     >
       Second item
     </NavigationBar.Item>
-    <NavigationBar.Item
-      aria-label="Third item, new"
-      badge
-      href="/third"
-      icon={TRIANGLE}
-    >
+    <NavigationBar.Item badge badgeLabel="new" href="/third" icon={TRIANGLE}>
       Third item
     </NavigationBar.Item>
   </>
@@ -144,16 +139,16 @@ const BADGED = (
 const LARGE_COUNTS = (
   <>
     <NavigationBar.Item
-      aria-label="First item, 99 new"
       badge={99}
+      badgeLabel="99 new"
       href="/first"
       icon={CIRCLE}
     >
       First item
     </NavigationBar.Item>
     <NavigationBar.Item
-      aria-label="Second item, 999+ new"
       badge={1000}
+      badgeLabel="999+ new"
       href="/second"
       icon={SQUARE}
     >
@@ -181,6 +176,22 @@ const LONG_LABELS = (
     </NavigationBar.Item>
     <NavigationBar.Item href="/fifth" icon={DIAMOND}>
       Fifth destination
+    </NavigationBar.Item>
+  </>
+)
+
+// Each destination's outlined shape at rest and its filled one while
+// current, as Kanso draws an icon in two forms.
+const OUTLINED = (
+  <>
+    <NavigationBar.Item currentIcon={CIRCLE} href="/first" icon={RING}>
+      First item
+    </NavigationBar.Item>
+    <NavigationBar.Item currentIcon={CIRCLE} href="/second" icon={RING}>
+      Second item
+    </NavigationBar.Item>
+    <NavigationBar.Item currentIcon={CIRCLE} href="/third" icon={RING}>
+      Third item
     </NavigationBar.Item>
   </>
 )
@@ -306,12 +317,13 @@ const meta = {
 
 type Story = StoryObj<typeof meta>
 
-// Vertical destinations in a compact window, and horizontal pills from the
-// medium window size class.
+// Kanso's bar: the current destination's pill filled with ink, its icon in
+// on-ink and its label at 700, the others in ink-muted. The same form at
+// every width; a wide screen takes a NavigationPane instead.
 const Default: Story = {}
 
 // The five destinations the page allows at most, which leave each label
-// about 9 characters of a 360dp phone and 11 of a 411dp one.
+// about ten characters of a 360dp phone.
 const FiveDestinations: Story = {
   args: {
     children: FIVE,
@@ -325,20 +337,26 @@ const WithBadges: Story = {
   },
 }
 
-// Counts of two and four characters. Beside the labels, in the horizontal
-// form, each label starts after its badge rather than under it.
+// Counts of two and four characters, each ringed in the bar's surface.
 const WithLargeCounts: Story = {
   args: {
     children: LARGE_COUNTS,
   },
 }
 
-// Five labels the horizontal form has no room for in a window of 640dp, so
-// the bar keeps the vertical form there and turns horizontal once the
-// window is wide enough to show every label whole.
+// Five labels longer than their columns, each cut short with an ellipsis,
+// and wrapped between its words once the text is enlarged.
 const LongLabels: Story = {
   args: {
     children: LONG_LABELS,
+  },
+}
+
+// An outlined icon at rest and a filled one while current, through
+// `currentIcon`, so the current destination changes shape as well.
+const CurrentIcon: Story = {
+  args: {
+    children: OUTLINED,
   },
 }
 
@@ -355,6 +373,7 @@ const TabBar: Story = {
 }
 
 export {
+  CurrentIcon,
   Default,
   FiveDestinations,
   LongLabels,

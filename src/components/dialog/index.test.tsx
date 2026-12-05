@@ -1643,6 +1643,35 @@ describe('Dialog', () => {
       expect(send.mock.calls[0][0] === outer.current).toBe(true)
     })
 
+    // A dialog written inside a sentence is still a window of its own, so the
+    // sentence around its declaration makes none of its text a nested run.
+    it('sends it to the body’s text when the dialog is declared inside a text', async () => {
+      jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      const first = createRef<ComponentRef<typeof Text>>()
+      await render(
+        <KuiText>
+          Read the{' '}
+          <Dialog.Content defaultOpen role="alertdialog" testID="panel">
+            <Dialog.Body>
+              <KuiText ref={first}>It can’t be undone.</KuiText>
+            </Dialog.Body>
+            <Dialog.Footer>
+              <Button variant="critical">Delete</Button>
+            </Dialog.Footer>
+          </Dialog.Content>
+          .
+        </KuiText>,
+      )
+
+      await fireEvent(modal(), 'show')
+
+      expect(first.current).not.toBe(null)
+      expect(send).toHaveBeenCalledTimes(1)
+      // Compared by identity, since a failure would print the whole tree.
+      expect(send.mock.calls[0][0] === first.current).toBe(true)
+    })
+
     it('sends it to its panel when it has no title, no text and only a destructive action', async () => {
       jest.spyOn(console, 'warn').mockImplementation(() => undefined)
       const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')

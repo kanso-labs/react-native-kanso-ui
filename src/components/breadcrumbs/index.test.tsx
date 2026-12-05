@@ -198,6 +198,21 @@ describe('Breadcrumbs', () => {
       expect(screen.getByTestId('trail').props['aria-label']).toBeUndefined()
     })
 
+    // React Native reads `aria-label` ahead of `accessibilityLabel`, so a
+    // default beside either would replace the call site's name.
+    it.each([
+      { accessibilityLabel: 'Path' },
+      { accessibilityLabelledBy: 'heading' },
+    ])('keeps the name a call site gives as %o', async (name) => {
+      await render(
+        <Breadcrumbs {...name} testID="trail">
+          <BreadcrumbsItem>First item</BreadcrumbsItem>
+        </Breadcrumbs>,
+      )
+
+      expect(screen.getByTestId('trail').props['aria-label']).toBeUndefined()
+    })
+
     it('draws every item before the last as a link', async () => {
       await render(<Trail />)
 

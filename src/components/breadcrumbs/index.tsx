@@ -49,11 +49,16 @@ import { Link } from '../link'
 // with the web, and for a tablet's wide window, drawn as the page draws them.
 //
 // **The current item is text, not a link.** It is the last item, in `ink` at
-// weight 600: the weight and the missing rule tell it from the links, so
-// colour is never the only cue. On the web it carries `aria-current="page"`,
-// as web's does. iOS and Android have no counterpart to it, so there the item
-// is named by its label and the words that say it is the current page, "Third
-// item, current page" in English, from the library's message table.
+// weight 600: the weight and the missing rule tell it from the links, so colour
+// is never the only cue. On iOS and Android each names the face at its own
+// weight, since a family there names one face that a weight beside it does not
+// change. Android's own font has a medium face and no semibold one, so in an
+// app that registers no faces the links and the current item draw in the same
+// face there, and the missing rule is the cue that remains. On the web it
+// carries `aria-current="page"`, as web's does. iOS and Android have no
+// counterpart to it, so there the item is named by its label and the words that
+// say it is the current page, "Third item, current page" in English, from the
+// library's message table.
 //
 // **The chevron belongs to the item before it.** Each item that is not the
 // current one draws Kanso's `chevron_right` after its link, at 18dp in
@@ -233,8 +238,14 @@ function Breadcrumbs({
   const messages = useMessages()
   const { fontScale } = useWindowDimensions()
   const items = positionsOf(itemsOf(children), isDisabled, onAction)
+  // Any name the call site gives, in either spelling: React Native reads
+  // `aria-label` ahead of `accessibilityLabel`, so a default beside one would
+  // silently replace it.
   const named =
-    props['aria-label'] !== undefined || props['aria-labelledby'] !== undefined
+    props['aria-label'] !== undefined ||
+    props['aria-labelledby'] !== undefined ||
+    props.accessibilityLabel !== undefined ||
+    props.accessibilityLabelledBy !== undefined
 
   return (
     <View

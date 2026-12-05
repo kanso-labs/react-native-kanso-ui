@@ -222,6 +222,17 @@ export type {
   NavigationTabBarProps,
 } from './components/navigation-bar'
 export {
+  NavigationPane,
+  NavigationPaneItem,
+  NavigationPaneSection,
+} from './components/navigation-pane'
+export type {
+  NavigationPaneItemProps,
+  NavigationPaneProps,
+  NavigationPaneSectionProps,
+} from './components/navigation-pane'
+export {
+  // oxlint-disable-next-line typescript/no-deprecated -- kept exported until a later breaking release removes it
   NavigationRail,
   NavigationRailFab,
   NavigationRailItem,
@@ -232,6 +243,7 @@ export type {
   NavigationRailProps,
 } from './components/navigation-rail'
 export {
+  // oxlint-disable-next-line typescript/no-deprecated -- kept exported until a later breaking release removes it
   NavigationTree,
   NavigationTreeItem,
   NavigationTreeSection,
