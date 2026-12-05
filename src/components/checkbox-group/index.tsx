@@ -274,6 +274,10 @@ function CheckboxGroup({
         <View
           aria-live="polite"
           {...(Platform.OS === 'web' ? ATOMIC : undefined)}
+          // Kept a native view of its own: with layout props alone Fabric would
+          // flatten it into its parent, and its live region with it, so TalkBack
+          // would hear nothing as its content changes.
+          collapsable={false}
           style={invalid && shown !== '' ? undefined : own.outOfFlow}
         >
           {invalid && shown !== '' ? (

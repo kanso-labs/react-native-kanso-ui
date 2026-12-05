@@ -1196,6 +1196,10 @@ function LoadingRow({
   return (
     <View
       aria-live="polite"
+      // Kept a native view of its own: with layout props alone Fabric would
+      // flatten it into its parent, and its live region with it, so TalkBack
+      // would hear nothing as its content changes.
+      collapsable={false}
       style={composeStyles<ViewStyle>(
         isLoading ? own.loading : styles.idle,
         isLoading && isMenuRow ? own.loadingMenu : undefined,

@@ -272,6 +272,8 @@ describe('CheckboxGroup', () => {
       const region = child(line().children.at(0))
 
       expect(region.props['aria-live']).toBe('polite')
+      // A native view of its own, so Fabric keeps the region on Android.
+      expect(region.props.collapsable).toBe(false)
 
       await view.rerender(
         <CheckboxGroup error="Choose at least one." label="Label">

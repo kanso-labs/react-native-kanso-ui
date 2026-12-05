@@ -796,9 +796,12 @@ describe('TextField', () => {
 
       expect(announce).not.toHaveBeenCalled()
       // Around the error's row: the icon, then the words.
-      expect(
-        screen.getByText('Enter a value.').parent?.parent?.props['aria-live'],
-      ).toBe('polite')
+      const region =
+        screen.getByText('Enter a value.').parent?.parent ??
+        missing('live region')
+      expect(region.props['aria-live']).toBe('polite')
+      // A native view of its own, so Fabric keeps the region.
+      expect(region.props.collapsable).toBe(false)
     })
   })
 
