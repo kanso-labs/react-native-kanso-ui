@@ -37,14 +37,14 @@ const stylesOf = themedStyles(({ spacing }) =>
   StyleSheet.create({
     // Set off from the divider as the horizontal panel is from below it.
     besideBar: {
-      paddingStart: spacing.lg,
+      paddingStart: spacing.kansoLg,
     },
     panel: {
-      paddingTop: spacing.md,
+      paddingTop: spacing.kansoMd,
     },
     // Enough lines that the box has somewhere to grow to.
     tall: {
-      gap: spacing.sm,
+      gap: spacing.kansoSm,
     },
   }),
 )
@@ -169,8 +169,8 @@ const Default: Story = {
   ),
 }
 
-// A primary bar whose tabs carry icons, which grows it to 64dp, with a badge
-// on one of them.
+// Tabs carrying icons, each before its label at 20dp, with a badge after one
+// of the labels.
 const WithIcons: Story = {
   render: (args) => (
     <Tabs {...args}>
@@ -194,10 +194,10 @@ const WithIcons: Story = {
   ),
 }
 
-// A bar with more tabs than the room has sections for, opened on one the bar
-// has to scroll to.
+// A bar with more tabs than a phone's width holds, opened on one the bar has
+// to scroll to, with the edge that has tabs past it faded.
 const Scrollable: Story = {
-  args: { defaultSelectedKey: 'fifth', layout: 'scrollable' },
+  args: { defaultSelectedKey: 'fifth' },
   render: (args) => (
     <Tabs {...args}>
       <Tabs.List aria-label="Sections">
@@ -228,7 +228,8 @@ const Vertical: Story = {
   ),
 }
 
-// The strip under a primary bar.
+// Deprecated: Kanso has one tab bar, which this draws exactly as Default
+// does, and says so once in development.
 const Secondary: Story = {
   args: { variant: 'secondary' },
   render: (args) => (
@@ -281,9 +282,8 @@ const AnimatedPanels: Story = {
   ),
 }
 
-// A badge sits on a primary tab's icon, and 4dp after the label where none is
-// stacked over it, as here. It is hidden from a screen reader, so the tab says
-// what it says in its own name.
+// A badge sits 6dp after the label. It is hidden from a screen reader, so the
+// tab says what it says in its own name.
 const BadgeAfterLabel: Story = {
   render: (args) => (
     <Tabs {...args}>
@@ -314,10 +314,12 @@ const DisabledTab: Story = {
   ),
 }
 
-// A label has its tab's equal share of the bar and no more: a longer word
-// breaks inside itself, and several words take two lines and then an
-// ellipsis. A screen reader still reads it whole.
+// Deprecated: a fixed bar divides itself into equal sections, and a label has
+// its tab's share and no more: a longer word breaks inside itself, and
+// several words take two lines and then an ellipsis. A screen reader still
+// reads it whole. A scrolling bar gives each label its own width instead.
 const LongLabels: Story = {
+  args: { layout: 'fixed' },
   render: (args) => (
     <Tabs {...args}>
       <Tabs.List aria-label="Sections">

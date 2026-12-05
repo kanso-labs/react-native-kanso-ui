@@ -48,9 +48,10 @@ import Animated, {
 } from 'react-native-reanimated'
 import { useTabListState } from 'react-stately/useTabListState'
 
-import type { IconStep, IconStyle } from '../../glyphs/icon-style'
+import type { IconStyle, KansoIconStep } from '../../glyphs/icon-style'
 import type { ResolvedTheme } from '../../theme/scope'
 
+import { warnDeprecated } from '../../deprecation'
 import { IconStyleContext } from '../../glyphs/icon-style'
 import { GROUP } from '../../group'
 import { directionOf } from '../../i18n'
@@ -66,61 +67,70 @@ import {
 import { withOpacity } from '../../theme/color'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
-import { useTypeRole } from '../../typography/roles'
+import { nativeWeight, useTypeRole } from '../../typography/roles'
 import { wordsIn } from '../../words'
 import { Badge } from '../badge'
 
-// kanso-ui's Tabs: the tabs page's primary and secondary tabs, with the
-// panels they switch between. Both are a 48dp bar divided into equal
-// sections, with a 1dp outline-variant divider inside the bar along its
-// bottom edge.
+// Kanso's tabs, from its Tabs page and the `k-tabs` and `k-tab` classes, as
+// kanso-ui's draws them: two to five views of one thing, switched without
+// leaving the screen.
 //
-// **Primary** draws the active tab in the primary role and, under its label,
-// a 3dp primary indicator rounded along its top. The indicator follows the
-// label rather than the tab, 2dp short of the label at either end and never
-// shorter than 24dp. A primary tab given an icon stacks the page's 24dp icon
-// over its label, 2dp apart, and the bar grows to the page's 64dp.
+// The bar is a row of 48dp tabs over a `divider` hairline, each as wide as
+// its label and 24dp from the next, and a bar wider than its room scrolls
+// sideways rather than wrapping. A tab's label is `t-label-strong`, 15dp,
+// `ink-muted` at weight 500 at rest and `ink` at weight 600 when selected,
+// with a 3dp `ink` indicator under it, rounded along its top, lying over the
+// hairline. Selection is ink, never the accent, and the weight and the bar
+// carry it, so colour is never the only cue.
 //
-// **Secondary** is the strip that sits under a primary one. Its active tab
-// keeps the on-surface role, and its 2dp primary indicator spans the whole
-// tab. An icon sits before the label, 8dp from it, and the strip keeps its
-// 48dp.
+// Hover, focus and press lay `ink` over the tab at Kanso's 8, 10 and 12%,
+// through src/press with `kanso`, as every pressable thing in Kanso draws
+// them, and an unselected tab's label goes to `ink` while engaged, so the
+// layer is the label's colour. The tab is padded 8dp either side so the
+// layer has room round the label, with Kanso's `radius-sm` corners, and the
+// tabs are 8dp apart, which keeps Kanso's 24dp between one label and the
+// next. Focus is Kanso's ring, 2dp of `focus-ring` 2dp outside the tab. A
+// bar that scrolls clips what overflows it, so its content is padded by the
+// ring's reach and the bar pulled back out by as much, which leaves every
+// tab where it was and every ring whole.
 //
-// A badge sits on the icon where a primary tab stacks one, and 4dp after the
-// label anywhere else. There, in a bar of equal sections, the label and the
-// badge may reach 8dp into the tab's 16dp padding at either end before the
-// label gives up its line, so a label that fits without a badge fits with
-// one: three equal tabs on a phone left a badged "Second item" 2dp short of
-// its line. A label that fits is centred at its own width as before, since
-// the room is a negative margin, which the label takes only where it needs
-// it.
+// Kanso's tabs are a label alone. An icon or a badge is the library's own
+// and keeps working: an icon sits before the label at Kanso's 20dp, 6dp from
+// it, and a badge after it, 6dp away. Kanso's page has no disabled tab; a
+// disabled one keeps the library's, ink at Kanso's 38%.
 //
-// **A label keeps to two lines, or one under a stacked icon, until the
-// device's text is enlarged.** Then a tab in a bar of equal sections takes
-// a line for each word of a label that is a string, and the tab and the bar grow to hold it, as
-// web's do once its text is enlarged: a label cut short there is the name a
-// reader asked to see larger. It breaks between its words, without
-// hyphenation, and shrinks as far as it takes to keep a word wider than the
-// tab whole, as a navigation destination's label does (#817), so a shrunk
-// label is smaller than its neighbours. A scrollable bar's tab keeps its
-// limit, since it can grow along the bar to 264dp before it needs another
-// line.
+// **The indicator slides.** Kanso's page moves it at once; the library keeps
+// Material Design's expressive motion, as kanso-ui does, so the indicator
+// slides to the new tab's label over medium1 on the emphasized curve, through
+// Reanimated, and moves at once under reduced motion. kanso-ui's is React
+// Aria's shared-element `SelectionIndicator`; here it is one view whose place
+// and length Reanimated moves between the labels' measured layouts, which is
+// the same slide.
 //
-// **The bar is equal sections unless `layout` says otherwise.**
-// `layout="scrollable"` gives each tab its label's width, between 72dp and
-// 264dp, in a bar that scrolls without a scroll indicator and brings the
-// selected tab into view, at once the first time and with the platform's
-// own scroll after that.
+// **Selecting a tab scrolls it into view**, through the bar's own
+// `ScrollView.scrollTo`, since kanso-ui's DOM measuring has no counterpart
+// here: at once the first time, and with the platform's own scroll after
+// that, at once again under reduced motion. The edge with tabs past it
+// fades, and only that edge, as web's does: a tab cut off at the edge read
+// as a whole one with a shorter name, "…nd item". The fade is
+// src/scroll-fade's, 32dp long, on Android the scroll view's own and
+// elsewhere a gradient from the `paper` the bar sits on. A selected tab is
+// brought into view clear of that fade, the fade's length in from the edge.
+// A vertical bar scrolls without a fade, as on web.
 //
-// **A scrollable bar fades the edge with tabs past it**, and only that edge,
-// as web's does: a tab cut off at the edge read as a whole one with a
-// shorter name, "…nd item". The fade is src/scroll-fade's, 32dp long, on
-// Android the scroll view's own and elsewhere a gradient from the bar's
-// container colour, surface, as the tabs page gives it. A selected tab is
-// brought into view clear of that fade, the fade's length in from the edge,
-// since shown only just whole it came to rest inside it, its last letters
-// and its indicator fading out with the tabs beyond it. A vertical bar
-// scrolls without a fade, as on web.
+// Two forms are kept from the bar this one replaces, neither on Kanso's
+// page. `variant="secondary"` draws exactly the tab above and is deprecated,
+// since Kanso has one tab bar. `layout="fixed"` divides the bar into equal
+// sections and is deprecated, since Kanso's bar scrolls and never wraps.
+// Both keep working and say so once in development.
+//
+// **A fixed label keeps to two lines until the device's text is enlarged.**
+// Then a tab takes a line for each word of a label that is a string, and the
+// tab and the bar grow to hold it, as web's do once its text is enlarged. It
+// breaks between its words, without hyphenation, and shrinks as far as it
+// takes to keep a word wider than the tab whole, as a navigation
+// destination's label does (#817). A scrolling bar's tab is as wide as its
+// label at any size, so it never wraps.
 //
 // **`orientation="vertical"` turns the bar on its side**, as web does, since
 // the page draws no vertical tabs: the tabs stack, the divider runs down the
@@ -136,10 +146,9 @@ import { Badge } from '../badge'
 // renders nothing itself: the list draws every tab from its entry.
 //
 // **The indicator is one view**, which moves to the selected tab's measured
-// place over medium1 on the emphasized curve, as web's shared element does,
-// and at once under reduced motion or when the bar itself is laid out again.
-// `Tabs.Panels` moves its height the same way, between the heights its
-// panels report.
+// label over medium1 on the emphasized curve, and at once under reduced
+// motion or when the bar itself is laid out again. `Tabs.Panels` moves its
+// height the same way, between the heights its panels report.
 //
 // A tab is a `tab` reporting whether it is selected, inside a `tablist`, and
 // a panel is a `tabpanel` named by its tab.
@@ -157,9 +166,8 @@ import { Badge } from '../badge'
 // tab is a stop of its own for a hardware keyboard, as every control is.
 //
 // **The label comes first in the tree and is drawn after the icon**, through
-// a reversed row or column, as src/navigation does it and for its reason: a
-// badge's count is text, and ahead of the label it put the count before the
-// name.
+// a reversed row, as src/navigation does it and for its reason: a badge's
+// count is text, and ahead of the label it put the count before the name.
 
 /** The bar's three decisions, which every part reads from the root. */
 type Bar = {
@@ -255,10 +263,12 @@ type TabsProps = {
    */
   readonly keyboardActivation?: 'automatic' | 'manual'
   /**
-   * How the bar shares its room: `fixed` divides it into equal sections, and
-   * `scrollable` gives each tab its label's width in a bar that scrolls,
-   * which is the page's choice for more tabs than the room has sections for.
-   * @default 'fixed'
+   * How the bar shares its room. `scrollable` is Kanso's bar: each tab its
+   * label's width, 24dp from the next, in a bar that scrolls sideways when
+   * the tabs don't fit and never wraps. `fixed` divides the bar into equal
+   * sections, each label kept to two lines; it is deprecated, since Kanso's
+   * bar has no such form, and keeps working.
+   * @default 'scrollable'
    */
   readonly layout?: TabsLayout
   /** Called with the key of the tab that has just been selected. */
@@ -274,8 +284,8 @@ type TabsProps = {
   readonly style?: StyleProp<ViewStyle>
   readonly testID?: string
   /**
-   * Which of the page's two tab bars this is: `primary` for the main one,
-   * `secondary` for a strip under a primary one.
+   * Kanso has one tab bar, which both values draw. `secondary` is
+   * deprecated: leave the prop out.
    * @default 'primary'
    */
   readonly variant?: TabsVariant
@@ -286,10 +296,10 @@ type TabsTabProps = Omit<
   'children' | 'disabled' | 'id' | 'role' | 'style'
 > & {
   /**
-   * A badge on the tab: `true` for the badges page's small dot, a number for
-   * the large badge holding it. It sits on a primary tab's icon, and after
-   * the label anywhere else. The badge is hidden from a screen reader, so say
-   * what it says in the tab's `aria-label` too: "Second item, 3 new".
+   * A badge on the tab: `true` for the small dot, a number for the large
+   * badge holding it, 6dp after the label. The badge is hidden from a screen
+   * reader, so say what it says in the tab's `aria-label` too: "Second item,
+   * 3 new".
    */
   readonly badge?: boolean | number
   /** The tab's label. */
@@ -297,9 +307,9 @@ type TabsTabProps = Omit<
   /** Where the tab goes when pressed, through the app's router. */
   readonly href?: string
   /**
-   * An icon with the label, at the page's 24dp: over it on a primary tab,
-   * whose bar grows to 64dp, and before it on a secondary one. The slot hands
-   * it its colour and size through `useIconStyle()`.
+   * An icon before the label, at Kanso's 20dp, 6dp from it. Kanso's tabs are
+   * a label alone, so this is the library's own. The slot hands it the
+   * label's colour and its size through `useIconStyle()`.
    */
   readonly icon?: ReactNode
   /**
@@ -322,24 +332,26 @@ type TabsTabProps = Omit<
   readonly textValue?: string
 }
 
-/** The tabs page's two styles of tab bar. */
+/**
+ * The bar's style. Kanso has one tab bar, which both values draw;
+ * `secondary` is deprecated.
+ */
 type TabsVariant = 'primary' | 'secondary'
 
-// The page's thicknesses for the two indicators, and the least a primary one
-// is drawn at, which no token holds.
-const PRIMARY_THICKNESS = 3
-const SECONDARY_THICKNESS = 2
-const LEAST_INDICATOR = 24
+// Kanso's 3dp indicator, which no token holds.
+const THICKNESS = 3
 
-// The page's 24dp icon, the icon scale's large step, and the 64dp a primary
-// bar grows to with one stacked over a label. No sizing token holds 64.
-const ICON_SIZE = 'iconLg' satisfies IconStep
-const STACKED_HEIGHT = 64
+// Kanso's 20dp icon, before the label.
+const ICON_SIZE = 'kansoIconMd' satisfies KansoIconStep
 
-// A scrollable bar's tab: MDC-Android's 72dp at the least and 264dp at the
-// most, as on web.
-const SCROLLABLE_LEAST = 72
-const SCROLLABLE_MOST = 264
+// Kanso's 6dp between a label and its icon or badge, a figure its spacing
+// scale has no step for, as kanso-ui writes it.
+const BESIDE = 6
+
+// How far a tab's focus ring reaches past it: the 2dp offset and the 2dp
+// ring. A bar that scrolls pads its content by this much and is pulled back
+// out by as much.
+const RING_REACH = 4
 
 const NO_MEASUREMENTS: ReadonlyMap<Key, Measured> = new Map()
 const NO_HEIGHTS: ReadonlyMap<Key, number> = new Map()
@@ -397,6 +409,16 @@ const styles = StyleSheet.create({
     flexDirection: 'column',
     flexShrink: 0,
   },
+  // A bar that scrolls, pulled back out by the ring room its content is
+  // padded with, along both axes, so the tabs stay where a bar that does not
+  // scroll draws them.
+  pulled: {
+    margin: -RING_REACH,
+  },
+  // The ring room a scrolling bar's content is padded with.
+  ringRoom: {
+    padding: RING_REACH,
+  },
   // A vertical bar sits beside its panels.
   rootVertical: {
     flexDirection: 'row',
@@ -416,16 +438,11 @@ const styles = StyleSheet.create({
   tabScrollable: {
     flexGrow: 0,
     flexShrink: 0,
-    maxWidth: SCROLLABLE_MOST,
-    minWidth: SCROLLABLE_LEAST,
   },
   // An equal share of the bar, whatever its label measures.
   tabShared: {
     flex: 1,
     minWidth: 0,
-  },
-  tabStacked: {
-    minHeight: STACKED_HEIGHT,
   },
   // A vertical bar's tab: one row of it, as tall as its content, with its
   // label at the start.
@@ -441,115 +458,93 @@ const styles = StyleSheet.create({
   },
 })
 
-const stylesOf = themedStyles(({ colors, sizing, spacing }: ResolvedTheme) =>
-  StyleSheet.create({
-    // The divider, inside the bar along its bottom edge, so it is part of the
-    // 48 rather than a pixel under it, and the indicator is drawn over it.
-    divider: {
-      backgroundColor: colors.outlineVariant,
-      bottom: 0,
-      height: 1,
-      left: 0,
-      pointerEvents: 'none',
-      position: 'absolute',
-      right: 0,
-    },
-    // Down a vertical bar's end edge.
-    dividerVertical: {
-      backgroundColor: colors.outlineVariant,
-      bottom: 0,
-      end: 0,
-      pointerEvents: 'none',
-      position: 'absolute',
-      top: 0,
-      width: 1,
-    },
-    // The page's 24dp icon slot.
-    icon: {
-      alignItems: 'center',
-      flexShrink: 0,
-      height: sizing[ICON_SIZE],
-      justifyContent: 'center',
-      width: sizing[ICON_SIZE],
-    },
-    // Under the label along a horizontal bar, rounded along its top.
-    indicator: {
-      backgroundColor: colors.primary,
-      borderTopLeftRadius: PRIMARY_THICKNESS,
-      borderTopRightRadius: PRIMARY_THICKNESS,
-      bottom: 0,
-      height: PRIMARY_THICKNESS,
-      pointerEvents: 'none',
-      position: 'absolute',
-    },
-    // Across the whole tab, square.
-    indicatorSecondary: {
-      backgroundColor: colors.primary,
-      bottom: 0,
-      height: SECONDARY_THICKNESS,
-      pointerEvents: 'none',
-      position: 'absolute',
-    },
-    indicatorSecondaryVertical: {
-      backgroundColor: colors.primary,
-      end: 0,
-      pointerEvents: 'none',
-      position: 'absolute',
-      top: 0,
-      width: SECONDARY_THICKNESS,
-    },
-    // Along the tab's end edge, rounded toward the tab.
-    indicatorVertical: {
-      backgroundColor: colors.primary,
-      borderBottomStartRadius: PRIMARY_THICKNESS,
-      borderTopStartRadius: PRIMARY_THICKNESS,
-      end: 0,
-      pointerEvents: 'none',
-      position: 'absolute',
-      top: 0,
-      width: PRIMARY_THICKNESS,
-    },
-    // A label with a badge after it in a bar of equal sections: free to reach
-    // half the tab's padding past it at either end, which it takes only
-    // where its text and badge are wider than the tab holds.
-    labelBadged: {
-      marginHorizontal: -spacing.sm,
-    },
-    // A secondary tab's icon before its label, 8dp from it. The label comes
-    // first in the tree, so the row runs backwards.
-    labelInline: {
-      flexDirection: 'row-reverse',
-      gap: spacing.sm,
-    },
-    // A primary tab's icon over its label, 2dp apart.
-    labelStacked: {
-      flexDirection: 'column-reverse',
-      gap: spacing.xxs,
-    },
-    // A badge 4dp after the label.
-    lineBadged: {
-      gap: spacing.xs,
-    },
-    // A minimum rather than a height, so the bar takes its tallest tab's:
-    // the row stretches every tab in it to one height.
-    tab: {
-      alignItems: 'center',
-      boxSizing: 'border-box',
-      flexDirection: 'row',
-      justifyContent: 'center',
-      minHeight: sizing.controlMd,
-      paddingHorizontal: spacing.lg,
-    },
-  }),
+const stylesOf = themedStyles(
+  ({ colors, radii, sizing, spacing }: ResolvedTheme) =>
+    StyleSheet.create({
+      // Kanso's `divider` hairline, inside the bar along its bottom edge, so
+      // it is part of the 48 rather than a pixel under it, and the indicator
+      // is drawn over it.
+      divider: {
+        backgroundColor: colors.divider,
+        bottom: 0,
+        height: 1,
+        left: 0,
+        pointerEvents: 'none',
+        position: 'absolute',
+        right: 0,
+      },
+      // Down a vertical bar's end edge.
+      dividerVertical: {
+        backgroundColor: colors.divider,
+        bottom: 0,
+        end: 0,
+        pointerEvents: 'none',
+        position: 'absolute',
+        top: 0,
+        width: 1,
+      },
+      // A horizontal bar that scrolls: the tabs 8dp apart, which with their
+      // 8dp padding puts Kanso's 24dp between one label and the next.
+      gap: {
+        gap: spacing.kansoSm,
+      },
+      // Kanso's 20dp icon slot.
+      icon: {
+        alignItems: 'center',
+        flexShrink: 0,
+        height: sizing[ICON_SIZE],
+        justifyContent: 'center',
+        width: sizing[ICON_SIZE],
+      },
+      // Under the label along a horizontal bar, rounded along its top.
+      indicator: {
+        backgroundColor: colors.ink,
+        borderTopLeftRadius: THICKNESS,
+        borderTopRightRadius: THICKNESS,
+        height: THICKNESS,
+        pointerEvents: 'none',
+        position: 'absolute',
+      },
+      // Along the tab's end edge, rounded toward the tab.
+      indicatorVertical: {
+        backgroundColor: colors.ink,
+        borderBottomStartRadius: THICKNESS,
+        borderTopStartRadius: THICKNESS,
+        pointerEvents: 'none',
+        position: 'absolute',
+        top: 0,
+        width: THICKNESS,
+      },
+      // A label with a badge after it in a bar of equal sections: free to
+      // reach half the tab's padding past it at either end, which it takes
+      // only where its text and badge are wider than the tab holds.
+      labelBadged: {
+        marginHorizontal: -spacing.kansoXs,
+      },
+      // An icon before its label, 6dp from it. The label comes first in the
+      // tree, so the row runs backwards.
+      labelInline: {
+        flexDirection: 'row-reverse',
+        gap: BESIDE,
+      },
+      // A badge 6dp after the label.
+      lineBadged: {
+        gap: BESIDE,
+      },
+      // Kanso's tab: a minimum rather than a height, so the bar takes its
+      // tallest tab's, and the row stretches every tab in it to one height.
+      // Its corners are the state layer's.
+      tab: {
+        alignItems: 'center',
+        borderRadius: radii.kansoSm,
+        boxSizing: 'border-box',
+        flexDirection: 'row',
+        justifyContent: 'center',
+        minHeight: sizing.kansoControlLg,
+        paddingHorizontal: spacing.kansoSm,
+      },
+    }),
 )
-
-// The focus ring, drawn inside the tab as web's is, so a focused tab shows
-// its whole ring rather than the half its neighbours cover.
-const ringStyles = StyleSheet.create({
-  ring: {
-    outlineOffset: -2,
-  },
-})
 
 /**
  * A tab bar and the panels it switches between. Pass `selectedKey` with
@@ -585,7 +580,7 @@ function Tabs({
   disabledKeys,
   isDisabled,
   keyboardActivation = 'automatic',
-  layout = 'fixed',
+  layout = 'scrollable',
   onSelectionChange,
   orientation = 'horizontal',
   ref,
@@ -594,6 +589,20 @@ function Tabs({
   testID,
   variant = 'primary',
 }: TabsProps) {
+  if (variant === 'secondary') {
+    warnDeprecated(
+      'Tabs',
+      'variant="secondary"',
+      'draws the one tab bar Kanso has. Leave variant out',
+    )
+  }
+  if (layout === 'fixed') {
+    warnDeprecated(
+      'Tabs',
+      'layout="fixed"',
+      "still divides the bar into equal sections. Leave layout out: Kanso's tab bar gives each tab its label's width and scrolls",
+    )
+  }
   const list = listOf(children)
   const state = useTabListState<object>({
     // Each tab builds its own entry in the collection; see
@@ -668,7 +677,7 @@ function TabsList<T extends object = object>({
   const { selectedKey } = state
   const { focusedKey } = state.selectionManager
   const selected = selectedKey === null ? undefined : measured.get(selectedKey)
-  const placement = placementOf(bar, selected, theme.spacing.xxs)
+  const placement = placementOf(bar, selected)
   // The tab a scrolling bar keeps in view: the focused one while the arrow
   // keys move the focus without selecting, and the selected one otherwise.
   const shownKey =
@@ -808,7 +817,12 @@ function TabsList<T extends object = object>({
         />
       ))}
       {placement === undefined ? null : (
-        <Indicator bar={bar} placement={placement} selectedKey={selectedKey} />
+        <Indicator
+          bar={bar}
+          inset={scrollable ? RING_REACH : 0}
+          placement={placement}
+          selectedKey={selectedKey}
+        />
       )}
     </>
   )
@@ -830,6 +844,10 @@ function TabsList<T extends object = object>({
       {scrollable ? (
         <ScrollView
           {...(fades ? fadeProps : null)}
+          contentContainerStyle={composeStyles<ViewStyle>(
+            styles.ringRoom,
+            vertical ? undefined : own.gap,
+          )}
           horizontal={!vertical}
           onContentSizeChange={onContentSizeChange}
           onLayout={onLayout}
@@ -838,7 +856,7 @@ function TabsList<T extends object = object>({
           scrollEventThrottle={16}
           showsHorizontalScrollIndicator={false}
           showsVerticalScrollIndicator={false}
-          style={styles.scroll}
+          style={composeStyles<ViewStyle>(styles.scroll, styles.pulled)}
         >
           {tabs}
         </ScrollView>
@@ -846,7 +864,7 @@ function TabsList<T extends object = object>({
         tabs
       )}
       {fades ? (
-        <ScrollFade color={theme.colors.surface} edges={fade.edges} />
+        <ScrollFade color={theme.colors.paper} edges={fade.edges} />
       ) : null}
     </View>
   )
@@ -884,23 +902,14 @@ type TabState = {
   readonly selected: boolean
 }
 
-// The badge, which wraps the icon where a primary tab stacks one and stands
-// after the label anywhere else: `true` for the small dot, a number for the
+// The badge after the label: `true` for the small dot, a number for the
 // large badge, and nothing for `false`.
-function badgeFor(
-  badge: boolean | number | undefined,
-  icon?: ReactNode,
-): ReactNode {
+function badgeFor(badge: boolean | number | undefined): ReactNode {
   if (badge === undefined || badge === false) {
-    return icon ?? null
+    return null
   }
   return (
-    <Badge
-      count={badge === true ? undefined : badge}
-      style={icon === undefined ? styles.badge : undefined}
-    >
-      {icon}
-    </Badge>
+    <Badge count={badge === true ? undefined : badge} style={styles.badge} />
   )
 }
 
@@ -917,23 +926,18 @@ function blurThen(
 }
 
 /**
- * The colour a tab draws its label and icon in: primary for the active tab
- * of a primary bar and on surface for a secondary one's, on surface for an
- * inactive tab a pointer, a focus or a press engages, on surface variant at
- * rest, and on surface at the disabled content opacity while disabled.
+ * The colour a tab draws its label and icon in: `ink` for the selected tab
+ * and for one a pointer, a focus or a press engages, `ink-muted` at rest, and
+ * ink at Kanso's 38% disabled opacity while disabled.
  */
 function colorOf(
   { colors, stateLayerOpacity }: ResolvedTheme,
-  variant: TabsVariant,
   { disabled, engaged, selected }: TabState,
 ): string {
   if (disabled) {
-    return withOpacity(colors.onSurface, stateLayerOpacity.disabledContent)
+    return withOpacity(colors.ink, stateLayerOpacity.kansoDisabledContent)
   }
-  if (selected) {
-    return variant === 'primary' ? colors.primary : colors.onSurface
-  }
-  return engaged ? colors.onSurface : colors.onSurfaceVariant
+  return selected || engaged ? colors.ink : colors.inkMuted
 }
 
 // Built by a call rather than written inline at the prop, which is what
@@ -949,6 +953,16 @@ function contextOf(
   state: TabListState<object>,
 ): TabsContextValue {
   return { bar, found, ids, keyboardActivation, state }
+}
+
+// The tab's own corners, which its state layer and ripple clip to.
+function cornersOf(radius: number) {
+  return {
+    borderBottomEndRadius: radius,
+    borderBottomStartRadius: radius,
+    borderTopEndRadius: radius,
+    borderTopStartRadius: radius,
+  }
 }
 
 // A tab's focus, which React Stately keeps as its focused key.
@@ -991,10 +1005,13 @@ function iconStyleOf(
  */
 function Indicator({
   bar,
+  inset,
   placement,
   selectedKey,
 }: {
   readonly bar: Bar
+  /** The ring room a scrolling bar pads its content with. */
+  readonly inset: number
   readonly placement: Placement
   readonly selectedKey: Key | null
 }) {
@@ -1043,23 +1060,14 @@ function Indicator({
   return (
     <Animated.View
       style={composeStyles<AnimatedStyle<ViewStyle>>(
-        indicatorStyleOf(own, bar),
+        vertical ? own.indicatorVertical : own.indicator,
         vertical ? undefined : leftEdgeOf(),
+        ringInsetOf(vertical, inset),
         motionStyle,
       )}
+      testID="tabs-indicator"
     />
   )
-}
-
-function indicatorStyleOf(own: ReturnType<typeof stylesOf>, bar: Bar) {
-  if (bar.variant === 'primary') {
-    return bar.orientation === 'vertical'
-      ? own.indicatorVertical
-      : own.indicator
-  }
-  return bar.orientation === 'vertical'
-    ? own.indicatorSecondaryVertical
-    : own.indicatorSecondary
 }
 
 // Where a key moves the focus along the bar: to the next or the previous
@@ -1188,7 +1196,7 @@ function ListTab({
 }) {
   const theme = useTheme()
   const own = stylesOf(theme)
-  const role = useTypeRole('titleSmall')
+  const role = useTypeRole('tLabelStrong')
   // A node carries the props its tab was written with, which
   // `getCollectionNode` puts there and React Stately types as `any`.
   // oxlint-disable-next-line typescript/no-unsafe-assignment -- see above
@@ -1218,33 +1226,30 @@ function ListTab({
   // the bar's `disabledKeys`, so it answers for both.
   const disabled = state.isDisabled || state.selectionManager.isDisabled(key)
   const selected = state.selectedKey === key
-  const { variant } = bar
+  // The layer is the label's colour: `ink`, which an engaged tab's label
+  // goes to, and a selected one's already is.
   const feedback = usePressFeedback({
-    color:
-      variant === 'primary' && selected
-        ? theme.colors.primary
-        : theme.colors.onSurface,
+    color: theme.colors.ink,
+    corners: cornersOf(theme.radii.kansoSm),
     disabled,
+    kanso: true,
     onBlur: blurThen(state, onBlur),
     onFocus: focusThen(state, key, onFocus),
     onHoverIn,
     onHoverOut,
     onPressIn,
     onPressOut,
-    pressedColor:
-      variant === 'primary' ? theme.colors.primary : theme.colors.onSurface,
   })
   const press = useLinkPress(href, onPress)
   const vertical = bar.orientation === 'vertical'
   const hasIcon = icon !== undefined && icon !== null
-  const stacked = hasIcon && variant === 'primary'
-  const color = colorOf(theme, variant, {
+  const color = colorOf(theme, {
     disabled,
     engaged:
       feedback.hovered || feedback.pressed || feedback.ring !== undefined,
     selected,
   })
-  const after = stacked ? null : badgeFor(badge)
+  const after = badgeFor(badge)
   const { fontScale } = useWindowDimensions()
   const wraps = fontScale > 1 && bar.layout === 'fixed'
   // Enlarged, a fixed tab's label breaks between its words alone, as a
@@ -1257,12 +1262,14 @@ function ListTab({
     <NativeText
       adjustsFontSizeToFit={words === undefined ? undefined : true}
       android_hyphenationFrequency={wraps ? 'none' : undefined}
-      numberOfLines={wraps ? words : stacked ? 1 : 2}
+      numberOfLines={
+        wraps ? words : bar.layout === 'fixed' && !vertical ? 2 : undefined
+      }
       style={composeStyles<TextStyle>(
         role,
         styles.text,
         vertical ? styles.textVertical : undefined,
-        { color },
+        textStyleOf(color, selected, theme.typography),
       )}
     >
       {children}
@@ -1287,9 +1294,7 @@ function ListTab({
       style={composeStyles<ViewStyle>(
         own.tab,
         vertical ? styles.tabVertical : tabWidthOf(bar.layout),
-        stacked ? styles.tabStacked : undefined,
         feedback.ring,
-        feedback.ring === undefined ? undefined : ringStyles.ring,
         style,
       )}
     >
@@ -1298,7 +1303,7 @@ function ListTab({
         onLayout={measureThen(onMeasure, key, 'label')}
         style={composeStyles<ViewStyle>(
           styles.label,
-          hasIcon ? (stacked ? own.labelStacked : own.labelInline) : undefined,
+          hasIcon ? own.labelInline : undefined,
           after !== null && !vertical && bar.layout === 'fixed'
             ? own.labelBadged
             : undefined,
@@ -1315,7 +1320,7 @@ function ListTab({
         {hasIcon ? (
           <View style={own.icon}>
             <IconStyleContext value={iconStyleOf(color, theme.sizing)}>
-              {stacked ? badgeFor(badge, icon) : icon}
+              {icon}
             </IconStyleContext>
           </View>
         ) : null}
@@ -1371,15 +1376,13 @@ function nameOf(children: ReactNode): string | undefined {
 
 /**
  * Where the indicator lies along the bar, from the selected tab's measured
- * place: under its label on a horizontal primary bar, 2dp short of it at
- * either end and at least 24dp, and along the tab's whole length on a
- * secondary bar. Down a vertical bar the same two, along the tab's height.
- * Nothing until what it follows has been measured.
+ * place: under its label, as long as the label, on a horizontal bar, and
+ * along the tab's height down a vertical one, as kanso-ui's does. Nothing
+ * until what it follows has been measured.
  */
 function placementOf(
-  { orientation, variant }: Bar,
+  { orientation }: Bar,
   measured: Measured | undefined,
-  inset: number,
 ): Placement | undefined {
   const tab = measured?.tab
 
@@ -1388,15 +1391,7 @@ function placementOf(
   }
 
   if (orientation === 'vertical') {
-    if (variant === 'secondary') {
-      return { length: tab.height, offset: tab.y }
-    }
-    const length = Math.max(LEAST_INDICATOR, tab.height - 2 * inset)
-    return { length, offset: tab.y + (tab.height - length) / 2 }
-  }
-
-  if (variant === 'secondary') {
-    return { length: tab.width, offset: tab.x }
+    return { length: tab.height, offset: tab.y }
   }
 
   const label = measured?.label
@@ -1405,8 +1400,7 @@ function placementOf(
     return undefined
   }
 
-  const length = Math.max(LEAST_INDICATOR, label.width - 2 * inset)
-  return { length, offset: tab.x + label.x + (label.width - length) / 2 }
+  return { length: label.width, offset: tab.x + label.x }
 }
 
 // How far to scroll a bar so a tab lies whole inside it and `margin` clear of
@@ -1430,6 +1424,13 @@ function revealOffset(
         ? Math.min(limit, start + size + margin - viewport)
         : scrolled
   return target === scrolled ? undefined : target
+}
+
+// Where the indicator lies across the bar: on the tabs' foot, or their end
+// down a vertical bar, which in a bar that scrolls is the ring room in from
+// the edge of the content it is drawn in.
+function ringInsetOf(vertical: boolean, inset: number): ViewStyle {
+  return vertical ? { end: inset } : { bottom: inset }
 }
 
 // A press's selection of its tab, then the call site's own handler and the
@@ -1585,6 +1586,20 @@ function tabStopOf(state: TabListState<object>): Key | undefined {
 
 function tabWidthOf(layout: TabsLayout) {
   return layout === 'scrollable' ? styles.tabScrollable : styles.tabShared
+}
+
+// The label's colour and weight: 600 when selected, 500 otherwise.
+function textStyleOf(
+  color: string,
+  selected: boolean,
+  typography: ResolvedTheme['typography'],
+): TextStyle {
+  return {
+    color,
+    fontWeight: nativeWeight(
+      selected ? typography.weightSemibold : typography.weightMedium,
+    ),
+  }
 }
 
 function useTabs(part: string, list = false): TabsContextValue {

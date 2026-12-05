@@ -2,24 +2,20 @@ import type { ComponentRef, ReactNode, Ref } from 'react'
 import type {
   ColorValue,
   Text as NativeText,
+  TextStyle,
   ViewProps,
   ViewStyle,
 } from 'react-native'
-import type { AnimatedStyle } from 'react-native-reanimated'
 import type { Edge } from 'react-native-safe-area-context'
 
-import { StyleSheet, View } from 'react-native'
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useReducedMotion,
-  withTiming,
-} from 'react-native-reanimated'
+import { Text as RNText, StyleSheet, View } from 'react-native'
 
-import type { IconStep, IconStyle } from '../../glyphs/icon-style'
+import type { IconStyle, KansoIconStep } from '../../glyphs/icon-style'
 import type { ResolvedTheme } from '../../theme/scope'
 import type { TypeRole } from '../../typography/roles'
 
+import { warnDeprecated, warnIgnored } from '../../deprecation'
+import { useForcedColors } from '../../field/contrast'
 import { IconStyleContext } from '../../glyphs/icon-style'
 import { COLLAPSED_BLOCK_SIZE } from '../../hooks/useAppBarScroll'
 import { TARGET_SIZE } from '../../press'
@@ -27,85 +23,90 @@ import { hasContent } from '../../row'
 import { SafeArea } from '../../safe-area'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
-import { Text } from '../text'
+import { useTypeRole } from '../../typography/roles'
 
-// kanso-ui's AppBar, Material Design's top app bar in the three sizes the spec
-// recommends. `md` and `lg` are its medium and large *flexible* bars, the
-// newer of the two sets the spec gives and the one it recommends. The old
-// center-aligned variant is a configuration of every size, which is why
-// alignment is a prop.
+// Kanso's app bar, from its AppBar page and the `k-topbar` and `k-pagehead`
+// classes, keeping Material Design's flexible bars' collapse, as kanso-ui's
+// does.
 //
-// Heights are minimums rather than fixed. The flexible bars hug their text,
-// so a headline that wraps, or a larger text size the device asks for, makes
-// the bar taller rather than being cut off.
+// The bar is Kanso's phone top bar: a 56dp row on `paper` with no divider,
+// the leading slot (the signed-in person's avatar, or Back on a page below a
+// destination) at the start and the actions at the end, every slot in `ink`.
+// `size` adds Kanso's page head under it. `sm` is the top bar alone; `md` and
+// `lg` run a second row across the whole measure holding the date line
+// (`kicker`) in `t-label` and `ink-muted`, the headline in `t-headline` (`md`)
+// or `t-display` (`lg`), and a subtitle in `t-body-small` and `ink-muted`,
+// 8dp under the top bar and 24dp above the bar's foot, 2dp apart. The heights
+// are minimums rather than fixed, so a headline that wraps, or a larger text
+// size the device asks for, makes the bar taller rather than being cut off.
 //
-// The small bar is one row: the leading slot, the text and the trailing slot
-// side by side in a 64dp strip. The flexible bars are two, as Material Design
-// lays them out and web does: that same strip holding the slots alone, and
-// the text under it across the whole measure, at the bar's bottom, so the
-// icons stay in the top row however far the headline wraps. Collapsing draws
-// the small bar.
+// `collapsed` moves the page head's headline and subtitle up beside the
+// slots, the headline in `t-section`, and the bar shrinks to the top bar. The
+// kicker goes. The slots never move.
 //
-// The bar paints its surface from the screen's top edge, under the status
+// Kanso's bars take no fill on scroll: `scrolled` draws a `divider` hairline
+// along the bar's foot instead, and under forced colours on the web, where a
+// fill is painted over, an edge in `ink`, which the mode recolours.
+//
+// The bar paints its `paper` from the screen's top edge, under the status
 // bar, and keeps its contents inside the safe area: a `SafeAreaView` pads it
 // by the status bar, the notch and a rounded corner wherever the bar meets
 // them, and by nothing where it does not, so a bar drawn below another view
 // takes no inset of its own.
 //
-// A flexible bar can carry a kicker over its headline, a line in label medium
-// on on-surface-variant that names where the screen sits, such as the parent
-// a detail screen opened from, and may be a link to it. Material Design's
-// flexible bars draw a subtitle under the headline and nothing over it, so
-// the kicker is the library's own, drawn as the subtitle is: the bar grows by
-// its line, and it goes as the bar collapses, so the collapsed bar holds the
-// headline alone.
+// Four things differ from web's, each because of the platform.
 //
-// Three things differ from web's, each because of the platform.
-//
+// - **One variant.** kanso-ui's `variant="web"` is Kanso's 64px web app bar,
+//   with the product at the start and a `search` slot in the middle, which
+//   Kanso draws on windows 840px and wider. A phone has no such bar, so
+//   `variant` takes `phone` alone. `web` and `search` are accepted, so a call
+//   site shared with web compiles, and are ignored, with a development
+//   warning, rather than drawing a bar Kanso never puts on a phone.
 // - **No heading level.** Native screen readers have no levels to move
-//   between, so the headline is a header and `headingLevel` is gone.
+//   between, so the headline is a header and `headingLevel` is gone. It is
+//   the screen's title, never the product's name: the slots are never a
+//   heading, whatever they hold.
 // - **`pinned` means outside the scroll view.** Native has no sticky
 //   position, so a pinned bar is one the screen draws above its scroll view
 //   rather than inside it, and the content scrolls beneath its lower edge.
-// - **The fill eases and the height does not.** Collapsing moves the height
-//   and the headline's type role at once. React Native has no transition for
-//   a type role, and easing the height alone would leave the text jumping
-//   inside a moving bar. The fill a scrolled bar takes eases over medium 1
-//   on the emphasized curve, as web's does, and arrives at once under
-//   reduced motion.
+// - **The collapse does not animate.** React Native has no transition for a
+//   type role, and easing the height alone would leave the text jumping
+//   inside a moving bar, so the bar changes at once, as it did before Kanso.
+//
+// `align="center"` is deprecated: Kanso's bars start their text at the
+// start. It keeps working, and says so once in development.
 
 // The geometry Material Design lays a bar's icon buttons out on: a 48dp
-// target per button, edge to edge, with a 24dp icon, the icon scale's large
-// step, centred in each, and the outermost target 4dp in from the bar's edge,
-// so a glyph lands at the page's margin. IconButton draws a 40dp box with its
+// target per button, edge to edge, with a 24dp icon, Kanso's large icon step,
+// centred in each, and the outermost target 4dp in from the bar's edge, so a
+// glyph lands at the page's 16dp margin. IconButton draws a 40dp box with its
 // 48dp target spilling out through `hitSlop`, so a slot pads half the
 // difference either side and puts the whole of it between two buttons, which
 // lays the targets edge to edge as the spec does.
-const ICON_SIZE = 'iconLg' satisfies IconStep
+const ICON_SIZE = 'kansoIconLg' satisfies KansoIconStep
 
-// The bar's minimum height before a kicker, which adds its own line.
+// The bar's minimum heights before a kicker: the 56dp top bar, then the page
+// head's 8dp, its headline's line (40 in `t-headline`, 52 in `t-display`) and
+// 24dp, and a subtitle's 2dp and 20dp line, as kanso-ui's. A kicker adds its
+// line and 2dp.
 const HEIGHTS = {
-  lg: { plain: 120, withSubtitle: 152 },
-  md: { plain: 112, withSubtitle: 136 },
+  lg: { plain: 140, withSubtitle: 162 },
+  md: { plain: 128, withSubtitle: 150 },
   sm: { plain: COLLAPSED_BLOCK_SIZE, withSubtitle: COLLAPSED_BLOCK_SIZE },
 } as const
 
-// One type role per size, as Material Design's own title tokens,
-// `md.comp.app-bar.<size>.title.font`, alias the type scale rather than
-// giving sizes of their own, and as web takes them. A collapsed bar takes the
-// small one's.
+// The headline's Kanso role per size: `t-section` in the top bar, which is
+// `sm` and a collapsed bar, and the page head's `t-headline` or `t-display`.
 const HEADLINE_ROLES: Readonly<Record<AppBarSize, TypeRole>> = {
-  lg: 'displaySmall',
-  md: 'headlineMedium',
-  sm: 'titleLarge',
+  lg: 'tDisplay',
+  md: 'tHeadline',
+  sm: 'tSection',
 }
 
-// The subtitle's role, by the same tokens' `subtitle.font`.
-const SUBTITLE_ROLES: Readonly<Record<AppBarSize, TypeRole>> = {
-  lg: 'titleMedium',
-  md: 'labelLarge',
-  sm: 'labelMedium',
-}
+// Kanso's `k-pagehead__date` tracks the date line 0.2dp, where `t-label`
+// itself is untracked, and the type scale has no token for the figure, so it
+// is written here, as kanso-ui writes it.
+const KICKER_TRACKING = 0.2
 
 // The bar's sides as well as its top, so a landscape notch is cleared too.
 // The bottom is the content's.
@@ -115,11 +116,11 @@ const styles = StyleSheet.create({
   center: {
     textAlign: 'center',
   },
-  // A flexible bar: the strip, then the text under it.
+  // A bar with a page head: the strip, then the text under it.
   column: {
     width: '100%',
   },
-  // Between a flexible bar's slots, holding them at either end.
+  // Between the strip's slots, holding them at either end.
   gap: {
     flexGrow: 1,
     pointerEvents: 'none',
@@ -151,19 +152,49 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     width: '100%',
   },
+  // The hairline along the bar's foot, laid over the bar rather than in its
+  // flow, so it takes no height from it.
+  rule: {
+    bottom: 0,
+    end: 0,
+    height: 1,
+    pointerEvents: 'none',
+    position: 'absolute',
+    start: 0,
+  },
   // The row, centred once it reaches `contentMaxInlineSize`.
   safeArea: {
     alignItems: 'center',
   },
 })
 
-const stylesOf = themedStyles(({ sizing, spacing }) =>
+const stylesOf = themedStyles(({ colors, sizing, spacing }) =>
   StyleSheet.create({
+    // Kanso's date line: `t-label` at its medium weight, in `ink-muted`.
+    kicker: {
+      color: colors.inkMuted,
+      letterSpacing: KICKER_TRACKING,
+    },
     kickerRow: {
-      gap: spacing.xs,
+      gap: spacing.kansoXs,
+    },
+    line: {
+      color: colors.ink,
+    },
+    paper: {
+      backgroundColor: colors.paper,
     },
     row: {
-      gap: spacing.xs,
+      gap: spacing.kansoXs,
+    },
+    rule: {
+      backgroundColor: colors.divider,
+    },
+    // Under forced colours on the web the hairline's fill is painted over, so
+    // it is drawn as an edge the mode recolours instead.
+    ruleForced: {
+      borderTopColor: colors.ink,
+      borderTopWidth: 1,
     },
     // Slots hold their own size rather than being squeezed by a long
     // headline, and space their icon buttons by the spec's targets.
@@ -171,57 +202,68 @@ const stylesOf = themedStyles(({ sizing, spacing }) =>
       alignItems: 'center',
       flexDirection: 'row',
       flexShrink: 0,
-      gap: TARGET_SIZE - sizing.controlSm,
-      paddingHorizontal: (TARGET_SIZE - sizing.controlSm) / 2,
+      gap: TARGET_SIZE - sizing.kansoControlMd,
+      paddingHorizontal: (TARGET_SIZE - sizing.kansoControlMd) / 2,
       pointerEvents: 'box-none',
     },
-    // A flexible bar's top row: the small bar's 64dp strip, holding the
-    // slots alone. It is drawn over the text under it, so a link in a kicker,
-    // whose press reaches 16dp above its line, or a control in a kicker laid
-    // out as a row, whose target reaches past its glyph, leaves the icon
-    // buttons' targets to them where the two meet. The strip and its slots
-    // take no press of their own, so the rest of that reach is the kicker's.
+    // The top row of a bar with a page head: the 56dp top bar, holding the
+    // slots alone. It is drawn over the text under it, so a link in a
+    // kicker, whose press reaches 16dp above its line, or a control in a
+    // kicker laid out as a row, whose target reaches past its glyph, leaves
+    // the icon buttons' targets to them where the two meet. The strip and
+    // its slots take no press of their own, so the rest of that reach is the
+    // kicker's.
     strip: {
       height: COLLAPSED_BLOCK_SIZE,
       pointerEvents: 'box-none',
       zIndex: 1,
     },
-    // The text takes the room the slots leave, and wraps inside it.
+    subtitle: {
+      color: colors.inkMuted,
+    },
+    // The text takes the room the slots leave, and wraps inside it. A
+    // headline in `t-section` and a subtitle come to 50dp, so they fit the
+    // 56dp top bar whole.
     text: {
       flexGrow: 1,
       flexShrink: 1,
+      gap: spacing.kanso2xs,
       justifyContent: 'center',
       minWidth: 0,
-      paddingVertical: spacing.sm,
     },
-    // A flexible bar's text, under the strip across the whole measure and at
-    // the bar's bottom: 12dp under it, which with the strip and a line of
-    // the headline comes to the spec's 112dp and 120dp.
+    // Kanso's page head: at the bar's foot, 8dp under the top bar and 24dp
+    // above the bar's own foot, across the whole measure.
     textBelow: {
       flexGrow: 1,
+      gap: spacing.kanso2xs,
       justifyContent: 'flex-end',
-      paddingBottom: spacing.md,
+      paddingBottom: spacing.kanso2xl,
+      paddingTop: spacing.kansoSm,
     },
   }),
 )
 
 type AppBarProps = Omit<ViewProps, 'children'> & {
   /**
-   * Which of Material Design's alignments the text takes. `center` is the
-   * configuration that replaced the old center-aligned variant.
+   * Where the text sits. `center` is deprecated, since Kanso's bars start
+   * their text at the start, and keeps working, saying so once in
+   * development.
+   * @deprecated Leave it out: Kanso's bars start their text at the start.
    * @default 'start'
    */
   readonly align?: 'center' | 'start'
   /**
-   * Collapses a flexible bar to the height and headline of the small one,
-   * for a `pinned` bar over content that has been scrolled. Without it a
-   * pinned `lg` keeps 152dp of the screen for as long as the screen is open.
+   * Collapses a bar's page head into its top bar, for a `pinned` bar over
+   * content that has been scrolled: the headline and the subtitle move up
+   * beside the slots, the headline in `t-section`, and the bar shrinks to
+   * 56dp. Without it a pinned `lg` keeps 162dp of the screen for as long as
+   * the screen is open.
    *
    * Controlled, as `scrolled` is: only the app knows which view scrolls and
    * how far into it the bar should have collapsed. `useAppBarScroll` derives
    * both from that view's scroll, and is the way to set them unless the app
    * needs a rule of its own. Ignored on `sm`, which is already the height
-   * this collapses to, and the subtitle goes with the height.
+   * this collapses to. The kicker goes with the page head.
    * @default false
    */
   readonly collapsed?: boolean
@@ -230,17 +272,15 @@ type AppBarProps = Omit<ViewProps, 'children'> & {
    * nothing comes before it, and the leading icon's glyph where something
    * does. The trailing edge is the same mirrored. `0` draws a bar flush.
    *
-   * The default is Material Design's margin for a top app bar, the spacing
-   * scale's `lg` step, which is also the margin it gives body content, so a
-   * bar and the screen beneath line up without either being told about the
-   * other.
-   * @default spacing.lg
+   * The default is Kanso's 16dp page margin, so a bar and the screen beneath
+   * line up without either being told about the other.
+   * @default spacing.kansoLg
    */
   readonly contentInset?: number
   /**
    * How wide the bar's contents may run, in dp, before they stop growing,
-   * with the row centred in what is left. The bar's surface still paints
-   * edge to edge. Unset, the row is as wide as the bar.
+   * with the row centred in what is left. The bar's `paper` still paints edge
+   * to edge. Unset, the row is as wide as the bar.
    */
   readonly contentMaxInlineSize?: number
   /**
@@ -258,28 +298,29 @@ type AppBarProps = Omit<ViewProps, 'children'> & {
    */
   readonly headlineRef?: Ref<ComponentRef<typeof NativeText>>
   /**
-   * A line over the headline in `md` and `lg`, in label medium on
-   * on-surface-variant, naming where the screen sits, such as the parent a
-   * detail screen opened from. It may be a `Link` to that parent, which,
-   * when it is the whole kicker, takes a press 16dp above and below its
-   * line, as a lone link does, except where an icon button's target is, and
-   * on its words rather than across the bar. Makes the bar taller by its line,
-   * and goes as the bar collapses, as the subtitle does. `sm` draws none.
+   * Kanso's date line over the headline in `md` and `lg`, in `t-label` and
+   * `ink-muted`: the date, or where the screen sits, such as the parent a
+   * detail screen opened from. It may be a `Link` to that parent, which, when
+   * it is the whole kicker, takes a press 16dp above and below its line, as a
+   * lone link does, except where an icon button's target is, and on its words
+   * rather than across the bar. Makes the bar taller by its line, and goes as
+   * the bar collapses. `sm` draws none.
    */
   readonly kicker?: ReactNode
   /**
    * How the kicker is laid out. `words` sets it in a line of text, which a
    * string, a `Link` or words with a link among them read as. `row` lays it
    * out as views in a row, each centred on the row's line, wrapping where it
-   * runs out of room and centred across the bar in a centred bar, for a kicker that holds controls of its own, such as
+   * runs out of room, for a kicker that holds controls of its own, such as
    * the steps either side of a day; the call site then sets its words in a
-   * `Text` of its own, since the bar's label medium reaches only `words`.
+   * `Text` of its own, since the bar's `t-label` reaches only `words`.
    * @default 'words'
    */
   readonly kickerLayout?: 'row' | 'words'
   /**
-   * Usually a back or menu icon button. Sits before the text, and hands an
-   * icon the on-surface colour and a 24dp size through `useIconStyle()`.
+   * The signed-in person's avatar in an icon button, or Back on a page below
+   * a destination. Sits before the text, and hands an icon `ink` and a 24dp
+   * size through `useIconStyle()`.
    */
   readonly leading?: ReactNode
   /**
@@ -292,9 +333,8 @@ type AppBarProps = Omit<ViewProps, 'children'> & {
   readonly pinned?: boolean
   readonly ref?: Ref<ComponentRef<typeof View>>
   /**
-   * Whether the content beneath has been scrolled. Material Design separates
-   * a bar from scrolled content with a fill colour rather than a shadow, the
-   * surface container role, and this is what applies it.
+   * Whether the content beneath has been scrolled, which draws Kanso's
+   * `divider` hairline along the bar's foot.
    *
    * Controlled, with no listener of its own: only the app knows which view
    * scrolls. `useAppBarScroll` derives it.
@@ -302,22 +342,33 @@ type AppBarProps = Omit<ViewProps, 'children'> & {
    */
   readonly scrolled?: boolean
   /**
-   * `sm` is Material Design's small bar, 64dp; `md` and `lg` are its medium
-   * and large flexible bars, 112dp and 120dp, or 136dp and 152dp with a
-   * subtitle, which hug their text, with the icons in a 64dp top row and the
-   * text under it. The headline is title large, headline medium and display
-   * small in turn, and the subtitle label medium, label large and title
-   * medium. A kicker adds its line to `md` and `lg`.
+   * kanso-ui's web bar's search. A phone bar has a Search icon button among
+   * its actions instead, so this draws nothing, and says so once in
+   * development; it is accepted so a call site shared with web compiles.
+   */
+  readonly search?: ReactNode
+  /**
+   * The bar's page head. `sm` is Kanso's 56dp top bar alone; `md` and `lg`
+   * add the page head under it, the headline in `t-headline` and
+   * `t-display`, 128dp and 140dp, or 150dp and 162dp with a subtitle, which
+   * hug their text. A kicker adds its line to `md` and `lg`.
    * @default 'sm'
    */
   readonly size?: AppBarSize
-  /** A second line under the headline. Makes `md` and `lg` taller. */
+  /** A second line under the headline, in `t-body-small` and `ink-muted`. */
   readonly subtitle?: ReactNode
   /**
-   * Actions, at the far end, usually icon buttons. An icon here takes the
-   * on-surface-variant colour and a 24dp size through `useIconStyle()`.
+   * Actions, at the far end, usually icon buttons. An icon here takes `ink`
+   * and a 24dp size through `useIconStyle()`.
    */
   readonly trailing?: ReactNode
+  /**
+   * Kanso's phone top bar, the one bar a phone draws. kanso-ui's `web`, its
+   * 64px web app bar, is accepted so a call site shared with web compiles,
+   * draws the phone bar, and says so once in development.
+   * @default 'phone'
+   */
+  readonly variant?: 'phone' | 'web'
 }
 
 type AppBarSize = 'lg' | 'md' | 'sm'
@@ -328,26 +379,29 @@ type SlotProps = {
 }
 
 /**
- * Material Design's top app bar: the bar at the top of a screen carrying its
- * title, one or two actions, and the way back out.
+ * Kanso's app bar: the strip at the top of a screen, with the way back out or
+ * the signed-in person at the start, one or two actions at the end, and the
+ * page head, the screen's title, under it.
  *
  * ```tsx
  * <AppBar
  *   headline="Headline"
+ *   kicker="Supporting line"
  *   leading={<IconButton aria-label="Back"><ArrowBackGlyph /></IconButton>}
+ *   size="md"
  * />
  * ```
  *
- * Three sizes. `sm` is a 64dp bar for a screen whose title is a label; `md`
- * and `lg` are the flexible bars, which give the headline a larger type role
- * and grow to fit a subtitle or a headline that wraps.
+ * `sm` is the 56dp top bar alone; `md` and `lg` add Kanso's page head under
+ * it, which grows to fit a subtitle or a headline that wraps.
  *
- * It paints its own surface, from the screen's top edge, and keeps its
+ * It paints its own `paper`, from the screen's top edge, and keeps its
  * contents clear of the status bar and the notch. Separating itself from the
  * content beneath is its job, which is why `scrolled` and `collapsed` exist;
  * `useAppBarScroll` sets both from the screen's scroll view.
  */
 function AppBar({
+  // oxlint-disable-next-line typescript/no-deprecated -- read to warn
   align = 'start',
   collapsed = false,
   contentInset,
@@ -359,34 +413,63 @@ function AppBar({
   leading,
   pinned = false,
   scrolled = false,
+  search,
   size = 'sm',
   style,
   subtitle,
   trailing,
+  variant = 'phone',
   ...props
 }: AppBarProps) {
+  if (align === 'center') {
+    warnDeprecated(
+      'AppBar',
+      'align="center"',
+      "still centres the text. Leave `align` out: Kanso's bars start their text at the start",
+    )
+  }
+
+  if (variant === 'web') {
+    warnIgnored(
+      'AppBar',
+      'variant="web"',
+      "draws the phone top bar, since Kanso's web app bar has no place on a phone",
+    )
+  }
+
+  if (hasContent(search)) {
+    warnIgnored(
+      'AppBar',
+      'search',
+      'draws nothing, since a phone bar puts Search among its actions',
+    )
+  }
+
   const theme = useTheme()
   const own = stylesOf(theme)
-  const inset = contentInset ?? theme.spacing.lg
-  // `sm` is already what the flexible bars collapse to, so collapsing it is
-  // a no-op rather than an error, for a size chosen by the window.
+  const forced = useForcedColors()
+  const inset = contentInset ?? theme.spacing.kansoLg
+  const centred = align === 'center'
+  // `sm` is already what a page head collapses to, so collapsing it is a
+  // no-op rather than an error, for a size chosen by the window.
   const collapse = collapsed && size !== 'sm'
+  const drawn = collapse ? 'sm' : size
   const hasLeading = hasContent(leading)
   const hasTrailing = hasContent(trailing)
-  const showsSubtitle = hasContent(subtitle) && !collapse
-  const drawn = collapse ? 'sm' : size
+  const hasSubtitle = hasContent(subtitle)
   const heights = HEIGHTS[drawn]
-  const fill = useFill(scrolled)
   const twoRows = drawn !== 'sm'
   const showsKicker = hasContent(kicker) && twoRows
   const minHeight =
-    (showsSubtitle ? heights.withSubtitle : heights.plain) +
-    (showsKicker ? theme.typography.labelMediumLineHeight : 0)
+    (hasSubtitle ? heights.withSubtitle : heights.plain) +
+    (showsKicker
+      ? theme.typography.tLabelLineHeight + theme.spacing.kanso2xs
+      : 0)
   const leadingSlot = hasLeading ? (
-    <Slot color={theme.colors.onSurface}>{leading}</Slot>
+    <Slot color={theme.colors.ink}>{leading}</Slot>
   ) : null
   const trailingSlot = hasTrailing ? (
-    <Slot color={theme.colors.onSurfaceVariant}>{trailing}</Slot>
+    <Slot color={theme.colors.ink}>{trailing}</Slot>
   ) : null
   const words = (
     <>
@@ -395,50 +478,43 @@ function AppBar({
           style={composeStyles<ViewStyle>(
             styles.kickerRow,
             own.kickerRow,
-            align === 'center' ? styles.kickerRowCenter : null,
+            centred ? styles.kickerRowCenter : null,
           )}
         >
           {kicker}
         </View>
       ) : null}
       {showsKicker && kickerLayout === 'words' ? (
-        <View style={align === 'center' ? styles.kickerCenter : styles.kicker}>
-          <Text
-            style={align === 'center' ? styles.center : undefined}
-            tone="muted"
-            variant="labelMedium"
-          >
+        <View style={centred ? styles.kickerCenter : styles.kicker}>
+          <Line centred={centred} role="tLabel" style={own.kicker}>
             {kicker}
-          </Text>
+          </Line>
         </View>
       ) : null}
       {hasContent(headline) ? (
-        <Text
+        <Line
+          centred={centred}
+          heading
           ref={headlineRef}
-          role="heading"
-          style={align === 'center' ? styles.center : undefined}
-          variant={HEADLINE_ROLES[drawn]}
+          role={HEADLINE_ROLES[drawn]}
+          style={own.line}
         >
           {headline}
-        </Text>
+        </Line>
       ) : null}
-      {showsSubtitle ? (
-        <Text
-          style={align === 'center' ? styles.center : undefined}
-          tone="muted"
-          variant={SUBTITLE_ROLES[drawn]}
-        >
+      {hasSubtitle ? (
+        <Line centred={centred} role="tBodySmall" style={own.subtitle}>
           {subtitle}
-        </Text>
+        </Line>
       ) : null}
     </>
   )
 
   return (
-    <Animated.View
+    <View
       {...props}
-      style={composeStyles<AnimatedStyle<ViewStyle>>(
-        fill,
+      style={composeStyles<ViewStyle>(
+        own.paper,
         pinned ? styles.pinned : null,
         style,
       )}
@@ -484,7 +560,16 @@ function AppBar({
           </View>
         )}
       </SafeArea>
-    </Animated.View>
+      {scrolled ? (
+        <View
+          style={composeStyles<ViewStyle>(
+            styles.rule,
+            forced ? own.ruleForced : own.rule,
+          )}
+          testID="app-bar-rule"
+        />
+      ) : null}
+    </View>
   )
 }
 
@@ -513,8 +598,42 @@ function iconStyleOf(
   return { color, size: sizing[ICON_SIZE] }
 }
 
-// A slot's icons draw at 24dp in the slot's colour. An icon button inside it
-// hands its own icon the button's colour instead.
+// One line of the bar's text, in a Kanso type role. The headline is the one
+// heading, and the screen's title.
+function Line({
+  centred,
+  children,
+  heading = false,
+  ref,
+  role,
+  style,
+}: {
+  readonly centred: boolean
+  readonly children: ReactNode
+  readonly heading?: boolean
+  readonly ref?: Ref<ComponentRef<typeof NativeText>>
+  readonly role: TypeRole
+  readonly style: TextStyle
+}) {
+  const type = useTypeRole(role)
+
+  return (
+    <RNText
+      ref={ref}
+      role={heading ? 'heading' : undefined}
+      style={composeStyles<TextStyle>(
+        type,
+        style,
+        centred ? styles.center : null,
+      )}
+    >
+      {children}
+    </RNText>
+  )
+}
+
+// A slot's icons draw at 24dp in `ink`. An icon button inside it hands its
+// own icon the button's colour instead.
 function Slot({ children, color }: SlotProps) {
   const theme = useTheme()
   const own = stylesOf(theme)
@@ -524,26 +643,6 @@ function Slot({ children, color }: SlotProps) {
       <View style={own.slot}>{children}</View>
     </IconStyleContext>
   )
-}
-
-// The bar's surface, which takes the surface container role once the
-// content beneath has scrolled. It eases over medium 1 on the emphasized
-// curve, and arrives at once under reduced motion.
-function useFill(scrolled: boolean) {
-  const { colors, motion } = useTheme()
-  const reduceMotion = useReducedMotion()
-  const fill = scrolled ? colors.surfaceContainer : colors.surface
-  const timing = {
-    duration: motion.durationMedium1,
-    easing: Easing.bezier(...motion.easingEmphasized),
-  }
-
-  return useAnimatedStyle(() => {
-    'worklet'
-    return {
-      backgroundColor: reduceMotion ? fill : withTiming(fill, timing),
-    }
-  })
 }
 
 export { AppBar }

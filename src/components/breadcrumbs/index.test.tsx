@@ -20,7 +20,7 @@ import { withOpacity } from '../../theme/color'
 import { scopeFor } from '../../theme/scope'
 
 const { theme } = scopeFor('light', {})
-const { colors, spacing, stateLayerOpacity, typography } = theme
+const { colors, stateLayerOpacity, typography } = theme
 
 const CALL_SITE = { marginTop: 4 }
 
@@ -313,21 +313,18 @@ describe('Breadcrumbs', () => {
       const trail = screen.getByTestId('first').parent
 
       expect(styleOf(trail ?? { props: {} })).toMatchObject({
-        gap: spacing.xs,
-        rowGap: Math.max(
-          48 - typography.labelLargeLineHeight * fontScale,
-          spacing.xs,
-        ),
+        gap: 6,
+        rowGap: Math.max(48 - typography.tBodySmallLineHeight * fontScale, 6),
       })
     })
 
     it('reaches a crumb 48dp tall, and no further along the row', async () => {
       await render(<Trail />)
 
-      // Half of what a line of label large, at the device's text size,
+      // Half of what a line of t-body-small, at the device's text size,
       // leaves of 48dp: 14dp above and below a 20dp line.
       const { fontScale } = Dimensions.get('window')
-      const reach = (48 - typography.labelLargeLineHeight * fontScale) / 2
+      const reach = (48 - typography.tBodySmallLineHeight * fontScale) / 2
 
       expect(reachOf('First item').props.hitSlop).toEqual({
         bottom: reach,
@@ -438,7 +435,7 @@ describe('Breadcrumbs', () => {
         alignItems: 'center',
         flexDirection: 'row',
         flexWrap: 'wrap',
-        gap: spacing.xs,
+        gap: 6,
       })
     })
 
@@ -447,52 +444,84 @@ describe('Breadcrumbs', () => {
 
       expect(styleOf(item('first'))).toMatchObject({
         alignItems: 'center',
-        columnGap: spacing.xs,
+        columnGap: 6,
         flexDirection: 'row',
         flexShrink: 1,
       })
       expect(styleOf(textOf('Third item'))).toMatchObject({ flexShrink: 1 })
     })
 
-    it('sets every item in label large', async () => {
+    it('sets every item in t-body-small', async () => {
       await render(<Trail />)
 
       const link = screen.getByRole('link', { name: 'First item' })
 
       for (const label of [parentOf(link), textOf('Third item')]) {
         expect(styleOf(label)).toMatchObject({
-          fontSize: typography.labelLargeSize,
-          letterSpacing: typography.labelLargeTracking,
+          fontSize: typography.tBodySmallSize,
+          letterSpacing: typography.tBodySmallTracking,
+          lineHeight: typography.tBodySmallLineHeight,
         })
       }
     })
 
-    it('draws the links in the muted role and the current item at full strength', async () => {
+    it('draws the links in ink-muted at weight 500, and the current item in ink at 600', async () => {
       await render(<Trail />)
 
       const link = screen.getByRole('link', { name: 'First item' })
 
-      expect(styleOf(parentOf(link)).color).toBe(colors.onSurfaceVariant)
+      expect(styleOf(parentOf(link))).toMatchObject({
+        color: colors.inkMuted,
+        fontWeight: 500,
+      })
       expect(styleOf(link).color).toBeUndefined()
-      expect(styleOf(link).textDecorationLine).toBe('none')
-      expect(styleOf(textOf('Third item')).color).toBe(colors.onSurface)
+      expect(styleOf(textOf('Third item'))).toMatchObject({
+        color: colors.ink,
+        fontWeight: 600,
+      })
     })
 
-    it('draws a disabled link at the disabled opacity', async () => {
+    // Kanso's page: the underline marks a link in every state, and the
+    // weight and the missing rule tell the current item from the links.
+    it('underlines every link in outline, and not the current item', async () => {
+      await render(<Trail />)
+
+      for (const name of ['First item', 'Second item']) {
+        expect(styleOf(screen.getByRole('link', { name }))).toMatchObject({
+          textDecorationColor: colors.outline,
+          textDecorationLine: 'underline',
+        })
+      }
+      expect(styleOf(textOf('Third item')).textDecorationLine).toBeUndefined()
+    })
+
+    it('holds a link on the web at least 32dp tall', async () => {
+      Platform.OS = 'web'
+      await render(<Trail />)
+
+      const link = screen.getByRole('link', { name: 'First item' })
+
+      expect(styleOf(parentOf(parentOf(link)))).toMatchObject({
+        justifyContent: 'center',
+        minHeight: 32,
+      })
+    })
+
+    it('draws a disabled link in ink at the Kanso disabled opacity', async () => {
       await render(<Trail isDisabled />)
 
       expect(styleOf(textOf('First item')).color).toBe(
-        withOpacity(colors.onSurface, stateLayerOpacity.disabledContent),
+        withOpacity(colors.ink, stateLayerOpacity.kansoDisabledContent),
       )
     })
 
-    it('draws the chevron at 18dp in the muted role', async () => {
+    it('draws the chevron at 18dp in ink-muted', async () => {
       await render(<Trail />)
 
       const chevron = chevronOf('first')
 
       expect(chevron.props).toMatchObject({
-        color: colors.onSurfaceVariant,
+        color: colors.inkMuted,
         height: 18,
         width: 18,
       })

@@ -736,6 +736,77 @@ component that has not moved and silently stops reaching these:
 | `--kui-spacing-*`                                                                                    | `--kui-spacing-kanso-*`; the tooltip's 4, 6 and 10dp and the strip's 6dp are Kanso's own literals |
 | `--kui-motion-duration-medium1` (Snackbar), `--kui-motion-duration-short3` (Tooltip)                 | `--kui-motion-duration-medium2`, `--kui-motion-duration-short2`                                   |
 
+### Upgrading to Kanso's AppBar, Breadcrumbs and Tabs
+
+AppBar, Breadcrumbs and Tabs take Kanso's look, as kanso-ui's do. Every name and
+prop still compiles, but these change what a call site draws:
+
+- **AppBar is Kanso's 56dp top bar on `paper`.** `sm` is the top bar alone, 56dp
+  where it was 64, its headline `t-section` in `ink`. `md` and `lg` set Kanso's
+  page head under the top bar, the headline `t-headline` at `md` and `t-display`
+  at `lg` in `ink`, over a `t-body-small` subtitle in `ink-muted`, where they
+  were Material Design's flexible bars; `md` is 128dp tall, or 150 with a
+  subtitle, and `lg` 140 or 162, where they were 112 or 136 and 120 or 152. A
+  kicker over the headline is `t-label` in `ink-muted`, tracked 0.2dp. Both
+  slots hand their icons `ink` at Kanso's 24dp, and the edges are 16dp in. A
+  scrolled bar draws a 1dp `divider` rule along its foot, where it filled itself
+  with `surface-container`; under forced colours on the web the rule is a border
+  in the system's text colour. A collapsed bar keeps its subtitle and drops its
+  kicker. `useAppBarScroll` collapses to the 56dp bar.
+- **Breadcrumbs are Kanso's trail**: `t-body-small` in `ink-muted` at weight
+  500, each link underlined in `outline`, and the page you are on in `ink` at
+  weight 600, with an 18dp chevron in `ink-muted` and 6dp between the parts. A
+  crumb's link has a 32dp target on the web. Link takes a new `underlineColor`
+  for the rule, which iOS and the web draw and Android draws in the text's
+  colour.
+- **Tabs are Kanso's one tab bar**: 48dp tabs, each as wide as its label and
+  24dp from the next, in a bar that scrolls sideways when they do not fit. The
+  label is `t-label-strong`, `ink-muted` at weight 500 and `ink` at 600 when
+  selected, with a 3dp `ink` indicator as wide as the label, over a `divider`
+  hairline. Selection is never the accent. Hover, focus and press lay `ink` at
+  Kanso's 8, 10 and 12%, and focus is Kanso's ring outside the tab. An icon sits
+  before the label at 20dp, where a primary tab stacked a 24dp one over it, and
+  a badge 6dp after the label. **`layout` now defaults to `scrollable`**, so a
+  bar that divided its width into equal sections now gives each tab its label's
+  width; pass `layout="fixed"` to keep the old sharing while you move off it.
+  The indicator still slides, and still moves at once under reduced motion.
+
+**Deprecated:** each of these still works, and a development build warns once.
+
+- `align="center"` on AppBar still centres the text. Leave `align` out: Kanso's
+  bars start their text at the start.
+- `variant="secondary"` on Tabs draws the one bar Kanso has. Leave `variant`
+  out.
+- `layout="fixed"` on Tabs still divides the bar into equal sections. Leave
+  `layout` out.
+
+**New and ignored:** AppBar takes kanso-ui's `variant` and `search` so a call
+site can share them with the web, and draws the phone bar whatever they hold: a
+development build warns once that `variant="web"` and `search` do nothing here.
+The bar's headline is never the product's name, which is not a heading on a
+phone either.
+
+**`--kui-*` overrides aimed at these three need Kanso's names.** As for the
+families above, an override of a Material Design property still reaches every
+component that has not moved and silently stops reaching these:
+
+| No longer reaches AppBar, Breadcrumbs or Tabs                                                                        | Override instead                                                                                           |
+| -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `--kui-color-surface`, `--kui-color-surface-container`                                                               | `--kui-color-paper`; a scrolled bar's rule and the tabs' hairline take `--kui-color-divider`               |
+| `--kui-color-on-surface`                                                                                             | `--kui-color-ink`                                                                                          |
+| `--kui-color-on-surface-variant`                                                                                     | `--kui-color-ink-muted`                                                                                    |
+| `--kui-color-primary`, for a selected tab and its indicator                                                          | `--kui-color-ink`                                                                                          |
+| `--kui-color-outline-variant`, for the tabs' hairline                                                                | `--kui-color-divider`; a crumb's underline takes `--kui-color-outline`                                     |
+| `--kui-typography-title-large-*`, `--kui-typography-headline-medium-*`, `--kui-typography-display-small-*`           | `--kui-typography-t-section-*`, `--kui-typography-t-headline-*`, `--kui-typography-t-display-*`            |
+| `--kui-typography-label-medium-*`, `--kui-typography-label-large-*`, `--kui-typography-title-medium-*`, for a kicker | `--kui-typography-t-label-*`                                                                               |
+| `--kui-typography-label-large-*`, for a crumb                                                                        | `--kui-typography-t-body-small-*`                                                                          |
+| `--kui-typography-title-small-*`, for a tab                                                                          | `--kui-typography-t-label-strong-*`                                                                        |
+| `--kui-sizing-control-md`, `--kui-sizing-icon-lg`, for a tab                                                         | `--kui-sizing-kanso-control-lg`, `--kui-sizing-kanso-icon-md`                                              |
+| `--kui-sizing-icon-lg`, for the app bar's slots                                                                      | `--kui-sizing-kanso-icon-lg`                                                                               |
+| `--kui-spacing-*`                                                                                                    | `--kui-spacing-kanso-*`; the crumbs' 6dp, a tab's 6dp and the kicker's 0.2dp tracking are Kanso's literals |
+| `--kui-radius-*`, for a tab's state layer                                                                            | `--kui-radius-kanso-sm`                                                                                    |
+| `--kui-motion-duration-medium1`, `--kui-motion-easing-emphasized`, for the app bar's fill                            | Nothing: the bar's rule appears at once. The tabs' indicator still reads both                              |
+
 ### Upgrading to a product's own colour
 
 From 0.20.0 the library carries no product's colours. `ThemeScope`'s `product`

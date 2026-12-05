@@ -1,5 +1,11 @@
 import type { ComponentRef, ReactElement, ReactNode, Ref } from 'react'
-import type { StyleProp, TextStyle, ViewProps, ViewStyle } from 'react-native'
+import type {
+  ColorValue,
+  StyleProp,
+  TextStyle,
+  ViewProps,
+  ViewStyle,
+} from 'react-native'
 import type { Key } from 'react-stately'
 
 import { Children, createContext, Fragment, isValidElement, use } from 'react'
@@ -20,33 +26,39 @@ import { hitSlop, TARGET_SIZE } from '../../press'
 import { useLinkPress } from '../../router'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
-import { useTypeRole } from '../../typography/roles'
+import { nativeWeight, useTypeRole } from '../../typography/roles'
 import { Link } from '../link'
 
-// kanso-ui's Breadcrumbs: a trail of links back up a hierarchy, ending at the
-// screen you are on. Material Design has no breadcrumbs page, so web's
-// reading stands, taken from the two nearest pages: the row takes the top app
-// bar's muted content role, on-surface variant, and each link the text
-// button's label large type.
+// Kanso's breadcrumbs, from its Breadcrumbs page and the `k-crumbs` classes,
+// as kanso-ui's draws them: where a screen sits below a destination, with a
+// link back up to each level.
 //
-// Three things are this component's own, as they are web's.
+// The row is `t-body-small`, 14dp, at weight 500, in `ink-muted`, with 6dp
+// between its parts, and it wraps rather than cutting a name short. Kanso's
+// spacing has no 6dp step, so the figure is the page's, written here as
+// kanso-ui writes it. Each link is the library's Link in the row's colour,
+// underlined in `outline` in every state, through Link's `underlineColor`,
+// where web's reaches the rule through a custom property React Native has no
+// cascade for. Kanso's breadcrumbs have no motion.
 //
-// **The current item is text, not a link.** It is the last item, drawn in
-// the full-strength on-surface role, so the screen you are on is the most
-// legible thing in the row rather than a faded disabled link. Native has no
-// counterpart to web's `aria-current`, so there it is told apart by being the
-// one item that leads nowhere; on the web it carries `aria-current="page"`,
-// as web's does.
+// Kanso's page puts breadcrumbs on the web alone, and a phone's back top bar
+// in their place. They are kept here for the call sites that share a screen
+// with the web, and for a tablet's wide window, drawn as the page draws them.
+//
+// **The current item is text, not a link.** It is the last item, in `ink` at
+// weight 600: the weight and the missing rule tell it from the links, so
+// colour is never the only cue. Native has no counterpart to web's
+// `aria-current`, so there it is told apart by being the one item that leads
+// nowhere; on the web it carries `aria-current="page"`, as web's does.
 //
 // **The chevron belongs to the item before it.** Each item that is not the
-// current one draws one after its link, which puts a separator between every
-// pair and none at the end. It says "further in" rather than "to the right",
-// so it mirrors under a right-to-left layout, and a screen reader skips it.
+// current one draws Kanso's `chevron_right` after its link, at 18dp in
+// `ink-muted`, which puts a separator between every pair and none at the end.
+// It says "further in" rather than "to the right", so it mirrors under a
+// right-to-left layout, and a screen reader skips it.
 //
-// **A link is drawn as a link in a place already understood to be links.**
-// Each is the library's Link with `tone="inherit"`, taking the row's muted
-// colour, and `underline="hover"`, leaving the rule for a pointer. A press
-// goes through the `RouterProvider` around the trail, as any Link's does.
+// **A link on the web is at least 32dp tall**, Kanso's smallest web target,
+// with its words centred in it.
 //
 // **A crumb takes a press 48dp tall on iOS and Android.** A link is a nested
 // Text, which has no frame to reach out from, so there the crumb's text sits
@@ -122,32 +134,40 @@ const DISABLED_LINK = {
   role: 'link',
 } as const
 
-// 18dp, a step under the 20dp the menus page gives the same glyph, as web's
-// is: a separator inside a row of label large links sits heavier than the
-// words either side of it at 20. It is the icon scale's small step.
+// Kanso's 18dp separator. Kanso's icon scale steps from 16 to 20, so the
+// figure is the icon scale's small step, which is 18dp.
 const CHEVRON_SIZE = 'iconSm' satisfies IconStep
 
-const stylesOf = themedStyles(({ colors, spacing }) =>
+// Kanso's 6dp between the row's parts; see the header.
+const GAP = 6
+
+const stylesOf = themedStyles(({ colors, sizing, typography }) =>
   StyleSheet.create({
     chevron: {
       flexShrink: 0,
     },
-    // The item you are on: the links' type in the full-strength content role,
-    // so it reads as the end of the trail.
+    // The item you are on: `ink` at weight 600, with no link and no rule.
     current: {
-      color: colors.onSurface,
+      color: colors.ink,
+      fontWeight: nativeWeight(typography.weightSemibold),
     },
     // An item's label and chevron. It shrinks to the row's width when its
     // label alone is wider, so the label wraps inside it.
     item: {
       alignItems: 'center',
-      columnGap: spacing.xs,
+      columnGap: GAP,
       flexDirection: 'row',
       flexShrink: 1,
     },
     label: {
-      color: colors.onSurfaceVariant,
+      color: colors.inkMuted,
       flexShrink: 1,
+      fontWeight: nativeWeight(typography.weightMedium),
+    },
+    // A link on the web, at least Kanso's 32dp web target, its words centred.
+    link: {
+      justifyContent: 'center',
+      minHeight: sizing.kansoControlSm,
     },
     // The view a crumb's 48dp reach is taken from, which shrinks with the
     // label inside it.
@@ -158,7 +178,7 @@ const stylesOf = themedStyles(({ colors, spacing }) =>
       alignItems: 'center',
       flexDirection: 'row',
       flexWrap: 'wrap',
-      gap: spacing.xs,
+      gap: GAP,
     },
   }),
 )
@@ -211,10 +231,7 @@ function Breadcrumbs({
         stylesOf(theme).root,
         Platform.OS === 'web'
           ? undefined
-          : rowGapOf(
-              theme.typography.labelLargeLineHeight * fontScale,
-              theme.spacing.xs,
-            ),
+          : rowGapOf(theme.typography.tBodySmallLineHeight * fontScale, GAP),
         style,
       )}
     >
@@ -243,7 +260,7 @@ function BreadcrumbsItem({
 }: BreadcrumbsItemProps) {
   const theme = useTheme()
   const { isCurrent, isDisabled, onAction } = use(ItemContext)
-  const labelRole = useTypeRole('labelLarge')
+  const labelRole = useTypeRole('tBodySmall')
   const { fontScale } = useWindowDimensions()
   const action = actionOf(id, isDisabled ? undefined : onAction)
   const press = useLinkPress(href, action)
@@ -253,6 +270,14 @@ function BreadcrumbsItem({
     (href !== undefined || action !== undefined)
 
   const own = stylesOf(theme)
+  // Kanso's rule under every link, in `outline`.
+  const crumb = {
+    action,
+    children,
+    href,
+    isDisabled,
+    rule: theme.colors.outline,
+  }
   const label = composeStyles<TextStyle>(
     labelRole,
     own.label,
@@ -274,23 +299,25 @@ function BreadcrumbsItem({
             <Pressable
               accessible={false}
               hitSlop={hitSlop(
-                theme.typography.labelLargeLineHeight * fontScale,
+                theme.typography.tBodySmallLineHeight * fontScale,
               )}
               importantForAccessibility="no"
               onPress={press}
               style={own.reach}
             >
-              {crumbOf(label, { action, children, href, isDisabled })}
+              {crumbOf(label, crumb)}
             </Pressable>
           ) : Platform.OS !== 'web' && isDisabled ? (
             <View {...DISABLED_LINK} collapsable={false} style={own.reach}>
-              {crumbOf(label, { action, children, href, isDisabled })}
+              {crumbOf(label, crumb)}
             </View>
+          ) : Platform.OS === 'web' ? (
+            <View style={own.link}>{crumbOf(label, crumb)}</View>
           ) : (
-            crumbOf(label, { action, children, href, isDisabled })
+            crumbOf(label, crumb)
           )}
           <ChevronEndGlyph
-            color={theme.colors.onSurfaceVariant}
+            color={theme.colors.inkMuted}
             size={theme.sizing[CHEVRON_SIZE]}
             style={own.chevron}
           />
@@ -308,11 +335,13 @@ function crumbOf(
     children,
     href,
     isDisabled,
+    rule,
   }: {
     readonly action: (() => void) | undefined
     readonly children: ReactNode
     readonly href: string | undefined
     readonly isDisabled: boolean
+    readonly rule: ColorValue
   },
 ) {
   return (
@@ -322,7 +351,7 @@ function crumbOf(
         isDisabled={isDisabled}
         onPress={action}
         tone="inherit"
-        underline="hover"
+        underlineColor={rule}
       >
         {children}
       </Link>

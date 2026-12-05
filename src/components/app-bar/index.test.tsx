@@ -2,77 +2,57 @@ import type { ComponentRef } from 'react'
 import type { StyleProp, TextStyle, ViewStyle } from 'react-native'
 import type { TestInstance, TestNode } from 'test-renderer'
 
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  jest,
-} from '@jest/globals'
-import { act, render, screen } from '@testing-library/react-native'
+import { afterEach, describe, expect, it, jest } from '@jest/globals'
+import { render, screen } from '@testing-library/react-native'
 import { createRef } from 'react'
-import { I18nManager, Text as NativeText, StyleSheet, View } from 'react-native'
-import { getAnimatedStyle } from 'react-native-reanimated'
+import {
+  I18nManager,
+  Text as NativeText,
+  Platform,
+  StyleSheet,
+  View,
+} from 'react-native'
 
 import type { AppBarProps } from '.'
 import type { KuiTheme } from '../../tokens/defaults'
 
 import { AppBar } from '.'
+import { warnDeprecated, warnIgnored } from '../../deprecation'
 import { useIconStyle } from '../../glyphs/icon-style'
 import { ThemeScope } from '../../theme-scope'
-import { withOpacity } from '../../theme/color'
 import { scopeFor } from '../../theme/scope'
 import { IconButton } from '../icon-button'
 import { Link } from '../link'
 
-// What the next bar the device draws is told about reduced motion.
-let mockReducedMotion = false
-
-// Every timing the bar asks Reanimated for, since the two fills are too
-// close in colour for the end of a curve to show which duration it ran over.
-const mockTimings: unknown[] = []
-
-jest.mock('react-native-reanimated', () => {
-  const actual = jest.requireActual<typeof import('react-native-reanimated')>(
-    'react-native-reanimated',
-  )
-  return {
-    __esModule: true,
-    ...actual,
-    useReducedMotion: () => mockReducedMotion,
-    withTiming: (...args: Parameters<typeof actual.withTiming>) => {
-      mockTimings.push(args[1])
-      return actual.withTiming(...args)
-    },
-  }
-})
+// The warnings, which say what they say once per process, so a suite that
+// draws a deprecated prop twice reads the calls rather than the console.
+jest.mock('../../deprecation', () => ({
+  warnDeprecated: jest.fn(),
+  warnIgnored: jest.fn(),
+}))
 
 const { theme } = scopeFor('light', {})
-const { colors, motion, spacing, typography } = theme
+const { colors, spacing, typography } = theme
+
+// Kanso's top bar, which a page head collapses to.
+const TOP_BAR = 56
 
 // Each size, its minimum height without a subtitle and with one, and the
-// type role its headline is set in.
+// Kanso type role its headline is set in, as kanso-ui's.
 const SIZES: [
   NonNullable<AppBarProps['size']>,
   number,
   number,
-  'displaySmall' | 'headlineMedium' | 'titleLarge',
+  'tDisplay' | 'tHeadline' | 'tSection',
 ][] = [
-  ['sm', 64, 64, 'titleLarge'],
-  ['md', 112, 136, 'headlineMedium'],
-  ['lg', 120, 152, 'displaySmall'],
+  ['sm', TOP_BAR, TOP_BAR, 'tSection'],
+  ['md', 128, 150, 'tHeadline'],
+  ['lg', 140, 162, 'tDisplay'],
 ]
 
-// Each size and the size its subtitle is set at.
-const SUBTITLES: readonly (readonly [
-  NonNullable<AppBarProps['size']>,
-  number,
-])[] = [
-  ['sm', typography.labelMediumSize],
-  ['md', typography.labelLargeSize],
-  ['lg', typography.titleMediumSize],
-]
+// What a kicker adds: its `t-label` line and the 2dp between it and the
+// headline.
+const KICKER_LINE = typography.tLabelLineHeight + spacing.kanso2xs
 
 // A theme of its own, which nothing else renders under.
 const OWN_THEME: KuiTheme = {}
@@ -104,15 +84,6 @@ function child(node: TestNode | undefined): TestInstance {
     throw new TypeError('expected a view')
   }
   return node
-}
-
-// The bar's fill as it stands, as a colour at full opacity.
-function fill() {
-  const color: unknown = getAnimatedStyle(bar()).backgroundColor
-  if (typeof color !== 'string') {
-    throw new TypeError('expected a colour')
-  }
-  return withOpacity(color, 1)
 }
 
 // Whether a ref holds a component instance, which carries its props.
@@ -166,14 +137,10 @@ function textStyleOf(element: {
   return StyleSheet.flatten([element.props.style]) ?? {}
 }
 
-beforeEach(() => {
-  jest.useFakeTimers()
-})
-
 afterEach(() => {
-  mockReducedMotion = false
-  mockTimings.length = 0
-  jest.useRealTimers()
+  jest.mocked(warnDeprecated).mockClear()
+  jest.mocked(warnIgnored).mockClear()
+  Reflect.deleteProperty(globalThis, 'matchMedia')
 })
 
 describe('AppBar', () => {
@@ -192,43 +159,62 @@ describe('AppBar', () => {
       expect(screen.getByRole('button', { name: 'Search' })).toBeTruthy()
     })
 
-    it.each(SUBTITLES)(
-      'draws a subtitle under the headline, at %s in its own role',
-      async (size, fontSize) => {
+    it.each(['sm', 'md', 'lg'] as const)(
+      'draws a subtitle under the headline at %s, in t-body-small and ink-muted',
+      async (size) => {
         await renderBar({ size, subtitle: 'Supporting line' })
 
         expect(textStyleOf(screen.getByText('Supporting line'))).toMatchObject({
-          color: colors.onSurfaceVariant,
-          fontSize,
+          color: colors.inkMuted,
+          fontSize: typography.tBodySmallSize,
+          lineHeight: typography.tBodySmallLineHeight,
         })
       },
     )
 
-    // In one row centred in a 120dp bar, the icons floated at mid-height and
-    // moved as the headline wrapped.
+    // Kanso's page head: the top bar holding the slots, and the text under
+    // it, 8dp below the top bar and 24dp above the bar's foot.
     it.each(['md', 'lg'] as const)(
-      'keeps the slots in a 64dp strip above the text at %s',
+      'keeps the slots in the 56dp top bar above the page head at %s',
       async (size) => {
         await renderBar({ leading: BACK, size, trailing: SEARCH })
 
-        // The nearest view around the back button 64dp tall.
+        // The nearest view around the back button 56dp tall.
         let strip: null | TestInstance = screen.getByRole('button', {
           name: 'Back',
         })
-        while (strip !== null && styleOf(strip).height !== 64) {
+        while (strip !== null && styleOf(strip).height !== TOP_BAR) {
           strip = strip.parent
         }
         const below = headline().parent
 
-        expect(styleOf(strip ?? { props: {} })).toMatchObject({ height: 64 })
+        expect(styleOf(strip ?? { props: {} })).toMatchObject({
+          height: TOP_BAR,
+        })
         expect(strip?.parent).toBe(below?.parent)
         expect(strip?.parent?.children.indexOf(strip)).toBe(0)
         expect(styleOf(below ?? { props: {} })).toMatchObject({
+          gap: spacing.kanso2xs,
           justifyContent: 'flex-end',
-          paddingBottom: spacing.md,
+          paddingBottom: spacing.kanso2xl,
+          paddingTop: spacing.kansoSm,
         })
       },
     )
+
+    // Kanso's rule: the page's title is the heading, and the product's name,
+    // which a slot may hold, is not.
+    it('makes the headline the one heading, whatever the slots hold', async () => {
+      await renderBar({
+        leading: <NativeText>Product</NativeText>,
+        size: 'md',
+        subtitle: 'Supporting line',
+        trailing: SEARCH,
+      })
+
+      expect(screen.getAllByRole('heading')).toHaveLength(1)
+      expect(headline()).toHaveTextContent('Headline')
+    })
 
     it('wraps a long headline rather than truncating it', async () => {
       await renderBar()
@@ -258,12 +244,13 @@ describe('AppBar', () => {
       expect(styleOf(row()).minHeight).toBe(withSubtitle)
     })
 
-    it(`sets the headline in ${role}`, async () => {
+    it(`sets the headline in ${role} and ink`, async () => {
       await renderBar({ size })
 
       expect(textStyleOf(headline())).toMatchObject({
-        color: colors.onSurface,
+        color: colors.ink,
         fontSize: typography[`${role}Size`],
+        letterSpacing: typography[`${role}Tracking`],
         lineHeight: typography[`${role}LineHeight`],
       })
     })
@@ -271,27 +258,27 @@ describe('AppBar', () => {
 
   describe('collapsed', () => {
     it.each(['md', 'lg'] as const)(
-      'turns %s into the small bar',
+      'moves the page head of %s up into the top bar',
       async (size) => {
         await renderBar({ collapsed: true, size, subtitle: 'Supporting line' })
 
-        expect(styleOf(row()).minHeight).toBe(64)
-        expect(textStyleOf(headline()).fontSize).toBe(typography.titleLargeSize)
-        expect(screen.queryByText('Supporting line')).toBeNull()
+        expect(styleOf(row()).minHeight).toBe(TOP_BAR)
+        expect(textStyleOf(headline()).fontSize).toBe(typography.tSectionSize)
+        expect(screen.getByText('Supporting line')).toBeTruthy()
       },
     )
 
     it('leaves the small bar as it is', async () => {
       await renderBar({ collapsed: true, subtitle: 'Supporting line' })
 
-      expect(styleOf(row()).minHeight).toBe(64)
+      expect(styleOf(row()).minHeight).toBe(TOP_BAR)
       expect(screen.getByText('Supporting line')).toBeTruthy()
     })
   })
 
   describe('the kicker', () => {
     it.each(['md', 'lg'] as const)(
-      'draws a kicker over the headline at %s, in label medium on on-surface-variant',
+      'draws a kicker over the headline at %s, in t-label and ink-muted, tracked 0.2dp',
       async (size) => {
         await renderBar({ kicker: 'Kicker', size })
 
@@ -299,9 +286,11 @@ describe('AppBar', () => {
         const words = headline().parent
 
         expect(textStyleOf(kicker)).toMatchObject({
-          color: colors.onSurfaceVariant,
-          fontSize: typography.labelMediumSize,
-          lineHeight: typography.labelMediumLineHeight,
+          color: colors.inkMuted,
+          fontSize: typography.tLabelSize,
+          fontWeight: 500,
+          letterSpacing: 0.2,
+          lineHeight: typography.tLabelLineHeight,
         })
         expect(kicker.parent?.parent).toBe(words)
         expect(words?.children.indexOf(kicker.parent ?? kicker)).toBe(0)
@@ -310,14 +299,12 @@ describe('AppBar', () => {
     )
 
     it.each<[NonNullable<AppBarProps['size']>, number, number]>([
-      ['md', 112, 136],
-      ['lg', 120, 152],
+      ['md', 128, 150],
+      ['lg', 140, 162],
     ])('makes %s taller by its line', async (size, plain, withSubtitle) => {
       const { rerender } = await renderBar({ kicker: 'Kicker', size })
 
-      expect(styleOf(row()).minHeight).toBe(
-        plain + typography.labelMediumLineHeight,
-      )
+      expect(styleOf(row()).minHeight).toBe(plain + KICKER_LINE)
 
       await rerender(
         <AppBar
@@ -329,9 +316,7 @@ describe('AppBar', () => {
         />,
       )
 
-      expect(styleOf(row()).minHeight).toBe(
-        withSubtitle + typography.labelMediumLineHeight,
-      )
+      expect(styleOf(row()).minHeight).toBe(withSubtitle + KICKER_LINE)
     })
 
     it('stays out of the heading, which keeps the headline as its name', async () => {
@@ -347,7 +332,7 @@ describe('AppBar', () => {
         await renderBar({ collapsed: true, kicker: 'Kicker', size })
 
         expect(screen.queryByText('Kicker')).toBeNull()
-        expect(styleOf(row()).minHeight).toBe(64)
+        expect(styleOf(row()).minHeight).toBe(TOP_BAR)
         expect(screen.getByRole('heading', { name: 'Headline' })).toBeTruthy()
       },
     )
@@ -356,7 +341,7 @@ describe('AppBar', () => {
       await renderBar({ kicker: 'Kicker' })
 
       expect(screen.queryByText('Kicker')).toBeNull()
-      expect(styleOf(row()).minHeight).toBe(64)
+      expect(styleOf(row()).minHeight).toBe(TOP_BAR)
     })
 
     // A lone link is drawn as a press area around its Text, which a column
@@ -368,6 +353,7 @@ describe('AppBar', () => {
       'keeps a link to its words, aligned at %s',
       async (align, alignItems) => {
         await renderBar({
+          // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop under test
           align,
           kicker: <Link href="/parent">Parent</Link>,
           size: 'md',
@@ -392,7 +378,7 @@ describe('AppBar', () => {
       let strip: null | TestInstance = screen.getByRole('button', {
         name: 'Back',
       })
-      while (strip !== null && styleOf(strip).height !== 64) {
+      while (strip !== null && styleOf(strip).height !== TOP_BAR) {
         strip = strip.parent
       }
 
@@ -444,6 +430,7 @@ describe('AppBar', () => {
 
       it('centres the row in a centred bar', async () => {
         await renderBar({
+          // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop under test
           align: 'center',
           kicker: <NativeText>Thu, Nov 19</NativeText>,
           kickerLayout: 'row',
@@ -499,21 +486,21 @@ describe('AppBar', () => {
       })
     })
 
-    it('paints its surface around the inset', async () => {
+    it('paints its paper around the inset', async () => {
       await renderBar()
 
-      expect(fill()).toBe(withOpacity(colors.surface, 1))
+      expect(styleOf(bar()).backgroundColor).toBe(colors.paper)
       expect(styleOf(safeArea()).backgroundColor).toBeUndefined()
     })
   })
 
   describe('the content inset', () => {
-    it('starts the headline at the spacing scale lg step', async () => {
+    it("starts the headline at Kanso's 16dp page margin", async () => {
       await renderBar()
 
       expect(styleOf(row())).toMatchObject({
-        paddingEnd: spacing.lg,
-        paddingStart: spacing.lg,
+        paddingEnd: spacing.kansoLg,
+        paddingStart: spacing.kansoLg,
       })
     })
 
@@ -522,8 +509,8 @@ describe('AppBar', () => {
 
       // The target's 12dp around a 24dp glyph, and the slot's 4dp.
       expect(styleOf(row())).toMatchObject({
-        paddingEnd: spacing.lg - 12,
-        paddingStart: spacing.lg - 12,
+        paddingEnd: spacing.kansoLg - 12,
+        paddingStart: spacing.kansoLg - 12,
       })
     })
 
@@ -558,28 +545,23 @@ describe('AppBar', () => {
   })
 
   describe('the slots', () => {
-    it('hand a leading icon the on-surface colour at 24dp', async () => {
-      await renderBar({ leading: <Probe testID="icon" /> })
+    it.each(['leading', 'trailing'] as const)(
+      'hand an icon in the %s slot ink at 24dp',
+      async (slot) => {
+        await renderBar({ [slot]: <Probe testID="icon" /> })
 
-      expect(styleOf(screen.getByTestId('icon'))).toMatchObject({
-        borderColor: colors.onSurface,
-        height: 24,
-      })
-    })
-
-    it('hand a trailing icon the on-surface-variant colour at 24dp', async () => {
-      await renderBar({ trailing: <Probe testID="icon" /> })
-
-      expect(styleOf(screen.getByTestId('icon'))).toMatchObject({
-        borderColor: colors.onSurfaceVariant,
-        height: 24,
-      })
-    })
+        expect(styleOf(screen.getByTestId('icon'))).toMatchObject({
+          borderColor: colors.ink,
+          height: 24,
+        })
+      },
+    )
   })
 
   describe('align', () => {
     it('centres the text', async () => {
       await renderBar({
+        // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop under test
         align: 'center',
         size: 'md',
         subtitle: 'Supporting line',
@@ -595,53 +577,85 @@ describe('AppBar', () => {
       await renderBar()
 
       expect(textStyleOf(headline()).textAlign).toBeUndefined()
+      expect(warnDeprecated).not.toHaveBeenCalled()
+    })
+
+    it('says in development that centre is deprecated', async () => {
+      // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop under test
+      await renderBar({ align: 'center' })
+
+      expect(warnDeprecated).toHaveBeenCalledWith(
+        'AppBar',
+        'align="center"',
+        expect.any(String),
+      )
+    })
+  })
+
+  describe("kanso-ui's web bar", () => {
+    it('draws the phone bar for variant web, and says so once', async () => {
+      await renderBar({ size: 'md', variant: 'web' })
+
+      expect(styleOf(row()).minHeight).toBe(128)
+      expect(screen.getByRole('heading', { name: 'Headline' })).toBeTruthy()
+      expect(warnIgnored).toHaveBeenCalledWith(
+        'AppBar',
+        'variant="web"',
+        expect.any(String),
+      )
+    })
+
+    it('draws no search, and says so once', async () => {
+      await renderBar({ search: <NativeText>Search field</NativeText> })
+
+      expect(screen.queryByText('Search field')).toBeNull()
+      expect(screen.queryByRole('search')).toBeNull()
+      expect(warnIgnored).toHaveBeenCalledWith(
+        'AppBar',
+        'search',
+        expect.any(String),
+      )
+      expect(warnIgnored).toHaveBeenCalledTimes(1)
     })
   })
 
   describe('scrolled', () => {
-    it('fills the bar with the surface container role', async () => {
+    it("draws Kanso's divider hairline along the foot, in place of a fill", async () => {
       await renderBar({ scrolled: true })
 
-      expect(fill()).toBe(withOpacity(colors.surfaceContainer, 1))
-    })
-
-    it('eases between the two over medium 1', async () => {
-      await renderBar()
-
-      expect(fill()).toBe(withOpacity(colors.surface, 1))
-
-      await screen.rerender(
-        <AppBar headline="Headline" scrolled testID="bar" />,
-      )
-      await act(() => {
-        jest.advanceTimersByTime(motion.durationMedium1 / 2)
-      })
-
-      expect(fill()).not.toBe(withOpacity(colors.surface, 1))
-      expect(fill()).not.toBe(withOpacity(colors.surfaceContainer, 1))
-
-      await act(() => {
-        jest.advanceTimersByTime(motion.durationMedium1 / 2)
-      })
-
-      expect(fill()).toBe(withOpacity(colors.surfaceContainer, 1))
-      expect(mockTimings.at(-1)).toMatchObject({
-        duration: motion.durationMedium1,
+      expect(styleOf(bar()).backgroundColor).toBe(colors.paper)
+      expect(styleOf(screen.getByTestId('app-bar-rule'))).toMatchObject({
+        backgroundColor: colors.divider,
+        bottom: 0,
+        height: 1,
+        position: 'absolute',
       })
     })
 
-    it('arrives at once under reduced motion', async () => {
-      mockReducedMotion = true
+    // The hairline's fill is painted over under forced colours, so it is
+    // drawn as an edge the mode recolours.
+    it('draws the hairline as an edge under forced colours on the web', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
+      Object.defineProperty(globalThis, 'matchMedia', {
+        configurable: true,
+        value: () => ({
+          addEventListener() {},
+          matches: true,
+          removeEventListener() {},
+        }),
+      })
+      await renderBar({ scrolled: true })
+
+      expect(styleOf(screen.getByTestId('app-bar-rule'))).toMatchObject({
+        borderTopColor: colors.ink,
+        borderTopWidth: 1,
+      })
+    })
+
+    it('draws no hairline over content that has not scrolled', async () => {
       await renderBar()
 
-      await screen.rerender(
-        <AppBar headline="Headline" scrolled testID="bar" />,
-      )
-      await act(() => {
-        jest.advanceTimersByTime(0)
-      })
-
-      expect(fill()).toBe(withOpacity(colors.surfaceContainer, 1))
+      expect(screen.queryByTestId('app-bar-rule')).toBeNull()
     })
   })
 
@@ -678,7 +692,7 @@ describe('AppBar', () => {
       expect(screen.getByRole('button', { name: 'Back' })).toBe(
         buttonIn(child(row().children[0])),
       )
-      expect(styleOf(row()).paddingStart).toBe(spacing.lg - 12)
+      expect(styleOf(row()).paddingStart).toBe(spacing.kansoLg - 12)
     })
   })
 
