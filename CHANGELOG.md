@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.23.0](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.22.0...v0.23.0) (2026-12-05)
+
+
+### ⚠ BREAKING CHANGES
+
+* **navigation-bar:** NavigationBar is Kanso's 72dp bar at every width and no longer turns horizontal from the medium window size class; put the destinations in the new NavigationPane on a wide screen. Menu takes Kanso's surface and rows, and `--kui-*` overrides of Material Design properties no longer reach Menu or NavigationBar; the README lists Kanso's names. NavigationRail and NavigationTree are deprecated in favour of NavigationPane, and a development build warns once.
+* **app-bar:** AppBar, Breadcrumbs and Tabs take Kanso's look. AppBar's small bar is 56dp, and its medium and large bars set Kanso's page head; Tabs now default to `layout="scrollable"`, so a bar of equal sections gives each tab its label's width unless it passes `layout="fixed"`. `align="center"` on AppBar and `variant="secondary"` and `layout="fixed"` on Tabs are deprecated, and `--kui-*` overrides of Material Design properties no longer reach the three; the README lists Kanso's names.
+
+### Features
+
+* **app-bar:** move AppBar, Breadcrumbs and Tabs to Kanso ([#966](https://github.com/kanso-labs/react-native-kanso-ui/issues/966)) ([908b500](https://github.com/kanso-labs/react-native-kanso-ui/commit/908b50080deadac9455b05638860713090e84ca2))
+* **navigation-bar:** move Menu and NavigationBar to Kanso, add NavigationPane, and deprecate NavigationRail and NavigationTree ([#967](https://github.com/kanso-labs/react-native-kanso-ui/issues/967)) ([82ffd00](https://github.com/kanso-labs/react-native-kanso-ui/commit/82ffd001bf8e882278d2edb6091cbf2cfc561749))
+
+
+### Bug Fixes
+
+* **field:** keep live regions on Android, and the reader off nested text and fading snackbars ([#964](https://github.com/kanso-labs/react-native-kanso-ui/issues/964)) ([768ed20](https://github.com/kanso-labs/react-native-kanso-ui/commit/768ed20d8fe9a9373aa52c0d2dcfb7ea47b01165))
+* **navigation-pane:** keep a call site's own name on a section's group on the web ([#969](https://github.com/kanso-labs/react-native-kanso-ui/issues/969)) ([bbfdea7](https://github.com/kanso-labs/react-native-kanso-ui/commit/bbfdea761151f7502bbf67d0486e36e9fd1939f5))
+
 ## [0.22.0](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.21.0...v0.22.0) (2026-12-05)
 
 
