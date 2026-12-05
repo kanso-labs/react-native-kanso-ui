@@ -846,13 +846,14 @@ name and prop still compiles, but these change what a call site draws:
   where it handed on secondary container and on surface variant, and always
   `below-icon`.
 - **NavigationPane is new**: Kanso's 248dp column at the start of a wide screen,
-  flat on `paper`, holding 44dp rows of an icon and a label in `ink-muted`, and
-  under a `NavigationPane.Section` heading a short list of places the reader
-  returns to, each led by an avatar and ending in a mono `trailing` figure. The
-  current row is lifted onto `kanso-surface` with `shadow-1`, carries an
-  `accent` selection bar, and sets its label in `ink` at 600. A count stands at
-  the row's end; a dot stays on the icon. Each row is a link; the current one
-  reports itself selected on iOS and Android and as the page on the web.
+  flat on `paper`, holding rows of an icon and a label in `ink-muted`, 44dp on
+  the web and at least 48dp, the touch target, on iOS and Android, and under a
+  `NavigationPane.Section` heading a short list of places the reader returns to,
+  each led by an avatar and ending in a mono `trailing` figure. The current row
+  is lifted onto `kanso-surface` with `shadow-1`, carries an `accent` selection
+  bar, and sets its label in `ink` at 600. A count stands at the row's end; a
+  dot stays on the icon. Each row is a link; the current one reports itself
+  selected on iOS and Android and as the page on the web.
 - **Menu is Kanso's surface**: `kanso-surface` with Kanso's 12dp corner and
   `shadow-2`, between 220dp and 280dp wide, where it was surface container low
   with the 4dp corner and the second elevation, between 112dp and 280dp, with

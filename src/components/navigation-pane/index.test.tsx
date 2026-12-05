@@ -11,7 +11,7 @@ import {
 } from '@testing-library/react-native'
 import { Dimensions, Platform, StyleSheet, Text } from 'react-native'
 
-import type { NavigationPaneItemProps } from '.'
+import type { NavigationPaneItemProps, NavigationPaneSectionProps } from '.'
 
 import { NavigationPane } from '.'
 import preview from '../../../.storybook/preview'
@@ -122,12 +122,16 @@ function layerOf(name: string) {
 // unless a case says otherwise.
 async function renderPane({
   items = NO_ITEMS,
+  section,
   selectedRoute = '/first',
 }: {
   readonly items?: ItemOverrides
+  readonly section?: Partial<NavigationPaneSectionProps>
   readonly selectedRoute?: string
 } = {}) {
-  return render(<Sample items={items} selectedRoute={selectedRoute} />)
+  return render(
+    <Sample items={items} section={section} selectedRoute={selectedRoute} />,
+  )
 }
 
 // A row by its name, or by the label it starts with: a row's name goes on
@@ -138,9 +142,11 @@ function row(name: string) {
 
 function Sample({
   items = NO_ITEMS,
+  section,
   selectedRoute,
 }: {
   readonly items?: ItemOverrides
+  readonly section?: Partial<NavigationPaneSectionProps>
   readonly selectedRoute?: string
 }) {
   return (
@@ -155,7 +161,7 @@ function Sample({
       <NavigationPane.Item href="/second" icon={ICON} {...items.second}>
         Second item
       </NavigationPane.Item>
-      <NavigationPane.Section testID="section" title="Headline">
+      <NavigationPane.Section testID="section" title="Headline" {...section}>
         <NavigationPane.Item href="/third" icon={ICON} {...items.third}>
           Third item
         </NavigationPane.Item>
@@ -272,6 +278,25 @@ describe('NavigationPane', () => {
       expect(typeof heading.props.id).toBe('string')
       expect(section.props['aria-labelledby']).toBe(heading.props.id)
     })
+
+    // The browser reads `aria-labelledby` ahead of `aria-label`, so the
+    // heading's reference beside a call site's name would replace it.
+    it.each([
+      { labelledBy: undefined, prop: 'aria-label', value: 'Label' },
+      { labelledBy: undefined, prop: 'accessibilityLabel', value: 'Label' },
+      { labelledBy: 'name', prop: 'aria-labelledby', value: 'name' },
+      { labelledBy: undefined, prop: 'accessibilityLabelledBy', value: 'name' },
+    ] as const)(
+      'keeps a call site’s `$prop` on a section’s group on the web, in place of its heading',
+      async ({ labelledBy, prop, value }) => {
+        jest.replaceProperty(Platform, 'OS', 'web')
+        await renderPane({ section: { [prop]: value } })
+
+        const section = screen.getByTestId('section')
+        expect(section.props[prop]).toBe(value)
+        expect(section.props['aria-labelledby']).toBe(labelledBy)
+      },
+    )
 
     it('says a disabled row is disabled', async () => {
       await renderPane({ items: { second: { isDisabled: true } } })
