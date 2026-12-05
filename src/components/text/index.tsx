@@ -15,6 +15,7 @@ import {
   descentTo,
   TextLineContext,
   TextSizeContext,
+  useTextLine,
 } from '../../typography/size'
 import { holdsKeycap, sentenceLabel } from '../keycap'
 import { LoneLink, loneLinkOf } from '../link'
@@ -128,8 +129,10 @@ function Text({
     (props['aria-label'] === undefined ? sentenceLabel(children) : undefined)
 
   // A text in a dialog's or a sheet's body is where a screen reader starts
-  // in one with no headline; see src/modal/body-text.ts.
-  const bodyText = useBodyText()
+  // in one with no headline; see src/modal/body-text.ts. One inside another
+  // library Text, which sets the line around what it holds, is a run of that
+  // one's string and leaves the outer one to register.
+  const bodyText = useBodyText(null, useTextLine() !== undefined)
 
   const lone = loneLinkOf(children)
   const own = {
