@@ -758,18 +758,21 @@ prop still compiles, but these change what a call site draws:
   weight 600, with an 18dp chevron in `ink-muted` and 6dp between the parts. A
   crumb's link has a 32dp target on the web. Link takes a new `underlineColor`
   for the rule, which iOS and the web draw and Android draws in the text's
-  colour.
-- **Tabs are Kanso's one tab bar**: 48dp tabs, each as wide as its label and
-  24dp from the next, in a bar that scrolls sideways when they do not fit. The
-  label is `t-label-strong`, `ink-muted` at weight 500 and `ink` at 600 when
-  selected, with a 3dp `ink` indicator as wide as the label, over a `divider`
-  hairline. Selection is never the accent. Hover, focus and press lay `ink` at
-  Kanso's 8, 10 and 12%, and focus is Kanso's ring outside the tab. An icon sits
-  before the label at 20dp, where a primary tab stacked a 24dp one over it, and
-  a badge 6dp after the label. **`layout` now defaults to `scrollable`**, so a
-  bar that divided its width into equal sections now gives each tab its label's
-  width; pass `layout="fixed"` to keep the old sharing while you move off it.
-  The indicator still slides, and still moves at once under reduced motion.
+  colour. A trail its call site leaves unnamed is called "Breadcrumbs" in the
+  locale's words, and on iOS and Android the current item reads as the current
+  page, "Third item, current page".
+- **Tabs are Kanso's one tab bar**: 48dp tabs, each as wide as its label, though
+  at least 48dp on iOS and Android, and 24dp from the next, in a bar that
+  scrolls sideways when they do not fit. The label is `t-label-strong`,
+  `ink-muted` at weight 500 and `ink` at 600 when selected, with a 3dp `ink`
+  indicator as wide as the label, over a `divider` hairline. Selection is never
+  the accent. Hover, focus and press lay `ink` at Kanso's 8, 10 and 12%, and
+  focus is Kanso's ring outside the tab. An icon sits before the label at 20dp,
+  where a primary tab stacked a 24dp one over it, and a badge 6dp after the
+  label. **`layout` now defaults to `scrollable`**, so a bar that divided its
+  width into equal sections now gives each tab its label's width; pass
+  `layout="fixed"` to keep the old sharing while you move off it. The indicator
+  still slides, and still moves at once under reduced motion.
 
 **Deprecated:** each of these still works, and a development build warns once.
 
