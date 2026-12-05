@@ -418,7 +418,7 @@ describe('navigation', () => {
     expect(new Set(probed())).toEqual(new Set([String(STEP.lg)]))
   })
 
-  it('sizes a tab’s icon at the large step', async () => {
+  it('sizes a tab’s icon at Kanso’s medium step', async () => {
     await renderRestated(
       <Tabs>
         <Tabs.List aria-label="Label">
@@ -429,7 +429,7 @@ describe('navigation', () => {
       </Tabs>,
     )
 
-    expect(probed()).toEqual([String(STEP.lg)])
+    expect(probed()).toEqual([String(KANSO_STEP.md)])
   })
 
   it('draws a breadcrumb’s chevron at the small step', async () => {
@@ -445,7 +445,7 @@ describe('navigation', () => {
     expect(glyphSides(chevronEndPath)).toEqual([STEP.sm])
   })
 
-  it('sizes the app bar’s and the toolbar’s icons at the large step', async () => {
+  it('sizes the app bar’s icons at Kanso’s large step, and the toolbar’s at the large step', async () => {
     await renderRestated(
       <>
         <AppBar headline="Headline" leading={ICON} />
@@ -453,7 +453,7 @@ describe('navigation', () => {
       </>,
     )
 
-    expect(probed()).toEqual([String(STEP.lg), String(STEP.lg)])
+    expect(probed()).toEqual([String(KANSO_STEP.lg), String(STEP.lg)])
   })
 })
 
@@ -549,7 +549,7 @@ describe('the geometry around an icon', () => {
     })
   })
 
-  it('holds a tab’s icon in a box of the large step', async () => {
+  it('holds a tab’s icon in a box of Kanso’s medium step', async () => {
     await renderRestated(
       <Tabs>
         <Tabs.List aria-label="Label">
@@ -561,8 +561,8 @@ describe('the geometry around an icon', () => {
     )
 
     expect(styleOf(probeSlot())).toMatchObject({
-      height: STEP.lg,
-      width: STEP.lg,
+      height: KANSO_STEP.md,
+      width: KANSO_STEP.md,
     })
   })
 
@@ -626,11 +626,12 @@ describe('the geometry around an icon', () => {
     expect(glyphSides(closePath)).toEqual([STEP.sm])
   })
 
-  it('pads the app bar’s edge by where a glyph of the large step sits in its target', async () => {
+  // Kanso's 16dp inset is the same figure as the large spacing step.
+  it('pads the app bar’s edge by where a glyph of Kanso’s large step sits in its target', async () => {
     await renderRestated(<AppBar headline="Headline" leading={ICON} />)
 
     expect(
-      viewsStyled((style) => style.paddingStart === LG - reach(STEP.lg)),
+      viewsStyled((style) => style.paddingStart === LG - reach(KANSO_STEP.lg)),
     ).not.toEqual([])
   })
 

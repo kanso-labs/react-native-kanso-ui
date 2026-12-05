@@ -43,7 +43,7 @@ const DAY_STEPS = (
     <IconButton aria-label="Day before" size="xs">
       <ArrowBackGlyph />
     </IconButton>
-    <Text tone="muted" variant="labelMedium">
+    <Text tone="muted" variant="tLabel">
       Thu, Nov 19
     </Text>
     <IconButton aria-label="Day after" size="xs">
@@ -60,8 +60,8 @@ const LONG_WORD = 'Unterstützungszeilenüberschrift'
 const PARAGRAPHS = Array.from({ length: 12 }, (_unused, index) => index)
 
 const styles = StyleSheet.create({
-  // Narrow enough to make the headline wrap, which is what the flexible bars
-  // were redesigned to handle.
+  // Narrow enough to make the headline wrap, which a page head grows to
+  // hold.
   narrow: {
     width: 320,
   },
@@ -77,14 +77,14 @@ const styles = StyleSheet.create({
 const stylesOf = themedStyles(({ colors, radii, spacing }) =>
   StyleSheet.create({
     body: {
-      gap: spacing.md,
-      padding: spacing.lg,
+      gap: spacing.kansoMd,
+      padding: spacing.kansoLg,
     },
-    // A frame around each sample, so a bar's own surface shows against the
+    // A frame around each sample, so a bar's own paper shows against the
     // page rather than blending into it.
     frame: {
-      borderColor: colors.outlineVariant,
-      borderRadius: radii.md,
+      borderColor: colors.divider,
+      borderRadius: radii.kansoMd,
       borderWidth: 1,
       overflow: 'hidden',
     },
@@ -166,13 +166,55 @@ type Story = StoryObj<typeof meta>
 
 const Default: Story = {}
 
-// Its own story because the flexible sizes are the ones with behaviour a
-// capture of the default never reaches: a taller bar and a larger headline.
+// Kanso's page head under the top bar, which a capture of the default never
+// reaches: the date line, the headline in `t-display` and a subtitle.
 const Large: Story = {
   args: {
+    kicker: 'Supporting line',
     size: 'lg',
     subtitle: 'Supporting line',
   },
+}
+
+// The three sizes, each with a subtitle. `sm` is the 56dp top bar and stacks
+// the two lines between its slots; `md` and `lg` add Kanso's page head under
+// the slots, in `t-headline` and `t-display`, and grow to 150dp and 162dp to
+// hold them.
+const Sizes: Story = {
+  render: () => (
+    <Stack gap="lg">
+      <Sample
+        headline="Headline"
+        label="sm"
+        leading={LEADING}
+        subtitle="Supporting line"
+        trailing={TRAILING}
+      />
+      <Sample
+        headline="Headline"
+        label="md"
+        leading={LEADING}
+        size="md"
+        subtitle="Supporting line"
+        trailing={TRAILING}
+      />
+      <Sample
+        headline="Headline"
+        label="lg"
+        leading={LEADING}
+        size="lg"
+        subtitle="Supporting line"
+        trailing={TRAILING}
+      />
+      <Sample
+        headline="Headline"
+        label="sm, over scrolled content"
+        leading={LEADING}
+        scrolled
+        trailing={TRAILING}
+      />
+    </Stack>
+  ),
 }
 
 // The one story that has to be driven rather than described: both props are
@@ -207,12 +249,14 @@ const LongHeadline: Story = {
   ),
 }
 
-// Material Design's center-aligned configuration, at the small size and at
-// a flexible one.
+// `align="center"` is deprecated, since Kanso's bars start their text at the
+// start, and keeps working, saying so once in development. Its own story so a
+// call site still on it can see what it draws.
 const Centered: Story = {
   render: () => (
     <Stack gap="lg">
       <Sample
+        // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop, still drawn
         align="center"
         headline="Headline"
         label="sm, centered"
@@ -220,6 +264,7 @@ const Centered: Story = {
         trailing={TRAILING}
       />
       <Sample
+        // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop, still drawn
         align="center"
         headline="Headline"
         label="md, centered, with a subtitle"
@@ -232,9 +277,9 @@ const Centered: Story = {
   ),
 }
 
-// A line over the headline in the flexible sizes, as text and as a link to
-// the parent screen, and the collapsed bar, which drops it and keeps the
-// headline alone.
+// Kanso's date line over the headline in a page head, as text and as a link
+// back to the parent screen, each bar growing by its line, and a collapsed
+// bar, which drops it and keeps the headline alone.
 const Kicker: Story = {
   render: () => (
     <Stack gap="lg">
@@ -273,15 +318,6 @@ const Kicker: Story = {
         trailing={TRAILING}
       />
       <Sample
-        align="center"
-        headline="Headline"
-        kicker={PARENT}
-        label="md, centered, a kicker holding a link"
-        leading={LEADING}
-        size="md"
-        trailing={TRAILING}
-      />
-      <Sample
         collapsed
         headline="Headline"
         kicker="Kicker"
@@ -294,6 +330,6 @@ const Kicker: Story = {
   ),
 }
 
-export { Centered, Collapsing, Default, Kicker, Large, LongHeadline }
+export { Centered, Collapsing, Default, Kicker, Large, LongHeadline, Sizes }
 
 export default meta

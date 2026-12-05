@@ -26,6 +26,7 @@ import { getAnimatedStyle } from 'react-native-reanimated'
 import type { TabsProps, TabsTabProps } from '.'
 
 import { Tabs, TabsList, TabsPanel, TabsPanels, TabsTab } from '.'
+import { warnDeprecated } from '../../deprecation'
 import { useIconStyle } from '../../glyphs/icon-style'
 import { I18nProvider } from '../../i18n/provider'
 import { RouterProvider } from '../../router'
@@ -41,10 +42,26 @@ jest.mock('react-native-reanimated', () => ({
   useReducedMotion: () => mockReducedMotion,
 }))
 
-const { theme } = scopeFor('light', {})
-const { colors, motion, sizing, spacing, stateLayerOpacity } = theme
+// The deprecation warning, which says what it says once per process, so a
+// case reads the call rather than the console.
+jest.mock('../../deprecation', () => ({ warnDeprecated: jest.fn() }))
 
-const FADED = withOpacity(colors.onSurface, stateLayerOpacity.disabledContent)
+const { theme } = scopeFor('light', {})
+const {
+  colors,
+  motion,
+  radii,
+  sizing,
+  spacing,
+  stateLayerOpacity,
+  typography,
+} = theme
+
+const FADED = withOpacity(colors.ink, stateLayerOpacity.kansoDisabledContent)
+
+// The ring room a scrolling bar pads its content with, which the indicator
+// lies that far in from.
+const RING_ROOM = 4
 
 // A press with no point on the page, on a tab that measures nothing, so the
 // ripple waits and the press is all a case sees.
@@ -328,8 +345,10 @@ const INITIAL = {
 afterEach(() => {
   Dimensions.set(INITIAL)
   jest.restoreAllMocks()
+  jest.mocked(warnDeprecated).mockClear()
   jest.useRealTimers()
   mockReducedMotion = false
+  Reflect.deleteProperty(globalThis, 'matchMedia')
 })
 
 // The device's text size, as the platform reports it, which Jest's own
@@ -338,6 +357,19 @@ function atFontScale(fontScale: number) {
   Dimensions.set({
     screen: { ...INITIAL.screen, fontScale },
     window: { ...INITIAL.window, fontScale },
+  })
+}
+
+// The web under forced colours, as a browser in that mode reports it.
+function forceColors() {
+  jest.replaceProperty(Platform, 'OS', 'web')
+  Object.defineProperty(globalThis, 'matchMedia', {
+    configurable: true,
+    value: () => ({
+      addEventListener() {},
+      matches: true,
+      removeEventListener() {},
+    }),
   })
 }
 
@@ -500,22 +532,81 @@ describe('Tabs', () => {
       expect(list.props['aria-label']).toBe('Sections')
     })
 
-    it('shares the bar equally among the tabs, at least 48dp tall', async () => {
+    it('gives each tab its label’s width, at least 48dp tall, padded 8dp, with Kanso’s corners', async () => {
       await renderTabs()
+
+      expect(styleOf(tab('First item'))).toMatchObject({
+        borderRadius: radii.kansoSm,
+        flexGrow: 0,
+        flexShrink: 0,
+        minHeight: sizing.kansoControlLg,
+        paddingHorizontal: spacing.kansoSm,
+      })
+      expect(styleOf(tab('First item')).maxWidth).toBeUndefined()
+    })
+
+    // A short label, or an icon alone, would otherwise make a tab narrower
+    // than the 48dp target a phone holds every control to.
+    it.each(['android', 'ios'] as const)(
+      'holds a scrolling tab at least 48dp wide on %s, with its label centred',
+      async (os) => {
+        jest.replaceProperty(Platform, 'OS', os)
+        await render(
+          <Tabs>
+            <Tabs.List aria-label="Sections">
+              <Tabs.Tab id="a">A</Tabs.Tab>
+              <Tabs.Tab aria-label="Label" icon={ICON} id="b" />
+            </Tabs.List>
+          </Tabs>,
+        )
+
+        for (const name of ['A', 'Label']) {
+          expect(styleOf(tab(name))).toMatchObject({
+            alignItems: 'center',
+            justifyContent: 'center',
+            minWidth: 48,
+          })
+        }
+      },
+    )
+
+    it('keeps a tab on the web as wide as its label', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
+      await renderTabs()
+
+      expect(styleOf(tab('First item')).minWidth).toBeUndefined()
+    })
+
+    // 8dp between the tabs and 8dp of padding either side of each label is
+    // Kanso's 24dp from one label to the next.
+    it('sets the tabs 8dp apart, in a row padded by the focus ring’s reach', async () => {
+      await renderTabs()
+
+      // The content's style is the scroll view's own prop, which Jest's scroll
+      // view draws no view for.
+      const content: unknown = scrollOf().props.contentContainerStyle
+      expect(content).toEqual([
+        expect.objectContaining({ padding: RING_ROOM }),
+        expect.objectContaining({ gap: spacing.kansoSm }),
+      ])
+      expect(styleOf(scrollOf()).margin).toBe(-RING_ROOM)
+    })
+
+    it('shares a fixed bar equally among the tabs', async () => {
+      await renderTabs({ layout: 'fixed' })
 
       const style = styleOf(tab('First item'))
       expect(style.flex).toBe(1)
       expect(style.minWidth).toBe(0)
-      expect(style.minHeight).toBe(sizing.controlMd)
-      expect(style.paddingHorizontal).toBe(spacing.lg)
+      expect(style.minHeight).toBe(sizing.kansoControlLg)
     })
 
-    it('draws the divider inside the bar along its bottom edge', async () => {
+    it('draws the divider inside the bar along its bottom edge, in divider', async () => {
       await renderTabs()
 
       const divider = styleOf(child(screen.getByTestId('list').children[0]))
       expect(divider).toMatchObject({
-        backgroundColor: colors.outlineVariant,
+        backgroundColor: colors.divider,
         bottom: 0,
         height: 1,
         left: 0,
@@ -524,50 +615,131 @@ describe('Tabs', () => {
       })
     })
 
-    it('draws the active label in primary and the rest in on surface variant', async () => {
+    // Forced colours paint over a fill, so the hairline and the indicator
+    // are drawn as edges the mode recolours.
+    it('draws the divider and the indicator as edges under forced colours on the web', async () => {
+      forceColors()
+      await renderTabs()
+      await layOut()
+
+      const divider = styleOf(screen.getByTestId('tabs-divider'))
+      expect(divider).toMatchObject({
+        borderBottomColor: colors.ink,
+        borderBottomWidth: 1,
+        bottom: 0,
+        height: 1,
+        position: 'absolute',
+      })
+      expect(divider.backgroundColor).toBeUndefined()
+      const bar = styleOf(screen.getByTestId('tabs-indicator'))
+      expect(bar).toMatchObject({
+        borderTopColor: colors.ink,
+        borderTopWidth: 3,
+        height: 3,
+      })
+      expect(bar.backgroundColor).toBeUndefined()
+    })
+
+    it('draws a vertical bar’s divider and indicator as edges under forced colours on the web', async () => {
+      forceColors()
+      await renderTabs({ orientation: 'vertical' })
+      await layOut({ vertical: true })
+
+      const divider = styleOf(screen.getByTestId('tabs-divider'))
+      expect(divider).toMatchObject({ borderEndColor: colors.ink, width: 1 })
+      expect(divider.backgroundColor).toBeUndefined()
+      const bar = styleOf(screen.getByTestId('tabs-indicator'))
+      expect(bar).toMatchObject({
+        borderEndColor: colors.ink,
+        borderEndWidth: 3,
+        width: 3,
+      })
+      expect(bar.backgroundColor).toBeUndefined()
+    })
+
+    it('fills the divider and the indicator without forced colours', async () => {
+      await renderTabs()
+      await layOut()
+
+      expect(styleOf(screen.getByTestId('tabs-divider')).backgroundColor).toBe(
+        colors.divider,
+      )
+      expect(
+        styleOf(screen.getByTestId('tabs-indicator')).backgroundColor,
+      ).toBe(colors.ink)
+    })
+
+    it('draws the selected label in ink at 600 and the rest in ink-muted at 500', async () => {
       await renderTabs()
 
-      expect(textStyleOf(screen.getByText('First item')).color).toBe(
-        colors.primary,
-      )
-      expect(textStyleOf(screen.getByText('Second item')).color).toBe(
-        colors.onSurfaceVariant,
-      )
+      expect(textStyleOf(screen.getByText('First item'))).toMatchObject({
+        color: colors.ink,
+        fontWeight: typography.weightSemibold,
+      })
+      expect(textStyleOf(screen.getByText('Second item'))).toMatchObject({
+        color: colors.inkMuted,
+        fontWeight: typography.weightMedium,
+      })
     })
 
-    it('draws a secondary bar’s active label in on surface', async () => {
+    it('draws a secondary bar exactly as the one Kanso has, and says it is deprecated', async () => {
       await renderTabs({ variant: 'secondary' })
 
-      expect(textStyleOf(screen.getByText('First item')).color).toBe(
-        colors.onSurface,
-      )
+      expect(textStyleOf(screen.getByText('First item')).color).toBe(colors.ink)
       expect(textStyleOf(screen.getByText('Second item')).color).toBe(
-        colors.onSurfaceVariant,
+        colors.inkMuted,
+      )
+      expect(warnDeprecated).toHaveBeenCalledWith(
+        'Tabs',
+        'variant="secondary"',
+        expect.any(String),
       )
     })
 
-    it('draws an inactive tab in on surface while it is pressed', async () => {
+    it('says a fixed bar is deprecated, and nothing for the default', async () => {
+      await renderTabs()
+      expect(warnDeprecated).not.toHaveBeenCalled()
+
+      await renderTabs({ layout: 'fixed' })
+      expect(warnDeprecated).toHaveBeenCalledWith(
+        'Tabs',
+        'layout="fixed"',
+        expect.any(String),
+      )
+    })
+
+    it('draws an unselected tab in ink while it is pressed, hovered or focused', async () => {
       await renderTabs()
 
       await fireEvent(tab('Second item'), 'pressIn', PRESS)
-
       expect(textStyleOf(screen.getByText('Second item')).color).toBe(
-        colors.onSurface,
+        colors.ink,
       )
+      await fireEvent(tab('Second item'), 'pressOut', PRESS)
+
+      await fireEvent(tab('Third item'), 'hoverIn')
+      expect(textStyleOf(screen.getByText('Third item')).color).toBe(colors.ink)
     })
 
-    it('sets the label in title small, centred, on two lines at most', async () => {
+    it('sets the label in t-label-strong, centred, on one line it is as wide as', async () => {
       atFontScale(1)
       await renderTabs()
 
       const text = screen.getByText('First item')
       expect(textStyleOf(text)).toMatchObject({
-        fontSize: theme.typography.titleSmallSize,
+        fontSize: typography.tLabelStrongSize,
+        lineHeight: typography.tLabelStrongLineHeight,
         textAlign: 'center',
       })
-      expect(text.props.numberOfLines).toBe(2)
+      expect(text.props.numberOfLines).toBeUndefined()
       expect(text.props.adjustsFontSizeToFit).toBeUndefined()
-      expect(text.props.android_hyphenationFrequency).toBeUndefined()
+    })
+
+    it('keeps a fixed tab’s label to two lines', async () => {
+      atFontScale(1)
+      await renderTabs({ layout: 'fixed' })
+
+      expect(screen.getByText('First item').props.numberOfLines).toBe(2)
     })
 
     // A label cut short is the name a reader asked to see larger, so a bar
@@ -576,7 +748,7 @@ describe('Tabs', () => {
     // tab (#821).
     it('wraps a fixed tab’s enlarged label between its words, shrinking it to keep a word whole', async () => {
       atFontScale(2)
-      await renderTabs()
+      await renderTabs({ layout: 'fixed' })
 
       expect(screen.getByText('First item').props).toMatchObject({
         adjustsFontSizeToFit: true,
@@ -585,12 +757,12 @@ describe('Tabs', () => {
       })
     })
 
-    it('keeps a scrollable tab’s label to two lines however large the text', async () => {
+    it('leaves a scrolling tab’s enlarged label on its one line, the tab as wide as it', async () => {
       atFontScale(2)
-      await renderTabs({ layout: 'scrollable' })
+      await renderTabs()
 
       const text = screen.getByText('First item')
-      expect(text.props.numberOfLines).toBe(2)
+      expect(text.props.numberOfLines).toBeUndefined()
       expect(text.props.adjustsFontSizeToFit).toBeUndefined()
       expect(text.props.android_hyphenationFrequency).toBeUndefined()
     })
@@ -598,7 +770,7 @@ describe('Tabs', () => {
     it('gives an enlarged label a line for each of its words', async () => {
       atFontScale(1.3)
       await render(
-        <Tabs>
+        <Tabs layout="fixed">
           <Tabs.List aria-label="Sections">
             <Tabs.Tab id="first">Long-form label text</Tabs.Tab>
           </Tabs.List>
@@ -614,7 +786,7 @@ describe('Tabs', () => {
     it('lets an enlarged label that is not a string wrap as it needs', async () => {
       atFontScale(2)
       await render(
-        <Tabs>
+        <Tabs layout="fixed">
           <Tabs.List aria-label="Sections">
             <Tabs.Tab id="first" textValue="Label">
               <Text>Label</Text>
@@ -629,12 +801,16 @@ describe('Tabs', () => {
       expect(label?.props.android_hyphenationFrequency).toBe('none')
     })
 
-    it('puts its focus ring inside the tab', async () => {
+    it('draws Kanso’s focus ring, 2dp of focus-ring 2dp outside the tab', async () => {
       await renderTabs()
 
       await fireEvent(tab('First item'), 'focus')
 
-      expect(styleOf(tab('First item')).outlineOffset).toBe(-2)
+      expect(styleOf(tab('First item'))).toMatchObject({
+        outlineColor: colors.focusRing,
+        outlineOffset: 2,
+        outlineWidth: 2,
+      })
     })
 
     it('measures each tab and its label however it starts, as React Native Web needs', async () => {
@@ -652,59 +828,50 @@ describe('Tabs', () => {
       expect(rowOf().children.at(-1)).toBe(tab('Third item'))
     })
 
-    it('lies under the label of a primary tab, 2dp short of it at either end', async () => {
+    it('lies under the selected tab’s label, as long as it', async () => {
       await renderTabs({ defaultSelectedKey: 'second' })
       await layOut()
 
       expect(await indicatorPlace()).toEqual({
-        length: LABEL - 2 * spacing.xxs,
-        offset: TAB + LABEL_AT + spacing.xxs,
+        length: LABEL,
+        offset: TAB + LABEL_AT,
       })
     })
 
-    it('is never shorter than 24dp under a primary tab', async () => {
+    it('is as short as a short label', async () => {
       await renderTabs()
       await layOut({ label: 10 })
 
-      expect(await indicatorPlace()).toEqual({
-        length: 24,
-        offset: LABEL_AT + (10 - 24) / 2,
-      })
+      expect(await indicatorPlace()).toEqual({ length: 10, offset: LABEL_AT })
     })
 
-    it('is 3dp of primary, rounded along its top, along the bar’s bottom', async () => {
+    it('is 3dp of ink, rounded along its top, on the tabs’ foot', async () => {
       await renderTabs()
       await layOut()
 
       expect(styleOf(indicator())).toMatchObject({
-        backgroundColor: colors.primary,
+        backgroundColor: colors.ink,
         borderTopLeftRadius: 3,
         borderTopRightRadius: 3,
-        bottom: 0,
+        bottom: RING_ROOM,
         height: 3,
         left: 0,
         position: 'absolute',
       })
     })
 
-    it('spans the whole tab on a secondary bar, 2dp and square', async () => {
-      await renderTabs({ defaultSelectedKey: 'third', variant: 'secondary' })
+    it('lies on the bar’s own bottom in a fixed bar, which pads nothing', async () => {
+      await renderTabs({ layout: 'fixed' })
       await layOut()
 
-      expect(await indicatorPlace()).toEqual({
-        length: TAB,
-        offset: 2 * TAB,
-      })
-      const style = styleOf(indicator())
-      expect(style.height).toBe(2)
-      expect(style.borderTopLeftRadius).toBeUndefined()
+      expect(styleOf(indicator()).bottom).toBe(0)
     })
 
     it('slides to the tab pressed over medium1', async () => {
       await renderTabs()
       await layOut()
-      const from = LABEL_AT + spacing.xxs
-      const to = 2 * TAB + LABEL_AT + spacing.xxs
+      const from = LABEL_AT
+      const to = 2 * TAB + LABEL_AT
 
       await press('Third item')
       await advance(motion.durationMedium1 / 2)
@@ -715,10 +882,7 @@ describe('Tabs', () => {
 
       await advance(motion.durationMedium1 / 2)
 
-      expect(await indicatorPlace()).toEqual({
-        length: LABEL - 2 * spacing.xxs,
-        offset: to,
-      })
+      expect(await indicatorPlace()).toEqual({ length: LABEL, offset: to })
     })
 
     it('moves at once under reduced motion', async () => {
@@ -728,9 +892,7 @@ describe('Tabs', () => {
 
       await press('Third item')
 
-      expect((await indicatorPlace()).offset).toBe(
-        2 * TAB + LABEL_AT + spacing.xxs,
-      )
+      expect((await indicatorPlace()).offset).toBe(2 * TAB + LABEL_AT)
     })
 
     it('follows a tab laid out again at once, without sliding', async () => {
@@ -740,11 +902,11 @@ describe('Tabs', () => {
       await layOut({ size: 100 })
 
       expect(await indicatorPlace()).toEqual({
-        length: LABEL - 2 * spacing.xxs,
-        offset: LABEL_AT + spacing.xxs,
+        length: LABEL,
+        offset: LABEL_AT,
       })
       await layOut({ label: 80 })
-      expect((await indicatorPlace()).length).toBe(80 - 2 * spacing.xxs)
+      expect((await indicatorPlace()).length).toBe(80)
     })
 
     // A layout reports a tab's x from the bar's left edge in either
@@ -778,45 +940,18 @@ describe('Tabs', () => {
   })
 
   describe('icons', () => {
-    it('gives an enlarged label under a stacked icon a line for each of its words', async () => {
-      atFontScale(2)
-      await renderTabs({ tabs: { first: { icon: ICON } } })
-
-      expect(screen.getByText('First item').props).toMatchObject({
-        adjustsFontSizeToFit: true,
-        android_hyphenationFrequency: 'none',
-        numberOfLines: 2,
-      })
-    })
-
-    it('stacks a primary tab’s icon over its label, and the tab grows to 64dp', async () => {
+    it('sets the icon before its label, 6dp from it, in a 48dp tab', async () => {
       atFontScale(1)
       await renderTabs({ tabs: { first: { icon: ICON } } })
 
-      expect(styleOf(tab('First item')).minHeight).toBe(64)
-      expect(styleOf(labelOf('First item'))).toMatchObject({
-        flexDirection: 'column-reverse',
-        gap: spacing.xxs,
-      })
-      expect(screen.getByText('First item').props.numberOfLines).toBe(1)
-    })
-
-    it('sets a secondary tab’s icon before its label, 8dp from it, at 48dp', async () => {
-      atFontScale(1)
-      await renderTabs({
-        tabs: { first: { icon: ICON } },
-        variant: 'secondary',
-      })
-
-      expect(styleOf(tab('First item')).minHeight).toBe(sizing.controlMd)
+      expect(styleOf(tab('First item')).minHeight).toBe(sizing.kansoControlLg)
       expect(styleOf(labelOf('First item'))).toMatchObject({
         flexDirection: 'row-reverse',
-        gap: spacing.sm,
+        gap: 6,
       })
-      expect(screen.getByText('First item').props.numberOfLines).toBe(2)
     })
 
-    it('hands the icon the tab’s colour at 24dp', async () => {
+    it('hands the icon the label’s colour at 20dp', async () => {
       await renderTabs({
         tabs: { first: { icon: ICON }, second: { icon: ICON } },
       })
@@ -827,8 +962,8 @@ describe('Tabs', () => {
           const { children }: { children?: unknown } = each.props
           return children
         })
-      expect(active).toBe(`${colors.primary} 24`)
-      expect(inactive).toBe(`${colors.onSurfaceVariant} 24`)
+      expect(active).toBe(`${colors.ink} ${sizing.kansoIconMd}`)
+      expect(inactive).toBe(`${colors.inkMuted} ${sizing.kansoIconMd}`)
     })
 
     // A badge's count is text, and ahead of the label it would put the count
@@ -842,19 +977,16 @@ describe('Tabs', () => {
   })
 
   describe('badges', () => {
-    it('sets a primary tab’s badge on its icon', async () => {
+    it('sets a badge 6dp after the label', async () => {
       await renderTabs({
-        tabs: {
-          first: { 'aria-label': 'First item, 3 new', badge: 3, icon: ICON },
-        },
+        tabs: { first: { 'aria-label': 'First item, 3 new', badge: 3 } },
       })
 
-      const slot = child(labelOf('First item, 3 new').children.at(-1))
-      const [mark] = marksIn(slot)
-      expect(marksIn(tab('First item, 3 new'))).toEqual([mark])
-      expect(
-        slot.queryAll((each) => each.props.testID === 'icon'),
-      ).toHaveLength(1)
+      const [line] = labelOf('First item, 3 new').children
+      const row = child(line)
+      expect(styleOf(row).gap).toBe(6)
+      expect(child(row.children[0]).type).toBe('Text')
+      const [mark] = marksIn(child(row.children[1]))
       // The large badge, holding the number.
       expect(
         child(mark).queryAll(
@@ -863,32 +995,32 @@ describe('Tabs', () => {
       ).toHaveLength(1)
     })
 
-    it('sets a badge 4dp after the label where the tab stacks no icon', async () => {
+    it('sets a badge after the label, not on the icon, where the tab has one', async () => {
       await renderTabs({
-        tabs: { first: { 'aria-label': 'First item, new', badge: true } },
+        tabs: {
+          first: { 'aria-label': 'First item, new', badge: true, icon: ICON },
+        },
       })
 
-      const [line] = labelOf('First item, new').children
-      const row = child(line)
-      expect(styleOf(row).gap).toBe(spacing.xs)
-      expect(child(row.children[0]).type).toBe('Text')
-      expect(marksIn(child(row.children[1]))).toHaveLength(1)
+      const label = labelOf('First item, new')
+      expect(marksIn(child(label.children[0]))).toHaveLength(1)
+      expect(marksIn(child(label.children.at(-1)))).toHaveLength(0)
     })
 
     it('lets a badged label reach half the padding past it in equal sections, and no further', async () => {
       await renderTabs({
+        layout: 'fixed',
         tabs: { first: { 'aria-label': 'First item, new', badge: true } },
       })
 
       expect(styleOf(labelOf('First item, new')).marginHorizontal).toBe(
-        -spacing.sm,
+        -spacing.kansoXs,
       )
       expect(styleOf(labelOf('Second item')).marginHorizontal).toBeUndefined()
 
-      // A scrollable tab is as wide as its label, and a vertical bar as wide
+      // A scrolling tab is as wide as its label, and a vertical bar as wide
       // as its widest, so neither has a label to make room for.
       await renderTabs({
-        layout: 'scrollable',
         tabs: { first: { 'aria-label': 'First item, new', badge: true } },
       })
 
@@ -897,6 +1029,7 @@ describe('Tabs', () => {
       ).toBeUndefined()
 
       await renderTabs({
+        layout: 'fixed',
         orientation: 'vertical',
         tabs: { first: { 'aria-label': 'First item, new', badge: true } },
       })
@@ -904,19 +1037,6 @@ describe('Tabs', () => {
       expect(
         styleOf(labelOf('First item, new')).marginHorizontal,
       ).toBeUndefined()
-    })
-
-    it('sets a secondary tab’s badge after its label, not on its icon', async () => {
-      await renderTabs({
-        tabs: {
-          first: { 'aria-label': 'First item, new', badge: true, icon: ICON },
-        },
-        variant: 'secondary',
-      })
-
-      const label = labelOf('First item, new')
-      expect(marksIn(child(label.children[0]))).toHaveLength(1)
-      expect(marksIn(child(label.children.at(-1)))).toHaveLength(0)
     })
 
     it('draws none for false', async () => {
@@ -962,17 +1082,6 @@ describe('Tabs', () => {
   })
 
   describe('the scrollable layout', () => {
-    it('gives each tab its label’s width, between 72dp and 264dp', async () => {
-      await renderTabs({ layout: 'scrollable' })
-
-      expect(styleOf(tab('First item'))).toMatchObject({
-        flexGrow: 0,
-        flexShrink: 0,
-        maxWidth: 264,
-        minWidth: 72,
-      })
-    })
-
     it('scrolls without a scroll indicator, and draws the indicator inside', async () => {
       await renderTabs({ layout: 'scrollable' })
       await layOut()
@@ -983,7 +1092,7 @@ describe('Tabs', () => {
         .at(0)
       expect(scroll?.props.showsHorizontalScrollIndicator).toBe(false)
       expect(scroll?.props.horizontal).toBe(true)
-      expect(styleOf(indicator()).backgroundColor).toBe(colors.primary)
+      expect(styleOf(indicator()).backgroundColor).toBe(colors.ink)
     })
 
     it('brings the selected tab into view at once the first time', async () => {
@@ -993,8 +1102,10 @@ describe('Tabs', () => {
       })
       await layOut()
 
+      // The bar's end: the last tab's, and the ring room the content is
+      // padded with after it.
       expect(scrollTo().mock.calls).toEqual([
-        [{ animated: false, x: 3 * TAB - 200 }],
+        [{ animated: false, x: 3 * TAB + RING_ROOM - 200 }],
       ])
     })
 
@@ -1005,7 +1116,7 @@ describe('Tabs', () => {
       })
       await layOut()
       await fireEvent.scroll(scrollOf(), {
-        nativeEvent: { contentOffset: { x: 3 * TAB - 200, y: 0 } },
+        nativeEvent: { contentOffset: { x: 3 * TAB + RING_ROOM - 200, y: 0 } },
       })
 
       await press('First item')
@@ -1036,7 +1147,7 @@ describe('Tabs', () => {
       await press('Third item')
 
       expect(scrollTo().mock.calls).toEqual([
-        [{ animated: false, x: 3 * TAB - 200 }],
+        [{ animated: false, x: 3 * TAB + RING_ROOM - 200 }],
       ])
     })
   })
@@ -1074,7 +1185,7 @@ describe('Tabs', () => {
       expect(fadedEdges()).toEqual(['start'])
     })
 
-    it('fades from the bar’s container colour, surface', async () => {
+    it('fades from the paper the bar sits on', async () => {
       await overflow()
 
       const gradient = screen
@@ -1084,7 +1195,7 @@ describe('Tabs', () => {
       const packed: unknown = gradient?.props.gradient
       const stop = Array.isArray(packed) ? Number(packed[1]) >>> 0 : 0
       expect(`#${(stop & 0xff_ff_ff).toString(16).padStart(6, '0')}`).toBe(
-        colors.surface.toLowerCase(),
+        colors.paper.toLowerCase(),
       )
     })
 
@@ -1108,7 +1219,7 @@ describe('Tabs', () => {
     })
 
     it('fades neither edge of a bar that does not scroll, or that scrolls down', async () => {
-      await renderTabs()
+      await renderTabs({ layout: 'fixed' })
       await layOut()
       expect(fadedEdges()).toEqual([])
 
@@ -1244,7 +1355,7 @@ describe('Tabs', () => {
       await keyDown('First item', 'End')
 
       expect(scrollTo().mock.calls).toEqual([
-        [{ animated: true, x: 3 * TAB - 200 }],
+        [{ animated: true, x: 3 * TAB + RING_ROOM - 200 }],
       ])
     })
 
@@ -1454,18 +1565,17 @@ describe('Tabs', () => {
       expect(divider).toMatchObject({ end: 0, position: 'absolute', width: 1 })
     })
 
-    it('lays a primary indicator along the tab’s end edge, 2dp short of it', async () => {
+    it('lays the indicator along the tab’s end edge, as long as the tab', async () => {
       await renderTabs({
         defaultSelectedKey: 'second',
+        layout: 'fixed',
         orientation: 'vertical',
       })
       await layOut({ size: 48, vertical: true })
 
-      expect(await indicatorPlace()).toEqual({
-        length: 48 - 2 * spacing.xxs,
-        offset: 48 + spacing.xxs,
-      })
+      expect(await indicatorPlace()).toEqual({ length: 48, offset: 48 })
       expect(styleOf(indicator())).toMatchObject({
+        backgroundColor: colors.ink,
         borderBottomStartRadius: 3,
         borderTopStartRadius: 3,
         end: 0,
@@ -1473,16 +1583,12 @@ describe('Tabs', () => {
       })
     })
 
-    it('lays a secondary indicator along the whole tab, 2dp wide', async () => {
-      await renderTabs({
-        defaultSelectedKey: 'third',
-        orientation: 'vertical',
-        variant: 'secondary',
-      })
+    it('lays it the ring room in from the end of a bar that scrolls', async () => {
+      await renderTabs({ defaultSelectedKey: 'third', orientation: 'vertical' })
       await layOut({ size: 48, vertical: true })
 
       expect(await indicatorPlace()).toEqual({ length: 48, offset: 96 })
-      expect(styleOf(indicator())).toMatchObject({ end: 0, width: 2 })
+      expect(styleOf(indicator()).end).toBe(RING_ROOM)
     })
   })
 

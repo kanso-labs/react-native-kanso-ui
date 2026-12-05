@@ -370,6 +370,38 @@ describe('Link', () => {
         textDecorationLine: 'underline',
       })
     })
+
+    it('takes the colour underlineColor gives it, and the text’s without one', async () => {
+      await render(
+        <Link href="/first" testID="link" underlineColor="#123456">
+          Label
+        </Link>,
+      )
+      expect(styleOf(screen.getByTestId('link')).textDecorationColor).toBe(
+        '#123456',
+      )
+
+      await render(
+        <Link href="/first" testID="link">
+          Label
+        </Link>,
+      )
+      expect(
+        styleOf(screen.getByTestId('link')).textDecorationColor,
+      ).toBeUndefined()
+    })
+
+    it('leaves a disabled link’s rule in its faded text colour', async () => {
+      await render(
+        <Link href="/first" isDisabled testID="link" underlineColor="#123456">
+          Label
+        </Link>,
+      )
+
+      expect(
+        styleOf(screen.getByTestId('link')).textDecorationColor,
+      ).toBeUndefined()
+    })
   })
 
   describe('as the whole of its Text', () => {

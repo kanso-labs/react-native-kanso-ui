@@ -11,16 +11,18 @@ import {
   I18nManager,
   Platform,
   StyleSheet,
+  Text,
   View,
 } from 'react-native'
 
 import { Breadcrumbs, BreadcrumbsItem } from '.'
+import { I18nProvider } from '../../i18n/provider'
 import { RouterProvider } from '../../router'
 import { withOpacity } from '../../theme/color'
 import { scopeFor } from '../../theme/scope'
 
 const { theme } = scopeFor('light', {})
-const { colors, spacing, stateLayerOpacity, typography } = theme
+const { colors, stateLayerOpacity, typography } = theme
 
 const CALL_SITE = { marginTop: 4 }
 
@@ -119,6 +121,11 @@ function Trail({
   )
 }
 
+// A component that writes words of its own, which the trail cannot read.
+function Unread() {
+  return <Text>Unread</Text>
+}
+
 describe('Breadcrumbs', () => {
   it('passes style, ref and testID through to the row', async () => {
     const ref = createRef<ComponentRef<typeof View>>()
@@ -165,6 +172,32 @@ describe('Breadcrumbs', () => {
       })
     })
 
+    // React Aria names web's trail "Breadcrumbs" in the locale's words when
+    // its call site names it nothing.
+    it('names a trail its call site leaves unnamed Breadcrumbs, in the locale’s words', async () => {
+      await render(
+        <I18nProvider locale="fr-FR">
+          <Breadcrumbs testID="trail">
+            <BreadcrumbsItem>First item</BreadcrumbsItem>
+          </Breadcrumbs>
+        </I18nProvider>,
+      )
+
+      expect(screen.getByTestId('trail').props['aria-label']).toBe(
+        'Chemin de navigation',
+      )
+    })
+
+    it('keeps the name a call site gives, by label or by reference', async () => {
+      await render(
+        <Breadcrumbs aria-labelledby="heading" testID="trail">
+          <BreadcrumbsItem>First item</BreadcrumbsItem>
+        </Breadcrumbs>,
+      )
+
+      expect(screen.getByTestId('trail').props['aria-label']).toBeUndefined()
+    })
+
     it('draws every item before the last as a link', async () => {
       await render(<Trail />)
 
@@ -182,11 +215,50 @@ describe('Breadcrumbs', () => {
       expect(textOf('Third item').props).not.toHaveProperty('aria-current')
     })
 
+    // iOS and Android have no `aria-current`, so the item's name says it.
+    it.each(['android', 'ios'] as const)(
+      'names the last item as the current page on %s',
+      async (os) => {
+        Platform.OS = os
+        await render(<Trail />)
+
+        expect(textOf('Third item').props['aria-label']).toBe(
+          'Third item, current page',
+        )
+        expect(textOf('Second item').props['aria-label']).toBeUndefined()
+      },
+    )
+
+    it('says the current page in the locale’s words', async () => {
+      await render(
+        <I18nProvider locale="de-DE">
+          <Trail />
+        </I18nProvider>,
+      )
+
+      expect(textOf('Third item').props['aria-label']).toBe(
+        'Third item, aktuelle Seite',
+      )
+    })
+
+    it('leaves an item whose label cannot be read to its own text', async () => {
+      await render(
+        <Breadcrumbs aria-label="Label">
+          <BreadcrumbsItem>
+            <Unread />
+          </BreadcrumbsItem>
+        </Breadcrumbs>,
+      )
+
+      expect(textOf('Unread').props['aria-label']).toBeUndefined()
+    })
+
     it('marks the last item as the page on the web', async () => {
       Platform.OS = 'web'
       await render(<Trail />)
 
       expect(textOf('Third item').props['aria-current']).toBe('page')
+      expect(textOf('Third item').props['aria-label']).toBeUndefined()
       expect(textOf('Second item').props).not.toHaveProperty('aria-current')
     })
 
@@ -313,21 +385,18 @@ describe('Breadcrumbs', () => {
       const trail = screen.getByTestId('first').parent
 
       expect(styleOf(trail ?? { props: {} })).toMatchObject({
-        gap: spacing.xs,
-        rowGap: Math.max(
-          48 - typography.labelLargeLineHeight * fontScale,
-          spacing.xs,
-        ),
+        gap: 6,
+        rowGap: Math.max(48 - typography.tBodySmallLineHeight * fontScale, 6),
       })
     })
 
     it('reaches a crumb 48dp tall, and no further along the row', async () => {
       await render(<Trail />)
 
-      // Half of what a line of label large, at the device's text size,
+      // Half of what a line of t-body-small, at the device's text size,
       // leaves of 48dp: 14dp above and below a 20dp line.
       const { fontScale } = Dimensions.get('window')
-      const reach = (48 - typography.labelLargeLineHeight * fontScale) / 2
+      const reach = (48 - typography.tBodySmallLineHeight * fontScale) / 2
 
       expect(reachOf('First item').props.hitSlop).toEqual({
         bottom: reach,
@@ -401,7 +470,9 @@ describe('Breadcrumbs', () => {
       Platform.OS = 'web'
       await render(<Trail isDisabled />)
 
-      expect(reachOf('First item').props.role).toBeUndefined()
+      // The link is the item's own text there, with nothing round it.
+      expect(textOf('First item').props.role).toBe('link')
+      expect(parentOf(textOf('First item')).props.role).toBeUndefined()
     })
 
     it('disables every link while the trail is disabled', async () => {
@@ -438,7 +509,7 @@ describe('Breadcrumbs', () => {
         alignItems: 'center',
         flexDirection: 'row',
         flexWrap: 'wrap',
-        gap: spacing.xs,
+        gap: 6,
       })
     })
 
@@ -447,52 +518,84 @@ describe('Breadcrumbs', () => {
 
       expect(styleOf(item('first'))).toMatchObject({
         alignItems: 'center',
-        columnGap: spacing.xs,
+        columnGap: 6,
         flexDirection: 'row',
         flexShrink: 1,
       })
       expect(styleOf(textOf('Third item'))).toMatchObject({ flexShrink: 1 })
     })
 
-    it('sets every item in label large', async () => {
+    it('sets every item in t-body-small', async () => {
       await render(<Trail />)
 
       const link = screen.getByRole('link', { name: 'First item' })
 
       for (const label of [parentOf(link), textOf('Third item')]) {
         expect(styleOf(label)).toMatchObject({
-          fontSize: typography.labelLargeSize,
-          letterSpacing: typography.labelLargeTracking,
+          fontSize: typography.tBodySmallSize,
+          letterSpacing: typography.tBodySmallTracking,
+          lineHeight: typography.tBodySmallLineHeight,
         })
       }
     })
 
-    it('draws the links in the muted role and the current item at full strength', async () => {
+    it('draws the links in ink-muted at weight 500, and the current item in ink at 600', async () => {
       await render(<Trail />)
 
       const link = screen.getByRole('link', { name: 'First item' })
 
-      expect(styleOf(parentOf(link)).color).toBe(colors.onSurfaceVariant)
+      expect(styleOf(parentOf(link))).toMatchObject({
+        color: colors.inkMuted,
+        fontWeight: 500,
+      })
       expect(styleOf(link).color).toBeUndefined()
-      expect(styleOf(link).textDecorationLine).toBe('none')
-      expect(styleOf(textOf('Third item')).color).toBe(colors.onSurface)
+      expect(styleOf(textOf('Third item'))).toMatchObject({
+        color: colors.ink,
+        fontWeight: 600,
+      })
     })
 
-    it('draws a disabled link at the disabled opacity', async () => {
+    // Kanso's page: the underline marks a link in every state, and the
+    // weight and the missing rule tell the current item from the links.
+    it('underlines every link in outline, and not the current item', async () => {
+      await render(<Trail />)
+
+      for (const name of ['First item', 'Second item']) {
+        expect(styleOf(screen.getByRole('link', { name }))).toMatchObject({
+          textDecorationColor: colors.outline,
+          textDecorationLine: 'underline',
+        })
+      }
+      expect(styleOf(textOf('Third item')).textDecorationLine).toBeUndefined()
+    })
+
+    it('holds a link on the web at least 32dp tall', async () => {
+      Platform.OS = 'web'
+      await render(<Trail />)
+
+      const link = screen.getByRole('link', { name: 'First item' })
+
+      expect(styleOf(link)).toMatchObject({
+        minHeight: 32,
+        paddingVertical: (32 - typography.tBodySmallLineHeight) / 2,
+      })
+    })
+
+    it('draws a disabled link in ink at the Kanso disabled opacity', async () => {
       await render(<Trail isDisabled />)
 
       expect(styleOf(textOf('First item')).color).toBe(
-        withOpacity(colors.onSurface, stateLayerOpacity.disabledContent),
+        withOpacity(colors.ink, stateLayerOpacity.kansoDisabledContent),
       )
     })
 
-    it('draws the chevron at 18dp in the muted role', async () => {
+    it('draws the chevron at 18dp in ink-muted', async () => {
       await render(<Trail />)
 
       const chevron = chevronOf('first')
 
       expect(chevron.props).toMatchObject({
-        color: colors.onSurfaceVariant,
+        color: colors.inkMuted,
         height: 18,
         width: 18,
       })

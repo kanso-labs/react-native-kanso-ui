@@ -29,4 +29,25 @@ function warnDeprecated(component: string, what: string, instead: string) {
   }
 }
 
-export { warnDeprecated }
+/**
+ * Warns, once per `component` and `what` in a development build, that `what`
+ * is a prop or value kanso-ui takes that has no meaning on a phone, and what
+ * the component does with it instead. Such a prop is accepted, so a call site
+ * shared with web compiles, rather than diverging from web's without a word.
+ *
+ * ```ts
+ * warnIgnored('AppBar', 'search', 'draws nothing on a phone')
+ * ```
+ */
+function warnIgnored(component: string, what: string, instead: string) {
+  const key = `ignored:${component}:${what}`
+
+  if (__DEV__ && !warned.has(key)) {
+    warned.add(key)
+    console.warn(
+      `react-native-kanso-ui: ${component}'s ${what} is kanso-ui's for the web and ${instead}.`,
+    )
+  }
+}
+
+export { warnDeprecated, warnIgnored }

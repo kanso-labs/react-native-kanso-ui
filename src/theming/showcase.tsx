@@ -629,7 +629,7 @@ function Showcase({ name }: ShowcaseProps) {
       </View>
 
       <Section
-        description="The bar above is this component: a leading and a trailing icon button either side of the headline, on the surface role a scheme sets for the top of a screen. It is drawn there rather than here because it belongs at the top of the page."
+        description="The bar above is this component, at its medium size: a leading and a trailing icon button in ink at either end of the top bar, and Kanso's page head under them, the headline in the voice face over a muted subtitle, all on paper, so a scheme reaches it through paper, ink, ink-muted and the voice face. It is drawn there rather than here because it belongs at the top of the page."
         title="AppBar"
       />
 
@@ -685,7 +685,7 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="The trail leans on the muted role, with the page you are on at full strength."
+        description="The trail is ink-muted with its links underlined in the outline role, and the page you are on is ink at weight 600, so a scheme that moves ink, ink-muted or outline moves the trail."
         title="Breadcrumbs"
       >
         <Breadcrumbs aria-label="Label">
@@ -1847,7 +1847,7 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="The active tab's label and the indicator under it take the primary role. The secondary strip keeps its active label on surface and runs a primary line across the tab, with each icon in its tab's own colour."
+        description="The selected tab's label and the 3dp indicator under it are ink, the other labels ink-muted, over a divider hairline, so a scheme reaches the bar through ink, ink-muted and divider and never through the accent. Each icon takes its tab's own colour."
         title="Tabs"
       >
         <Tabs defaultSelectedKey="First item">
@@ -1866,7 +1866,7 @@ function Showcase({ name }: ShowcaseProps) {
             </Tabs.Panel>
           ))}
         </Tabs>
-        <Tabs defaultSelectedKey="First item" variant="secondary">
+        <Tabs defaultSelectedKey="First item">
           <Tabs.List aria-label="Sections">
             {TABS.map((tab) => (
               <Tabs.Tab icon={DOT} id={tab} key={tab}>

@@ -8,11 +8,11 @@ import { useEffect, useRef, useState } from 'react'
 import { Platform } from 'react-native'
 
 /**
- * The small bar's height in dp, which is what a flexible bar collapses to.
- * AppBar draws its small height from this, so the hook's arithmetic and the
- * bar it measures cannot disagree.
+ * Kanso's 56dp top bar, the small bar's height, which is what a page head
+ * collapses to. AppBar draws its small height from this, so the hook's
+ * arithmetic and the bar it measures cannot disagree.
  */
-const COLLAPSED_BLOCK_SIZE = 64
+const COLLAPSED_BLOCK_SIZE = 56
 
 // How long Android waits after the last scroll event before the bar changes,
 // in ms: past the frames of a drag or a fling, so the view resizes once it

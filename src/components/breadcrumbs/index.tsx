@@ -1,5 +1,11 @@
 import type { ComponentRef, ReactElement, ReactNode, Ref } from 'react'
-import type { StyleProp, TextStyle, ViewProps, ViewStyle } from 'react-native'
+import type {
+  ColorValue,
+  StyleProp,
+  TextStyle,
+  ViewProps,
+  ViewStyle,
+} from 'react-native'
 import type { Key } from 'react-stately'
 
 import { Children, createContext, Fragment, isValidElement, use } from 'react'
@@ -16,37 +22,47 @@ import type { IconStep } from '../../glyphs/icon-style'
 
 import { ChevronEndGlyph } from '../../glyphs'
 import { GROUP } from '../../group'
+import { useMessages } from '../../i18n/provider'
+import { spokenTextOf } from '../../plain-text'
 import { hitSlop, TARGET_SIZE } from '../../press'
 import { useLinkPress } from '../../router'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
-import { useTypeRole } from '../../typography/roles'
+import { useFontFamily } from '../../typography/fonts'
+import { familyStyle, nativeWeight, useTypeRole } from '../../typography/roles'
 import { Link } from '../link'
 
-// kanso-ui's Breadcrumbs: a trail of links back up a hierarchy, ending at the
-// screen you are on. Material Design has no breadcrumbs page, so web's
-// reading stands, taken from the two nearest pages: the row takes the top app
-// bar's muted content role, on-surface variant, and each link the text
-// button's label large type.
+// Kanso's breadcrumbs, from its Breadcrumbs page and the `k-crumbs` classes,
+// as kanso-ui's draws them: where a screen sits below a destination, with a
+// link back up to each level.
 //
-// Three things are this component's own, as they are web's.
+// The row is `t-body-small`, 14dp, at weight 500, in `ink-muted`, with 6dp
+// between its parts, and it wraps rather than cutting a name short. Kanso's
+// spacing has no 6dp step, so the figure is the page's, written here as
+// kanso-ui writes it. Each link is the library's Link in the row's colour,
+// underlined in `outline` in every state, through Link's `underlineColor`,
+// where web's reaches the rule through a custom property React Native has no
+// cascade for. Kanso's breadcrumbs have no motion.
 //
-// **The current item is text, not a link.** It is the last item, drawn in
-// the full-strength on-surface role, so the screen you are on is the most
-// legible thing in the row rather than a faded disabled link. Native has no
-// counterpart to web's `aria-current`, so there it is told apart by being the
-// one item that leads nowhere; on the web it carries `aria-current="page"`,
-// as web's does.
+// Kanso's page puts breadcrumbs on the web alone, and a phone's back top bar
+// in their place. They are kept here for the call sites that share a screen
+// with the web, and for a tablet's wide window, drawn as the page draws them.
+//
+// **The current item is text, not a link.** It is the last item, in `ink` at
+// weight 600: the weight and the missing rule tell it from the links, so
+// colour is never the only cue. On the web it carries `aria-current="page"`,
+// as web's does. iOS and Android have no counterpart to it, so there the item
+// is named by its label and the words that say it is the current page, "Third
+// item, current page" in English, from the library's message table.
 //
 // **The chevron belongs to the item before it.** Each item that is not the
-// current one draws one after its link, which puts a separator between every
-// pair and none at the end. It says "further in" rather than "to the right",
-// so it mirrors under a right-to-left layout, and a screen reader skips it.
+// current one draws Kanso's `chevron_right` after its link, at 18dp in
+// `ink-muted`, which puts a separator between every pair and none at the end.
+// It says "further in" rather than "to the right", so it mirrors under a
+// right-to-left layout, and a screen reader skips it.
 //
-// **A link is drawn as a link in a place already understood to be links.**
-// Each is the library's Link with `tone="inherit"`, taking the row's muted
-// colour, and `underline="hover"`, leaving the rule for a pointer. A press
-// goes through the `RouterProvider` around the trail, as any Link's does.
+// **A link on the web is at least 32dp tall**, Kanso's smallest web target,
+// with its words centred in it.
 //
 // **A crumb takes a press 48dp tall on iOS and Android.** A link is a nested
 // Text, which has no frame to reach out from, so there the crumb's text sits
@@ -63,8 +79,9 @@ import { Link } from '../link'
 // held in a view that is one element of its own, a link marked disabled,
 // which tells a disabled trail's links from the screen you are on.
 //
-// The trail is one group named by its `aria-label`, and it wraps onto further
-// lines rather than running off the edge.
+// The trail is one group named by its `aria-label`, or "Breadcrumbs" in the
+// locale's words, as web's React Aria names a trail its call site leaves
+// unnamed, and it wraps onto further lines rather than running off the edge.
 
 type BreadcrumbsItemProps = Omit<ViewProps, 'children' | 'id' | 'style'> & {
   /** The item's label. */
@@ -122,32 +139,45 @@ const DISABLED_LINK = {
   role: 'link',
 } as const
 
-// 18dp, a step under the 20dp the menus page gives the same glyph, as web's
-// is: a separator inside a row of label large links sits heavier than the
-// words either side of it at 20. It is the icon scale's small step.
+// Kanso's 18dp separator. Kanso's icon scale steps from 16 to 20, so the
+// figure is the icon scale's small step, which is 18dp.
 const CHEVRON_SIZE = 'iconSm' satisfies IconStep
 
-const stylesOf = themedStyles(({ colors, spacing }) =>
+// Kanso's 6dp between the row's parts; see the header.
+const GAP = 6
+
+const stylesOf = themedStyles(({ colors, sizing, typography }) =>
   StyleSheet.create({
     chevron: {
       flexShrink: 0,
     },
-    // The item you are on: the links' type in the full-strength content role,
-    // so it reads as the end of the trail.
+    // The item you are on: `ink` at weight 600, with no link and no rule.
     current: {
-      color: colors.onSurface,
+      color: colors.ink,
+      fontWeight: nativeWeight(typography.weightSemibold),
     },
     // An item's label and chevron. It shrinks to the row's width when its
     // label alone is wider, so the label wraps inside it.
     item: {
       alignItems: 'center',
-      columnGap: spacing.xs,
+      columnGap: GAP,
       flexDirection: 'row',
       flexShrink: 1,
     },
     label: {
-      color: colors.onSurfaceVariant,
+      color: colors.inkMuted,
       flexShrink: 1,
+      fontWeight: nativeWeight(typography.weightMedium),
+    },
+    // A link on the web, Kanso's 32dp web target: the link itself, a flex
+    // item of the crumb's row, padded above and below its one line to 32, so
+    // what a pointer can press is the 32dp box and not a wrapper round it.
+    link: {
+      minHeight: sizing.kansoControlSm,
+      paddingVertical: Math.max(
+        0,
+        (sizing.kansoControlSm - typography.tBodySmallLineHeight) / 2,
+      ),
     },
     // The view a crumb's 48dp reach is taken from, which shrinks with the
     // label inside it.
@@ -158,7 +188,7 @@ const stylesOf = themedStyles(({ colors, spacing }) =>
       alignItems: 'center',
       flexDirection: 'row',
       flexWrap: 'wrap',
-      gap: spacing.xs,
+      gap: GAP,
     },
   }),
 )
@@ -186,7 +216,8 @@ function actionOf(id: Key | undefined, onAction: ItemPosition['onAction']) {
  * </Breadcrumbs>
  * ```
  *
- * Name it with `aria-label`. A screen that navigates without an `href` gives
+ * Name it with `aria-label`; one left unnamed is called "Breadcrumbs" in the
+ * locale's words. A screen that navigates without an `href` gives
  * each item an `id` and the trail an `onAction`, which is handed the `id` of
  * the item pressed. The items may come as one fragment. `style`, `ref` and
  * `testID` land on the row, which is the element a layout positions.
@@ -199,22 +230,23 @@ function Breadcrumbs({
   ...props
 }: BreadcrumbsProps) {
   const theme = useTheme()
+  const messages = useMessages()
   const { fontScale } = useWindowDimensions()
   const items = positionsOf(itemsOf(children), isDisabled, onAction)
+  const named =
+    props['aria-label'] !== undefined || props['aria-labelledby'] !== undefined
 
   return (
     <View
       {...GROUP}
+      aria-label={named ? undefined : messages.breadcrumbs}
       {...props}
       role="group"
       style={composeStyles<ViewStyle>(
         stylesOf(theme).root,
         Platform.OS === 'web'
           ? undefined
-          : rowGapOf(
-              theme.typography.labelLargeLineHeight * fontScale,
-              theme.spacing.xs,
-            ),
+          : rowGapOf(theme.typography.tBodySmallLineHeight * fontScale, GAP),
         style,
       )}
     >
@@ -243,7 +275,22 @@ function BreadcrumbsItem({
 }: BreadcrumbsItemProps) {
   const theme = useTheme()
   const { isCurrent, isDisabled, onAction } = use(ItemContext)
-  const labelRole = useTypeRole('labelLarge')
+  const labelRole = useTypeRole('tBodySmall')
+  // The role's family at the weight drawn: on iOS and Android a family names
+  // one face, which a `fontWeight` beside it does not change, so a link at
+  // 500 and the current item at 600 each name the face at their own weight
+  // rather than the role's 400.
+  const face = familyStyle(
+    useFontFamily(
+      theme.typography.tBodySmallFont,
+      nativeWeight(
+        isCurrent
+          ? theme.typography.weightSemibold
+          : theme.typography.weightMedium,
+      ),
+    ),
+  )
+  const messages = useMessages()
   const { fontScale } = useWindowDimensions()
   const action = actionOf(id, isDisabled ? undefined : onAction)
   const press = useLinkPress(href, action)
@@ -253,17 +300,28 @@ function BreadcrumbsItem({
     (href !== undefined || action !== undefined)
 
   const own = stylesOf(theme)
+  // Kanso's rule under every link, in `outline`.
+  const crumb = {
+    action,
+    children,
+    href,
+    isDisabled,
+    rule: theme.colors.outline,
+  }
   const label = composeStyles<TextStyle>(
     labelRole,
     own.label,
     isCurrent ? own.current : undefined,
+    face,
   )
 
   return (
     <View {...props} style={composeStyles<ViewStyle>(own.item, style)}>
       {isCurrent ? (
         <NativeText
-          {...(Platform.OS === 'web' ? CURRENT_PAGE : undefined)}
+          {...(Platform.OS === 'web'
+            ? CURRENT_PAGE
+            : currentPageOf(messages.currentPage, children))}
           style={label}
         >
           {children}
@@ -274,23 +332,25 @@ function BreadcrumbsItem({
             <Pressable
               accessible={false}
               hitSlop={hitSlop(
-                theme.typography.labelLargeLineHeight * fontScale,
+                theme.typography.tBodySmallLineHeight * fontScale,
               )}
               importantForAccessibility="no"
               onPress={press}
               style={own.reach}
             >
-              {crumbOf(label, { action, children, href, isDisabled })}
+              {crumbOf(label, crumb)}
             </Pressable>
           ) : Platform.OS !== 'web' && isDisabled ? (
             <View {...DISABLED_LINK} collapsable={false} style={own.reach}>
-              {crumbOf(label, { action, children, href, isDisabled })}
+              {crumbOf(label, crumb)}
             </View>
+          ) : Platform.OS === 'web' ? (
+            crumbOf(composeStyles<TextStyle>(label, own.link), crumb, true)
           ) : (
-            crumbOf(label, { action, children, href, isDisabled })
+            crumbOf(label, crumb)
           )}
           <ChevronEndGlyph
-            color={theme.colors.onSurfaceVariant}
+            color={theme.colors.inkMuted}
             size={theme.sizing[CHEVRON_SIZE]}
             style={own.chevron}
           />
@@ -308,13 +368,32 @@ function crumbOf(
     children,
     href,
     isDisabled,
+    rule,
   }: {
     readonly action: (() => void) | undefined
     readonly children: ReactNode
     readonly href: string | undefined
     readonly isDisabled: boolean
+    readonly rule: ColorValue
   },
+  whole = false,
 ) {
+  // On the web the link is its own text, which a flex row can size; elsewhere
+  // it sits in a text of its own, which carries the label's style.
+  if (whole) {
+    return (
+      <Link
+        href={href}
+        isDisabled={isDisabled}
+        onPress={action}
+        style={label}
+        tone="inherit"
+        underlineColor={rule}
+      >
+        {children}
+      </Link>
+    )
+  }
   return (
     <NativeText style={label}>
       <Link
@@ -322,12 +401,22 @@ function crumbOf(
         isDisabled={isDisabled}
         onPress={action}
         tone="inherit"
-        underline="hover"
+        underlineColor={rule}
       >
         {children}
       </Link>
     </NativeText>
   )
+}
+
+// What names the current item on iOS and Android: its label and the words
+// saying it is the current page, or nothing where its label cannot be read
+// off it, which leaves the reader to read the item's own text.
+function currentPageOf(message: string, children: ReactNode) {
+  const label = spokenTextOf(children)
+  return label === undefined
+    ? undefined
+    : { 'aria-label': message.replace('{label}', label) }
 }
 
 /**

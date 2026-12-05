@@ -1,5 +1,6 @@
 import type { ComponentRef, ReactElement, ReactNode, Ref } from 'react'
 import type {
+  ColorValue,
   GestureResponderEvent,
   TextProps as NativeTextProps,
   StyleProp,
@@ -34,11 +35,12 @@ import { useTextLine } from '../../typography/size'
 //   for supporting lines and captions where the accent would compete with
 //   the screen's one highlighted action.
 //
-// The underline is in the link's own colour, and it is there in every
-// state, so colour is never the only cue that text is a link, which is what
-// meets WCAG 1.4.1 without the accent. A visited link does not change, and
-// nothing about it moves. Focus is Kanso's ring, 2dp in the `focus-ring`
-// role, 2dp outside, with its corners at `radius-kanso-xs`.
+// The underline is in the link's own colour unless `underlineColor` names
+// another, and it is there in every state, so colour is never the only cue
+// that text is a link, which is what meets WCAG 1.4.1 without the accent. A
+// visited link does not change, and nothing about it moves. Focus is Kanso's
+// ring, 2dp in the `focus-ring` role, 2dp outside, with its corners at
+// `radius-kanso-xs`.
 // `underline="hover"` and `underline="none"` are deprecated, since Kanso
 // keeps the underline in every state; they keep working as they did.
 //
@@ -55,6 +57,11 @@ import { useTextLine } from '../../typography/size'
 //   React Native has no properties for, where web's is 1px, 3px below the
 //   text, and thickens to 2px under a pointer. So hover changes nothing here
 //   but showing a rule `hover` held back.
+// - `underlineColor` is a prop, where web's Breadcrumbs reaches its links'
+//   rule through a custom property, `--link-rule-color`, which React Native
+//   has no cascade for. It is `textDecorationColor`, which iOS and the web
+//   draw; Android draws a rule in its text's colour whatever it is told, so
+//   there the rule is the link's own colour.
 // - Hover, the focus ring and the Enter key are the web's alone: a phone has
 //   no pointer to hover with and focuses no span inside a sentence, so on
 //   native `hover` draws no rule at all.
@@ -104,6 +111,13 @@ type LinkProps = Omit<NativeTextProps, 'disabled'> & {
    * @default 'always'
    */
   readonly underline?: LinkUnderline
+  /**
+   * The rule's colour, where it differs from the link's own: Breadcrumbs
+   * draws its `ink-muted` links' rule in `outline`, as Kanso's page does.
+   * iOS and the web draw it; Android draws the rule in the text's colour.
+   * Unset, the rule takes the link's colour.
+   */
+  readonly underlineColor?: ColorValue
 }
 
 type LinkTone = 'inherit' | 'primary'
@@ -275,6 +289,7 @@ function useLink(
     suppressHighlighting = true,
     tone = 'primary',
     underline = 'always',
+    underlineColor,
     ...props
   }: LinkProps,
   sentence?: StyleProp<TextStyle>,
@@ -312,6 +327,9 @@ function useLink(
         underlines[underline],
         hovered && underline === 'hover' && underlines.always,
         isDisabled && styles.disabled,
+        underlineColor === undefined || isDisabled
+          ? undefined
+          : { textDecorationColor: underlineColor },
         !isDisabled && ringShown && ringStylesOf(theme).kansoRing,
         style,
       ),
