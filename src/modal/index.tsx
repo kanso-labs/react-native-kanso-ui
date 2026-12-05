@@ -27,6 +27,7 @@ import {
   Platform,
   StyleSheet,
 } from 'react-native'
+import { SafeAreaListener } from 'react-native-safe-area-context'
 import { useOverlayTriggerState } from 'react-stately/useOverlayTriggerState'
 
 import type { ButtonSlots, CriticalActions } from '../button/slots'
@@ -54,6 +55,16 @@ import { placeInitialFocus } from './initial-focus'
 // around it: the trigger that opens it, the open state, the scrim, and where
 // focus goes as it shows and once it has gone. Internal: nothing here is
 // exported from the package.
+//
+// **The window measures its own safe area on iOS and Android**, for a
+// surface that asks for it through `onInsetsChange`. The insets in context
+// are those of the provider around the place the surface is declared, which
+// are the window's only when that provider fills the screen: a dialog
+// declared in a view below the status bar read a top inset of 0, and its
+// full-screen header was drawn under the clock. The window fills the screen
+// on both, so a listener inside it measures the system bars and the cutout
+// where it meets them, edge to edge included. React Native Web draws the
+// window in the page, and keeps the insets in context.
 //
 // **It is a React Native `Modal`**, which keeps React context, so the surface
 // keeps the `ThemeScope` around it, and which is a window of its own on iOS
@@ -92,6 +103,12 @@ const stylesOf = themedStyles(({ colors }: ResolvedTheme) =>
     bodyRingOff: {
       outlineStyle: 'solid',
       outlineWidth: 0,
+    },
+    // The surface's content, inside the listener measuring the window's safe
+    // area, which takes no touches itself.
+    content: {
+      ...StyleSheet.absoluteFill,
+      pointerEvents: 'box-none',
     },
     // The scrim role at full strength. The token is a black that carries its
     // own opacity, 40% in light and 60% in dark, so it is drawn as it is
@@ -143,6 +160,11 @@ type ModalWindowProps = {
   readonly labelledBy: string | undefined
   /** What the back gesture and Escape call. */
   readonly onClose: () => void
+  /**
+   * Takes the window's own safe area on iOS and Android, as it is measured
+   * and each time it changes; see the header.
+   */
+  readonly onInsetsChange?: (insets: EdgeInsets) => void
   /** What a press on the scrim calls, or nothing where it closes nothing. */
   readonly onScrimPress: (() => void) | undefined
   /**
@@ -237,6 +259,7 @@ function ModalWindow({
   label,
   labelledBy,
   onClose,
+  onInsetsChange,
   onScrimPress,
   panel = null,
   part,
@@ -306,7 +329,17 @@ function ModalWindow({
                             )}
                             tabIndex={-1}
                           />
-                          {children}
+                          {Platform.OS !== 'web' &&
+                          onInsetsChange !== undefined ? (
+                            <SafeAreaListener
+                              onChange={reportOf(onInsetsChange)}
+                              style={styles.content}
+                            >
+                              {children}
+                            </SafeAreaListener>
+                          ) : (
+                            children
+                          )}
                         </OverlayHost>
                       </StandardIconColorContext>
                     </SeparatorOrientationContext>
@@ -359,6 +392,14 @@ function registerOf<Part extends string>(
     return () => {
       setParts((parts) => ({ ...parts, [part]: parts[part] - 1 }))
     }
+  }
+}
+
+// What the listener measuring the window's safe area reports to: the
+// surface's own handler, with the insets alone.
+function reportOf(onInsetsChange: ModalWindowProps['onInsetsChange']) {
+  return ({ insets }: { readonly insets: EdgeInsets }) => {
+    onInsetsChange?.(insets)
   }
 }
 

@@ -11,6 +11,7 @@ import type {
   ViewStyle,
 } from 'react-native'
 import type { AnimatedStyle } from 'react-native-reanimated'
+import type { EdgeInsets } from 'react-native-safe-area-context'
 
 import {
   Children,
@@ -720,7 +721,11 @@ function DialogContent({
   })
   const theme = useTheme()
   const styles = stylesOf(theme)
-  const insets = use(SafeAreaInsetsContext) ?? NO_INSETS
+  // The window's own safe area once it has measured it, on iOS and Android,
+  // and the one in context until then; see src/modal.
+  const declared = use(SafeAreaInsetsContext) ?? NO_INSETS
+  const [windowInsets, setWindowInsets] = useState<EdgeInsets | null>(null)
+  const insets = windowInsets ?? declared
   const sizeClass = useWindowSizeClass()
   const basic = role === 'alertdialog' || sizeClass !== 'compact'
   const titleId = useId()
@@ -807,6 +812,7 @@ function DialogContent({
       isKeyboardDismissDisabled={isKeyboardDismissDisabled}
       labelledBy={labelledBy}
       onClose={close}
+      onInsetsChange={setWindowInsets}
       onScrimPress={isDismissable && state.isOpen ? close : undefined}
       panel={panel}
       part="Dialog.Content"

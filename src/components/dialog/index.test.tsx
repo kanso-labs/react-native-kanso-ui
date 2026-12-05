@@ -71,6 +71,11 @@ const MEDIUM = 800
 
 const INSETS: EdgeInsets = { bottom: 34, left: 12, right: 8, top: 47 }
 
+const NO_INSETS: EdgeInsets = { bottom: 0, left: 0, right: 0, top: 0 }
+
+// The window's frame, which the listener reports beside its insets.
+const FRAME = { height: 800, width: 360, x: 0, y: 0 }
+
 // How much of the screen the software keyboard covers once it is up, taller
 // than the home indicator's inset.
 const KEYBOARD = 300
@@ -87,6 +92,15 @@ async function advance(milliseconds: number) {
   await act(() => {
     jest.advanceTimersByTime(milliseconds)
   })
+}
+
+// The view inside the Modal measuring the window's safe area.
+function window() {
+  let node = screen.getByTestId('panel', { includeHiddenElements: true }).parent
+  while (node !== null && node.type !== 'RNCSafeAreaProvider') {
+    node = node.parent
+  }
+  return child(node ?? undefined)
 }
 
 // The padding the body hands its scroll view's content.
@@ -210,8 +224,13 @@ async function keyboardUp() {
 // The `Modal` the dialog is drawn in, which carries the back gesture and the
 // moment the dialog shows.
 // The Modal, around the view its overlay host keeps the window's content in.
+// The `Modal` the surface is drawn in: the nearest one above the panel.
 function modal() {
-  return child(screen.getByTestId('panel').parent?.parent?.parent ?? undefined)
+  let node = screen.getByTestId('panel', { includeHiddenElements: true }).parent
+  while (node !== null && node.type !== 'Modal') {
+    node = node.parent
+  }
+  return child(node ?? undefined)
 }
 
 // Where in a row of parts one of them is drawn: the index of the row's child
@@ -967,6 +986,39 @@ describe('Dialog', () => {
         paddingEnd: INSETS.left,
         paddingStart: INSETS.right,
       })
+    })
+
+    // The provider around the place a dialog is declared may sit below the
+    // status bar, and read a top inset of 0 there, while the window it is
+    // drawn in fills the screen.
+    it('keeps its content inside the safe area of the window it is drawn in', async () => {
+      await renderDialog({}, { defaultOpen: true, insets: NO_INSETS })
+
+      await fireEvent(window(), 'insetsChange', {
+        nativeEvent: { frame: FRAME, insets: INSETS },
+      })
+
+      expect(styleOf(screen.getByTestId('panel'))).toMatchObject({
+        paddingBottom: INSETS.bottom,
+        paddingEnd: INSETS.right,
+        paddingStart: INSETS.left,
+        paddingTop: INSETS.top,
+      })
+    })
+
+    it('reads the safe area in context under React Native Web', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
+      await renderDialog({}, { defaultOpen: true, insets: INSETS })
+
+      let node = screen.getByTestId('panel').parent
+      const between: string[] = []
+      while (node !== null && node.type !== 'Modal') {
+        between.push(node.type)
+        node = node.parent
+      }
+
+      expect(between).not.toContain('RNCSafeAreaProvider')
+      expect(styleOf(screen.getByTestId('panel')).paddingTop).toBe(INSETS.top)
     })
 
     it('turns into the basic dialog as the window widens', async () => {
