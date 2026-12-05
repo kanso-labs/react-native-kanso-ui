@@ -15,8 +15,8 @@ import { Tabs } from './tabs'
 // AppBar's, Breadcrumbs' and Tabs' measurements, which need layout: the
 // 56dp top bar and the page head under it, a crumb's 32dp target, and the
 // tabs' 48dp height, the 24dp between one label and the next, an indicator
-// as wide as its label under it, and a selected tab scrolled whole into a
-// phone's width. Jest lays nothing out, so this is pinned here, in Chromium
+// as wide as its label under it, and a selected or pressed tab scrolled whole
+// into a phone's width. Jest lays nothing out, so this is pinned here, in Chromium
 // through `npm run test:storybook`, as
 // src/components/feedback-layout.browser.test.tsx pins the feedback family.
 // The run asks for reduced motion, so the indicator is measured where it
@@ -63,6 +63,18 @@ function boxOf(id: string) {
   return elementOf(id).getBoundingClientRect()
 }
 
+function elementNamed(role: string, name: string) {
+  const found = [...document.querySelectorAll(`[role="${role}"]`)].find(
+    (node) =>
+      node.getAttribute('aria-label') === name ||
+      node.textContent.trim() === name,
+  )
+  if (!(found instanceof HTMLElement)) {
+    throw new TypeError(`expected a ${role} named ${name}`)
+  }
+  return found
+}
+
 function elementOf(id: string) {
   const found = document.querySelector(`[data-testid="${id}"]`)
   if (!(found instanceof HTMLElement)) {
@@ -93,15 +105,7 @@ async function mounted(name: string, element: ReactElement) {
 }
 
 function roleNamed(role: string, name: string) {
-  const found = [...document.querySelectorAll(`[role="${role}"]`)].find(
-    (node) =>
-      node.getAttribute('aria-label') === name ||
-      node.textContent.trim() === name,
-  )
-  if (!(found instanceof HTMLElement)) {
-    throw new TypeError(`expected a ${role} named ${name}`)
-  }
-  return found.getBoundingClientRect()
+  return elementNamed(role, name).getBoundingClientRect()
 }
 
 async function settled() {
@@ -264,5 +268,27 @@ describe('Tabs', () => {
     const tab = roleNamed('tab', 'Fifth item')
     expect(tab.left).toBeGreaterThanOrEqual(list.left)
     expect(tab.right).toBeLessThanOrEqual(list.right)
+  })
+
+  // The press is the element's own click, which React Native Web presses a
+  // tab on and the browser scrolls nothing for, so what brings the tab into
+  // view is the bar's own reveal. The last tab is pressed, so the reveal runs
+  // to the bar's end. React Native Web reports layouts in whole points, so
+  // the tab may end a fraction of one past the bar, which a pixel allows for.
+  it('scrolls a pressed tab past the phone’s width whole into view', async () => {
+    await mountedTabs('navigation-tabs-press')
+
+    const list = boxOf('list')
+    expect(roleNamed('tab', 'Sixth item').left).toBeGreaterThan(list.right)
+
+    elementNamed('tab', 'Sixth item').click()
+    await settled()
+
+    const tab = roleNamed('tab', 'Sixth item')
+    expect(
+      elementNamed('tab', 'Sixth item').getAttribute('aria-selected'),
+    ).toBe('true')
+    expect(tab.left).toBeGreaterThanOrEqual(list.left)
+    expect(tab.right).toBeLessThanOrEqual(list.right + 1)
   })
 })

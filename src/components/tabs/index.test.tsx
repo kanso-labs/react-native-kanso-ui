@@ -348,6 +348,7 @@ afterEach(() => {
   jest.mocked(warnDeprecated).mockClear()
   jest.useRealTimers()
   mockReducedMotion = false
+  Reflect.deleteProperty(globalThis, 'matchMedia')
 })
 
 // The device's text size, as the platform reports it, which Jest's own
@@ -356,6 +357,19 @@ function atFontScale(fontScale: number) {
   Dimensions.set({
     screen: { ...INITIAL.screen, fontScale },
     window: { ...INITIAL.window, fontScale },
+  })
+}
+
+// The web under forced colours, as a browser in that mode reports it.
+function forceColors() {
+  jest.replaceProperty(Platform, 'OS', 'web')
+  Object.defineProperty(globalThis, 'matchMedia', {
+    configurable: true,
+    value: () => ({
+      addEventListener() {},
+      matches: true,
+      removeEventListener() {},
+    }),
   })
 }
 
@@ -528,8 +542,39 @@ describe('Tabs', () => {
         minHeight: sizing.kansoControlLg,
         paddingHorizontal: spacing.kansoSm,
       })
-      expect(styleOf(tab('First item')).minWidth).toBeUndefined()
       expect(styleOf(tab('First item')).maxWidth).toBeUndefined()
+    })
+
+    // A short label, or an icon alone, would otherwise make a tab narrower
+    // than the 48dp target a phone holds every control to.
+    it.each(['android', 'ios'] as const)(
+      'holds a scrolling tab at least 48dp wide on %s, with its label centred',
+      async (os) => {
+        jest.replaceProperty(Platform, 'OS', os)
+        await render(
+          <Tabs>
+            <Tabs.List aria-label="Sections">
+              <Tabs.Tab id="a">A</Tabs.Tab>
+              <Tabs.Tab aria-label="Label" icon={ICON} id="b" />
+            </Tabs.List>
+          </Tabs>,
+        )
+
+        for (const name of ['A', 'Label']) {
+          expect(styleOf(tab(name))).toMatchObject({
+            alignItems: 'center',
+            justifyContent: 'center',
+            minWidth: 48,
+          })
+        }
+      },
+    )
+
+    it('keeps a tab on the web as wide as its label', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
+      await renderTabs()
+
+      expect(styleOf(tab('First item')).minWidth).toBeUndefined()
     })
 
     // 8dp between the tabs and 8dp of padding either side of each label is
@@ -568,6 +613,60 @@ describe('Tabs', () => {
         position: 'absolute',
         right: 0,
       })
+    })
+
+    // Forced colours paint over a fill, so the hairline and the indicator
+    // are drawn as edges the mode recolours.
+    it('draws the divider and the indicator as edges under forced colours on the web', async () => {
+      forceColors()
+      await renderTabs()
+      await layOut()
+
+      const divider = styleOf(screen.getByTestId('tabs-divider'))
+      expect(divider).toMatchObject({
+        borderBottomColor: colors.ink,
+        borderBottomWidth: 1,
+        bottom: 0,
+        height: 1,
+        position: 'absolute',
+      })
+      expect(divider.backgroundColor).toBeUndefined()
+      const bar = styleOf(screen.getByTestId('tabs-indicator'))
+      expect(bar).toMatchObject({
+        borderTopColor: colors.ink,
+        borderTopWidth: 3,
+        height: 3,
+      })
+      expect(bar.backgroundColor).toBeUndefined()
+    })
+
+    it('draws a vertical bar’s divider and indicator as edges under forced colours on the web', async () => {
+      forceColors()
+      await renderTabs({ orientation: 'vertical' })
+      await layOut({ vertical: true })
+
+      const divider = styleOf(screen.getByTestId('tabs-divider'))
+      expect(divider).toMatchObject({ borderEndColor: colors.ink, width: 1 })
+      expect(divider.backgroundColor).toBeUndefined()
+      const bar = styleOf(screen.getByTestId('tabs-indicator'))
+      expect(bar).toMatchObject({
+        borderEndColor: colors.ink,
+        borderEndWidth: 3,
+        width: 3,
+      })
+      expect(bar.backgroundColor).toBeUndefined()
+    })
+
+    it('fills the divider and the indicator without forced colours', async () => {
+      await renderTabs()
+      await layOut()
+
+      expect(styleOf(screen.getByTestId('tabs-divider')).backgroundColor).toBe(
+        colors.divider,
+      )
+      expect(
+        styleOf(screen.getByTestId('tabs-indicator')).backgroundColor,
+      ).toBe(colors.ink)
     })
 
     it('draws the selected label in ink at 600 and the rest in ink-muted at 500', async () => {
@@ -1003,8 +1102,10 @@ describe('Tabs', () => {
       })
       await layOut()
 
+      // The bar's end: the last tab's, and the ring room the content is
+      // padded with after it.
       expect(scrollTo().mock.calls).toEqual([
-        [{ animated: false, x: 3 * TAB - 200 }],
+        [{ animated: false, x: 3 * TAB + RING_ROOM - 200 }],
       ])
     })
 
@@ -1015,7 +1116,7 @@ describe('Tabs', () => {
       })
       await layOut()
       await fireEvent.scroll(scrollOf(), {
-        nativeEvent: { contentOffset: { x: 3 * TAB - 200, y: 0 } },
+        nativeEvent: { contentOffset: { x: 3 * TAB + RING_ROOM - 200, y: 0 } },
       })
 
       await press('First item')
@@ -1046,7 +1147,7 @@ describe('Tabs', () => {
       await press('Third item')
 
       expect(scrollTo().mock.calls).toEqual([
-        [{ animated: false, x: 3 * TAB - 200 }],
+        [{ animated: false, x: 3 * TAB + RING_ROOM - 200 }],
       ])
     })
   })
@@ -1254,7 +1355,7 @@ describe('Tabs', () => {
       await keyDown('First item', 'End')
 
       expect(scrollTo().mock.calls).toEqual([
-        [{ animated: true, x: 3 * TAB - 200 }],
+        [{ animated: true, x: 3 * TAB + RING_ROOM - 200 }],
       ])
     })
 

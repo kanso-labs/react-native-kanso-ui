@@ -52,11 +52,12 @@ import type { IconStyle, KansoIconStep } from '../../glyphs/icon-style'
 import type { ResolvedTheme } from '../../theme/scope'
 
 import { warnDeprecated } from '../../deprecation'
+import { useForcedColors } from '../../field/contrast'
 import { IconStyleContext } from '../../glyphs/icon-style'
 import { GROUP } from '../../group'
 import { directionOf } from '../../i18n'
 import { useLocaleOf } from '../../i18n/provider'
-import { usePressFeedback } from '../../press'
+import { TARGET_SIZE, usePressFeedback } from '../../press'
 import { refsOf } from '../../ref'
 import { useLinkPress } from '../../router'
 import {
@@ -67,7 +68,8 @@ import {
 import { withOpacity } from '../../theme/color'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
-import { nativeWeight, useTypeRole } from '../../typography/roles'
+import { useFontFamily } from '../../typography/fonts'
+import { familyStyle, nativeWeight, useTypeRole } from '../../typography/roles'
 import { wordsIn } from '../../words'
 import { Badge } from '../badge'
 
@@ -81,7 +83,21 @@ import { Badge } from '../badge'
 // `ink-muted` at weight 500 at rest and `ink` at weight 600 when selected,
 // with a 3dp `ink` indicator under it, rounded along its top, lying over the
 // hairline. Selection is ink, never the accent, and the weight and the bar
-// carry it, so colour is never the only cue.
+// carry it, so colour is never the only cue. On iOS and Android a label names
+// the face at its own weight, the 500 or the 600, since a family there names
+// one face that a weight beside it does not change. Android's own font has a
+// medium face and no semibold one, so in an app that registers no faces both
+// draw medium there, and the colour and the bar carry the selection.
+//
+// **On iOS and Android a scrolling tab is at least 48dp wide**, the target the
+// library holds every control to on a phone, with its label centred: a short
+// label, or an icon alone, otherwise made a tab narrower than a fingertip. A
+// label wider than 32dp, which is nearly any word, is unaffected, so Kanso's
+// look holds. The web keeps Kanso's tab as wide as its label.
+//
+// **Under forced colours on the web the indicator and the hairline are
+// edges**, in `ink`, which the mode recolours, since it paints over the fills
+// they are otherwise drawn with, as AppBar's rule is.
 //
 // Hover, focus and press lay `ink` over the tab at Kanso's 8, 10 and 12%,
 // through src/press with `kanso`, as every pressable thing in Kanso draws
@@ -134,9 +150,8 @@ import { Badge } from '../badge'
 //
 // **`orientation="vertical"` turns the bar on its side**, as web does, since
 // the page draws no vertical tabs: the tabs stack, the divider runs down the
-// bar's end edge, and each indicator lies along that edge, 3dp and rounded
-// toward the tab on a primary bar, 2dp and square on a secondary one. The bar
-// sits beside the panels rather than above them.
+// bar's end edge, and the indicator lies along that edge, 3dp and rounded
+// toward the tab. The bar sits beside the panels rather than above them.
 //
 // **The state is React Stately's `useTabListState`**, the one web's React Aria
 // keeps. `Tabs` finds its `Tabs.List` among its children, through any view or
@@ -444,6 +459,11 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
+  // A scrolling tab on iOS and Android, at least a target wide; see the
+  // header.
+  tabTarget: {
+    minWidth: TARGET_SIZE,
+  },
   // A vertical bar's tab: one row of it, as tall as its content, with its
   // label at the start.
   tabVertical: {
@@ -473,9 +493,31 @@ const stylesOf = themedStyles(
         position: 'absolute',
         right: 0,
       },
+      // Under forced colours on the web, an edge the mode recolours, since it
+      // paints over the hairline's fill.
+      dividerForced: {
+        borderBottomColor: colors.ink,
+        borderBottomWidth: 1,
+        bottom: 0,
+        height: 1,
+        left: 0,
+        pointerEvents: 'none',
+        position: 'absolute',
+        right: 0,
+      },
       // Down a vertical bar's end edge.
       dividerVertical: {
         backgroundColor: colors.divider,
+        bottom: 0,
+        end: 0,
+        pointerEvents: 'none',
+        position: 'absolute',
+        top: 0,
+        width: 1,
+      },
+      dividerVerticalForced: {
+        borderEndColor: colors.ink,
+        borderEndWidth: 1,
         bottom: 0,
         end: 0,
         pointerEvents: 'none',
@@ -505,10 +547,31 @@ const stylesOf = themedStyles(
         pointerEvents: 'none',
         position: 'absolute',
       },
+      // Under forced colours on the web, an edge the mode recolours, since it
+      // paints over the indicator's fill.
+      indicatorForced: {
+        borderTopColor: colors.ink,
+        borderTopLeftRadius: THICKNESS,
+        borderTopRightRadius: THICKNESS,
+        borderTopWidth: THICKNESS,
+        height: THICKNESS,
+        pointerEvents: 'none',
+        position: 'absolute',
+      },
       // Along the tab's end edge, rounded toward the tab.
       indicatorVertical: {
         backgroundColor: colors.ink,
         borderBottomStartRadius: THICKNESS,
+        borderTopStartRadius: THICKNESS,
+        pointerEvents: 'none',
+        position: 'absolute',
+        top: 0,
+        width: THICKNESS,
+      },
+      indicatorVerticalForced: {
+        borderBottomStartRadius: THICKNESS,
+        borderEndColor: colors.ink,
+        borderEndWidth: THICKNESS,
         borderTopStartRadius: THICKNESS,
         pointerEvents: 'none',
         position: 'absolute',
@@ -659,6 +722,7 @@ function TabsList<T extends object = object>({
   const { bar, ids, keyboardActivation, state } = useTabs('Tabs.List', true)
   const theme = useTheme()
   const own = stylesOf(theme)
+  const forced = useForcedColors()
   const locale = useLocaleOf(undefined)
   const fade = useScrollEdges()
   const fadeProps = useScrollFadeProps()
@@ -752,7 +816,10 @@ function TabsList<T extends object = object>({
   )
 
   // Every tab's place, once each has reported one: how far the bar runs,
-  // which a reveal stops at, is the far end of the last.
+  // which a reveal stops at, is the far end of the last and the ring room
+  // after it, which the content is padded with. React Native Web reports a
+  // layout in whole points, so on the web that can fall short of the bar's
+  // end by a fraction of one.
   const length = lengthOf(state.collection, measured, vertical)
 
   // Brings the shown tab into view in a bar that scrolls, as it becomes the
@@ -778,7 +845,7 @@ function TabsList<T extends object = object>({
       vertical ? tab.y : tab.x,
       vertical ? tab.height : tab.width,
       {
-        limit: Math.max(0, length - viewport),
+        limit: Math.max(0, length + RING_REACH - viewport),
         margin: fades ? theme.spacing.xxl : 0,
       },
     )
@@ -840,7 +907,18 @@ function TabsList<T extends object = object>({
       )}
       testID={testID}
     >
-      <View style={vertical ? own.dividerVertical : own.divider} />
+      <View
+        style={
+          vertical
+            ? forced
+              ? own.dividerVerticalForced
+              : own.dividerVertical
+            : forced
+              ? own.dividerForced
+              : own.divider
+        }
+        testID="tabs-divider"
+      />
       {scrollable ? (
         <ScrollView
           {...(fades ? fadeProps : null)}
@@ -1018,6 +1096,7 @@ function Indicator({
   const theme = useTheme()
   const { motion } = theme
   const own = stylesOf(theme)
+  const forced = useForcedColors()
   const reduceMotion = useReducedMotion()
   const offset = useSharedValue(placement.offset)
   const length = useSharedValue(placement.length)
@@ -1060,7 +1139,7 @@ function Indicator({
   return (
     <Animated.View
       style={composeStyles<AnimatedStyle<ViewStyle>>(
-        vertical ? own.indicatorVertical : own.indicator,
+        indicatorStyleOf(own, vertical, forced),
         vertical ? undefined : leftEdgeOf(),
         ringInsetOf(vertical, inset),
         motionStyle,
@@ -1068,6 +1147,17 @@ function Indicator({
       testID="tabs-indicator"
     />
   )
+}
+
+function indicatorStyleOf(
+  own: ReturnType<typeof stylesOf>,
+  vertical: boolean,
+  forced: boolean,
+) {
+  if (vertical) {
+    return forced ? own.indicatorVerticalForced : own.indicatorVertical
+  }
+  return forced ? own.indicatorForced : own.indicator
 }
 
 // Where a key moves the focus along the bar: to the next or the previous
@@ -1226,6 +1316,16 @@ function ListTab({
   // the bar's `disabledKeys`, so it answers for both.
   const disabled = state.isDisabled || state.selectionManager.isDisabled(key)
   const selected = state.selectedKey === key
+  // The role's family at the weight drawn: on iOS and Android a family names
+  // one face, which a `fontWeight` beside it does not change, so a resting
+  // label names the face at 500 and a selected one the face at 600, rather
+  // than both the role's 600.
+  const face = familyStyle(
+    useFontFamily(
+      theme.typography.tLabelStrongFont,
+      weightOf(selected, theme.typography),
+    ),
+  )
   // The layer is the label's colour: `ink`, which an engaged tab's label
   // goes to, and a selected one's already is.
   const feedback = usePressFeedback({
@@ -1270,6 +1370,7 @@ function ListTab({
         styles.text,
         vertical ? styles.textVertical : undefined,
         textStyleOf(color, selected, theme.typography),
+        face,
       )}
     >
       {children}
@@ -1294,6 +1395,9 @@ function ListTab({
       style={composeStyles<ViewStyle>(
         own.tab,
         vertical ? styles.tabVertical : tabWidthOf(bar.layout),
+        !vertical && bar.layout === 'scrollable' && Platform.OS !== 'web'
+          ? styles.tabTarget
+          : undefined,
         feedback.ring,
         style,
       )}
@@ -1594,12 +1698,7 @@ function textStyleOf(
   selected: boolean,
   typography: ResolvedTheme['typography'],
 ): TextStyle {
-  return {
-    color,
-    fontWeight: nativeWeight(
-      selected ? typography.weightSemibold : typography.weightMedium,
-    ),
-  }
+  return { color, fontWeight: weightOf(selected, typography) }
 }
 
 function useTabs(part: string, list = false): TabsContextValue {
@@ -1613,6 +1712,13 @@ function useTabs(part: string, list = false): TabsContextValue {
     )
   }
   return value
+}
+
+// A label's weight: 600 when selected, 500 otherwise.
+function weightOf(selected: boolean, typography: ResolvedTheme['typography']) {
+  return nativeWeight(
+    selected ? typography.weightSemibold : typography.weightMedium,
+  )
 }
 
 function withHeight(

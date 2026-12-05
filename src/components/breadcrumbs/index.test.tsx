@@ -11,10 +11,12 @@ import {
   I18nManager,
   Platform,
   StyleSheet,
+  Text,
   View,
 } from 'react-native'
 
 import { Breadcrumbs, BreadcrumbsItem } from '.'
+import { I18nProvider } from '../../i18n/provider'
 import { RouterProvider } from '../../router'
 import { withOpacity } from '../../theme/color'
 import { scopeFor } from '../../theme/scope'
@@ -119,6 +121,11 @@ function Trail({
   )
 }
 
+// A component that writes words of its own, which the trail cannot read.
+function Unread() {
+  return <Text>Unread</Text>
+}
+
 describe('Breadcrumbs', () => {
   it('passes style, ref and testID through to the row', async () => {
     const ref = createRef<ComponentRef<typeof View>>()
@@ -165,6 +172,32 @@ describe('Breadcrumbs', () => {
       })
     })
 
+    // React Aria names web's trail "Breadcrumbs" in the locale's words when
+    // its call site names it nothing.
+    it('names a trail its call site leaves unnamed Breadcrumbs, in the locale’s words', async () => {
+      await render(
+        <I18nProvider locale="fr-FR">
+          <Breadcrumbs testID="trail">
+            <BreadcrumbsItem>First item</BreadcrumbsItem>
+          </Breadcrumbs>
+        </I18nProvider>,
+      )
+
+      expect(screen.getByTestId('trail').props['aria-label']).toBe(
+        'Chemin de navigation',
+      )
+    })
+
+    it('keeps the name a call site gives, by label or by reference', async () => {
+      await render(
+        <Breadcrumbs aria-labelledby="heading" testID="trail">
+          <BreadcrumbsItem>First item</BreadcrumbsItem>
+        </Breadcrumbs>,
+      )
+
+      expect(screen.getByTestId('trail').props['aria-label']).toBeUndefined()
+    })
+
     it('draws every item before the last as a link', async () => {
       await render(<Trail />)
 
@@ -182,11 +215,50 @@ describe('Breadcrumbs', () => {
       expect(textOf('Third item').props).not.toHaveProperty('aria-current')
     })
 
+    // iOS and Android have no `aria-current`, so the item's name says it.
+    it.each(['android', 'ios'] as const)(
+      'names the last item as the current page on %s',
+      async (os) => {
+        Platform.OS = os
+        await render(<Trail />)
+
+        expect(textOf('Third item').props['aria-label']).toBe(
+          'Third item, current page',
+        )
+        expect(textOf('Second item').props['aria-label']).toBeUndefined()
+      },
+    )
+
+    it('says the current page in the locale’s words', async () => {
+      await render(
+        <I18nProvider locale="de-DE">
+          <Trail />
+        </I18nProvider>,
+      )
+
+      expect(textOf('Third item').props['aria-label']).toBe(
+        'Third item, aktuelle Seite',
+      )
+    })
+
+    it('leaves an item whose label cannot be read to its own text', async () => {
+      await render(
+        <Breadcrumbs aria-label="Label">
+          <BreadcrumbsItem>
+            <Unread />
+          </BreadcrumbsItem>
+        </Breadcrumbs>,
+      )
+
+      expect(textOf('Unread').props['aria-label']).toBeUndefined()
+    })
+
     it('marks the last item as the page on the web', async () => {
       Platform.OS = 'web'
       await render(<Trail />)
 
       expect(textOf('Third item').props['aria-current']).toBe('page')
+      expect(textOf('Third item').props['aria-label']).toBeUndefined()
       expect(textOf('Second item').props).not.toHaveProperty('aria-current')
     })
 

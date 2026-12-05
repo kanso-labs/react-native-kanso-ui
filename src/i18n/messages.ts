@@ -4,41 +4,45 @@
 // chosen, the names of a ComboBox's list and the button opening it, how many
 // rows a search leaves, a calendar's, a date's segments, a field's character
 // limit, what a required field says, CopyField's button, the names of
-// SearchField's clear button, a SearchView's back button, Snackbar's close
-// button, a chip's remove button, NumberField's steppers, what opening and
-// closing a tree's row is called, a TimePicker's two headlines and two actions,
-// what a ColorSwatch of a fully transparent colour is called, a
-// ColorSwatchPicker's name, what a carousel calls itself, its items and its two
-// buttons, and a table's sorting, resize handles and select-all checkbox. Each
-// one a call site might want in other words stands behind a prop that names it
-// otherwise: `pendingLabel` for the ring, `aria-label` for the handle, the
-// picker and a carousel's item, `label` for the loading-more row,
-// `renderEmptyState` for the empty one, `selectLabel` for the selection,
-// `placeholder` for a Select's empty value, `characterLimitLabel` for the
-// limit, `copyLabel` and `copiedLabel` for CopyField, `clearLabel`,
-// `backLabel`, `closeLabel` and `removeLabel` for the four buttons,
-// `decrementLabel` and `incrementLabel` for the steppers, `selectTimeLabel`,
-// `enterTimeLabel`, `cancelLabel` and `confirmLabel` for the time picker,
-// `colorName` for the swatch, `previousLabel` and `nextLabel` for the carousel,
-// and `resizeLabel` and `selectAllLabel` for a table's handles and its
-// select-all checkbox.
+// SearchField's clear button, a SearchView's back button, a Breadcrumbs trail's
+// name and what its current item reads as, Snackbar's close button, a chip's
+// remove button, NumberField's steppers, what opening and closing a tree's row
+// is called, a TimePicker's two headlines and two actions, what a ColorSwatch
+// of a fully transparent colour is called, a ColorSwatchPicker's name, what a
+// carousel calls itself, its items and its two buttons, and a table's sorting,
+// resize handles and select-all checkbox. Each one a call site might want in
+// other words stands behind a prop that names it otherwise: `pendingLabel` for
+// the ring, `aria-label` for the handle, the picker, a trail and a carousel's
+// item, `label` for the loading-more row, `renderEmptyState` for the empty one,
+// `selectLabel` for the selection, `placeholder` for a Select's empty value,
+// `characterLimitLabel` for the limit, `copyLabel` and `copiedLabel` for
+// CopyField, `clearLabel`, `backLabel`, `closeLabel` and `removeLabel` for the
+// four buttons, `decrementLabel` and `incrementLabel` for the steppers,
+// `selectTimeLabel`, `enterTimeLabel`, `cancelLabel` and `confirmLabel` for the
+// time picker, `colorName` for the swatch, `previousLabel` and `nextLabel` for
+// the carousel, and `resizeLabel` and `selectAllLabel` for a table's handles
+// and its select-all checkbox.
 //
 // Copied from kanso-ui's src/i18n/messages.ts, one entry per locale React Aria
 // ships, and kept in step with it by hand: the web library publishes no copy of
 // its table, and a word that differs between the two would name the same ring
 // two ways. The handle's name is this table's alone, since web's sheet draws
 // its handle as decoration and names nothing, and so is `required`, since on
-// web the browser says a field is required from its `aria-required`. `select`
-// is React Aria's own word for a grid list row's checkbox, which web's List
-// takes from React Aria's tables rather than its own, copied here so the two
-// read the same, and `selectPlaceholder` is what React Aria's Select, and so
-// web's, shows while nothing is chosen, and `selectDate` the supporting text of
-// web's modal DatePicker. `results` is React Aria's too, the count its ComboBox
-// announces, which Autocomplete and ComboBox announce as a search narrows a
-// list, and `showSuggestions` and `suggestions` are the names its ComboBox
-// gives the button that opens the list and the list itself. `calendar` is React
-// Aria's calendar dictionary, which web's Calendar reads, beside the names of
-// the month and year fields that web reads from the browser's
+// web the browser says a field is required from its `aria-required`, and so is
+// `currentPage`, since on web a crumb's `aria-current` says it, and iOS and
+// Android have nothing to say it but the crumb's name; no call site words it,
+// since that name is the crumb's own label. `breadcrumbs` is React Aria's
+// breadcrumbs dictionary, which names web's trail when its call site does not.
+// `select` is React Aria's own word for a grid list row's checkbox, which web's
+// List takes from React Aria's tables rather than its own, copied here so the
+// two read the same, and `selectPlaceholder` is what React Aria's Select, and
+// so web's, shows while nothing is chosen, and `selectDate` the supporting text
+// of web's modal DatePicker. `results` is React Aria's too, the count its
+// ComboBox announces, which Autocomplete and ComboBox announce as a search
+// narrows a list, and `showSuggestions` and `suggestions` are the names its
+// ComboBox gives the button that opens the list and the list itself. `calendar`
+// is React Aria's calendar dictionary, which web's Calendar reads, beside the
+// names of the month and year fields that web reads from the browser's
 // `Intl.DisplayNames` and Hermes lacks, written here from the same CLDR data.
 // `segments` is the same: the name of each part of a date, which web's date
 // field reads from `Intl.DisplayNames` too, beside the description of the date
@@ -60,6 +64,8 @@
 type LibraryMessages = {
   /** What a SearchView's back button is called. */
   readonly back: string
+  /** What a Breadcrumbs trail is called when the call site names it nothing. */
+  readonly breadcrumbs: string
   /**
    * The words a calendar writes: its two chevrons, the names its dates
    * take, where `{date}` is the date written out in full, and the fields
@@ -127,6 +133,11 @@ type LibraryMessages = {
   readonly copied: string
   /** What CopyField's button says. */
   readonly copy: string
+  /**
+   * What a Breadcrumbs trail's current item reads as on iOS and Android,
+   * where `{label}` is its label.
+   */
+  readonly currentPage: string
   /**
    * What NumberField's stepper that lowers the value is called; `{label}`
    * is the field's label.
@@ -290,6 +301,7 @@ type PluralForms = Partial<Record<Intl.LDMLPluralRule, string>> & {
 const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   'ar-AE': {
     back: 'رجوع',
+    breadcrumbs: 'عناصر الواجهة',
     calendar: {
       dateRange: '{startDate} إلى {endDate}',
       dateSelected: '{date} المحدد',
@@ -323,6 +335,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'موافق',
     copied: 'تم النسخ',
     copy: 'نسخ',
+    currentPage: '{label}، الصفحة الحالية',
     decrease: 'خفض {label}',
     dragHandle: 'مقبض السحب',
     enterTime: 'أدخل الوقت',
@@ -381,6 +394,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   },
   'bg-BG': {
     back: 'Назад',
+    breadcrumbs: 'Трохи хляб',
     calendar: {
       dateRange: '{startDate} до {endDate}',
       dateSelected: 'Избрано е {date}',
@@ -412,6 +426,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Копирано',
     copy: 'Копиране',
+    currentPage: '{label}, текуща страница',
     decrease: 'Намаляване {label}',
     dragHandle: 'Манипулатор за плъзгане',
     enterTime: 'Въведете час',
@@ -470,6 +485,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   },
   'cs-CZ': {
     back: 'Zpět',
+    breadcrumbs: 'Popis cesty',
     calendar: {
       dateRange: '{startDate} až {endDate}',
       dateSelected: 'Vybráno {date}',
@@ -501,6 +517,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Zkopírováno',
     copy: 'Kopírovat',
+    currentPage: '{label}, aktuální stránka',
     decrease: 'Snížit {label}',
     dragHandle: 'Úchyt pro přetažení',
     enterTime: 'Zadejte čas',
@@ -559,6 +576,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   },
   'da-DK': {
     back: 'Tilbage',
+    breadcrumbs: 'Brødkrummer',
     calendar: {
       dateRange: '{startDate} til {endDate}',
       dateSelected: '{date} valgt',
@@ -587,6 +605,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Kopieret',
     copy: 'Kopiér',
+    currentPage: '{label}, aktuel side',
     decrease: 'Reducer {label}',
     dragHandle: 'Trækhåndtag',
     enterTime: 'Angiv tidspunkt',
@@ -647,6 +666,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   },
   'de-DE': {
     back: 'Zurück',
+    breadcrumbs: 'Breadcrumbs',
     calendar: {
       dateRange: '{startDate} bis {endDate}',
       dateSelected: '{date} ausgewählt',
@@ -677,6 +697,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Kopiert',
     copy: 'Kopieren',
+    currentPage: '{label}, aktuelle Seite',
     decrease: '{label} verringern',
     dragHandle: 'Ziehpunkt',
     enterTime: 'Uhrzeit eingeben',
@@ -737,6 +758,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   },
   'el-GR': {
     back: 'Πίσω',
+    breadcrumbs: 'Πλοηγήσεις breadcrumb',
     calendar: {
       dateRange: '{startDate} έως {endDate}',
       dateSelected: 'Επιλέχθηκε {date}',
@@ -768,6 +790,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Αντιγράφηκε',
     copy: 'Αντιγραφή',
+    currentPage: '{label}, τρέχουσα σελίδα',
     decrease: 'Μείωση {label}',
     dragHandle: 'Λαβή μεταφοράς',
     enterTime: 'Εισαγωγή ώρας',
@@ -826,6 +849,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   },
   'en-US': {
     back: 'Back',
+    breadcrumbs: 'Breadcrumbs',
     calendar: {
       dateRange: '{startDate} to {endDate}',
       dateSelected: '{date} selected',
@@ -855,6 +879,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Copied',
     copy: 'Copy',
+    currentPage: '{label}, current page',
     decrease: 'Decrease {label}',
     dragHandle: 'Drag handle',
     enterTime: 'Enter time',
@@ -913,6 +938,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   },
   'es-ES': {
     back: 'Atrás',
+    breadcrumbs: 'Migas de pan',
     calendar: {
       dateRange: '{startDate} a {endDate}',
       dateSelected: '{date} seleccionado',
@@ -944,6 +970,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'Aceptar',
     copied: 'Copiado',
     copy: 'Copiar',
+    currentPage: '{label}, página actual',
     decrease: 'Reducir {label}',
     dragHandle: 'Control de arrastre',
     enterTime: 'Introducir hora',
@@ -1002,6 +1029,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   },
   'et-EE': {
     back: 'Tagasi',
+    breadcrumbs: 'Lingiread',
     calendar: {
       dateRange: '{startDate} kuni {endDate}',
       dateSelected: '{date} valitud',
@@ -1032,6 +1060,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Kopeeritud',
     copy: 'Kopeeri',
+    currentPage: '{label}, praegune leht',
     decrease: 'Vähenda {label}',
     dragHandle: 'Lohistamispide',
     enterTime: 'Sisesta kellaaeg',
@@ -1090,6 +1119,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   },
   'fi-FI': {
     back: 'Takaisin',
+    breadcrumbs: 'Navigointilinkit',
     calendar: {
       dateRange: '{startDate} – {endDate}',
       dateSelected: '{date} valittu',
@@ -1121,6 +1151,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Kopioitu',
     copy: 'Kopioi',
+    currentPage: '{label}, nykyinen sivu',
     decrease: 'Vähennä {label}',
     dragHandle: 'Vetokahva',
     enterTime: 'Anna aika',
@@ -1181,6 +1212,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   },
   'fr-FR': {
     back: 'Retour',
+    breadcrumbs: 'Chemin de navigation',
     calendar: {
       dateRange: '{startDate} à {endDate}',
       dateSelected: '{date} sélectionné',
@@ -1212,6 +1244,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Copié',
     copy: 'Copier',
+    currentPage: '{label}, page actuelle',
     decrease: 'Diminuer {label}',
     dragHandle: 'Poignée de déplacement',
     enterTime: 'Saisir l’heure',
@@ -1272,6 +1305,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   },
   'he-IL': {
     back: 'חזרה',
+    breadcrumbs: 'שבילי ניווט',
     calendar: {
       dateRange: '{startDate} עד {endDate}',
       dateSelected: '{date} נבחר',
@@ -1302,6 +1336,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'אישור',
     copied: 'הועתק',
     copy: 'העתק',
+    currentPage: '{label}, הדף הנוכחי',
     decrease: 'הקטן {label}',
     dragHandle: 'ידית גרירה',
     enterTime: 'הזנת שעה',
@@ -1360,6 +1395,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   },
   'hr-HR': {
     back: 'Natrag',
+    breadcrumbs: 'Navigacijski putovi',
     calendar: {
       dateRange: '{startDate} do {endDate}',
       dateSelected: '{date} odabran',
@@ -1392,6 +1428,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'U redu',
     copied: 'Kopirano',
     copy: 'Kopiraj',
+    currentPage: '{label}, trenutačna stranica',
     decrease: 'Smanji {label}',
     dragHandle: 'Ručica za povlačenje',
     enterTime: 'Unesite vrijeme',
@@ -1452,6 +1489,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   },
   'hu-HU': {
     back: 'Vissza',
+    breadcrumbs: 'Morzsamenü',
     calendar: {
       dateRange: '{startDate}–{endDate}',
       dateSelected: '{date} kiválasztva',
@@ -1482,6 +1520,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Másolva',
     copy: 'Másolás',
+    currentPage: '{label}, aktuális oldal',
     decrease: '{label} csökkentése',
     dragHandle: 'Húzófogantyú',
     enterTime: 'Időpont megadása',
@@ -1542,6 +1581,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   },
   'it-IT': {
     back: 'Indietro',
+    breadcrumbs: 'Breadcrumb',
     calendar: {
       dateRange: 'Da {startDate} a {endDate}',
       dateSelected: '{date} selezionata',
@@ -1573,6 +1613,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Copiato',
     copy: 'Copia',
+    currentPage: '{label}, pagina corrente',
     decrease: 'Riduci {label}',
     dragHandle: 'Punto di trascinamento',
     enterTime: 'Inserisci l’ora',
@@ -1631,6 +1672,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   },
   'ja-JP': {
     back: '戻る',
+    breadcrumbs: 'パンくずリスト',
     calendar: {
       dateRange: '{startDate} から {endDate}',
       dateSelected: '{date} を選択',
@@ -1659,6 +1701,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'コピーしました',
     copy: 'コピー',
+    currentPage: '{label}、現在のページ',
     decrease: '{label}を縮小',
     dragHandle: 'ドラッグハンドル',
     enterTime: '時刻を入力',
@@ -1717,6 +1760,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   },
   'ko-KR': {
     back: '뒤로',
+    breadcrumbs: '탐색 표시',
     calendar: {
       dateRange: '{startDate} ~ {endDate}',
       dateSelected: '{date} 선택됨',
@@ -1745,6 +1789,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: '확인',
     copied: '복사됨',
     copy: '복사',
+    currentPage: '{label}, 현재 페이지',
     decrease: '{label} 감소',
     dragHandle: '드래그 핸들',
     enterTime: '시간 입력',
@@ -1803,6 +1848,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   },
   'lt-LT': {
     back: 'Atgal',
+    breadcrumbs: 'Naršymo kelias',
     calendar: {
       dateRange: 'Nuo {startDate} iki {endDate}',
       dateSelected: 'Pasirinkta {date}',
@@ -1836,6 +1882,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'Gerai',
     copied: 'Nukopijuota',
     copy: 'Kopijuoti',
+    currentPage: '{label}, dabartinis puslapis',
     decrease: 'Sumažinti {label}',
     dragHandle: 'Vilkimo rankenėlė',
     enterTime: 'Įveskite laiką',
@@ -1895,6 +1942,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   },
   'lv-LV': {
     back: 'Atpakaļ',
+    breadcrumbs: 'Atpakaļceļi',
     calendar: {
       dateRange: 'No {startDate} līdz {endDate}',
       dateSelected: 'Atlasīts: {date}',
@@ -1927,6 +1975,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'Labi',
     copied: 'Nokopēts',
     copy: 'Kopēt',
+    currentPage: '{label}, pašreizējā lapa',
     decrease: 'Samazināšana {label}',
     dragHandle: 'Vilkšanas turis',
     enterTime: 'Ievadiet laiku',
@@ -1985,6 +2034,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   },
   'nb-NO': {
     back: 'Tilbake',
+    breadcrumbs: 'Navigasjonsstier',
     calendar: {
       dateRange: '{startDate} til {endDate}',
       dateSelected: '{date} valgt',
@@ -2013,6 +2063,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Kopiert',
     copy: 'Kopier',
+    currentPage: '{label}, gjeldende side',
     decrease: 'Reduser {label}',
     dragHandle: 'Drahåndtak',
     enterTime: 'Angi klokkeslett',
@@ -2072,6 +2123,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   },
   'nl-NL': {
     back: 'Terug',
+    breadcrumbs: 'Broodkruimels',
     calendar: {
       dateRange: '{startDate} tot {endDate}',
       dateSelected: '{date} geselecteerd',
@@ -2102,6 +2154,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Gekopieerd',
     copy: 'Kopiëren',
+    currentPage: '{label}, huidige pagina',
     decrease: '{label} verlagen',
     dragHandle: 'Sleepgreep',
     enterTime: 'Tijd invoeren',
@@ -2160,6 +2213,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   },
   'pl-PL': {
     back: 'Wstecz',
+    breadcrumbs: 'Struktura nawigacyjna',
     calendar: {
       dateRange: '{startDate} do {endDate}',
       dateSelected: 'Wybrano {date}',
@@ -2191,6 +2245,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Skopiowano',
     copy: 'Kopiuj',
+    currentPage: '{label}, bieżąca strona',
     decrease: 'Zmniejsz {label}',
     dragHandle: 'Uchwyt do przeciągania',
     enterTime: 'Wpisz godzinę',
@@ -2251,6 +2306,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   },
   'pt-BR': {
     back: 'Voltar',
+    breadcrumbs: 'Caminho detalhado',
     calendar: {
       dateRange: '{startDate} a {endDate}',
       dateSelected: '{date} selecionado',
@@ -2282,6 +2338,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Copiado',
     copy: 'Copiar',
+    currentPage: '{label}, página atual',
     decrease: 'Diminuir {label}',
     dragHandle: 'Alça de arrastar',
     enterTime: 'Digite o horário',
@@ -2341,6 +2398,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   },
   'pt-PT': {
     back: 'Voltar',
+    breadcrumbs: 'Categorias',
     calendar: {
       dateRange: '{startDate} a {endDate}',
       dateSelected: '{date} selecionado',
@@ -2372,6 +2430,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Copiado',
     copy: 'Copiar',
+    currentPage: '{label}, página atual',
     decrease: 'Diminuir {label}',
     dragHandle: 'Pega para arrastar',
     enterTime: 'Introduzir a hora',
@@ -2430,6 +2489,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   },
   'ro-RO': {
     back: 'Înapoi',
+    breadcrumbs: 'Miez de pâine',
     calendar: {
       dateRange: 'De la {startDate} până la {endDate}',
       dateSelected: '{date} selectată',
@@ -2462,6 +2522,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Copiat',
     copy: 'Copiați',
+    currentPage: '{label}, pagina curentă',
     decrease: 'Scădere {label}',
     dragHandle: 'Mâner de tragere',
     enterTime: 'Introduceți ora',
@@ -2521,6 +2582,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   },
   'ru-RU': {
     back: 'Назад',
+    breadcrumbs: 'Навигация',
     calendar: {
       dateRange: 'С {startDate} по {endDate}',
       dateSelected: 'Выбрано {date}',
@@ -2553,6 +2615,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'ОК',
     copied: 'Скопировано',
     copy: 'Копировать',
+    currentPage: '{label}, текущая страница',
     decrease: 'Уменьшение {label}',
     dragHandle: 'Маркер перемещения',
     enterTime: 'Введите время',
@@ -2611,6 +2674,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   },
   'sk-SK': {
     back: 'Späť',
+    breadcrumbs: 'Navigačné prvky Breadcrumbs',
     calendar: {
       dateRange: 'Od {startDate} do {endDate}',
       dateSelected: 'Vybratý dátum {date}',
@@ -2642,6 +2706,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Skopírované',
     copy: 'Kopírovať',
+    currentPage: '{label}, aktuálna stránka',
     decrease: 'Znížiť {label}',
     dragHandle: 'Úchyt na presúvanie',
     enterTime: 'Zadajte čas',
@@ -2700,6 +2765,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   },
   'sl-SI': {
     back: 'Nazaj',
+    breadcrumbs: 'Drobtine',
     calendar: {
       dateRange: '{startDate} do {endDate}',
       dateSelected: '{date} izbrano',
@@ -2732,6 +2798,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'V redu',
     copied: 'Kopirano',
     copy: 'Kopiraj',
+    currentPage: '{label}, trenutna stran',
     decrease: 'Upadati {label}',
     dragHandle: 'Ročica za vlečenje',
     enterTime: 'Vnesite čas',
@@ -2792,6 +2859,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   },
   'sr-SP': {
     back: 'Nazad',
+    breadcrumbs: 'Putanje navigacije',
     calendar: {
       dateRange: '{startDate} do {endDate}',
       dateSelected: '{date} izabran',
@@ -2822,6 +2890,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'U redu',
     copied: 'Kopirano',
     copy: 'Kopiraj',
+    currentPage: '{label}, trenutna stranica',
     decrease: 'Smanji {label}',
     dragHandle: 'Ručica za prevlačenje',
     enterTime: 'Unesite vreme',
@@ -2880,6 +2949,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   },
   'sv-SE': {
     back: 'Tillbaka',
+    breadcrumbs: 'Sökvägar',
     calendar: {
       dateRange: '{startDate} till {endDate}',
       dateSelected: '{date} har valts',
@@ -2909,6 +2979,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Kopierat',
     copy: 'Kopiera',
+    currentPage: '{label}, aktuell sida',
     decrease: 'Minska {label}',
     dragHandle: 'Draghandtag',
     enterTime: 'Ange tid',
@@ -2967,6 +3038,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   },
   'tr-TR': {
     back: 'Geri',
+    breadcrumbs: 'İçerik haritaları',
     calendar: {
       dateRange: '{startDate} - {endDate}',
       dateSelected: '{date} seçildi',
@@ -2997,6 +3069,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'Tamam',
     copied: 'Kopyalandı',
     copy: 'Kopyala',
+    currentPage: '{label}, geçerli sayfa',
     decrease: '{label} azalt',
     dragHandle: 'Sürükleme tutamacı',
     enterTime: 'Saati girin',
@@ -3055,6 +3128,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   },
   'uk-UA': {
     back: 'Назад',
+    breadcrumbs: 'Навігаційна стежка',
     calendar: {
       dateRange: '{startDate} — {endDate}',
       dateSelected: 'Вибрано {date}',
@@ -3087,6 +3161,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'Гаразд',
     copied: 'Скопійовано',
     copy: 'Копіювати',
+    currentPage: '{label}, поточна сторінка',
     decrease: 'Зменшити {label}',
     dragHandle: 'Маркер переміщення',
     enterTime: 'Введіть час',
@@ -3147,6 +3222,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   },
   'zh-CN': {
     back: '返回',
+    breadcrumbs: '导航栏',
     calendar: {
       dateRange: '{startDate} 至 {endDate}',
       dateSelected: '已选择 {date}',
@@ -3175,6 +3251,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: '确定',
     copied: '已复制',
     copy: '复制',
+    currentPage: '{label}，当前页面',
     decrease: '降低 {label}',
     dragHandle: '拖动手柄',
     enterTime: '输入时间',
@@ -3233,6 +3310,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
   },
   'zh-TW': {
     back: '返回',
+    breadcrumbs: '導覽列',
     calendar: {
       dateRange: '{startDate} 至 {endDate}',
       dateSelected: '已選取 {date}',
@@ -3261,6 +3339,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: '確定',
     copied: '已複製',
     copy: '複製',
+    currentPage: '{label}，目前頁面',
     decrease: '縮小 {label}',
     dragHandle: '拖曳控點',
     enterTime: '輸入時間',

@@ -37,9 +37,10 @@ import { useTextLine } from '../../typography/size'
 //
 // The underline is in the link's own colour unless `underlineColor` names
 // another, and it is there in every state, so colour is never the only cue
-// that text is a link, which is what meets WCAG 1.4.1 without the accent. A visited link does not change, and
-// nothing about it moves. Focus is Kanso's ring, 2dp in the `focus-ring`
-// role, 2dp outside, with its corners at `radius-kanso-xs`.
+// that text is a link, which is what meets WCAG 1.4.1 without the accent. A
+// visited link does not change, and nothing about it moves. Focus is Kanso's
+// ring, 2dp in the `focus-ring` role, 2dp outside, with its corners at
+// `radius-kanso-xs`.
 // `underline="hover"` and `underline="none"` are deprecated, since Kanso
 // keeps the underline in every state; they keep working as they did.
 //

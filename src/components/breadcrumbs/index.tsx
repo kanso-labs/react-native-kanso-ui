@@ -22,11 +22,14 @@ import type { IconStep } from '../../glyphs/icon-style'
 
 import { ChevronEndGlyph } from '../../glyphs'
 import { GROUP } from '../../group'
+import { useMessages } from '../../i18n/provider'
+import { spokenTextOf } from '../../plain-text'
 import { hitSlop, TARGET_SIZE } from '../../press'
 import { useLinkPress } from '../../router'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
-import { nativeWeight, useTypeRole } from '../../typography/roles'
+import { useFontFamily } from '../../typography/fonts'
+import { familyStyle, nativeWeight, useTypeRole } from '../../typography/roles'
 import { Link } from '../link'
 
 // Kanso's breadcrumbs, from its Breadcrumbs page and the `k-crumbs` classes,
@@ -47,9 +50,10 @@ import { Link } from '../link'
 //
 // **The current item is text, not a link.** It is the last item, in `ink` at
 // weight 600: the weight and the missing rule tell it from the links, so
-// colour is never the only cue. Native has no counterpart to web's
-// `aria-current`, so there it is told apart by being the one item that leads
-// nowhere; on the web it carries `aria-current="page"`, as web's does.
+// colour is never the only cue. On the web it carries `aria-current="page"`,
+// as web's does. iOS and Android have no counterpart to it, so there the item
+// is named by its label and the words that say it is the current page, "Third
+// item, current page" in English, from the library's message table.
 //
 // **The chevron belongs to the item before it.** Each item that is not the
 // current one draws Kanso's `chevron_right` after its link, at 18dp in
@@ -75,8 +79,9 @@ import { Link } from '../link'
 // held in a view that is one element of its own, a link marked disabled,
 // which tells a disabled trail's links from the screen you are on.
 //
-// The trail is one group named by its `aria-label`, and it wraps onto further
-// lines rather than running off the edge.
+// The trail is one group named by its `aria-label`, or "Breadcrumbs" in the
+// locale's words, as web's React Aria names a trail its call site leaves
+// unnamed, and it wraps onto further lines rather than running off the edge.
 
 type BreadcrumbsItemProps = Omit<ViewProps, 'children' | 'id' | 'style'> & {
   /** The item's label. */
@@ -211,7 +216,8 @@ function actionOf(id: Key | undefined, onAction: ItemPosition['onAction']) {
  * </Breadcrumbs>
  * ```
  *
- * Name it with `aria-label`. A screen that navigates without an `href` gives
+ * Name it with `aria-label`; one left unnamed is called "Breadcrumbs" in the
+ * locale's words. A screen that navigates without an `href` gives
  * each item an `id` and the trail an `onAction`, which is handed the `id` of
  * the item pressed. The items may come as one fragment. `style`, `ref` and
  * `testID` land on the row, which is the element a layout positions.
@@ -224,12 +230,16 @@ function Breadcrumbs({
   ...props
 }: BreadcrumbsProps) {
   const theme = useTheme()
+  const messages = useMessages()
   const { fontScale } = useWindowDimensions()
   const items = positionsOf(itemsOf(children), isDisabled, onAction)
+  const named =
+    props['aria-label'] !== undefined || props['aria-labelledby'] !== undefined
 
   return (
     <View
       {...GROUP}
+      aria-label={named ? undefined : messages.breadcrumbs}
       {...props}
       role="group"
       style={composeStyles<ViewStyle>(
@@ -266,6 +276,21 @@ function BreadcrumbsItem({
   const theme = useTheme()
   const { isCurrent, isDisabled, onAction } = use(ItemContext)
   const labelRole = useTypeRole('tBodySmall')
+  // The role's family at the weight drawn: on iOS and Android a family names
+  // one face, which a `fontWeight` beside it does not change, so a link at
+  // 500 and the current item at 600 each name the face at their own weight
+  // rather than the role's 400.
+  const face = familyStyle(
+    useFontFamily(
+      theme.typography.tBodySmallFont,
+      nativeWeight(
+        isCurrent
+          ? theme.typography.weightSemibold
+          : theme.typography.weightMedium,
+      ),
+    ),
+  )
+  const messages = useMessages()
   const { fontScale } = useWindowDimensions()
   const action = actionOf(id, isDisabled ? undefined : onAction)
   const press = useLinkPress(href, action)
@@ -287,13 +312,16 @@ function BreadcrumbsItem({
     labelRole,
     own.label,
     isCurrent ? own.current : undefined,
+    face,
   )
 
   return (
     <View {...props} style={composeStyles<ViewStyle>(own.item, style)}>
       {isCurrent ? (
         <NativeText
-          {...(Platform.OS === 'web' ? CURRENT_PAGE : undefined)}
+          {...(Platform.OS === 'web'
+            ? CURRENT_PAGE
+            : currentPageOf(messages.currentPage, children))}
           style={label}
         >
           {children}
@@ -379,6 +407,16 @@ function crumbOf(
       </Link>
     </NativeText>
   )
+}
+
+// What names the current item on iOS and Android: its label and the words
+// saying it is the current page, or nothing where its label cannot be read
+// off it, which leaves the reader to read the item's own text.
+function currentPageOf(message: string, children: ReactNode) {
+  const label = spokenTextOf(children)
+  return label === undefined
+    ? undefined
+    : { 'aria-label': message.replace('{label}', label) }
 }
 
 /**
