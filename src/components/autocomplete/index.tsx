@@ -33,9 +33,9 @@ import { useLocaleOf } from '../../i18n/provider'
 // **The count is announced.** Web says only that a search left nothing.
 // Here the list says how many rows a search leaves each time the number
 // changes, in React Aria's words for a ComboBox's count, and that it left
-// none in the empty row's: through a polite live region on Android and
-// under React Native Web, and `AccessibilityInfo` on iOS, which has no live
-// regions. The list's empty row is drawn as ever when nothing matches.
+// none in the empty row's: through `AccessibilityInfo` on iOS and Android,
+// and a polite live region under React Native Web. The list's empty row is
+// drawn as ever when nothing matches.
 
 /**
  * Whether a search keeps a row: handed the row's text, what has been typed
