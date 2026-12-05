@@ -233,8 +233,14 @@ function Breadcrumbs({
   const messages = useMessages()
   const { fontScale } = useWindowDimensions()
   const items = positionsOf(itemsOf(children), isDisabled, onAction)
+  // Any name the call site gives, in either spelling: React Native reads
+  // `aria-label` ahead of `accessibilityLabel`, so a default beside one would
+  // silently replace it.
   const named =
-    props['aria-label'] !== undefined || props['aria-labelledby'] !== undefined
+    props['aria-label'] !== undefined ||
+    props['aria-labelledby'] !== undefined ||
+    props.accessibilityLabel !== undefined ||
+    props.accessibilityLabelledBy !== undefined
 
   return (
     <View
