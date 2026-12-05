@@ -213,6 +213,59 @@ describe('Breadcrumbs', () => {
       expect(screen.getByTestId('trail').props['aria-label']).toBeUndefined()
     })
 
+    // TalkBack made a named group one stop that read its name alone, and
+    // never reached the crumbs inside it.
+    it('takes no name on Android, whatever the call site gives', async () => {
+      Platform.OS = 'android'
+      await render(<Trail />)
+
+      expect(parentOf(item('first')).props).toMatchObject({ role: 'group' })
+      expect(parentOf(item('first')).props['aria-label']).toBeUndefined()
+
+      await render(
+        <Breadcrumbs accessibilityLabel="Path" testID="trail">
+          <BreadcrumbsItem>First item</BreadcrumbsItem>
+        </Breadcrumbs>,
+      )
+
+      const { props } = screen.getByTestId('trail')
+
+      expect([props.accessibilityLabel, props['aria-label']]).toEqual([
+        undefined,
+        undefined,
+      ])
+    })
+
+    // TalkBack lands on no link inside a text, so on Android the crumb's
+    // reach is the link it lands on, and the current item a stop of its own.
+    it('makes each crumb a link on Android, and the current item an element of its own', async () => {
+      Platform.OS = 'android'
+      const navigate = jest.fn()
+      await render(
+        <Routed navigate={navigate}>
+          <Trail />
+        </Routed>,
+      )
+
+      expect(reachOf('First item').props).toMatchObject({
+        accessible: true,
+        role: 'link',
+      })
+      expect(
+        reachOf('First item').props.importantForAccessibility,
+      ).toBeUndefined()
+      expect(
+        screen.getByLabelText('Third item, current page').props,
+      ).toMatchObject({ accessible: true })
+      expect(
+        screen.getByLabelText('Third item, current page').props.role,
+      ).toBeUndefined()
+
+      await fireEvent.press(reachOf('Second item'))
+
+      expect(navigate.mock.calls).toEqual([['/second']])
+    })
+
     it('draws every item before the last as a link', async () => {
       await render(<Trail />)
 
