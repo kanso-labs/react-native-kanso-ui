@@ -49,9 +49,35 @@ const Outlined: Story = {
   args: { variant: 'outlined' },
 }
 
-// The ring takes the icon's place, at the icon's size and in its colour.
+// The ring takes the icon's place, at Kanso's 24dp and in the icon's colour.
 const Pending: Story = {
   args: { isPending: true },
+}
+
+// The ring at Kanso's 24dp in the extra-small, medium and large buttons, on
+// the standard button and on a selected filled toggle, so its fit in the 32dp
+// button can be read beside the larger two.
+const PendingSizes: Story = {
+  render: () => (
+    <Stack gap="md">
+      {(['standard', 'filled'] as const).map((variant) => (
+        <Stack align="center" direction="row" gap="md" key={variant}>
+          {SIZES.map((size) => (
+            <IconButton
+              aria-label="Add"
+              defaultSelected={variant === 'filled' ? true : undefined}
+              isPending
+              key={size}
+              size={size}
+              variant={variant}
+            >
+              {PLUS}
+            </IconButton>
+          ))}
+        </Stack>
+      ))}
+    </Stack>
+  ),
 }
 
 // A filled toggle, unselected: the ink icon on `container`, rather than the
@@ -149,6 +175,7 @@ export {
   Default,
   Outlined,
   Pending,
+  PendingSizes,
   Toggle,
   TogglePending,
   ToggleSelected,
