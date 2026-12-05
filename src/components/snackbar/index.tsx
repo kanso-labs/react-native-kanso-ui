@@ -45,6 +45,7 @@ import { useWindowSizeClass } from '../../hooks/useWindowSizeClass'
 import { useMessages } from '../../i18n/provider'
 import { Overlay } from '../../overlay'
 import { TARGET_SIZE } from '../../press'
+import { useScreenReader } from '../../screen-reader'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 import { useTypeRole } from '../../typography/roles'
@@ -826,45 +827,6 @@ function useExpiry(
       left.current = remaining - (Date.now() - started)
     }
   }, [duration, expire, paused])
-}
-
-// Whether VoiceOver or TalkBack is running, `null` until the platform has
-// said, following the setting as it changes. Never asked on the web, where
-// the answer would not be true; see the header.
-function useScreenReader(): boolean | null {
-  const [running, setRunning] = useState<boolean | null>(null)
-
-  useEffect(() => {
-    if (Platform.OS === 'web') {
-      return undefined
-    }
-    // An object, so the check after the await reads the cleanup's change.
-    const mounted = { live: true }
-    void (async () => {
-      try {
-        const value = await AccessibilityInfo.isScreenReaderEnabled()
-        if (mounted.live) {
-          setRunning(value)
-        }
-      } catch {
-        // The platform's module is missing, so no screen reader is known.
-        if (mounted.live) {
-          setRunning(false)
-        }
-      }
-    })()
-    const subscription = AccessibilityInfo.addEventListener(
-      'screenReaderChanged',
-      setRunning,
-    )
-
-    return () => {
-      mounted.live = false
-      subscription.remove()
-    }
-  }, [])
-
-  return running
 }
 
 // How long a message is shown: the `duration` worked out for it, which

@@ -45,6 +45,7 @@ import { StandardIconColorContext } from '../button/standard'
 import { OverlayHost } from '../overlay'
 import { textOf } from '../plain-text'
 import { focusVisibleOn } from '../press'
+import { useScreenReader } from '../screen-reader'
 import { SeparatorOrientationContext } from '../separator'
 import { useTheme } from '../theme/scope'
 import { composeStyles, themedStyles } from '../theme/styles'
@@ -77,7 +78,11 @@ import { placeInitialFocus } from './initial-focus'
 // have put the cursor on the headline was dropped about half the time. So
 // for `TALKBACK_SETTLES` after the window shows its content is hidden from
 // TalkBack, which then finds nothing to put its cursor on, and once it shows
-// the screen reader is sent to the headline, which TalkBack takes.
+// the screen reader is sent to the headline, which TalkBack takes. Only
+// while a screen reader is running, or until the platform has said whether
+// one is: Switch Access, Voice Access and a test reading the accessibility
+// tree have no cursor of their own to wait for, and reach the content as the
+// window shows, where the focus is sent.
 //
 // **It is a React Native `Modal`**, which keeps React context, so the surface
 // keeps the `ThemeScope` around it, and which is a window of its own on iOS
@@ -292,9 +297,14 @@ function ModalWindow({
   const ready = focus?.ready === true
   const sendFocus = focusOf(title, panel, critical.drawn, texts.first)
   // On Android a dialog's and a sheet's content, which name their part, is
-  // held from TalkBack while it settles; see the header.
+  // held from TalkBack while it settles, unless no screen reader is running;
+  // see the header.
   const settles = Platform.OS === 'android' && part !== undefined
-  const talkBack = useTalkBackSettling(sendFocus, settles)
+  const talkBack = useTalkBackSettling(
+    sendFocus,
+    settles,
+    useScreenReader() !== false,
+  )
   // The content is held in views of its own where it settles or measures the
   // window's safe area, and in none otherwise.
   const held =
@@ -651,16 +661,23 @@ function useReturnFocus(present: boolean, outer: ModalTrigger | null) {
 }
 
 /**
- * Keeps a window's content from TalkBack, where it `settles`, until TalkBack
- * has placed its own cursor, then shows it and sends the screen reader where
- * `send` does; see the header. `settling` is whether the content is hidden,
- * and `onShow` the window's, or nothing where it does not settle and the
- * window sends focus as it shows.
+ * Keeps a window's content from TalkBack, where it `settles` and a screen
+ * reader may be `reading`, until TalkBack has placed its own cursor, then
+ * shows it and sends the screen reader where `send` does; see the header.
+ * Where no screen reader is running the content is never hidden, and focus is
+ * sent as the window shows. `settling` is whether the content is hidden, and
+ * `onShow` the window's, or nothing where it does not settle and the window
+ * sends focus as it shows.
  */
-function useTalkBackSettling(send: () => void, settles: boolean) {
-  const [settling, setSettling] = useState(settles)
+function useTalkBackSettling(
+  send: () => void,
+  settles: boolean,
+  reading: boolean,
+) {
+  const [settled, setSettled] = useState(false)
   const [shown, setShown] = useState(false)
   const sent = useRef(false)
+  const settling = settles && reading && !settled
   const show = useCallback(() => {
     setShown(true)
   }, [])
@@ -670,7 +687,7 @@ function useTalkBackSettling(send: () => void, settles: boolean) {
       return undefined
     }
     const timer = setTimeout(() => {
-      setSettling(false)
+      setSettled(true)
     }, TALKBACK_SETTLES)
 
     return () => {
@@ -679,10 +696,12 @@ function useTalkBackSettling(send: () => void, settles: boolean) {
   }, [settling, shown])
 
   // Sent once the content shows, after the commit that shows it, so the
-  // element it is sent to is one TalkBack can reach.
+  // element it is sent to is one TalkBack can reach. Settled from then on, so
+  // a screen reader turned on later hides nothing.
   useEffect(() => {
     if (settles && shown && !settling && !sent.current) {
       sent.current = true
+      setSettled(true)
       send()
     }
   }, [send, settles, settling, shown])
