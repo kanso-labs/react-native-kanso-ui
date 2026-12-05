@@ -349,17 +349,21 @@ describe('Snackbar', () => {
       expect(screen.getByText('First item')).toBeTruthy()
     })
 
-    // Until a device confirms TalkBack reads the region, a message read
-    // twice is a smaller failure than one never read.
-    it('announces each message on Android as well', async () => {
+    // TalkBack reads the region, so an announcement beside it read a message
+    // with an action twice: the words, then the words with the button.
+    it('announces nothing on Android, where the region reads each message', async () => {
       jest.replaceProperty(Platform, 'OS', 'android')
       const said = spyOnAnnouncements()
       const queue = new Snackbar.Queue()
       await renderSnackbar(queue)
 
       await announce(queue, 'First item')
+      await announce(queue, 'Second item', {
+        action: { label: 'Undo', onPress() {} },
+      })
 
-      expect(said.mock.calls).toEqual([['First item', { queue: true }]])
+      expect(screen.getByText('Second item')).toBeTruthy()
+      expect(said).not.toHaveBeenCalled()
     })
 
     it('is a polite live region under React Native Web', async () => {

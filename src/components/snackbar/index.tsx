@@ -91,10 +91,11 @@ import { IconButton } from '../icon-button'
 //   and TalkBack reads a message as it appears in it. The region is kept a
 //   native view of its own with `collapsable={false}`: it has layout props
 //   alone, so Fabric would otherwise flatten it into its parent, and the live
-//   region with it. A message is announced through `AccessibilityInfo` as
-//   well, as on iOS, until a device confirms TalkBack reads the region: a
-//   message read twice is a smaller failure than one never read. The device
-//   pass decides whether the announcement goes.
+//   region with it. Nothing announces a message there as well: a pass with
+//   TalkBack on a device heard the region read each message, and an
+//   announcement beside it read a message with an action twice, the words
+//   alone and then the words with the button, since the two differ and
+//   TalkBack drops only a repeat of what it has just said.
 // - Under React Native Web the region is a polite live region too, as web's
 //   is, and the browser's screen reader reads it as it changes.
 //
@@ -701,7 +702,7 @@ function SnackbarStrip({
   }, [arrived, arrives, motion])
 
   useEffect(() => {
-    if (Platform.OS === 'ios' || Platform.OS === 'android') {
+    if (Platform.OS === 'ios') {
       AccessibilityInfo.announceForAccessibilityWithOptions(message, {
         queue: true,
       })
