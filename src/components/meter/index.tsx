@@ -1,13 +1,14 @@
 import type { ComponentRef, ReactNode, Ref } from 'react'
 import type {
   DimensionValue,
+  LayoutChangeEvent,
   StyleProp,
   TextStyle,
   ViewProps,
   ViewStyle,
 } from 'react-native'
 
-import { useId } from 'react'
+import { useCallback, useId, useState } from 'react'
 import { Text as NativeText, Platform, StyleSheet, View } from 'react-native'
 import Svg, { Defs, Pattern, Rect } from 'react-native-svg'
 
@@ -59,7 +60,9 @@ import { nativeWeight, useTypeRole } from '../../typography/roles'
 //   against the fill it lies on. Drawn on the track beside the fill, in
 //   `ink`, it would abut an `ink` or `accent` fill of its own colour and
 //   read as the fill running 2dp further. A target at an empty meter's
-//   start has no fill to lie in, and is drawn on the track, in `ink`.
+//   start has no fill to lie in, and is drawn on the track, in `ink`, and so
+//   is one at a fill narrower than the marker, once the track is measured,
+//   which the marker would cover whole and run past.
 //
 // `negative` and `positive` are kept from before the move, as on web: a
 // measurement can be good or bad where progress is not, and the call site
@@ -323,13 +326,17 @@ function Hatch({ forced }: { readonly forced: boolean }) {
 
 // The marker at `share` of the track, over a fill reaching `filled`: centred
 // on its value, except at the fill's end — see the comment at the top.
+// `across` is the track's width once it is measured.
 function markerOf(
   share: number,
   filled: number,
   colors: { readonly fill: string; readonly track: string },
   forced: boolean,
+  across: null | number,
 ): ViewStyle {
-  const onFill = share === filled ? filled > 0 : share < filled
+  const fillWidth = across === null ? filled : (filled / 100) * across
+  const holds = across === null ? filled > 0 : fillWidth >= MARKER
+  const onFill = share === filled ? holds : share < filled
   const color = onFill ? colors.fill : colors.track
   const marginStart = share === filled ? (onFill ? -MARKER : 0) : -MARKER / 2
   const start: DimensionValue = `${share}%`
@@ -388,6 +395,12 @@ function Meter({
   const own = stylesOf(theme)
   const captionRole = useTypeRole('tCaption')
   const forced = useForcedColors()
+  // The track's width, which tells a fill too narrow to hold the marker at
+  // its end; see the comment at the top.
+  const [across, setAcross] = useState<null | number>(null)
+  const measureTrack = useCallback((event: LayoutChangeEvent) => {
+    setAcross(event.nativeEvent.layout.width)
+  }, [])
   const writtenIn = useLocaleOf(locale)
   const captionId = useId()
   const drawn: DrawnTone = tone === 'primary' ? 'accent' : tone
@@ -443,6 +456,7 @@ function Meter({
         value={showValue ? text : undefined}
       />
       <View
+        onLayout={targetShare === undefined ? undefined : measureTrack}
         style={composeStyles<ViewStyle>(
           styles.track,
           trackOf(thickness, corner),
@@ -470,6 +484,7 @@ function Meter({
                       track: theme.colors.ink,
                     },
                     forced,
+                    across,
                   ),
                 )}
               />

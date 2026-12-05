@@ -3,7 +3,7 @@ import type { StyleProp, TextStyle, ViewStyle } from 'react-native'
 import type { TestInstance, TestNode } from 'test-renderer'
 
 import { afterEach, describe, expect, it, jest } from '@jest/globals'
-import { render, screen } from '@testing-library/react-native'
+import { fireEvent, render, screen } from '@testing-library/react-native'
 import { createRef } from 'react'
 import { Platform, StyleSheet, View } from 'react-native'
 
@@ -396,6 +396,36 @@ describe('Meter', () => {
         backgroundColor: colors.ink,
         marginStart: 0,
         start: '0%',
+      })
+    })
+
+    // A fill narrower than the marker would be covered whole by it, in the
+    // fill's content colour, against the track.
+    it('draws a target at a value too narrow to hold it after the fill, in ink', async () => {
+      await render(<Meter label="Label" target={1} value={1} />)
+      await fireEvent(track(), 'layout', {
+        nativeEvent: { layout: { height: 4, width: 150, x: 0, y: 0 } },
+      })
+      const [, marker] = parts()
+
+      expect(styleOf(marker)).toMatchObject({
+        backgroundColor: colors.ink,
+        marginStart: 0,
+        start: '1%',
+      })
+    })
+
+    it('keeps a target at a value wide enough to hold it inside the fill', async () => {
+      await render(<Meter label="Label" target={2} value={2} />)
+      await fireEvent(track(), 'layout', {
+        nativeEvent: { layout: { height: 4, width: 150, x: 0, y: 0 } },
+      })
+      const [, marker] = parts()
+
+      expect(styleOf(marker)).toMatchObject({
+        backgroundColor: colors.onAccent,
+        marginStart: -2,
+        start: '2%',
       })
     })
 
