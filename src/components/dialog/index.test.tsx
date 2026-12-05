@@ -1616,6 +1616,33 @@ describe('Dialog', () => {
       expect(send.mock.calls[0][0] === first.current).toBe(true)
     })
 
+    // Layout effects run child first, so the inner run would register before
+    // the sentence around it, and it has no element of its own on a device.
+    it('sends it to the outer text, not a run nested in it', async () => {
+      jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      const outer = createRef<ComponentRef<typeof Text>>()
+      await render(
+        <Dialog.Content defaultOpen role="alertdialog" testID="panel">
+          <Dialog.Body>
+            <KuiText ref={outer}>
+              It can’t be <KuiText variant="labelLarge">undone</KuiText>.
+            </KuiText>
+          </Dialog.Body>
+          <Dialog.Footer>
+            <Button variant="critical">Delete</Button>
+          </Dialog.Footer>
+        </Dialog.Content>,
+      )
+
+      await fireEvent(modal(), 'show')
+
+      expect(outer.current).not.toBe(null)
+      expect(send).toHaveBeenCalledTimes(1)
+      // Compared by identity, since a failure would print the whole tree.
+      expect(send.mock.calls[0][0] === outer.current).toBe(true)
+    })
+
     it('sends it to its panel when it has no title, no text and only a destructive action', async () => {
       jest.spyOn(console, 'warn').mockImplementation(() => undefined)
       const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')

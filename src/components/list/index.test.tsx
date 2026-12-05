@@ -666,6 +666,8 @@ describe('List', () => {
       const loader = screen.getByTestId('loader')
 
       expect(loader.props['aria-live']).toBe('polite')
+      // A native view of its own, so Fabric keeps the region on Android.
+      expect(loader.props.collapsable).toBe(false)
       expect(loader.children).toHaveLength(0)
       expect(styleOf(loader).height).toBe(0)
     })

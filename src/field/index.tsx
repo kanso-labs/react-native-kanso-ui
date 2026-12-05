@@ -837,6 +837,10 @@ function FieldMessage({
         aria-live="polite"
         {...(Platform.OS === 'web' ? ATOMIC : undefined)}
         {...(Platform.OS === 'ios' ? HIDDEN : undefined)}
+        // Kept a native view of its own: with layout props alone Fabric would
+        // flatten it into its parent, and its live region with it, so TalkBack
+        // would hear nothing as its content changes.
+        collapsable={false}
         style={invalid && error !== '' ? FILLS : OUT_OF_FLOW}
       >
         {invalid && error !== '' ? (

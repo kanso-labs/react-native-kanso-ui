@@ -1,5 +1,6 @@
 import type { ComponentRef, Ref } from 'react'
 import type {
+  HostInstance,
   Insets,
   StyleProp,
   TextStyle,
@@ -8,7 +9,14 @@ import type {
 } from 'react-native'
 import type { AnimatedStyle } from 'react-native-reanimated'
 
-import { use, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  use,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import {
   AccessibilityInfo,
   I18nManager,
@@ -104,9 +112,12 @@ import { IconButton } from '../icon-button'
 // `--k-ease-exit`, letting a touch through to what is under it meanwhile.
 // Its `onClose` runs as the fade starts, so for the fade the strip is hidden
 // from screen readers and its controls are disabled: neither a reader nor the
-// keyboard can reach Undo after `onClose` has run. Their colours are the
-// strip's own either way, so nothing changes on screen but the fade. A message added during the fade takes
-// the strip's place at once, and under reduced motion a message goes at once.
+// keyboard can reach Undo after `onClose` has run. On the web the strip is
+// `inert` rather than `aria-hidden`, which a browser refuses over a control
+// that still holds focus, so focus leaves Undo as the fade starts. The
+// controls keep the strip's colours, and their state layer and ring drop as
+// the fade starts. A message added during the fade takes the strip's place
+// at once, and under reduced motion a message goes at once.
 //
 // **Under forced colours on the web** the ink fill is painted over, so the
 // strip keeps a 1dp border in its place, which the mode recolours, as Dialog's
@@ -633,6 +644,16 @@ function SnackbarStrip({
   const [hovered, setHovered] = useState(false)
   const { action, key, message, showCloseButton, tone } = shown
   const { colors, motion, sizing, spacing } = theme
+  const strip = useRef<HostInstance | null>(null)
+
+  // On the web a leaving strip is `inert`, which React Native Web hands no
+  // element, so it is set on the element the ref holds; see the header.
+  useLayoutEffect(() => {
+    const node = strip.current
+    if (typeof HTMLElement !== 'undefined' && node instanceof HTMLElement) {
+      node.inert = leaving
+    }
+  }, [leaving])
 
   // Kanso's entry: the strip rises 16dp into place as it fades in, over
   // `duration-medium2` on the emphasized-decelerate curve. Under reduced
@@ -697,10 +718,11 @@ function SnackbarStrip({
 
   return (
     <Animated.View
-      aria-hidden={leaving ? true : undefined}
+      aria-hidden={leaving && Platform.OS !== 'web' ? true : undefined}
       importantForAccessibility={leaving ? 'no-hide-descendants' : undefined}
       onPointerEnter={flagOf(setHovered, true)}
       onPointerLeave={flagOf(setHovered, false)}
+      ref={strip}
       style={composeStyles<AnimatedStyle<ViewStyle>>(
         themed.strip,
         wide ? styles.wide : undefined,
