@@ -99,6 +99,18 @@ const Target: Story = {
   },
 }
 
+// A target the value has reached: the marker lies wholly inside the fill's
+// end, in the fill's content colour, rather than across it.
+const TargetReached: Story = {
+  args: {
+    caption: 'Target 64%',
+    size: 'lg',
+    target: 64,
+    tone: 'ink',
+    value: 64,
+  },
+}
+
 const OnItsOwnScale: Story = {
   args: {
     formatOptions: BYTES,
@@ -133,6 +145,7 @@ export {
   Positive,
   Segmented,
   Target,
+  TargetReached,
   WithoutValue,
 }
 

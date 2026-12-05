@@ -45,7 +45,9 @@ import {
   usePending,
 } from '../../button/pending'
 import { drawnSize } from '../../button/size'
+import { ButtonStylesContext } from '../../button/slots'
 import { StandardIconColorContext } from '../../button/standard'
+import { paletteWith, stylesWith } from '../../button/styles'
 import { IconStyleContext } from '../../glyphs/icon-style'
 import { hitSlop, TARGET_SIZE, usePressFeedback } from '../../press'
 import { useTheme } from '../../theme/scope'
@@ -354,11 +356,17 @@ function IconButton({
   // A surface that gives its standard icon buttons a colour of its own, as a
   // vibrant Toolbar does, draws the icon and its state layer in it, in
   // either state of a standard toggle.
-  const colors =
+  // A component drawn on IconButton, such as Snackbar's close button, lays
+  // its own colour, size and ring over the button's, as it can over
+  // Button's; see src/button/slots.ts.
+  const own = use(ButtonStylesContext)
+  const colors = paletteWith(
     surfaceColor !== null &&
-    (paletteName === 'standard' || paletteName === 'standardToggle')
+      (paletteName === 'standard' || paletteName === 'standardToggle')
       ? palette(surfaceColor)
-      : palettesOf(theme)[paletteName]
+      : palettesOf(theme)[paletteName],
+    own,
+  )
   const iconStyle = iconStyleOf(colors.content, theme.sizing, size)
 
   // The width a standard group widens the button from, recorded as it is
@@ -378,7 +386,7 @@ function IconButton({
   })
 
   const { radii, sizing } = theme
-  const edge = sizing[HEIGHTS[size]]
+  const edge = own?.height ?? sizing[HEIGHTS[size]]
   const shaped = useCorner(
     groupCornersOf(group, feedback, selected) ??
       (feedback.pressed || selected
@@ -428,6 +436,7 @@ function IconButton({
         shift,
         keepsTarget ? groupStyles.target : undefined,
         feedback.ring,
+        stylesWith(own, feedback.ring, true),
         style,
       )}
     >

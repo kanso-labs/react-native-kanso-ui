@@ -519,8 +519,10 @@ name and prop still compiles, but these change what a call site draws:
   Button with the `action` object Snackbar and EmptyState take. `live` makes one
   added after the screen opened a status, or an alert when critical, which iOS
   and Android say as it arrives, when its lead and detail are text. If its
-  action goes while it holds focus, or just after it is pressed, which is how a
-  VoiceOver or TalkBack double-tap reaches it, focus moves to its words.
+  action goes while it holds focus, focus moves to its words. On iOS and Android
+  a press, which is how a VoiceOver or TalkBack double-tap reaches it, counts as
+  focus until the alert first changes its tone, action or words after it, so a
+  slow retry still finds the cursor, or for 10 seconds when nothing changes.
 - **StatusMark is new**: a small shape before a label, four shapes for a row's
   type and four states, `done`, `next`, `late` and `now`, at two sizes. The mark
   is hidden from screen readers, so the label says the state in words.
@@ -642,6 +644,90 @@ drag, and the exit and the scrim's fade still take
 `--kui-motion-easing-standard` for the fade.
 
 Nothing is deprecated: no prop or value of either component changes.
+
+### Upgrading to Kanso's Snackbar, Tooltip and EmptyState
+
+Snackbar, Tooltip and EmptyState take Kanso's look, as kanso-ui's do. Every name
+and prop still compiles, but these change what a call site draws:
+
+- **Snackbar is Kanso's ink strip**: `ink` with Kanso's 12dp corner and
+  `shadow-2`, at least 48dp tall, padded 6dp top, bottom and end and 16dp at the
+  start, with 12dp between its parts, and at most 560dp wide from 600dp up,
+  where it was between 320 and 576. Its message is `t-body-small` in `on-ink`.
+  Its action is the library's `text` Button in `accent-on-ink` and its close
+  button the library's IconButton in `on-ink`, both 36dp tall with their focus
+  ring in `accent-on-ink`, each with a 48dp-tall target inside the strip. A
+  failure leads with its glyph in `on-ink`, where it was in the inverse error.
+  It rises 16dp as it fades in over 300ms, and under reduced motion only fades;
+  it used to rise its own height, and appear at once under reduced motion. It
+  fades out over 150ms as it closes, where it went at once, and still goes at
+  once under reduced motion; `onClose` runs as the fade starts. Under forced
+  colours on the web it keeps a 1dp border, and its controls' ring is
+  `Highlight`.
+- **A snackbar with an action now leaves on its own when no screen reader is
+  running.** Main kept every message with an action until it was closed; now,
+  with neither VoiceOver nor TalkBack running, it leaves after ten seconds, so a
+  call site counting on Undo staying on screen adds it with `timeout: 0`. While
+  a screen reader is running it still stays until it is closed, and under React
+  Native Web, which cannot tell whether one is running, it always does, as
+  kanso-ui's does. A message alone leaves after six seconds, where it left after
+  five. A `timeout` shorter than six seconds, or ten with an action, is held to
+  that, and a development build warns once; `0` is still until closed. A message
+  that stays never holds up the next: a newer message still replaces it.
+- **A snackbar's region is a live region on Android.** The region it appears in
+  is a polite live region, kept a native view of its own so it is not flattened
+  away, and TalkBack reads the message as it appears there. It is still
+  announced as well until a device pass confirms the region alone is read, so
+  TalkBack may say it twice. iOS still announces it, and the web still reads it
+  from its live region.
+- **Tooltip is Kanso's label**: `ink` with Kanso's 8dp corner and `shadow-2`, at
+  most 240dp wide, where it was 320, its label `t-caption` in `on-ink`, padded
+  6dp above and below and 10dp at the ends. It opens 4dp below the control,
+  where it opened 8dp above it, and a resting pointer opens it after 500ms,
+  where it waited 1500. It fades in and out over 150ms, where it grew from its
+  trigger's edge, and under reduced motion appears and goes at once. A long
+  press still opens it on touch. Under forced colours on the web it keeps a 1dp
+  border.
+- **A tooltip's label is the control's name, not its hint.** `purpose` is new,
+  as on web: `name`, the default, leaves the control's own `aria-label` as what
+  a screen reader reads, and no longer hands the label over as the control's
+  hint as well, which read the same word twice. Pass `purpose="hint"` for a
+  tooltip that adds a shortcut or a word the name does not hold; that label is
+  the control's hint, as every tooltip's was.
+- **EmptyState is Kanso's column.** `first` and `status` draw the four status
+  marks, outlined, over the title, in place of a mark holding the app's icon,
+  with 32dp above and below, 20dp at the sides and 12dp between the parts. The
+  title is `t-section` in `ink`, the line `t-body` in `ink-muted` on a 22dp line
+  and at most 320dp wide, where it was 280, and the button is Kanso's 48dp
+  `accent` Button for `first` and `tonal` for `status`, where it was `filled`
+  and `outlined`. The section's row draws its icon in a 40dp `container` circle
+  in `ink`, and `done` its check in `ink`.
+
+**Deprecated:** `icon` on EmptyState's `first` and `status` layouts draws
+nothing, since the marks take its place, and a development build warns once.
+Remove it. The section's row, `size="inline"`, still draws its icon.
+
+**`--kui-*` overrides aimed at these three need Kanso's names.** As for the
+families above, an override of a Material Design property still reaches every
+component that has not moved and silently stops reaching these:
+
+| No longer reaches Snackbar, Tooltip or EmptyState                                                    | Override instead                                                                                  |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `--kui-color-inverse-surface`                                                                        | `--kui-color-ink`                                                                                 |
+| `--kui-color-inverse-on-surface`                                                                     | `--kui-color-on-ink`                                                                              |
+| `--kui-color-inverse-primary`, for a snackbar's action                                               | `--kui-color-accent-on-ink`                                                                       |
+| `--kui-color-inverse-error`, for a snackbar's failure glyph                                          | `--kui-color-on-ink`                                                                              |
+| `--kui-color-primary-container`, `--kui-color-surface-container-highest`, for an empty state's marks | `--kui-color-container` for the row's circle; the status marks take their own                     |
+| `--kui-color-on-primary-container`, `--kui-color-primary`, for an empty state's glyph and check      | `--kui-color-ink`                                                                                 |
+| `--kui-color-on-surface`, `--kui-color-on-surface-variant`, for an empty state's title and line      | `--kui-color-ink`, `--kui-color-ink-muted`                                                        |
+| `--kui-radius-xs` (Snackbar, Tooltip), `--kui-radius-pill` (EmptyState's row)                        | `--kui-radius-kanso-md` (Snackbar), `--kui-radius-kanso-sm` (Tooltip), `--kui-radius-kanso-pill`  |
+| `--kui-shadow-elevation3` (Snackbar)                                                                 | `--kui-shadow-kanso-2`, which the tooltip now takes too                                           |
+| `--kui-typography-body-medium-*` (Snackbar, EmptyState), `--kui-typography-body-small-*` (Tooltip)   | `--kui-typography-t-body-small-*`, `--kui-typography-t-body-*`, `--kui-typography-t-caption-*`    |
+| `--kui-typography-title-large-*`, for an empty state's title                                         | `--kui-typography-t-section-*`                                                                    |
+| `--kui-typography-label-large-*`, for a snackbar's action                                            | Button's own, as anywhere else                                                                    |
+| `--kui-sizing-control-sm`, for the row's circle                                                      | `--kui-sizing-kanso-control-md`; the column's button takes `--kui-sizing-kanso-control-lg`        |
+| `--kui-spacing-*`                                                                                    | `--kui-spacing-kanso-*`; the tooltip's 4, 6 and 10dp and the strip's 6dp are Kanso's own literals |
+| `--kui-motion-duration-medium1` (Snackbar), `--kui-motion-duration-short3` (Tooltip)                 | `--kui-motion-duration-medium2`, `--kui-motion-duration-short2`                                   |
 
 ### Upgrading to a product's own colour
 

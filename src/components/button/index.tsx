@@ -54,6 +54,8 @@ import {
   usePending,
 } from '../../button/pending'
 import { drawnSize } from '../../button/size'
+import { ButtonStylesContext } from '../../button/slots'
+import { paletteWith, stylesWith } from '../../button/styles'
 import { IconStyleContext } from '../../glyphs/icon-style'
 import { hitSlop, usePressFeedback } from '../../press'
 import { refsOf } from '../../ref'
@@ -553,7 +555,10 @@ function Button({
   const selectable = isToggle || membership !== undefined
   const selected = membership?.selected ?? action.selected
   const paletteName = paletteOf(variant, isDisabled, selectable, selected)
-  const colors = palettesOf(theme)[paletteName]
+  // A component drawn on Button, such as Snackbar's action, lays its own
+  // colour, height and ring over the button's; see src/button/slots.ts.
+  const own = use(ButtonStylesContext)
+  const colors = paletteWith(palettesOf(theme)[paletteName], own)
 
   // The width a standard group widens the button from, recorded as it is
   // laid out, before the press feedback that tells the group of a press.
@@ -615,7 +620,9 @@ function Button({
       {...triggerProps}
       {...feedback.handlers}
       disabled={isDisabled}
-      hitSlop={ownHitSlop ?? hitSlop(theme.sizing[HEIGHTS[size]])}
+      hitSlop={
+        ownHitSlop ?? hitSlop(own?.height ?? theme.sizing[HEIGHTS[size]])
+      }
       onLayout={shaped.onLayout}
       onLongPress={pending ? undefined : longPress}
       onPress={
@@ -637,6 +644,7 @@ function Button({
         shift,
         group?.keepsTarget === true ? groupStyles.target : undefined,
         feedback.ring,
+        stylesWith(own, feedback.ring),
         style,
       )}
     >

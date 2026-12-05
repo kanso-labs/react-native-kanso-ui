@@ -44,7 +44,7 @@ const Default: Story = {
   parameters: FRAMED,
   render: (args) => (
     <View style={styles.row}>
-      <Tooltip {...args} defaultOpen side="bottom">
+      <Tooltip {...args} defaultOpen>
         <Button variant="outlined">Hover or press and hold</Button>
       </Tooltip>
     </View>
@@ -60,14 +60,14 @@ const OnAnIconButton: Story = {
   parameters: FRAMED,
   render: (args) => (
     <View style={styles.row}>
-      <Tooltip {...args} defaultOpen side="bottom">
+      <Tooltip {...args} defaultOpen>
         <IconButton aria-label="Search">{SEARCH}</IconButton>
       </Tooltip>
     </View>
   ),
 }
 
-// Its own story because the cap is what a long label runs into: 320dp wide at
+// Its own story because the cap is what a long label runs into: 240dp wide at
 // most, with the label running on over as many lines as it needs.
 const LongLabel: Story = {
   args: {
@@ -77,14 +77,14 @@ const LongLabel: Story = {
   parameters: FRAMED,
   render: (args) => (
     <View style={styles.row}>
-      <Tooltip {...args} defaultOpen side="bottom">
+      <Tooltip {...args} defaultOpen>
         <Button variant="outlined">Hover or press and hold</Button>
       </Tooltip>
     </View>
   ),
 }
 
-// Opens above by default and flips to the opposite side when there is no
+// Opens below by default and flips to the opposite side when there is no
 // room; `side` and `align` place it and `sideOffset` sets the gap. Hover a
 // button, or hold a press on it, to see each tooltip open.
 const Sides: Story = {
@@ -106,6 +106,23 @@ const Sides: Story = {
   ),
 }
 
-export { Default, LongLabel, OnAnIconButton, Sides }
+// A hint rather than a name: a shortcut the button's own name does not
+// hold, which a screen reader hears after the name.
+const AsAHint: Story = {
+  args: {
+    label: 'Ctrl+K',
+    purpose: 'hint',
+  },
+  parameters: FRAMED,
+  render: (args) => (
+    <View style={styles.row}>
+      <Tooltip {...args} defaultOpen>
+        <IconButton aria-label="Search">{SEARCH}</IconButton>
+      </Tooltip>
+    </View>
+  ),
+}
+
+export { AsAHint, Default, LongLabel, OnAnIconButton, Sides }
 
 export default meta

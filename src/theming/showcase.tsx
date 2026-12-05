@@ -232,7 +232,7 @@ const BADGED_COUNT = (
   </Badge>
 )
 
-// The empty state's mark and its one button, one stable value per render.
+// The empty state's row icon and its one button, one stable value per render.
 const EMPTY_ICON = <PlusGlyph />
 const EMPTY_ACTION = { label: 'Label', onPress: () => {} }
 
@@ -1101,14 +1101,13 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="A mark on the primary container pair for a first use, on surface-container-highest for a status, and a check in the primary role for a list done."
+        description="The four status marks and the title read Kanso's ink, the line its ink-muted and the t-section and t-body type steps, and the button the accent, or the container for a status, that a scheme sets."
         title="EmptyState"
       >
         <Stack gap="lg">
           <EmptyState
             action={EMPTY_ACTION}
             description="Supporting line"
-            icon={EMPTY_ICON}
             title="Headline"
           />
           <EmptyState
@@ -1120,7 +1119,6 @@ function Showcase({ name }: ShowcaseProps) {
           <EmptyState
             action={EMPTY_ACTION}
             description="Supporting line"
-            icon={EMPTY_ICON}
             kind="status"
             title="Headline"
           />
@@ -1724,7 +1722,7 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="A message on the inverse surface, which is the one place a scheme's inverse pair is drawn. It has no trigger of its own, so the page carries a button that shows one."
+        description="A message on Kanso's ink, its text in on-ink and its action and focus ring in accent-on-ink, with its corner and lift off the --kui-radius-kanso-* and --kui-shadow-kanso-* steps. It has no trigger of its own, so the page carries a button that shows one."
         title="Snackbar"
       >
         <View style={styles.row}>
@@ -1994,12 +1992,12 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="The inverse surface again, at the label size, anchored to the control it describes."
+        description="Kanso's ink again, at the caption size, under the icon-only control it names."
         title="Tooltip"
       >
         <View style={styles.row}>
-          <Tooltip label="Supporting text">
-            <Button variant="outlined">Hover or press and hold</Button>
+          <Tooltip label="Add">
+            <IconButton aria-label="Add">{PLUS}</IconButton>
           </Tooltip>
         </View>
       </Section>

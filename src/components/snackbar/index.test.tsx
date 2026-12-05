@@ -29,7 +29,6 @@ import type { SnackbarOptions, SnackbarProps, SnackbarQueue } from '.'
 import { Snackbar } from '.'
 import { ThemeScope } from '../../theme-scope'
 import { scopeFor } from '../../theme/scope'
-import { demoThemes } from '../../theming/themes'
 
 // What the next snackbar the device draws is told about reduced motion.
 let mockReducedMotion = false
@@ -51,8 +50,6 @@ const INITIAL = {
 const INSETS: EdgeInsets = { bottom: 34, left: 12, right: 8, top: 47 }
 
 const OFFSET = { marginBottom: 4 }
-
-const STRIP_HEIGHT = 48
 
 async function advance(milliseconds: number) {
   await act(() => {
@@ -84,12 +81,25 @@ function colorOf(element: { props: { style?: StyleProp<TextStyle> } }) {
   return StyleSheet.flatten([element.props.style])?.color
 }
 
-// Lays the strip out at a single line's height, which is how far it rises.
-async function layOutStrip() {
-  await fireEvent(strip(), 'layout', {
-    nativeEvent: { layout: { height: STRIP_HEIGHT, width: 320, x: 0, y: 0 } },
+// Says a closed message has gone once its exit fade has run, and not
+// before: a message closed late is still on screen then.
+async function expectGone(message: string) {
+  await advance(motion.durationShort2)
+  expect(screen.queryByText(message)).toBeNull()
+}
+
+// Has the browser report forced colours, as Windows High Contrast does,
+// until the test ends.
+function forceColors() {
+  const query = {
+    addEventListener() {},
+    matches: true,
+    removeEventListener() {},
+  }
+  Object.defineProperty(globalThis, 'matchMedia', {
+    configurable: true,
+    value: () => query,
   })
-  await advance(0)
 }
 
 // The paths drawn anywhere under a view, which is how a glyph is told apart.
@@ -170,6 +180,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  Reflect.deleteProperty(globalThis, 'matchMedia')
   mockReducedMotion = false
   Dimensions.set(INITIAL)
   jest.restoreAllMocks()
@@ -227,6 +238,7 @@ describe('Snackbar', () => {
         queue.close(second)
       })
 
+      await advance(motion.durationShort2)
       expect(region().children).toEqual([])
     })
 
@@ -253,7 +265,7 @@ describe('Snackbar', () => {
         queue.close(key)
       })
 
-      expect(screen.queryByText('Label')).toBeNull()
+      await expectGone('Label')
       expect(onClose).toHaveBeenCalledTimes(1)
     })
 
@@ -282,6 +294,7 @@ describe('Snackbar', () => {
         queue.clear()
       })
 
+      await advance(motion.durationShort2)
       expect(region().children).toEqual([])
       expect(onClose).toHaveBeenCalledTimes(1)
     })
@@ -304,24 +317,50 @@ describe('Snackbar', () => {
   })
 
   describe('the announcement', () => {
-    it.each(['ios', 'android'] as const)(
-      'says each message on %s, after what is being said',
-      async (os) => {
-        jest.replaceProperty(Platform, 'OS', os)
-        const said = spyOnAnnouncements()
-        const queue = new Snackbar.Queue()
-        await renderSnackbar(queue)
+    it('says each message on iOS, after what is being said', async () => {
+      jest.replaceProperty(Platform, 'OS', 'ios')
+      const said = spyOnAnnouncements()
+      const queue = new Snackbar.Queue()
+      await renderSnackbar(queue)
 
-        await announce(queue, 'First item')
-        await announce(queue, 'Second item')
+      await announce(queue, 'First item')
+      await announce(queue, 'Second item')
 
-        expect(said.mock.calls).toEqual([
-          ['First item', { queue: true }],
-          ['Second item', { queue: true }],
-        ])
-        expect(region().props['aria-live']).toBeUndefined()
-      },
-    )
+      expect(said.mock.calls).toEqual([
+        ['First item', { queue: true }],
+        ['Second item', { queue: true }],
+      ])
+      expect(region().props.accessibilityLiveRegion).toBeUndefined()
+      expect(region().props['aria-live']).toBeUndefined()
+    })
+
+    // Fabric flattens a view with layout props alone into its parent, and
+    // the live region with it, so the region is kept a native view.
+    it('is a polite live region on Android, mounted before any message and kept a view of its own', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android')
+      const queue = new Snackbar.Queue()
+      await renderSnackbar(queue)
+
+      expect(region().props.accessibilityLiveRegion).toBe('polite')
+      expect(region().props.collapsable).toBe(false)
+
+      await announce(queue, 'First item')
+
+      expect(screen.getByText('First item')).toBeTruthy()
+    })
+
+    // Until a device confirms TalkBack reads the region, a message read
+    // twice is a smaller failure than one never read.
+    it('announces each message on Android as well', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android')
+      const said = spyOnAnnouncements()
+      const queue = new Snackbar.Queue()
+      await renderSnackbar(queue)
+
+      await announce(queue, 'First item')
+
+      expect(said.mock.calls).toEqual([['First item', { queue: true }]])
+    })
 
     it('is a polite live region under React Native Web', async () => {
       jest.replaceProperty(Platform, 'OS', 'web')
@@ -332,42 +371,70 @@ describe('Snackbar', () => {
       await announce(queue, 'First item')
 
       expect(region().props['aria-live']).toBe('polite')
+      expect(region().props.accessibilityLiveRegion).toBeUndefined()
       expect(said).not.toHaveBeenCalled()
     })
 
     it('says nothing while the queue is empty', async () => {
+      jest.replaceProperty(Platform, 'OS', 'ios')
       const said = spyOnAnnouncements()
       await renderSnackbar(new Snackbar.Queue())
 
       expect(said).not.toHaveBeenCalled()
     })
+
+    it('never moves focus to the strip', async () => {
+      const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      const queue = new Snackbar.Queue()
+      await renderSnackbar(queue)
+
+      await announce(queue, 'Label', {
+        action: { label: 'Undo', onPress() {} },
+      })
+
+      expect(send).not.toHaveBeenCalled()
+    })
   })
 
   describe('how long a message stays', () => {
-    it('closes a message alone after five seconds', async () => {
+    it('closes a message alone after six seconds', async () => {
       const queue = new Snackbar.Queue()
       const onClose = jest.fn()
       await renderSnackbar(queue)
       await announce(queue, 'Label', { onClose })
 
-      await advance(4999)
+      await advance(5999)
       expect(screen.getByText('Label')).toBeTruthy()
 
       await advance(1)
-      expect(screen.queryByText('Label')).toBeNull()
+      await expectGone('Label')
       expect(onClose).toHaveBeenCalledTimes(1)
     })
 
-    it('closes a message after the timeout it was given', async () => {
+    it('closes a message after a longer timeout it was given', async () => {
+      const queue = new Snackbar.Queue()
+      await renderSnackbar(queue)
+      await announce(queue, 'Label', { timeout: 8000 })
+
+      await advance(7999)
+      expect(screen.getByText('Label')).toBeTruthy()
+
+      await advance(1)
+      await expectGone('Label')
+    })
+
+    it('holds a shorter timeout to six seconds, and says so in development', async () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
       const queue = new Snackbar.Queue()
       await renderSnackbar(queue)
       await announce(queue, 'Label', { timeout: 2000 })
 
-      await advance(1999)
+      await advance(5999)
       expect(screen.getByText('Label')).toBeTruthy()
 
       await advance(1)
-      expect(screen.queryByText('Label')).toBeNull()
+      await expectGone('Label')
+      expect(warn.mock.calls.join(' ')).toMatch(/6000ms/)
     })
 
     it('keeps a message with a timeout of 0 until it is closed', async () => {
@@ -392,41 +459,136 @@ describe('Snackbar', () => {
       expect(screen.getByText('Second item')).toBeTruthy()
     })
 
-    it('keeps a message with an action past any timer, until the action closes it', async () => {
+    it('closes a message with an action after ten seconds while no screen reader runs', async () => {
+      jest.replaceProperty(Platform, 'OS', 'ios')
       const queue = new Snackbar.Queue()
-      const onClose = jest.fn()
-      const onPress = jest.fn()
       await renderSnackbar(queue)
       await announce(queue, 'Label', {
-        action: { label: 'Undo', onPress },
-        onClose,
+        action: { label: 'Undo', onPress() {} },
+      })
+
+      await advance(9999)
+      expect(screen.getByText('Label')).toBeTruthy()
+
+      await advance(1)
+      await expectGone('Label')
+    })
+
+    it('holds a shorter timeout with an action to ten seconds', async () => {
+      jest.spyOn(console, 'warn').mockImplementation(() => {})
+      jest.replaceProperty(Platform, 'OS', 'ios')
+      const queue = new Snackbar.Queue()
+      await renderSnackbar(queue)
+      await announce(queue, 'Label', {
+        action: { label: 'Undo', onPress() {} },
+        timeout: 7000,
+      })
+
+      await advance(9999)
+      expect(screen.getByText('Label')).toBeTruthy()
+
+      await advance(1)
+      await expectGone('Label')
+    })
+
+    it.each(['ios', 'android'] as const)(
+      'keeps a message with an action until it is closed while a screen reader runs on %s',
+      async (os) => {
+        jest.replaceProperty(Platform, 'OS', os)
+        jest
+          .spyOn(AccessibilityInfo, 'isScreenReaderEnabled')
+          .mockResolvedValue(true)
+        const recommended = jest.spyOn(
+          AccessibilityInfo,
+          'getRecommendedTimeoutMillis',
+        )
+        const queue = new Snackbar.Queue()
+        const onClose = jest.fn()
+        const onPress = jest.fn()
+        await renderSnackbar(queue)
+        await announce(queue, 'Label', {
+          action: { label: 'Undo', onPress },
+          onClose,
+          timeout: 12_000,
+        })
+
+        await advance(60_000)
+        expect(screen.getByText('Label')).toBeTruthy()
+        expect(recommended).not.toHaveBeenCalled()
+
+        await fireEvent.press(screen.getByRole('button', { name: 'Undo' }))
+
+        expect(onPress).toHaveBeenCalledTimes(1)
+        expect(onClose).toHaveBeenCalledTimes(1)
+        expect(onPress.mock.invocationCallOrder[0]).toBeLessThan(
+          onClose.mock.invocationCallOrder[0],
+        )
+        await expectGone('Label')
+      },
+    )
+
+    it('keeps a message with an action until it is closed once a screen reader starts', async () => {
+      jest.replaceProperty(Platform, 'OS', 'ios')
+      let changed: ((running: boolean) => void) | undefined
+      jest
+        .spyOn(AccessibilityInfo, 'addEventListener')
+        .mockImplementation((name, handler) => {
+          if (name === 'screenReaderChanged') {
+            changed = handler
+          }
+          return { remove() {} }
+        })
+      const queue = new Snackbar.Queue()
+      await renderSnackbar(queue)
+      await announce(queue, 'Label', {
+        action: { label: 'Undo', onPress() {} },
+      })
+      await advance(5000)
+
+      await act(() => {
+        changed?.(true)
+      })
+      await advance(60_000)
+
+      expect(screen.getByText('Label')).toBeTruthy()
+    })
+
+    // The web cannot tell whether a screen reader is running, so it keeps
+    // every action, as kanso-ui's does.
+    it('keeps a message with an action until it is closed under React Native Web', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
+      const asked = jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled')
+      const queue = new Snackbar.Queue()
+      await renderSnackbar(queue)
+      await announce(queue, 'Label', {
+        action: { label: 'Undo', onPress() {} },
       })
 
       await advance(60_000)
+
       expect(screen.getByText('Label')).toBeTruthy()
-
-      await fireEvent.press(screen.getByRole('button', { name: 'Undo' }))
-
-      expect(onPress).toHaveBeenCalledTimes(1)
-      expect(onClose).toHaveBeenCalledTimes(1)
-      expect(onPress.mock.invocationCallOrder[0]).toBeLessThan(
-        onClose.mock.invocationCallOrder[0],
-      )
-      expect(screen.queryByText('Label')).toBeNull()
+      expect(asked).not.toHaveBeenCalled()
     })
 
-    // Greedy line breaking on Android, so an action as wide as its words
-    // keeps its last (#853).
-    it('breaks its action greedily on Android', async () => {
+    // A message that stays never stalls the queue: the next replaces it.
+    it('lets a newer message replace one that stays until it is closed', async () => {
+      jest
+        .spyOn(AccessibilityInfo, 'isScreenReaderEnabled')
+        .mockResolvedValue(true)
       const queue = new Snackbar.Queue()
+      const onClose = jest.fn()
       await renderSnackbar(queue)
-      await announce(queue, 'Label', {
-        action: { label: 'Tentar novamente', onPress() {} },
+      await announce(queue, 'First item', {
+        action: { label: 'Undo', onPress() {} },
+        onClose,
       })
+      await advance(30_000)
 
-      expect(screen.getByText('Tentar novamente').props.textBreakStrategy).toBe(
-        'simple',
-      )
+      await announce(queue, 'Second item')
+
+      expect(onClose).toHaveBeenCalledTimes(1)
+      expect(screen.queryByText('First item')).toBeNull()
+      expect(screen.getByText('Second item')).toBeTruthy()
     })
 
     it('holds the timer while a pointer is over the strip', async () => {
@@ -440,11 +602,11 @@ describe('Snackbar', () => {
       expect(screen.getByText('Label')).toBeTruthy()
 
       await fireEvent(strip(), 'pointerLeave')
-      await advance(1999)
+      await advance(2999)
       expect(screen.getByText('Label')).toBeTruthy()
 
       await advance(1)
-      expect(screen.queryByText('Label')).toBeNull()
+      await expectGone('Label')
     })
 
     it('holds the timer while one of its controls has focus', async () => {
@@ -459,11 +621,11 @@ describe('Snackbar', () => {
       expect(screen.getByText('Label')).toBeTruthy()
 
       await fireEvent(close, 'blur', {})
-      await advance(1999)
+      await advance(2999)
       expect(screen.getByText('Label')).toBeTruthy()
 
       await advance(1)
-      expect(screen.queryByText('Label')).toBeNull()
+      await expectGone('Label')
     })
 
     it("takes Android's recommended timeout for the reader", async () => {
@@ -479,8 +641,8 @@ describe('Snackbar', () => {
       expect(screen.getByText('Label')).toBeTruthy()
 
       await advance(1)
-      expect(screen.queryByText('Label')).toBeNull()
-      expect(recommended.mock.calls).toEqual([[5000]])
+      await expectGone('Label')
+      expect(recommended.mock.calls).toEqual([[6000]])
     })
 
     it('asks Android nothing for a message shown until closed', async () => {
@@ -492,9 +654,7 @@ describe('Snackbar', () => {
       const queue = new Snackbar.Queue()
       await renderSnackbar(queue)
 
-      await announce(queue, 'Label', {
-        action: { label: 'Undo', onPress() {} },
-      })
+      await announce(queue, 'Label', { timeout: 0 })
       await advance(60_000)
 
       expect(recommended).not.toHaveBeenCalled()
@@ -529,7 +689,7 @@ describe('Snackbar', () => {
 
       await fireEvent.press(screen.getByRole('button', { name: 'Dismiss' }))
 
-      expect(screen.queryByText('Label')).toBeNull()
+      await expectGone('Label')
       expect(onClose).toHaveBeenCalledTimes(1)
     })
 
@@ -556,10 +716,10 @@ describe('Snackbar', () => {
       expect(styleOf(region())).toMatchObject({
         bottom: 0,
         left: 0,
-        paddingBottom: spacing.sm,
-        paddingLeft: spacing.sm,
-        paddingRight: spacing.sm,
-        paddingTop: spacing.sm,
+        paddingBottom: spacing.kansoSm,
+        paddingLeft: spacing.kansoSm,
+        paddingRight: spacing.kansoSm,
+        paddingTop: spacing.kansoSm,
         position: 'absolute',
         right: 0,
       })
@@ -569,10 +729,10 @@ describe('Snackbar', () => {
       await renderSnackbar(new Snackbar.Queue(), {}, INSETS)
 
       expect(styleOf(region())).toMatchObject({
-        paddingBottom: spacing.sm + INSETS.bottom,
-        paddingLeft: spacing.sm + INSETS.left,
-        paddingRight: spacing.sm + INSETS.right,
-        paddingTop: spacing.sm,
+        paddingBottom: spacing.kansoSm + INSETS.bottom,
+        paddingLeft: spacing.kansoSm + INSETS.left,
+        paddingRight: spacing.kansoSm + INSETS.right,
+        paddingTop: spacing.kansoSm,
       })
     })
 
@@ -591,10 +751,9 @@ describe('Snackbar', () => {
 
       expect(styleOf(strip())).toMatchObject({ width: '100%' })
       expect(styleOf(strip()).maxWidth).toBeUndefined()
-      expect(styleOf(strip()).minWidth).toBeUndefined()
     })
 
-    it('takes between 320 and 576dp, centred, from 600dp', async () => {
+    it("takes at most Kanso's 560dp, centred, from 600dp", async () => {
       resize(600)
       const queue = new Snackbar.Queue()
       await renderSnackbar(queue)
@@ -602,37 +761,39 @@ describe('Snackbar', () => {
       await announce(queue)
 
       expect(styleOf(region()).alignItems).toBe('center')
-      expect(styleOf(strip())).toMatchObject({
-        maxWidth: 576,
-        minWidth: 320,
-        width: '100%',
-      })
+      expect(styleOf(strip())).toMatchObject({ maxWidth: 560, width: '100%' })
     })
   })
 
   describe('drawing', () => {
-    it('draws the message on the inverse surface pair', async () => {
+    it("draws the message in on-ink on Kanso's ink strip", async () => {
       const queue = new Snackbar.Queue()
       await renderSnackbar(queue)
 
       await announce(queue, 'Label')
 
       expect(styleOf(strip())).toMatchObject({
-        backgroundColor: colors.inverseSurface,
-        borderRadius: theme.radii.xs,
-        boxShadow: theme.shadows.elevation3,
+        backgroundColor: colors.ink,
+        borderRadius: theme.radii.kansoMd,
+        boxShadow: theme.shadows.kanso2,
+        columnGap: 12,
+        minHeight: 48,
+        paddingBottom: 6,
+        paddingEnd: 6,
+        paddingStart: 16,
+        paddingTop: 6,
       })
-      expect(colorOf(screen.getByText('Label'))).toBe(colors.inverseOnSurface)
+      expect(colorOf(screen.getByText('Label'))).toBe(colors.onInk)
+      expect(
+        StyleSheet.flatten(screen.getByText('Label').props.style),
+      ).toMatchObject({
+        fontSize: theme.typography.tBodySmallSize,
+      })
     })
 
-    // The inverse error is the error made to read on the inverse surface,
-    // the other scheme's error unless a theme states its own.
-    it.each<['dark' | 'light', 'dark' | 'light']>([
-      ['light', 'dark'],
-      ['dark', 'light'],
-    ])(
-      'leads a failure in %s with a 20dp warning glyph in the inverse error',
-      async (scheme, other) => {
+    it.each(['dark', 'light'] as const)(
+      'leads a failure in %s with a 20dp warning glyph in on-ink',
+      async (scheme) => {
         const queue = new Snackbar.Queue()
         await render(
           <ThemeScope scheme={scheme}>
@@ -648,45 +809,17 @@ describe('Snackbar', () => {
         const { colors: own } = scopeFor(scheme, {}).theme
 
         expect(pathsIn(glyph)).toEqual([errorPath])
-        expect(glyph.props.color).toBe(own.inverseError)
+        expect(glyph.props.color).toBe(own.onInk)
         expect(styleOf(glyph)).toMatchObject({
           alignSelf: 'flex-start',
-          marginTop: 14,
+          marginTop: 8,
         })
         expect([glyph.props.width, glyph.props.height]).toEqual([20, 20])
-        // The library's own inverse error is the other scheme's error.
-        expect(own.inverseError).toBe(scopeFor(other, {}).theme.colors.error)
-        expect(own.inverseError).not.toBe(own.error)
         expect(message.children.map(child)[0]?.props.children).toBe('Label')
       },
     )
 
-    // A scheme that states its own error states the inverse error to go
-    // with it, and the glyph takes that rather than the other scheme's.
-    it.each(['dark', 'light'] as const)(
-      'reads the inverse error a theme states, in %s',
-      async (scheme) => {
-        const { theme: editorial } = demoThemes.editorial
-        const queue = new Snackbar.Queue()
-        await render(
-          <ThemeScope scheme={scheme} theme={editorial}>
-            <Snackbar queue={queue} testID="region" />
-          </ThemeScope>,
-        )
-
-        await announce(queue, 'Label', { tone: 'failure' })
-        const { colors: own } = scopeFor(scheme, editorial).theme
-
-        expect(own.inverseError).toBe(editorial['--kui-color-inverse-error'])
-        expect(child(strip().children[0]).props.color).toBe(own.inverseError)
-        expect(own.inverseError).not.toBe(
-          scopeFor(scheme === 'dark' ? 'light' : 'dark', editorial).theme.colors
-            .error,
-        )
-      },
-    )
-
-    it('leads a message without a tone with its words, as before', async () => {
+    it('leads a message without a tone with its words', async () => {
       const queue = new Snackbar.Queue()
       await renderSnackbar(queue)
 
@@ -694,11 +827,12 @@ describe('Snackbar', () => {
         action: { label: 'Undo', onPress() {} },
       })
 
-      expect(pathsIn(strip())).toEqual([])
+      expect(pathsIn(child(strip().children[0]))).toEqual([])
       expect(styleOf(child(strip().children[0])).flexBasis).toBe('50%')
     })
 
     it('keeps the glyph from a screen reader, which hears the words alone', async () => {
+      jest.replaceProperty(Platform, 'OS', 'ios')
       const queue = new Snackbar.Queue()
       const spy = spyOnAnnouncements()
       await renderSnackbar(queue)
@@ -713,15 +847,97 @@ describe('Snackbar', () => {
       expect(spy.mock.calls.map(([words]) => words)).toEqual(['Label'])
     })
 
-    it('draws the action label in inverse primary', async () => {
+    it("draws the action as the library's text Button in accent-on-ink, 36dp tall", async () => {
       const queue = new Snackbar.Queue()
       await renderSnackbar(queue)
 
       await announce(queue, 'Label', {
         action: { label: 'Undo', onPress() {} },
       })
+      const undo = screen.getByRole('button', { name: 'Undo' })
 
-      expect(colorOf(screen.getByText('Undo'))).toBe(colors.inversePrimary)
+      expect(colorOf(screen.getByText('Undo'))).toBe(colors.accentOnInk)
+      expect(styleOf(undo)).toMatchObject({ minHeight: 36, paddingVertical: 0 })
+      expect(screen.getByText('Undo').props.textBreakStrategy).toBe('simple')
+    })
+
+    it("draws Close as the library's IconButton in on-ink, 36dp square", async () => {
+      const queue = new Snackbar.Queue()
+      await renderSnackbar(queue)
+
+      await announce(queue, 'Label', { showCloseButton: true })
+      const close = screen.getByRole('button', { name: 'Close' })
+
+      expect(styleOf(close)).toMatchObject({ height: 36, width: 36 })
+      expect(pathsIn(close)).toHaveLength(1)
+    })
+
+    // A 36dp control in a strip that pads it 6dp above and below reaches 48dp
+    // tall inside the strip, and never past it.
+    it('gives each control a 48dp-tall target inside the strip', async () => {
+      const queue = new Snackbar.Queue()
+      await renderSnackbar(queue)
+
+      await announce(queue, 'Label', {
+        action: { label: 'Undo', onPress() {} },
+        showCloseButton: true,
+      })
+      const undo = screen.getByRole('button', { name: 'Undo' })
+      const close = screen.getByRole('button', { name: 'Close' })
+
+      expect(undo.props.hitSlop).toMatchObject({ bottom: 6, top: 6 })
+      expect(close.props.hitSlop).toEqual({
+        bottom: 6,
+        left: 2,
+        right: 6,
+        top: 6,
+      })
+    })
+
+    it('rings a focused control in accent-on-ink', async () => {
+      const queue = new Snackbar.Queue()
+      await renderSnackbar(queue)
+      await announce(queue, 'Label', {
+        action: { label: 'Undo', onPress() {} },
+      })
+      const undo = screen.getByRole('button', { name: 'Undo' })
+
+      await fireEvent(undo, 'focus', {})
+
+      expect(
+        styleOf(screen.getByRole('button', { name: 'Undo' })).outlineColor,
+      ).toBe(colors.accentOnInk)
+    })
+
+    // Under forced colours the ink fill is painted over: the strip keeps a
+    // border the mode recolours, and the ring is the mode's own Highlight.
+    it('keeps an edge and rings its controls in Highlight under forced colours on the web', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
+      forceColors()
+      const queue = new Snackbar.Queue()
+      await renderSnackbar(queue)
+      await announce(queue, 'Label', {
+        action: { label: 'Undo', onPress() {} },
+      })
+
+      expect(styleOf(strip())).toMatchObject({
+        borderColor: colors.ink,
+        borderWidth: 1,
+      })
+
+      await fireEvent(screen.getByRole('button', { name: 'Undo' }), 'focus', {})
+
+      expect(
+        styleOf(screen.getByRole('button', { name: 'Undo' })).outlineColor,
+      ).toBe('Highlight')
+    })
+
+    it('keeps no edge without forced colours', async () => {
+      const queue = new Snackbar.Queue()
+      await renderSnackbar(queue)
+      await announce(queue)
+
+      expect(styleOf(strip()).borderWidth).toBeUndefined()
     })
 
     it('lets the controls drop beneath a message that needs the room', async () => {
@@ -739,27 +955,29 @@ describe('Snackbar', () => {
       })
       expect(styleOf(controls)).toMatchObject({
         flexShrink: 0,
+        gap: 4,
         marginStart: 'auto',
       })
     })
 
-    it('rises its own height and fades in over the medium duration', async () => {
+    it("rises Kanso's 16dp and fades in over duration-medium2", async () => {
       const queue = new Snackbar.Queue()
       await renderSnackbar(queue)
       await announce(queue)
-      await layOutStrip()
+      await advance(0)
 
       const start = getAnimatedStyle(strip())
-      await advance(motion.durationMedium1 / 2)
+      await advance(motion.durationMedium2 / 2)
       const midway = getAnimatedStyle(strip())
-      await advance(motion.durationMedium1)
+      await advance(motion.durationMedium2)
       const settled = getAnimatedStyle(strip())
 
       expect(start.opacity).toBeLessThan(0.1)
+      expect(translationOf(start)).toBeGreaterThan(15)
       expect(midway.opacity).toBeGreaterThan(0)
       expect(midway.opacity).toBeLessThan(1)
       expect(translationOf(midway)).toBeGreaterThan(0)
-      expect(translationOf(midway)).toBeLessThan(STRIP_HEIGHT)
+      expect(translationOf(midway)).toBeLessThan(16)
       expect(settled).toMatchObject({
         opacity: 1,
         transform: [{ translateY: 0 }],
@@ -770,7 +988,7 @@ describe('Snackbar', () => {
       const queue = new Snackbar.Queue()
       queue.add('First item')
       await renderSnackbar(queue)
-      await layOutStrip()
+      await advance(0)
 
       expect(getAnimatedStyle(strip())).toMatchObject({
         opacity: 1,
@@ -778,22 +996,81 @@ describe('Snackbar', () => {
       })
 
       await announce(queue, 'Second item')
-      await layOutStrip()
+      await advance(0)
 
       expect(getAnimatedStyle(strip()).opacity).toBeLessThan(0.1)
     })
 
-    it('arrives settled under reduced motion', async () => {
+    // Under reduced motion it only fades, with no movement.
+    it('fades in without rising under reduced motion', async () => {
       mockReducedMotion = true
       const queue = new Snackbar.Queue()
       await renderSnackbar(queue)
       await announce(queue)
-      await layOutStrip()
+      await advance(0)
 
-      expect(getAnimatedStyle(strip())).toMatchObject({
-        opacity: 1,
-        transform: [{ translateY: 0 }],
+      expect(translationOf(getAnimatedStyle(strip()))).toBe(0)
+      await advance(motion.durationMedium2 / 2)
+      expect(translationOf(getAnimatedStyle(strip()))).toBe(0)
+      await advance(motion.durationMedium2)
+      expect(getAnimatedStyle(strip()).opacity).toBe(1)
+    })
+  })
+
+  describe('the exit', () => {
+    it('fades out over duration-short2 before it goes, letting touches through', async () => {
+      const queue = new Snackbar.Queue()
+      const onClose = jest.fn()
+      await renderSnackbar(queue)
+      const key = await announce(queue, 'Label', { onClose })
+      await advance(motion.durationMedium2)
+
+      await act(() => {
+        queue.close(key)
       })
+      await advance(0)
+
+      expect(onClose).toHaveBeenCalledTimes(1)
+      expect(screen.getByText('Label')).toBeTruthy()
+      expect(styleOf(strip()).pointerEvents).toBe('none')
+
+      await advance(motion.durationShort2 / 2)
+      const midway = getAnimatedStyle(strip()).opacity
+
+      expect(midway).toBeGreaterThan(0)
+      expect(midway).toBeLessThan(1)
+
+      await advance(motion.durationShort2 / 2)
+
+      expect(region().children).toEqual([])
+    })
+
+    it('lets a newer message take the place of one fading out at once', async () => {
+      const queue = new Snackbar.Queue()
+      await renderSnackbar(queue)
+      const key = await announce(queue, 'First item')
+      await act(() => {
+        queue.close(key)
+      })
+
+      await announce(queue, 'Second item')
+
+      expect(screen.queryByText('First item')).toBeNull()
+      expect(screen.getByText('Second item')).toBeTruthy()
+      expect(region().children).toHaveLength(1)
+    })
+
+    it('goes at once under reduced motion', async () => {
+      mockReducedMotion = true
+      const queue = new Snackbar.Queue()
+      await renderSnackbar(queue)
+      const key = await announce(queue, 'Label')
+
+      await act(() => {
+        queue.close(key)
+      })
+
+      expect(region().children).toEqual([])
     })
   })
 

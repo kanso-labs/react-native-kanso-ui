@@ -420,6 +420,7 @@ export { Tooltip } from './components/tooltip'
 export type {
   TooltipAlign,
   TooltipProps,
+  TooltipPurpose,
   TooltipSide,
 } from './components/tooltip'
 export { Tree, TreeItem, TreeLoadMore, TreeSection } from './components/tree'
