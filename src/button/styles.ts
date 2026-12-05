@@ -8,7 +8,10 @@ import { palette } from './palettes'
 /**
  * A button's palette with the colour a `ButtonStylesContext` gives it laid
  * over the variant's: the label, the icon and the state layers, over the
- * variant's own container.
+ * variant's own container. The colour is laid over a disabled button's
+ * palette too, so a disabled button under one draws at full colour; the
+ * snackbar, the one surface that gives a colour, draws no disabled button.
+ * A surface that does would pass its own disabled colour.
  */
 function paletteWith(colors: Palette, own: ButtonStyles | null): Palette {
   return own?.color === undefined

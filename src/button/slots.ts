@@ -61,13 +61,13 @@ type ButtonStyles = {
 }
 
 /**
- * What a button takes on inside a `Tooltip`, whichever slot it fills: its
- * node, which the tooltip is placed against, the tooltip's label as its
- * accessibility hint where the tooltip is a hint, and the pointer and the held press that open and close
- * the tooltip. The handlers run after the button's own and an overlay
- * trigger's. Kept apart from the slots so that a tooltip and the overlay a
- * button opens can wrap it in either order, and a close button and a link
- * take one too.
+ * What a button takes on inside a `Tooltip`, whichever slot it fills: its node,
+ * which the tooltip is placed against, the tooltip's label as its accessibility
+ * hint where the tooltip is a hint, and the pointer and the held press that
+ * open and close the tooltip. The handlers run after the button's own and an
+ * overlay trigger's. Kept apart from the slots so that a tooltip and the
+ * overlay a button opens can wrap it in either order, and a close button and a
+ * link take one too.
  */
 type ButtonTooltip = {
   /**
