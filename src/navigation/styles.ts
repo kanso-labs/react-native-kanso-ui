@@ -1,5 +1,6 @@
 import { StyleSheet } from 'react-native'
 
+import { TARGET_SIZE } from '../press'
 import { themedStyles } from '../theme/styles'
 
 // The pill a bar's or a collapsed rail's destination holds its icon in:
@@ -16,7 +17,8 @@ const BAR_PILL_RADIUS = INDICATOR.height / 2
 const BAR_ITEM_HEIGHT = 52
 
 // Kanso's pane row, 44dp, and the 22dp icon it holds, which no sizing step
-// holds: Kanso's icon steps are 16, 20, 24 and 40.
+// holds: Kanso's icon steps are 16, 20, 24 and 40. On iOS and Android the
+// row is at least `TARGET_SIZE` instead; see src/navigation's header.
 const PANE_ROW_HEIGHT = 44
 const PANE_ICON = 22
 
@@ -70,6 +72,10 @@ const styles = StyleSheet.create({
   labelWrapped: {
     alignSelf: 'stretch',
     textAlign: 'center',
+  },
+  // A pane row on iOS and Android, at least a touch target tall.
+  paneTarget: {
+    minHeight: TARGET_SIZE,
   },
   // A destination without a browser's own ring. The destination is what
   // takes focus and draws the ring, on itself or on its indicator, so a
@@ -176,13 +182,13 @@ const stylesOf = themedStyles(({ colors, radii, spacing }) =>
     paneEnlarged: {
       paddingVertical: spacing.kansoSm,
     },
-    // The 22dp icon's box.
+    // The 22dp icon's box, which grows to hold a project's avatar.
     paneIcon: {
       alignItems: 'center',
       flexShrink: 0,
-      height: PANE_ICON,
       justifyContent: 'center',
-      width: PANE_ICON,
+      minHeight: PANE_ICON,
+      minWidth: PANE_ICON,
     },
     // The fill's corners, the pill's.
     pill: {

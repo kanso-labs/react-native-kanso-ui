@@ -1,8 +1,8 @@
 import type { ComponentRef, ReactNode, Ref } from 'react'
 import type { StyleProp, TextStyle, ViewProps, ViewStyle } from 'react-native'
 
-import { useMemo } from 'react'
-import { Text as NativeText, StyleSheet, View } from 'react-native'
+import { useId, useMemo } from 'react'
+import { Text as NativeText, Platform, StyleSheet, View } from 'react-native'
 
 import type { NavigationPaneDestinationProps } from '../../navigation'
 
@@ -36,9 +36,15 @@ import { nativeWeight, useTypeRole } from '../../typography/roles'
 // landmark holding lists of links, so a reader says how many rows a section
 // holds. The pane here takes the `navigation` role, which React Native Web
 // draws as that landmark and iOS and Android leave unannounced, and each row
-// is a link; a section is a group named by its heading, and the heading is a
-// heading, so a reader still hears which section a row is in. Lists are
-// left out, since a link is no list item to React Native Web's axe checks.
+// is a link; a section's heading is a heading, so a reader still hears which
+// section a row is in. On the web the section is a group named by that
+// heading, through `aria-labelledby`, so the name is the words drawn rather
+// than a second copy of them. iOS and Android have no reference from a view
+// to the text naming it, and a copy in the group's own `aria-label` could
+// have TalkBack stop on the group and again on the heading, so there the
+// section is a group with no name of its own and the heading says it. Lists
+// are left out, since a link is no list item to React Native Web's axe
+// checks.
 
 type NavigationPaneItemProps = NavigationPaneDestinationProps
 
@@ -125,7 +131,7 @@ const stylesOf = themedStyles(({ colors, spacing, typography }) =>
  *     <NavigationPane.Item
  *       aria-label="First project, balance plus 241.86"
  *       href="/projects/first"
- *       icon={<Avatar name="First project" shape="square" size="sm" />}
+ *       icon={<Avatar decorative group name="First project" size="sm" />}
  *       trailing="+241.86"
  *     >
  *       First project
@@ -135,7 +141,7 @@ const stylesOf = themedStyles(({ colors, spacing, typography }) =>
  * ```
  *
  * A label stays on one line, cut short with an ellipsis, until the device's
- * text is enlarged; then it wraps, and its row grows past 44dp to hold it.
+ * text is enlarged; then it wraps, and its row grows to hold it.
  *
  * `style`, `ref` and `testID` land on the pane's own view. Name it with
  * `aria-label`, since a screen usually has more than one navigation
@@ -181,8 +187,8 @@ function NavigationPaneItem(props: NavigationPaneItemProps) {
 
 /**
  * A titled group of a navigation pane's destinations, such as the reader's
- * projects, under a heading. A screen reader hears the group named by its
- * heading. `style`, `ref` and `testID` land on the section's own view.
+ * projects, under a heading. A screen reader hears the heading, which names
+ * the group on the web. `style`, `ref` and `testID` land on the section's own view.
  */
 function NavigationPaneSection({
   children,
@@ -193,10 +199,18 @@ function NavigationPaneSection({
   const theme = useTheme()
   const own = stylesOf(theme)
   const role = useTypeRole('tLabel')
+  const headingId = useId()
+  const web = Platform.OS === 'web'
 
   return (
-    <View aria-label={title} role="group" {...props} style={style}>
+    <View
+      aria-labelledby={web ? headingId : undefined}
+      role="group"
+      {...props}
+      style={style}
+    >
       <NativeText
+        id={web ? headingId : undefined}
         role="heading"
         style={composeStyles<TextStyle>(role, own.heading)}
       >

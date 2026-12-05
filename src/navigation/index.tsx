@@ -71,7 +71,12 @@ import {
 // **Kanso's pane row**, from its NavigationPane page: a 44dp row with 12dp
 // corners, 16dp in at its start and 12dp at its end, holding a 22dp icon,
 // or a project's avatar, and its label 12dp after it at 14/20 and weight
-// 500, the two in `ink-muted`. The current row is lifted onto
+// 500, the two in `ink-muted`. The icon's box grows to hold an avatar wider
+// than it, as web's does, so a project's label starts after its avatar
+// rather than under its edge. **On iOS and Android a row is at least 48dp
+// tall, where Kanso's page gives 44**, for Menu's reason: the pane is a
+// tablet's, used by touch, and 48dp is the least a touch target measures,
+// src/press's `TARGET_SIZE`. The web keeps Kanso's 44. The current row is lifted onto
 // `kanso-surface` with `shadow-1`, carries the 3dp by 18dp `accent`
 // selection bar 4dp inside its start edge, and sets its label in `ink` at
 // weight 600, four cues, never colour alone. Hover, focus and press lay
@@ -560,6 +565,9 @@ function labelStyleOf(
   return { color: labelColorOf(theme, form, isDisabled, selected) }
 }
 
+// The name a destination is read by: its own `aria-label`, or its label
+// followed by its badge's words while the badge is drawn. A label that is
+// not a string leaves the name to `aria-label`.
 function nameOf(
   children: ReactNode,
   ariaLabel: string | undefined,
@@ -693,6 +701,7 @@ function PaneDestination({
       style={composeStyles<ViewStyle>(
         styles.unringed,
         own.pane,
+        Platform.OS === 'web' ? undefined : styles.paneTarget,
         fontScale > 1 ? own.paneEnlarged : undefined,
         selected ? own.paneCurrent : undefined,
         selected ? { boxShadow: shadows.kanso1 } : undefined,
@@ -730,9 +739,6 @@ function PaneDestination({
   )
 }
 
-// The name a destination is read by: its own `aria-label`, or its label
-// followed by its badge's words while the badge is drawn. A label that is
-// not a string leaves the name to `aria-label`.
 /**
  * A pane row's name: everything the row shows in words, in the order it
  * shows them. The label, then its count, in `badgeLabel`'s words or as the

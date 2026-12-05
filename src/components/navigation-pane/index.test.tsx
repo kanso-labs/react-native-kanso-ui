@@ -2,6 +2,7 @@ import type { StyleProp, TextStyle, ViewStyle } from 'react-native'
 import type { TestInstance, TestNode } from 'test-renderer'
 
 import { afterEach, describe, expect, it, jest } from '@jest/globals'
+import { composeStories } from '@storybook/react'
 import {
   fireEvent,
   render,
@@ -13,10 +14,12 @@ import { Dimensions, Platform, StyleSheet, Text } from 'react-native'
 import type { NavigationPaneItemProps } from '.'
 
 import { NavigationPane } from '.'
+import preview from '../../../.storybook/preview'
 import { useIconStyle } from '../../glyphs/icon-style'
 import { RouterProvider } from '../../router'
 import { withOpacity } from '../../theme/color'
 import { scopeFor } from '../../theme/scope'
+import * as stories from './index.stories'
 
 let mockForced = false
 
@@ -242,14 +245,32 @@ describe('NavigationPane', () => {
       expect(row('Label')).toBeTruthy()
     })
 
-    it('names a section’s group by its heading, which is a heading', async () => {
+    // A copy of the heading's words in the group's own name could have
+    // TalkBack stop on the group and again on the heading.
+    it.each(['android', 'ios'] as const)(
+      'leaves a section’s group to its heading on %s, with no name of its own',
+      async (os) => {
+        jest.replaceProperty(Platform, 'OS', os)
+        await renderPane()
+
+        const section = screen.getByTestId('section')
+        expect(section.props.role).toBe('group')
+        expect(section.props['aria-label']).toBeUndefined()
+        expect(section.props['aria-labelledby']).toBeUndefined()
+        expect(screen.getByRole('heading', { name: 'Headline' })).toBeTruthy()
+      },
+    )
+
+    it('names a section’s group by its heading on the web, by reference', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
       await renderPane()
 
-      expect(screen.getByTestId('section').props).toMatchObject({
-        'aria-label': 'Headline',
-        role: 'group',
-      })
-      expect(screen.getByRole('heading', { name: 'Headline' })).toBeTruthy()
+      const section = screen.getByTestId('section')
+      const heading = screen.getByRole('heading', { name: 'Headline' })
+      expect(section.props.role).toBe('group')
+      expect(section.props['aria-label']).toBeUndefined()
+      expect(typeof heading.props.id).toBe('string')
+      expect(section.props['aria-labelledby']).toBe(heading.props.id)
     })
 
     it('says a disabled row is disabled', async () => {
@@ -312,7 +333,8 @@ describe('NavigationPane', () => {
   })
 
   describe('a row', () => {
-    it('is at least 44dp with 12dp corners, 16dp in at its start and 12dp at its end', async () => {
+    it('is at least 44dp on the web, with 12dp corners, 16dp in at its start and 12dp at its end', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
       await renderPane()
 
       expect(styleOf(row('Second item'))).toMatchObject({
@@ -324,6 +346,32 @@ describe('NavigationPane', () => {
         paddingEnd: 12,
         paddingStart: 16,
       })
+    })
+
+    // The pane is a tablet's, used by touch.
+    it.each(['android', 'ios'] as const)(
+      'is at least the 48dp touch target on %s',
+      async (os) => {
+        jest.replaceProperty(Platform, 'OS', os)
+        await renderPane()
+
+        expect(styleOf(row('Second item')).minHeight).toBe(48)
+      },
+    )
+
+    // An avatar is 28dp, wider than the icon's 22: the box grows to hold it,
+    // so the label starts after it rather than under its edge.
+    it('holds its icon in a box at least 22dp, which grows to what it holds', async () => {
+      await renderPane()
+
+      const box = styleOf(
+        child(
+          within(row('Second item')).getByTestId('icon').parent ?? undefined,
+        ),
+      )
+      expect(box).toMatchObject({ minHeight: 22, minWidth: 22 })
+      expect(box.width).toBeUndefined()
+      expect(box.height).toBeUndefined()
     })
 
     it('draws its icon at 22dp and its label at 14/20 and 500, both in ink-muted', async () => {
@@ -348,7 +396,7 @@ describe('NavigationPane', () => {
       expect(labelOf('Second item').props.numberOfLines).toBe(0)
       expect(labelOf('Second item').props.adjustsFontSizeToFit).toBeUndefined()
       expect(styleOf(row('Second item'))).toMatchObject({
-        minHeight: 44,
+        minHeight: 48,
         paddingVertical: 8,
       })
     })
@@ -529,3 +577,75 @@ describe('NavigationPane', () => {
     })
   })
 })
+
+// The two stories that lead rows with avatars turn off axe's
+// label-content-name-mismatch, which counts the avatars' initials as drawn
+// words. That is right only while the initials are hidden from a screen
+// reader and every other word a row draws is in its name, which this holds
+// them to, so the switched-off rule cannot hide a real mismatch.
+describe('the stories that turn off label-content-name-mismatch', () => {
+  const composed = composeStories(stories, preview)
+
+  it.each(['CurrentProject', 'WithSection'] as const)(
+    'keeps %s’s avatars hidden, and every other word a row draws in its name',
+    async (name) => {
+      const Story = composed[name]
+      await render(<Story />)
+
+      const rows = screen.getAllByRole('link')
+      // The avatars' initials, two capitals, the one text a row draws that
+      // its name leaves out.
+      const initials = rows.flatMap((link) =>
+        link
+          .queryAll((node) => node.type === 'Text')
+          .filter((text) => /^[A-Z]{1,2}$/u.test(wordsOf(text)))
+          .map((text) => ({ link, text })),
+      )
+      expect(initials.length).toBeGreaterThan(0)
+
+      for (const { link, text } of initials) {
+        expect(hiddenAbove(text, link)).toBe(true)
+      }
+      for (const link of rows) {
+        const label: unknown =
+          link.props.accessibilityLabel ?? link.props['aria-label']
+        if (typeof label !== 'string') {
+          throw new TypeError('expected every row to be named')
+        }
+        const shown = link
+          .queryAll((node) => node.type === 'Text')
+          .filter((text) => !hiddenAbove(text, link))
+          .map((text) => wordsOf(text))
+          .filter((words) => words !== '')
+        for (const words of shown) {
+          expect(label).toContain(words)
+        }
+      }
+    },
+  )
+})
+
+// Whether a node, or a node between it and `top`, is hidden from a screen
+// reader.
+function hiddenAbove(node: TestInstance, top: TestInstance) {
+  let at: null | TestInstance = node
+  while (at !== null && at !== top) {
+    if (
+      at.props['aria-hidden'] === true ||
+      at.props.accessibilityElementsHidden === true ||
+      at.props.importantForAccessibility === 'no-hide-descendants'
+    ) {
+      return true
+    }
+    at = at.parent
+  }
+  return false
+}
+
+// The words a host text draws directly, its string children joined.
+function wordsOf(text: TestInstance) {
+  return text.children
+    .filter((part): part is string => typeof part === 'string')
+    .join('')
+    .trim()
+}

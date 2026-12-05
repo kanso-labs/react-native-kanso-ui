@@ -1024,7 +1024,7 @@ describe('Menu', () => {
       expect(item('Name')).toBeTruthy()
     })
 
-    it("draws a header in title small, inset to the items' labels", async () => {
+    it("draws a header in t-label in ink-muted, inset to the items' labels", async () => {
       await render(
         withScope(
           <Menu defaultOpen>

@@ -872,21 +872,24 @@ breaking release. Put their destinations in a `NavigationPane`, a group in a
 above, an override of a Material Design property still reaches every component
 that has not moved and silently stops reaching these:
 
-| No longer reaches Menu or NavigationBar                                    | Override instead                                                  |
-| -------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `--kui-color-surface-container` (NavigationBar)                            | `--kui-color-kanso-surface`                                       |
-| `--kui-color-surface-container-low` (Menu)                                 | `--kui-color-kanso-surface`                                       |
-| `--kui-color-secondary-container`, `--kui-color-on-secondary-container`    | `--kui-color-ink`, `--kui-color-on-ink`, for the current pill     |
-| `--kui-color-secondary`, `--kui-color-on-surface-variant`                  | `--kui-color-ink`, `--kui-color-ink-muted`                        |
-| `--kui-color-tertiary-container`, `--kui-color-on-tertiary-container`      | none: a chosen menu item has no container                         |
-| `--kui-color-on-surface` (Menu)                                            | `--kui-color-ink`                                                 |
-| `--kui-color-outline-variant`, for a menu's separator                      | `--kui-color-divider`                                             |
-| `--kui-radius-xs` (Menu), `--kui-radius-pill` (NavigationBar's pill)       | `--kui-radius-kanso-md`; the pill's 16dp is half its height       |
-| `--kui-shadow-elevation2` (Menu)                                           | `--kui-shadow-kanso-2`                                            |
-| `--kui-typography-label-medium-*`, `--kui-typography-label-large-*`        | `--kui-typography-t-caption-*` (NavigationBar), `t-body-*` (Menu) |
-| `--kui-typography-title-small-*`, for a menu's section heading             | `--kui-typography-t-label-*`                                      |
-| `--kui-spacing-*`                                                          | `--kui-spacing-kanso-*`                                           |
-| `--kui-motion-duration-long2`, `--kui-motion-easing-emphasized` (the pill) | `--kui-motion-duration-short2`, `--kui-motion-easing-standard`    |
+| No longer reaches Menu or NavigationBar                                    | Override instead                                                                                                |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `--kui-color-surface-container` (NavigationBar)                            | `--kui-color-kanso-surface`                                                                                     |
+| `--kui-color-surface-container-low` (Menu)                                 | `--kui-color-kanso-surface`                                                                                     |
+| `--kui-color-secondary-container`, `--kui-color-on-secondary-container`    | `--kui-color-ink`, `--kui-color-on-ink`, for the current pill                                                   |
+| `--kui-color-secondary`, `--kui-color-on-surface-variant`                  | `--kui-color-ink`, `--kui-color-ink-muted`                                                                      |
+| `--kui-color-tertiary-container`, `--kui-color-on-tertiary-container`      | none: a chosen menu item has no container                                                                       |
+| `--kui-color-on-surface` (Menu)                                            | `--kui-color-ink`                                                                                               |
+| `--kui-color-outline-variant`, for a menu's separator                      | `--kui-color-divider`                                                                                           |
+| `--kui-radius-xs` (Menu), `--kui-radius-pill` (NavigationBar's pill)       | `--kui-radius-kanso-md` for Menu's corners and a bar destination's; the pill's 16dp is fixed at half its height |
+| `--kui-shadow-elevation2` (Menu)                                           | `--kui-shadow-kanso-2`                                                                                          |
+| `--kui-typography-label-medium-*`, `--kui-typography-label-large-*`        | `--kui-typography-t-caption-*` (NavigationBar), `t-body-*` (Menu)                                               |
+| `--kui-typography-title-small-*`, for a menu's section heading             | `--kui-typography-t-label-*`                                                                                    |
+| `--kui-spacing-*`                                                          | `--kui-spacing-kanso-*`                                                                                         |
+| `--kui-sizing-icon-*`                                                      | `--kui-sizing-kanso-icon-lg` (NavigationBar), `--kui-sizing-kanso-icon-md` (Menu)                               |
+| `--kui-sizing-row-xs` (Menu's loading row)                                 | none: the row is the 48dp touch target                                                                          |
+| `--kui-state-layer-opacity-*`                                              | `--kui-state-layer-opacity-kanso-*`                                                                             |
+| `--kui-motion-duration-long2`, `--kui-motion-easing-emphasized` (the pill) | `--kui-motion-duration-short2`, `--kui-motion-easing-standard`                                                  |
 
 ### Upgrading to a product's own colour
 
