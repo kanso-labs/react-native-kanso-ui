@@ -519,8 +519,10 @@ name and prop still compiles, but these change what a call site draws:
   Button with the `action` object Snackbar and EmptyState take. `live` makes one
   added after the screen opened a status, or an alert when critical, which iOS
   and Android say as it arrives, when its lead and detail are text. If its
-  action goes while it holds focus, or within 1.5 seconds of a press, which is
-  how a VoiceOver or TalkBack double-tap reaches it, focus moves to its words.
+  action goes while it holds focus, focus moves to its words. On iOS and Android
+  a press, which is how a VoiceOver or TalkBack double-tap reaches it, counts as
+  focus until the alert first changes its tone, action or words after it, so a
+  slow retry still finds the cursor, or for 10 seconds when nothing changes.
 - **StatusMark is new**: a small shape before a label, four shapes for a row's
   type and four states, `done`, `next`, `late` and `now`, at two sizes. The mark
   is hidden from screen readers, so the label says the state in words.
@@ -657,26 +659,35 @@ and prop still compiles, but these change what a call site draws:
   ring in `accent-on-ink`, each with a 48dp-tall target inside the strip. A
   failure leads with its glyph in `on-ink`, where it was in the inverse error.
   It rises 16dp as it fades in over 300ms, and under reduced motion only fades;
-  it used to rise its own height, and appear at once under reduced motion.
-- **A snackbar stays longer.** A message alone leaves after six seconds, where
-  it left after five, and a message with an action after ten. While VoiceOver or
-  TalkBack is running a message with an action stays until it is closed, as
-  before; under React Native Web, which cannot tell whether a screen reader is
-  running, it always does, as kanso-ui's does. A `timeout` shorter than six
-  seconds, or ten with an action, is held to that, and a development build warns
-  once; `0` is still until closed. A message that stays never holds up the next:
-  a newer message still replaces it.
-- **A snackbar is said once on Android.** The region it appears in is a polite
-  live region, and TalkBack reads the message as it appears there; it is no
-  longer announced as well. iOS still announces it, and the web still reads it
+  it used to rise its own height, and appear at once under reduced motion. It
+  fades out over 150ms as it closes, where it went at once, and still goes at
+  once under reduced motion; `onClose` runs as the fade starts. Under forced
+  colours on the web it keeps a 1dp border, and its controls' ring is
+  `Highlight`.
+- **A snackbar with an action now leaves on its own when no screen reader is
+  running.** Main kept every message with an action until it was closed; now,
+  with neither VoiceOver nor TalkBack running, it leaves after ten seconds, so a
+  call site counting on Undo staying on screen adds it with `timeout: 0`. While
+  a screen reader is running it still stays until it is closed, and under React
+  Native Web, which cannot tell whether one is running, it always does, as
+  kanso-ui's does. A message alone leaves after six seconds, where it left after
+  five. A `timeout` shorter than six seconds, or ten with an action, is held to
+  that, and a development build warns once; `0` is still until closed. A message
+  that stays never holds up the next: a newer message still replaces it.
+- **A snackbar's region is a live region on Android.** The region it appears in
+  is a polite live region, kept a native view of its own so it is not flattened
+  away, and TalkBack reads the message as it appears there. It is still
+  announced as well until a device pass confirms the region alone is read, so
+  TalkBack may say it twice. iOS still announces it, and the web still reads it
   from its live region.
 - **Tooltip is Kanso's label**: `ink` with Kanso's 8dp corner and `shadow-2`, at
   most 240dp wide, where it was 320, its label `t-caption` in `on-ink`, padded
   6dp above and below and 10dp at the ends. It opens 4dp below the control,
   where it opened 8dp above it, and a resting pointer opens it after 500ms,
-  where it waited 1500. It fades in and out over 100ms, where it grew from its
+  where it waited 1500. It fades in and out over 150ms, where it grew from its
   trigger's edge, and under reduced motion appears and goes at once. A long
-  press still opens it on touch.
+  press still opens it on touch. Under forced colours on the web it keeps a 1dp
+  border.
 - **A tooltip's label is the control's name, not its hint.** `purpose` is new,
   as on web: `name`, the default, leaves the control's own `aria-label` as what
   a screen reader reads, and no longer hands the label over as the control's

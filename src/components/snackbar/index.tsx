@@ -31,6 +31,7 @@ import type { IconStep } from '../../glyphs/icon-style'
 import type { ResolvedTheme } from '../../theme/scope'
 
 import { ButtonStylesContext } from '../../button/slots'
+import { useForcedColors } from '../../field/contrast'
 import { CloseGlyph, ErrorGlyph } from '../../glyphs'
 import { useWindowSizeClass } from '../../hooks/useWindowSizeClass'
 import { useMessages } from '../../i18n/provider'
@@ -79,8 +80,13 @@ import { IconButton } from '../icon-button'
 //   `AccessibilityInfo`, after whatever VoiceOver is already saying.
 // - On Android the region the strip appears in is a polite live region,
 //   mounted with `Snackbar` and so on the screen before any message arrives,
-//   and TalkBack reads a message as it appears in it. It is not announced as
-//   well, which would read it twice.
+//   and TalkBack reads a message as it appears in it. The region is kept a
+//   native view of its own with `collapsable={false}`: it has layout props
+//   alone, so Fabric would otherwise flatten it into its parent, and the live
+//   region with it. A message is announced through `AccessibilityInfo` as
+//   well, as on iOS, until a device confirms TalkBack reads the region: a
+//   message read twice is a smaller failure than one never read. The device
+//   pass decides whether the announcement goes.
 // - Under React Native Web the region is a polite live region too, as web's
 //   is, and the browser's screen reader reads it as it changes.
 //
@@ -92,6 +98,16 @@ import { IconButton } from '../icon-button'
 // by a colour, which the ink strip has no room to vary. It sits beside the
 // message's first line, and is decorative, since the message's words say
 // what failed.
+//
+// **A message leaves with a fade**, Kanso's exit: the strip fades out over
+// `duration-short2` on the emphasized-accelerate curve, kanso-ui's
+// `--k-ease-exit`, letting a touch through to what is under it meanwhile.
+// Its `onClose` runs as the fade starts. A message added during the fade takes
+// the strip's place at once, and under reduced motion a message goes at once.
+//
+// **Under forced colours on the web** the ink fill is painted over, so the
+// strip keeps a 1dp border in its place, which the mode recolours, as Dialog's
+// panel does, and its controls' ring is the mode's `Highlight`, as web's is.
 
 // How long a message is shown, from Kanso's page: at least six seconds, and
 // at least ten with an action.
@@ -149,6 +165,11 @@ const stylesOf = themedStyles(({ colors, radii, shadows, spacing }) =>
       gap: spacing.kansoXs,
       marginStart: 'auto',
     },
+    // The strip's edge under forced colours on the web; see the header.
+    forcedEdge: {
+      borderColor: colors.ink,
+      borderWidth: 1,
+    },
     // The failure glyph, in `on-ink`, beside the message's first line: 8dp
     // under the strip's 6dp puts it 14dp down, centred on a 48dp strip.
     glyph: {
@@ -203,6 +224,10 @@ const stylesOf = themedStyles(({ colors, radii, shadows, spacing }) =>
 )
 
 const styles = StyleSheet.create({
+  // A strip fading out takes no touch; see the header.
+  leaving: {
+    pointerEvents: 'none',
+  },
   wide: {
     maxWidth: MAX_WIDE,
   },
@@ -393,12 +418,16 @@ function actionOf(action: SnackbarAction, close: () => void) {
 }
 
 // What the strip lays over its action: `accent-on-ink`, 36dp tall, with its
-// ring in the same colour; see the header.
-function actionStylesOf(colors: ResolvedTheme['colors']): ButtonStyles {
+// ring in the same colour, or `Highlight` under forced colours; see the
+// header.
+function actionStylesOf(
+  colors: ResolvedTheme['colors'],
+  forced: boolean,
+): ButtonStyles {
   return {
     color: colors.accentOnInk,
     height: CONTROL_HEIGHT,
-    ring: colors.accentOnInk,
+    ring: ringOf(colors, forced),
   }
 }
 
@@ -423,12 +452,16 @@ function closeReachOf(spacing: ResolvedTheme['spacing']): Insets {
 }
 
 // What the strip lays over its close button: `on-ink`, 36dp square, with its
-// ring in `accent-on-ink`; see the header.
-function closeStylesOf(colors: ResolvedTheme['colors']): ButtonStyles {
+// ring in `accent-on-ink`, or `Highlight` under forced colours; see the
+// header.
+function closeStylesOf(
+  colors: ResolvedTheme['colors'],
+  forced: boolean,
+): ButtonStyles {
   return {
     color: colors.onInk,
     height: CONTROL_HEIGHT,
-    ring: colors.accentOnInk,
+    ring: ringOf(colors, forced),
   }
 }
 
@@ -458,6 +491,20 @@ function flagOf(set: (value: boolean) => void, value: boolean) {
   return () => {
     set(value)
   }
+}
+
+// Forgets the message fading out, once its fade has run.
+function forgetOf(set: (message: null | ShownMessage) => void) {
+  return () => {
+    set(null)
+  }
+}
+
+// The controls' ring: `accent-on-ink`, or under forced colours the mode's
+// own `Highlight`, a system colour rather than a token, as web's ring is
+// there; see the header.
+function ringOf(colors: ResolvedTheme['colors'], forced: boolean) {
+  return forced ? 'Highlight' : colors.accentOnInk
 }
 
 /**
@@ -497,6 +544,16 @@ function Snackbar({
   // a screen that remounts the snackbar, and on a story seeded with one.
   const [standing] = useState(() => queue.visible()?.key)
   const { spacing } = theme
+  // The message fading out, kept on screen after the queue has closed it;
+  // see the header. A newer message, or reduced motion, lets it go at once.
+  const reduceMotion = useReducedMotion()
+  const [last, setLast] = useState(shown)
+  const [leaving, setLeaving] = useState<null | ShownMessage>(null)
+  if (shown !== last) {
+    setLast(shown)
+    setLeaving(shown === null && !reduceMotion ? last : null)
+  }
+  const drawn = shown ?? leaving
 
   return (
     <Overlay>
@@ -508,6 +565,9 @@ function Snackbar({
           Platform.OS === 'android' ? 'polite' : undefined
         }
         aria-live={Platform.OS === 'web' ? 'polite' : undefined}
+        // Kept a native view, so the live region is not flattened away with
+        // it; see the header.
+        collapsable={false}
         {...props}
         style={composeStyles<ViewStyle>(
           stylesOf(theme).region,
@@ -519,14 +579,16 @@ function Snackbar({
           style,
         )}
       >
-        {shown === null ? null : (
+        {drawn === null ? null : (
           <SnackbarStrip
-            arrives={shown.key !== standing}
+            arrives={drawn.key !== standing}
             closeLabel={closeLabel}
-            key={shown.key}
+            key={drawn.key}
+            leaving={shown === null}
+            onGone={forgetOf(setLeaving)}
             queue={queue}
             screenReader={screenReader}
-            shown={shown}
+            shown={drawn}
             wide={wide}
           />
         )}
@@ -539,6 +601,8 @@ function Snackbar({
 function SnackbarStrip({
   arrives,
   closeLabel,
+  leaving,
+  onGone,
   queue,
   screenReader,
   shown,
@@ -547,6 +611,10 @@ function SnackbarStrip({
   /** Whether the message rises into place, or is drawn there at once. */
   readonly arrives: boolean
   readonly closeLabel: string
+  /** Whether the queue has closed the message, which is fading out. */
+  readonly leaving: boolean
+  /** Run once a message fading out has gone. */
+  readonly onGone: () => void
   readonly queue: SnackbarQueue
   /** Whether a screen reader is running, `null` until the platform says. */
   readonly screenReader: boolean | null
@@ -557,6 +625,7 @@ function SnackbarStrip({
   const themed = stylesOf(theme)
   const body = useTypeRole('tBodySmall')
   const reduceMotion = useReducedMotion()
+  const forced = useForcedColors()
   const [focused, setFocused] = useState(false)
   const [hovered, setHovered] = useState(false)
   const { action, key, message, showCloseButton, tone } = shown
@@ -567,16 +636,34 @@ function SnackbarStrip({
   // motion the rise is 0 and it only fades in. One that was on screen
   // before the snackbar mounted is drawn in place at once.
   const arrived = useSharedValue(arrives ? 0 : 1)
+  // Kanso's exit, a fade alone; see the header.
+  const remaining = useSharedValue(1)
   const rise = reduceMotion ? 0 : spacing.kansoLg
   const entrance = useAnimatedStyle(() => {
     'worklet'
     const progress = arrived.get()
 
     return {
-      opacity: progress,
+      opacity: progress * remaining.get(),
       transform: [{ translateY: (1 - progress) * rise }],
     }
   })
+
+  useEffect(() => {
+    if (!leaving) {
+      return undefined
+    }
+    remaining.set(
+      withTiming(0, {
+        duration: motion.durationShort2,
+        easing: Easing.bezier(...motion.easingEmphasizedAccelerate),
+      }),
+    )
+    const timer = setTimeout(onGone, motion.durationShort2)
+    return () => {
+      clearTimeout(timer)
+    }
+  }, [leaving, motion, onGone, remaining])
 
   useEffect(() => {
     if (arrives) {
@@ -590,7 +677,7 @@ function SnackbarStrip({
   }, [arrived, arrives, motion])
 
   useEffect(() => {
-    if (Platform.OS === 'ios') {
+    if (Platform.OS === 'ios' || Platform.OS === 'android') {
       AccessibilityInfo.announceForAccessibilityWithOptions(message, {
         queue: true,
       })
@@ -601,7 +688,7 @@ function SnackbarStrip({
 
   useExpiry(
     useShownFor(durationOf(shown, screenReader)),
-    focused || hovered,
+    focused || hovered || leaving,
     close,
   )
 
@@ -612,6 +699,8 @@ function SnackbarStrip({
       style={composeStyles<AnimatedStyle<ViewStyle>>(
         themed.strip,
         wide ? styles.wide : undefined,
+        forced ? themed.forcedEdge : undefined,
+        leaving ? styles.leaving : undefined,
         entrance,
       )}
     >
@@ -630,7 +719,7 @@ function SnackbarStrip({
       {action === undefined && !showCloseButton ? null : (
         <View style={themed.controls}>
           {action === undefined ? null : (
-            <ButtonStylesContext value={actionStylesOf(colors)}>
+            <ButtonStylesContext value={actionStylesOf(colors, forced)}>
               <Button
                 onBlur={flagOf(setFocused, false)}
                 onFocus={flagOf(setFocused, true)}
@@ -642,7 +731,7 @@ function SnackbarStrip({
             </ButtonStylesContext>
           )}
           {showCloseButton ? (
-            <ButtonStylesContext value={closeStylesOf(colors)}>
+            <ButtonStylesContext value={closeStylesOf(colors, forced)}>
               <IconButton
                 aria-label={closeLabel}
                 hitSlop={closeReachOf(spacing)}
