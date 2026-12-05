@@ -602,8 +602,9 @@ compiles, but these change what a call site draws:
   `critical`, and passes over a control below a collapsed bottom sheet's fold,
   focusing its handle instead. With nothing else to focus, the panel takes focus
   itself. A field's own `autoFocus` still wins, and so does focus the call site
-  moves or a dialog opened from inside the surface takes. Focus used to stay on
-  the button that opened the surface, since React Native Web's `Modal` tried to
+  moves, or that another surface opened over it takes: a dialog, a picker or a
+  popover, from inside the surface or drawn beside it. Focus used to stay on the
+  button that opened the surface, since React Native Web's `Modal` tried to
   focus as it mounted, while still hidden. On iOS and Android the screen reader
   is still sent to the title as the surface shows, and back to its opener as it
   goes; a surface with no title sends it to its first action that is not

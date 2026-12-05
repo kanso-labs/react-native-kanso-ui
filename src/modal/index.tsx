@@ -49,7 +49,7 @@ import { SeparatorOrientationContext } from '../separator'
 import { useTheme } from '../theme/scope'
 import { composeStyles, themedStyles } from '../theme/styles'
 import { BodyTextContext, SurfaceTextsContext, useBodyTexts } from './body-text'
-import { placeInitialFocus } from './initial-focus'
+import { placeInitialFocus, windowOf } from './initial-focus'
 
 // The window a modal surface is drawn in, and what a dialog and a sheet share
 // around it: the trigger that opens it, the open state, the scrim, and where
@@ -248,9 +248,17 @@ function ModalWindow({
   const critical = useCriticalActions()
   const texts = useBodyTexts()
   const ready = focus?.ready === true
-  const nesting = useNesting(focus?.panel)
+  // The window itself is what registers with a surface this one was opened
+  // from, whatever is drawn in it, a picker's or a popover's as much as a
+  // dialog's, so focus anywhere in it counts as taken; the panel stands in
+  // where the window is no DOM element.
+  const scrimRef = useRef<HostInstance | null>(null)
+  const panelOf = focus?.panel
+  const nesting = useNesting(
+    useCallback(() => windowOf(scrimRef.current) ?? panelOf, [panelOf]),
+  )
 
-  useInitialFocus(focus, critical.marked, nesting.panels)
+  useInitialFocus(focus, critical.marked, nesting.windows)
 
   // A surface with no headline has no name to open on, so a screen reader
   // starts at its first safe action rather than at the question.
@@ -297,6 +305,7 @@ function ModalWindow({
                           aria-hidden
                           focusable={false}
                           onPress={onScrimPress}
+                          ref={scrimRef}
                           style={composeStyles<AnimatedStyle<ViewStyle>>(
                             styles.scrim,
                             scrim,
@@ -500,12 +509,12 @@ function useInitialFocus(
 }
 
 /**
- * Where a surface opened from inside another registers its panel with the
+ * Where a surface opened from inside another registers its window with the
  * one it was opened from, while it is open, so the outer one leaves focus in
  * it; see `focusTakenFrom` in initial-focus.ts.
  */
 const NestedSurfacesContext = createContext<
-  ((panel: () => unknown) => () => void) | null
+  ((window: () => unknown) => () => void) | null
 >(null)
 
 /**
@@ -562,17 +571,17 @@ function useModalTrigger(props: ModalOpenProps) {
 }
 
 /**
- * The panels of the surfaces opened from inside this one, as `panels` reads
+ * The windows of the surfaces opened from inside this one, as `windows` reads
  * them, and this surface's own registration with the one it was opened from.
  */
-function useNesting(panel: unknown) {
+function useNesting(window: () => unknown) {
   const outer = use(NestedSurfacesContext)
   const [inner] = useState(() => new Set<() => unknown>())
-  const own = useRef(panel)
+  const own = useRef(window)
   useLayoutEffect(() => {
-    own.current = panel
+    own.current = window
   })
-  useEffect(() => outer?.(() => own.current), [outer])
+  useEffect(() => outer?.(() => own.current()), [outer])
 
   const register = useCallback(
     (get: () => unknown) => {
@@ -583,9 +592,9 @@ function useNesting(panel: unknown) {
     },
     [inner],
   )
-  const panels = useCallback(() => [...inner].map((get) => get()), [inner])
+  const windows = useCallback(() => [...inner].map((get) => get()), [inner])
 
-  return { panels, register }
+  return { register, windows }
 }
 
 // Sends the screen reader back to the button that opened the surface once it

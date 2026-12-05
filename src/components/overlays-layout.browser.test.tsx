@@ -507,6 +507,31 @@ describe('Sheet, focus that is not its own', () => {
 
     expect(focused()).toBe(elementOf('cancel'))
   })
+
+  // An app that lifts the dialog's state to the screen draws it beside the
+  // sheet, outside its tree, but shows it above it.
+  it('leaves focus in a dialog drawn beside a sheet as it settles', async () => {
+    await page.viewport(412, 800)
+    await mounted(
+      'sheet-sibling',
+      <View>
+        <Sheet.Content defaultOpen>
+          <Sheet.Handle />
+          <Sheet.Header>
+            <Sheet.Title>Headline</Sheet.Title>
+          </Sheet.Header>
+          <Sheet.Body>
+            <TextField label="Label" testID="field" />
+            <View style={TALL} />
+          </Sheet.Body>
+        </Sheet.Content>
+        <OpensOnMount />
+      </View>,
+    )
+    await pastSettling()
+
+    expect(focused()).toBe(elementOf('cancel'))
+  })
 })
 
 // An alert dialog opened the frame after the sheet around it mounts, while
