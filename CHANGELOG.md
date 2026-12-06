@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.23.1](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.23.0...v0.23.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **a11y:** start TalkBack on a dialog's headline, reach each crumb and read a snackbar once on Android ([#982](https://github.com/kanso-labs/react-native-kanso-ui/issues/982)) ([cac509b](https://github.com/kanso-labs/react-native-kanso-ui/commit/cac509bb290465b33d7c9c85b9c816e4ca39da93))
+
+
+### Dependencies
+
+* update dependency @kanso-labs/kanso-ui-core to v0.8.1 ([#986](https://github.com/kanso-labs/react-native-kanso-ui/issues/986)) ([c02bef7](https://github.com/kanso-labs/react-native-kanso-ui/commit/c02bef7e956bd65691687723f95d338242dea6c2))
+
 ## [0.23.0](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.22.0...v0.23.0) (2026-12-05)
 
 
