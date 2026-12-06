@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.23.2](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.23.1...v0.23.2) (2026-12-06)
+
+
+### Dependencies
+
+* update dependency @kanso-labs/kanso-ui-core to v0.8.1 ([#958](https://github.com/kanso-labs/react-native-kanso-ui/issues/958)) ([b08c60a](https://github.com/kanso-labs/react-native-kanso-ui/commit/b08c60a91f7802629a670f0556d0ddc8de6914d4))
+* update fontsource monorepo ([#988](https://github.com/kanso-labs/react-native-kanso-ui/issues/988)) ([639d2e7](https://github.com/kanso-labs/react-native-kanso-ui/commit/639d2e7e3569e87ef11a3fd3f8a7f831e2d65fec))
+
 ## [0.23.1](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.23.0...v0.23.1) (2026-12-06)
 
 
