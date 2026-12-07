@@ -7,7 +7,7 @@ import type {
 } from 'react-native'
 import type { AnimatedStyle } from 'react-native-reanimated'
 
-import { StyleSheet, View } from 'react-native'
+import { View } from 'react-native'
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -23,8 +23,8 @@ import { IconStyleContext } from '../glyphs/icon-style'
 import { TARGET_SIZE } from '../press'
 import { withOpacity } from '../theme/color'
 import { useTheme } from '../theme/scope'
-import { composeStyles, themedStyles } from '../theme/styles'
-import { nativeWeight, useTypeRole } from '../typography/roles'
+import { composeStyles } from '../theme/styles'
+import { useTypeRole, useWeightFace } from '../typography/roles'
 import { GLYPH_SIZE, styles, stylesOf } from './styles'
 
 // The pill Kanso's Chip page draws (`k-chip`), shared by Chip and ChipGroup's
@@ -129,13 +129,6 @@ function ChipGlyph({
   )
 }
 
-// Kanso's chip label: `t-body-small`'s 14dp, at weight 500.
-const labelWeightOf = themedStyles(({ typography }) =>
-  StyleSheet.create({
-    medium: { fontWeight: nativeWeight(typography.weightMedium) },
-  }),
-)
-
 /**
  * The label a chip draws, on one line and cut short with an ellipsis, in the
  * colour `useEasedColors` eases: Kanso's, or label large for a `token`.
@@ -151,13 +144,16 @@ function ChipLabel({
 }) {
   const theme = useTheme()
   const role = useTypeRole(token ? 'labelLarge' : 'tBodySmall')
+  // Kanso's label: `t-body-small`'s 14dp at weight 500, in the face for
+  // 500 rather than the role's 400.
+  const medium = useWeightFace('tBodySmall', theme.typography.weightMedium)
 
   return (
     <Animated.Text
       numberOfLines={1}
       style={composeStyles<AnimatedStyle<TextStyle>>(
         role,
-        token ? undefined : labelWeightOf(theme).medium,
+        token ? undefined : medium,
         styles.label,
         color,
       )}

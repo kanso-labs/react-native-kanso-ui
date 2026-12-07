@@ -23,7 +23,7 @@ import { fillOf, IndicatorLabels, readingOf } from '../../indicator'
 import { stylesOf as indicatorStylesOf } from '../../indicator/styles'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
-import { nativeWeight, useTypeRole } from '../../typography/roles'
+import { useTypeRole, useWeightFace } from '../../typography/roles'
 
 // Kanso's Meter page (`k-meter`), as kanso-ui's Meter draws it: how much of a
 // known total is done or used. A head row holds the label at its start and
@@ -248,14 +248,13 @@ const styles = StyleSheet.create({
   },
 })
 
-const stylesOf = themedStyles(({ colors, typography }) =>
+const stylesOf = themedStyles(({ colors }) =>
   StyleSheet.create({
     caption: { color: colors.inkMuted },
     // Kanso's `k-meter__caption--caution`, the words beside a hatched
     // segment.
     captionLate: {
       color: colors.caution,
-      fontWeight: nativeWeight(typography.weightBold),
     },
     empty: { backgroundColor: colors.container },
   }),
@@ -394,6 +393,8 @@ function Meter({
   const theme = useTheme()
   const own = stylesOf(theme)
   const captionRole = useTypeRole('tCaption')
+  // The late caption's bold, in the caption's family's face for that weight.
+  const bold = useWeightFace('tCaption', theme.typography.weightBold)
   const forced = useForcedColors()
   // The track's width, which tells a fill too narrow to hold the marker at
   // its end; see the comment at the top.
@@ -519,7 +520,7 @@ function Meter({
           style={composeStyles<TextStyle>(
             captionRole,
             own.caption,
-            lateCount > 0 ? own.captionLate : undefined,
+            lateCount > 0 ? [own.captionLate, bold] : undefined,
           )}
         >
           {caption}

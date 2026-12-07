@@ -39,7 +39,7 @@ import { spokenTextOf } from '../../plain-text'
 import { sendScreenReaderTo } from '../../screen-reader'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
-import { nativeWeight, useTypeRole } from '../../typography/roles'
+import { useTypeRole, useWeightFace } from '../../typography/roles'
 import { Button } from '../button'
 
 // Kanso's inline alert (`k-alert`), as kanso-ui's InlineAlert draws it: a
@@ -236,36 +236,32 @@ const styles = StyleSheet.create({
   },
 })
 
-const stylesOf = themedStyles(
-  ({ colors, radii, sizing, spacing, typography }) =>
-    StyleSheet.create({
-      forced: {
-        borderColor: colors.ink,
-        borderWidth: FORCED_BORDER,
-        paddingBottom: spacing.kansoMd - FORCED_BORDER,
-        paddingEnd: spacing.kansoLg - FORCED_BORDER,
-        paddingStart: spacing.kansoMd - FORCED_BORDER,
-        paddingTop: spacing.kansoMd - FORCED_BORDER,
-      },
-      icon: {
-        height: sizing.kansoIconMd,
-        width: sizing.kansoIconMd,
-      },
-      root: {
-        alignItems: 'flex-start',
-        borderRadius: radii.kansoMd,
-        flexDirection: 'row',
-        gap: GAP,
-        minWidth: 0,
-        paddingBottom: spacing.kansoMd,
-        paddingEnd: spacing.kansoLg,
-        paddingStart: spacing.kansoMd,
-        paddingTop: spacing.kansoMd,
-      },
-      title: {
-        fontWeight: nativeWeight(typography.weightBold),
-      },
-    }),
+const stylesOf = themedStyles(({ colors, radii, sizing, spacing }) =>
+  StyleSheet.create({
+    forced: {
+      borderColor: colors.ink,
+      borderWidth: FORCED_BORDER,
+      paddingBottom: spacing.kansoMd - FORCED_BORDER,
+      paddingEnd: spacing.kansoLg - FORCED_BORDER,
+      paddingStart: spacing.kansoMd - FORCED_BORDER,
+      paddingTop: spacing.kansoMd - FORCED_BORDER,
+    },
+    icon: {
+      height: sizing.kansoIconMd,
+      width: sizing.kansoIconMd,
+    },
+    root: {
+      alignItems: 'flex-start',
+      borderRadius: radii.kansoMd,
+      flexDirection: 'row',
+      gap: GAP,
+      minWidth: 0,
+      paddingBottom: spacing.kansoMd,
+      paddingEnd: spacing.kansoLg,
+      paddingStart: spacing.kansoMd,
+      paddingTop: spacing.kansoMd,
+    },
+  }),
 )
 
 // What the alert reads of a web element: React Native Web's views are the
@@ -364,6 +360,8 @@ function InlineAlert({
   const theme = useTheme()
   const own = stylesOf(theme)
   const bodyRole = useTypeRole('tBodySmall')
+  // The bold lead, in the body's family's face for that weight.
+  const bold = useWeightFace('tBodySmall', theme.typography.weightBold)
   const forced = useForcedColors()
   const [fill, words, mark] = TONES[tone]
   const Glyph = GLYPHS[tone]
@@ -536,7 +534,7 @@ function InlineAlert({
     [iconColor, theme.sizing.kansoIconMd],
   )
   const lead = isEmpty(title) ? null : (
-    <NativeText style={own.title}>{title}</NativeText>
+    <NativeText style={bold}>{title}</NativeText>
   )
 
   return (

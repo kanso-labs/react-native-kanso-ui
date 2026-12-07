@@ -7,8 +7,7 @@ import { directionOf } from '../../i18n'
 import { useLocaleOf } from '../../i18n/provider'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
-import { useFontFamily } from '../../typography/fonts'
-import { familyStyle, nativeWeight } from '../../typography/roles'
+import { useWeightFace } from '../../typography/roles'
 
 // Deliberately sets no font size or line height, as web's sets none. The same
 // amount turns up at several sizes, inside a list row, as a heading-scale
@@ -18,14 +17,13 @@ import { familyStyle, nativeWeight } from '../../typography/roles'
 // weight that separates a figure from the prose around it.
 //
 // No Material Design page draws an amount. It is type alone: the mono face
-// and medium weight from the type tokens, tabular figures, and the on surface
-// role for the neutral tone. Positive and negative are the library's own
-// roles.
-const stylesOf = themedStyles(({ colors, typography }) =>
+// and medium weight from the type tokens, drawn in the mono family's face
+// for that weight, tabular figures, and the on surface role for the neutral
+// tone. Positive and negative are the library's own roles.
+const stylesOf = themedStyles(({ colors }) =>
   StyleSheet.create({
     base: {
       fontVariant: ['tabular-nums'],
-      fontWeight: nativeWeight(typography.weightMedium),
     },
     negative: {
       color: colors.negative,
@@ -147,7 +145,11 @@ function Currency({
 }: CurrencyProps) {
   const theme = useTheme()
   const own = stylesOf(theme)
-  const family = familyStyle(useFontFamily(theme.typography.fontFamilyMono))
+  // The mono face at the medium weight, in the face for that weight.
+  const family = useWeightFace(
+    theme.typography.fontFamilyMono,
+    theme.typography.weightMedium,
+  )
 
   const writtenIn = useLocaleOf(locale)
   const amount = formatCurrency(value, { currency, locale: writtenIn, sign })

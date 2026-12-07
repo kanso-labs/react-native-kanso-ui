@@ -45,7 +45,7 @@ import { hitSlop, TARGET_SIZE, usePressFeedback } from '../../press'
 import { withOpacity } from '../../theme/color'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
-import { nativeWeight, useTypeRole } from '../../typography/roles'
+import { useTypeRole, useWeightFace } from '../../typography/roles'
 
 // Kanso's SegmentedControl page (`k-seg`), as kanso-ui's SegmentedButton
 // draws it: two to five segments in one sunken pill, of which one or several
@@ -393,14 +393,14 @@ const stylesOf = themedStyles(
     }),
 )
 
-// The weight a chosen label turns, Kanso's second cue, and the weight it
-// rests at.
-const weightsOf = themedStyles(({ typography }) =>
-  StyleSheet.create({
-    chosen: { fontWeight: nativeWeight(typography.weightSemibold) },
-    rest: { fontWeight: nativeWeight(typography.weightMedium) },
-  }),
-)
+// The label at the weight a chosen label turns, Kanso's second cue, and at
+// the weight it rests at, each in the face for that weight.
+function useLabelFaces({ typography }: ResolvedTheme) {
+  return {
+    chosen: useWeightFace('tBodySmall', typography.weightSemibold),
+    rest: useWeightFace('tBodySmall', typography.weightMedium),
+  }
+}
 
 // A segment reaches 6dp above and below its 36dp, to Kanso's 48dp, and the
 // track as far as its segments' targets, since iOS and Android hand a touch
@@ -746,6 +746,7 @@ function SegmentedButton({
 }: SegmentedButtonProps) {
   const theme = useTheme()
   const role = useTypeRole('tBodySmall')
+  const faces = useLabelFaces(theme)
   const single = selectionMode === 'single'
   const state = useToggleGroupState({
     defaultSelectedKeys,
@@ -841,7 +842,7 @@ function SegmentedButton({
               key={own.id}
               numberOfLines={1}
               onLayout={measureThen(setLabels, own.id)}
-              style={composeStyles<TextStyle>(role, weightsOf(theme).chosen)}
+              style={composeStyles<TextStyle>(role, faces.chosen)}
             >
               {own.children}
             </NativeText>
@@ -904,7 +905,7 @@ function SegmentedButtonSegment({
   const content = contentOf(theme, { disabled, selected })
   const corners = { borderRadius: radii.kansoPill }
   const own = stylesOf(theme)
-  const weights = weightsOf(theme)
+  const faces = useLabelFaces(theme)
 
   // The room for a glyph, as the header sets it out: either side of the
   // label while nothing is drawn, all of it before the label once something
@@ -1020,7 +1021,7 @@ function SegmentedButtonSegment({
             numberOfLines={LABEL_LINES}
             style={composeStyles<AnimatedStyle<TextStyle>>(
               role,
-              selected ? weights.chosen : weights.rest,
+              selected ? faces.chosen : faces.rest,
               styles.labelText,
               motion.label,
             )}
@@ -1032,7 +1033,7 @@ function SegmentedButtonSegment({
               numberOfLines={LABEL_LINES}
               style={composeStyles<TextStyle>(
                 role,
-                weights.chosen,
+                faces.chosen,
                 styles.labelText,
               )}
             >

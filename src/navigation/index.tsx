@@ -38,7 +38,12 @@ import { withOpacity } from '../theme/color'
 import { useTheme } from '../theme/scope'
 import { composeStyles } from '../theme/styles'
 import { useFontFamily } from '../typography/fonts'
-import { familyStyle, nativeWeight, useTypeRole } from '../typography/roles'
+import {
+  familyStyle,
+  nativeWeight,
+  useTypeRole,
+  useWeightFace,
+} from '../typography/roles'
 import { wordsIn } from '../words'
 import {
   BAR_PILL_RADIUS,
@@ -944,7 +949,8 @@ function Trailing({
   const theme = useTheme()
   const { colors, stateLayerOpacity, typography } = theme
   const own = stylesOf(theme)
-  const mono = useFontFamily(typography.fontFamilyMono)
+  // The mono face at weight 500, in the face for that weight.
+  const mono = useWeightFace(typography.fontFamilyMono, typography.weightMedium)
 
   if (children === undefined || children === null || children === false) {
     return null
@@ -954,13 +960,12 @@ function Trailing({
   }
   return (
     <NativeText
-      style={composeStyles<TextStyle>(own.trailing, familyStyle(mono), {
+      style={composeStyles<TextStyle>(own.trailing, mono, {
         color: isDisabled
           ? withOpacity(colors.ink, stateLayerOpacity.kansoDisabledContent)
           : colors.ink,
         fontSize: typography.tLabelSize,
         fontVariant: TABULAR,
-        fontWeight: nativeWeight(typography.weightMedium),
         letterSpacing: typography.tLabelTracking,
         lineHeight: typography.tLabelLineHeight,
       })}

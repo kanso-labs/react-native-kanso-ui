@@ -6,6 +6,7 @@ import { Text as NativeText, View } from 'react-native'
 
 import type { IconStep, IconStyle } from '../glyphs/icon-style'
 import type { ResolvedTheme } from '../theme/scope'
+import type { TypeRole } from '../typography/roles'
 import type { RowVariant } from './styles'
 
 import { IconStyleContext } from '../glyphs/icon-style'
@@ -13,7 +14,7 @@ import { textOf } from '../plain-text'
 import { useTheme } from '../theme/scope'
 import { composeStyles } from '../theme/styles'
 import { useFontFamily } from '../typography/fonts'
-import { familyStyle, nativeWeight, useTypeRole } from '../typography/roles'
+import { familyStyle, useTypeRole, useWeightFace } from '../typography/roles'
 import {
   KANSO_META_WEIGHT,
   KANSO_SELECTED_WEIGHT,
@@ -106,9 +107,15 @@ function RowContent({
   const theme = useTheme()
   const own = rowStylesOf(theme)
   const kanso = variant === 'kanso'
-  const headlineRole = useTypeRole(
-    kanso ? 'tBodyStrong' : variant === 'list' ? 'bodyLarge' : 'labelLarge',
-  )
+  const headline: TypeRole = kanso
+    ? 'tBodyStrong'
+    : variant === 'list'
+      ? 'bodyLarge'
+      : 'labelLarge'
+  const headlineRole = useTypeRole(headline)
+  // An emphasized headline's bold, in the role's family's face for that
+  // weight.
+  const bold = useWeightFace(headline, theme.typography.weightBold)
   const overlineRole = useTypeRole('labelSmall')
   const supportingRole = useTypeRole('bodyMedium')
   const figureRole = useTypeRole('tFigure')
@@ -177,9 +184,7 @@ function RowContent({
           style={composeStyles<TextStyle>(
             headlineRole,
             { color },
-            isEmphasized
-              ? { fontWeight: nativeWeight(theme.typography.weightBold) }
-              : undefined,
+            isEmphasized ? bold : undefined,
             kanso && isSelected
               ? [selectedFace, kansoType.selectedTitle]
               : undefined,
