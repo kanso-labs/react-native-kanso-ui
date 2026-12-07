@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.24.0](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.23.3...v0.24.0) (2026-12-07)
+
+
+### ⚠ BREAKING CHANGES
+
+* **badge:** kanso-ui-core 0.9.0 gives a badge's ring a colour role of its own, `ring`, drawn where no container sets one; a theme that sets `paper` by hand now sets `ring` too, and a product theme needs no change.
+
+### Features
+
+* **badge:** ring a badge in its container's fill, on kanso-ui-core 0.9.0 ([#997](https://github.com/kanso-labs/react-native-kanso-ui/issues/997)) ([4928d22](https://github.com/kanso-labs/react-native-kanso-ui/commit/4928d223b5752d17c8d1fbf308056c3c08b0f2e2))
+
 ## [0.23.3](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.23.2...v0.23.3) (2026-12-07)
 
 
