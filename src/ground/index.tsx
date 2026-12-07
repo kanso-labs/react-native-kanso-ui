@@ -26,8 +26,9 @@ import { createContext, useMemo } from 'react'
 // their fill is their own either way.
 //
 // Undefined is no ground provided, which the badge takes to be the theme's
-// `ring`, and a list or table its `paper`. Not a part of the library's API,
-// and not exported from the package.
+// `ring`, and a list or table its `paper`. A ThemeScope with a scheme of its
+// own provides it, since it paints over whatever fill is around it. Not a
+// part of the library's API, and not exported from the package.
 
 /** The ground what is drawn inside sits on. */
 type GroundValue = {

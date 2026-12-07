@@ -13,7 +13,7 @@ import {
   jest,
 } from '@jest/globals'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
-import { createRef } from 'react'
+import { createRef, useMemo } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 
 import type { ResolvedTheme } from '../../theme/scope'
@@ -23,7 +23,7 @@ import { Badge } from '.'
 import { PersonGlyph } from '../../glyphs'
 import { PickerPopup } from '../../picker'
 import { ThemeScope } from '../../theme-scope'
-import { scopeFor } from '../../theme/scope'
+import { scopeFor, useTheme } from '../../theme/scope'
 import { demoProductThemes, demoThemes } from '../../theming/themes'
 import { Button } from '../button'
 import { Card } from '../card'
@@ -135,10 +135,26 @@ function optionsWith(badge: ReactNode) {
   ]
 }
 
+// An elevated Card given the filled one's fill through its `style`, which
+// differs from its own in every scheme.
+function RefilledCard({ children }: { readonly children: ReactNode }) {
+  const { colors } = useTheme()
+  const refill = useMemo(
+    () => ({ backgroundColor: colors.surfaceSunken }),
+    [colors.surfaceSunken],
+  )
+
+  return <Card style={refill}>{children}</Card>
+}
+
 const CASES: Readonly<Record<string, Case>> = {
   'a Card': {
     element: (badge) => cardWith(badge),
     fill: (colors) => colors.kansoSurface,
+  },
+  'a Card filled by its style': {
+    element: (badge) => <RefilledCard>{badge}</RefilledCard>,
+    fill: (colors) => colors.surfaceSunken,
   },
   'a ComboBox list': {
     element: (badge) => <ComboBox label="Label" options={optionsWith(badge)} />,
@@ -308,6 +324,16 @@ const OPENED_INSIDE: Readonly<Record<string, Case>> = {
   },
 }
 
+// A scope pinned to a scheme of its own, inside a container whose fill it
+// paints over: each badge rings in the scope's own `ring`, with its `ink`
+// mark, not in the container's fill.
+const PINNED_INSIDE: Readonly<
+  Record<string, (badge: ReactNode) => ReactElement>
+> = {
+  'a filled Card': (badge) => cardWith(badge, 'filled'),
+  'a selected List row': (badge) => listWith(badge),
+}
+
 beforeEach(() => {
   jest.useFakeTimers()
 })
@@ -434,6 +460,28 @@ describe.each(SCHEMES)('a badge in %s', (_, scheme, product, theme) => {
       expect(contrastOf(fill, ring)).toBeGreaterThanOrEqual(3)
     })
   })
+
+  describe.each(Object.entries(PINNED_INSIDE))(
+    'in a scope with a scheme of its own inside %s',
+    (_name, around) => {
+      const inner: Scheme = scheme === 'light' ? 'dark' : 'light'
+      const pinned = scopeFor(inner, theme, product).theme.colors
+
+      it("rings in the scope's own ring, the ink mark at 3:1 on it", async () => {
+        await render(
+          <ThemeScope productTheme={product} scheme={scheme} theme={theme}>
+            {around(<ThemeScope scheme={inner}>{BADGED}</ThemeScope>)}
+          </ThemeScope>,
+        )
+        await advance()
+
+        const { fill, ring } = ringed()
+        expect(ring).toBe(pinned.ring)
+        expect(fill).toBe(pinned.ink)
+        expect(contrastOf(fill, ring)).toBeGreaterThanOrEqual(3)
+      })
+    },
+  )
 
   it('rings in the theme’s ring where no container provides a fill', async () => {
     await render(
