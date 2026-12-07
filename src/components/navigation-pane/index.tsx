@@ -6,7 +6,7 @@ import { Text as NativeText, Platform, StyleSheet, View } from 'react-native'
 
 import type { NavigationPaneDestinationProps } from '../../navigation'
 
-import { GroundContext } from '../../ground'
+import { Ground } from '../../ground'
 import { NavigationContext, NavigationItem } from '../../navigation'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
@@ -166,9 +166,9 @@ function NavigationPane({
       {...props}
       style={composeStyles<ViewStyle>(own.pane, style)}
     >
-      <GroundContext value={theme.colors.paper}>
+      <Ground fill={theme.colors.paper}>
         <NavigationContext value={context}>{children}</NavigationContext>
-      </GroundContext>
+      </Ground>
     </View>
   )
 }

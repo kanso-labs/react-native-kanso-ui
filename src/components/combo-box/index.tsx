@@ -26,7 +26,6 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { useComboBoxState } from 'react-stately/useComboBoxState'
 
-// oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop names the deprecated type
 import type { FieldVariant } from '../../field'
 import type { ValidationResult } from '../../form'
 import type { KansoIconStep } from '../../glyphs/icon-style'
@@ -50,6 +49,8 @@ import {
 } from '../../field'
 import { BORDER } from '../../field/styles'
 import { useFieldValidation } from '../../form'
+// oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop names the deprecated type
+import { Ground } from '../../ground'
 import { listFor } from '../../i18n'
 import { useLocaleOf, useMessages } from '../../i18n/provider'
 import { Overlay, useAnchoredPlacement } from '../../overlay'
@@ -575,7 +576,8 @@ function ComboBoxList({
   setPresent,
   state,
 }: ComboBoxListProps) {
-  const styles = stylesOf(useTheme())
+  const theme = useTheme()
+  const styles = stylesOf(theme)
   const messages = useMessages()
   const placement = useAnchoredPlacement({ align: 'start', anchor })
   const motion = usePanelMotion(isOpen, placement.placed, setPresent)
@@ -613,17 +615,19 @@ function ComboBoxList({
           motion,
         )}
       >
-        <CollectionView
-          aria-label={`${messages.suggestions} ${label}`}
-          focusKey={sendsReader ? focusKeyOf(state) : null}
-          keyboardShouldPersistTaps="handled"
-          kind="listbox"
-          onFocusTarget={setOption}
-          revealFocus={placement.placed}
-          state={state}
-          style={SHRINKS}
-          variant="menu"
-        />
+        <Ground fill={theme.colors.kansoSurface}>
+          <CollectionView
+            aria-label={`${messages.suggestions} ${label}`}
+            focusKey={sendsReader ? focusKeyOf(state) : null}
+            keyboardShouldPersistTaps="handled"
+            kind="listbox"
+            onFocusTarget={setOption}
+            revealFocus={placement.placed}
+            state={state}
+            style={SHRINKS}
+            variant="menu"
+          />
+        </Ground>
       </Animated.View>
     </>
   )

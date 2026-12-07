@@ -23,6 +23,7 @@ import type { ResolvedTheme } from '../theme/scope'
 import { CalendarFocusContext } from '../calendar'
 import { IconButton } from '../components/icon-button'
 import { CalendarGlyph } from '../glyphs'
+import { Ground } from '../ground'
 import { useWindowSizeClass } from '../hooks/useWindowSizeClass'
 import { insetsOf, ModalWindow, NO_INSETS, panelRoleOf } from '../modal'
 import { Overlay, useAnchoredPlacement } from '../overlay'
@@ -286,10 +287,11 @@ function PickerPopup({ trigger, ...props }: PickerPopupProps) {
 
 /**
  * What the surface holds, scrolled when it is taller than the room the
- * surface has, and only then.
+ * surface has, and only then, on the surface's own ground.
  */
 function PickerScroll({ children }: { readonly children?: ReactNode }) {
-  const styles = stylesOf(useTheme())
+  const theme = useTheme()
+  const styles = stylesOf(theme)
   const [content, setContent] = useState(0)
   const [room, setRoom] = useState(0)
 
@@ -300,7 +302,7 @@ function PickerScroll({ children }: { readonly children?: ReactNode }) {
       scrollEnabled={content > room}
       style={styles.scroll}
     >
-      {children}
+      <Ground fill={theme.colors.surfaceContainerHigh}>{children}</Ground>
     </ScrollView>
   )
 }

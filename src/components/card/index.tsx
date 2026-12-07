@@ -12,7 +12,7 @@ import type { ResolvedTheme } from '../../theme/scope'
 
 import { warnDeprecated } from '../../deprecation'
 import { useForcedColors } from '../../field/contrast'
-import { GroundContext } from '../../ground'
+import { Ground } from '../../ground'
 import { usePressFeedback } from '../../press'
 import { useLinkPress } from '../../router'
 import { withOpacity } from '../../theme/color'
@@ -316,7 +316,7 @@ function InteractiveCard({
         style,
       )}
     >
-      <GroundContext value={groundOf(theme, variant, isDisabled)}>
+      <Ground fill={groundOf(theme, variant, isDisabled)}>
         <View
           style={composeStyles<ViewStyle>(
             styles.content,
@@ -325,7 +325,7 @@ function InteractiveCard({
         >
           {children}
         </View>
-      </GroundContext>
+      </Ground>
       {feedback.layer}
     </Pressable>
   )
@@ -357,7 +357,7 @@ function StaticCard({
   const own = stylesOf(theme)
 
   return (
-    <GroundContext value={groundOf(theme, variant, false)}>
+    <Ground fill={groundOf(theme, variant, false)}>
       <View
         {...props}
         style={composeStyles<ViewStyle>(
@@ -367,7 +367,7 @@ function StaticCard({
           style,
         )}
       />
-    </GroundContext>
+    </Ground>
   )
 }
 

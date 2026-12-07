@@ -9,7 +9,7 @@ import type { KansoIconStep } from '../../glyphs/icon-style'
 import type { NavigationItemProps } from '../../navigation'
 
 import { useForcedColors } from '../../field/contrast'
-import { GroundContext } from '../../ground'
+import { Ground } from '../../ground'
 import { GROUP } from '../../group'
 import {
   barContentColorOf,
@@ -349,14 +349,14 @@ function NavigationBar({
       <SafeArea edges={EDGES}>
         <View style={own.row}>
           {/* A badge on a destination rings in the bar's own fill. */}
-          <GroundContext
-            value={
+          <Ground
+            fill={
               StyleSheet.flatten(style)?.backgroundColor ??
               theme.colors.kansoSurface
             }
           >
             <NavigationContext value={context}>{children}</NavigationContext>
-          </GroundContext>
+          </Ground>
         </View>
       </SafeArea>
     </View>

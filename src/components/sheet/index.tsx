@@ -54,6 +54,7 @@ import type { ResolvedTheme } from '../../theme/scope'
 
 import { ButtonSlotContext } from '../../button/slots'
 import { useForcedColors } from '../../field/contrast'
+import { Ground } from '../../ground'
 import { useWindowSizeClass } from '../../hooks/useWindowSizeClass'
 import { useMessages } from '../../i18n/provider'
 import {
@@ -1017,9 +1018,11 @@ function SheetWindow({
             )}
             testID={testID}
           >
-            <SheetLayoutContext value={layout}>
-              <ButtonSlotContext value={slots}>{children}</ButtonSlotContext>
-            </SheetLayoutContext>
+            <Ground fill={theme.colors.kansoSurface}>
+              <SheetLayoutContext value={layout}>
+                <ButtonSlotContext value={slots}>{children}</ButtonSlotContext>
+              </SheetLayoutContext>
+            </Ground>
           </Animated.View>
         </GestureDetector>
       </GestureHandlerRootView>

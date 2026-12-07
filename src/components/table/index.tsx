@@ -80,7 +80,7 @@ import { LAYER_SIZE } from '../../control/styles'
 import { useLatest } from '../../gesture/latest'
 import { ArrowDownwardGlyph, ArrowUpwardGlyph } from '../../glyphs'
 import { IconStyleContext } from '../../glyphs/icon-style'
-import { GroundContext } from '../../ground'
+import { Ground, GroundContext } from '../../ground'
 import { columnSizeFor, sortedFor } from '../../i18n'
 import { useLocaleOf, useMessages } from '../../i18n/provider'
 import { spokenTextOf } from '../../plain-text'
@@ -962,7 +962,7 @@ function BodyRow({
   // A selected row tells what its cells hold the `accent-soft` it is drawn
   // on, so a badge in one rings in the fill rather than the table's ground.
   const cells = marked ? (
-    <GroundContext value={theme.colors.accentSoft}>{drawnCells}</GroundContext>
+    <Ground fill={theme.colors.accentSoft}>{drawnCells}</Ground>
   ) : (
     drawnCells
   )
@@ -2063,7 +2063,7 @@ function TableView({
   const theme = useTheme()
   const own = stylesOf(theme)
   const captionRole = useTypeRole('tSection')
-  const ground = use(GroundContext) ?? theme.colors.paper
+  const ground = use(GroundContext)?.fill ?? theme.colors.paper
   const captionId = useId()
   const captioned =
     caption !== undefined && caption !== null && caption !== false

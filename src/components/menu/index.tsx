@@ -51,6 +51,7 @@ import type { ResolvedTheme } from '../../theme/scope'
 import { ButtonSlotContext } from '../../button/slots'
 import { CheckGlyph, ChevronEndGlyph } from '../../glyphs'
 import { IconStyleContext } from '../../glyphs/icon-style'
+import { Ground } from '../../ground'
 import { GROUP } from '../../group'
 import { useMessages } from '../../i18n/provider'
 import { Overlay, useAnchoredPlacement } from '../../overlay'
@@ -1081,21 +1082,23 @@ function MenuPanel<T extends object>({
           style,
         )}
       >
-        <ScrollView
-          contentContainerStyle={own.content}
-          onLayout={scroll.onLayout}
-          onScroll={scroll.onScroll}
-          scrollEventThrottle={16}
-          style={styles.scroll}
-        >
-          {nodes.length === 0 ? (
-            <View role="menuitem">{renderEmptyState()}</View>
-          ) : (
-            nodes.map((node) => (
-              <MenuNode key={node.key} node={node} panel={panel} />
-            ))
-          )}
-        </ScrollView>
+        <Ground fill={theme.colors.kansoSurface}>
+          <ScrollView
+            contentContainerStyle={own.content}
+            onLayout={scroll.onLayout}
+            onScroll={scroll.onScroll}
+            scrollEventThrottle={16}
+            style={styles.scroll}
+          >
+            {nodes.length === 0 ? (
+              <View role="menuitem">{renderEmptyState()}</View>
+            ) : (
+              nodes.map((node) => (
+                <MenuNode key={node.key} node={node} panel={panel} />
+              ))
+            )}
+          </ScrollView>
+        </Ground>
       </Animated.View>
     </>
   )

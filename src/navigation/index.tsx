@@ -31,7 +31,7 @@ import { BadgeInFlowContext } from '../badge'
 import { Badge } from '../components/badge'
 import { useForcedColors } from '../field/contrast'
 import { IconStyleContext } from '../glyphs/icon-style'
-import { GroundContext } from '../ground'
+import { Ground } from '../ground'
 import { usePressFeedback } from '../press'
 import { useLinkPress } from '../router'
 import { withOpacity } from '../theme/color'
@@ -715,11 +715,11 @@ function PaneDestination({
         <View style={own.selectionBar} testID="navigation-selection-bar" />
       ) : null}
       <View style={own.paneIcon}>
-        <GroundContext value={selected ? colors.kansoSurface : colors.paper}>
+        <Ground fill={selected ? colors.kansoSurface : colors.paper}>
           <IconStyleContext value={iconStyleOf(color, PANE_ICON)}>
             {badgeOn(shown, countAtEnd ? undefined : badge, false)}
           </IconStyleContext>
-        </GroundContext>
+        </Ground>
       </View>
       <Label
         color={color}
