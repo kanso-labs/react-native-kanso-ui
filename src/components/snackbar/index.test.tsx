@@ -934,12 +934,23 @@ describe('Snackbar', () => {
           showCloseButton: true,
         })
         const close = screen.getByRole('button', { name: 'Close' })
+        const undo = screen.getByRole('button', { name: 'Undo' })
         const { bottom, left, right, top } = reachOf(close)
+        const drawn = styleOf(close)
+        const width = Number(drawn.width ?? drawn.minWidth)
+        const height = Number(drawn.height ?? drawn.minHeight)
         const gap = Number(styleOf(child(strip().children[1])).gap)
+        const action = reachOf(undo)
 
         expect(gap).toBe(12)
-        expect(36 + left + right).toBe(48)
-        expect(36 + top + bottom).toBe(48)
+        expect(width + left + right).toBe(48)
+        expect(height + top + bottom).toBe(48)
+        // The two reaches into the gap between them, Close's and the
+        // action's, add up to no more than the gap, so neither target
+        // overlaps the other.
+        expect(
+          (rtl ? right : left) + (rtl ? action.left : action.right),
+        ).toBeLessThanOrEqual(gap)
         expect(rtl ? right : left).toBeLessThanOrEqual(gap / 2)
       },
     )

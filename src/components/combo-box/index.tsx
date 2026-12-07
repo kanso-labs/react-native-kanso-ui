@@ -49,7 +49,6 @@ import {
 } from '../../field'
 import { BORDER } from '../../field/styles'
 import { useFieldValidation } from '../../form'
-// oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop names the deprecated type
 import { Ground } from '../../ground'
 import { listFor } from '../../i18n'
 import { useLocaleOf, useMessages } from '../../i18n/provider'

@@ -170,11 +170,11 @@ const stylesOf = themedStyles(({ colors, radii, shadows, spacing }) =>
   StyleSheet.create({
     // The action and the close button, kept together after the message,
     // Kanso's 12dp apart, which leaves Close's target room to reach 48dp
-    // wide; see `closeReachOf`. They share its row while that leaves the message half the strip, and
-    // drop onto a line of their own beneath it, at the trailing edge, once
-    // they take more. The auto margin puts them at the trailing edge: on the
-    // message's row the message takes all the room first, and on a row of
-    // their own it is all the room there is.
+    // wide; see `closeReachOf`. They share its row while that leaves the
+    // message half the strip, and drop onto a line of their own beneath it,
+    // at the trailing edge, once they take more. The auto margin puts them
+    // at the trailing edge: on the message's row the message takes all the
+    // room first, and on a row of their own it is all the room there is.
     controls: {
       alignItems: 'center',
       flexDirection: 'row',

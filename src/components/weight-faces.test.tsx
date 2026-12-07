@@ -240,6 +240,24 @@ const SYSTEM_CASES: readonly (readonly [
     'sans-serif-medium',
   ],
   [
+    'a chosen segment’s label',
+    <SegmentedButton aria-label="Label" defaultSelectedKeys={FIRST} key="seg">
+      <SegmentedButton.Segment id="first">First item</SegmentedButton.Segment>
+      <SegmentedButton.Segment id="second">Second item</SegmentedButton.Segment>
+    </SegmentedButton>,
+    'First item',
+    'sans-serif-medium',
+  ],
+  [
+    'a resting segment’s label',
+    <SegmentedButton aria-label="Label" defaultSelectedKeys={FIRST} key="seg">
+      <SegmentedButton.Segment id="first">First item</SegmentedButton.Segment>
+      <SegmentedButton.Segment id="second">Second item</SegmentedButton.Segment>
+    </SegmentedButton>,
+    'Second item',
+    'sans-serif-medium',
+  ],
+  [
     'a status mark’s label',
     <StatusMark key="mark">Label</StatusMark>,
     'Label',
