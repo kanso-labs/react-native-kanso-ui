@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.23.3](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.23.2...v0.23.3) (2026-12-07)
+
+
+### Dependencies
+
+* update react-native to v0.88.2 ([#991](https://github.com/kanso-labs/react-native-kanso-ui/issues/991)) ([ec0a985](https://github.com/kanso-labs/react-native-kanso-ui/commit/ec0a9859621a9f48454f7f891a59c6ec8a8514d7))
+* update storybook to v11.0.3 ([#992](https://github.com/kanso-labs/react-native-kanso-ui/issues/992)) ([b1933bc](https://github.com/kanso-labs/react-native-kanso-ui/commit/b1933bc0112bc120f45c96faf3d344d1807d83b9))
+
 ## [0.23.2](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.23.1...v0.23.2) (2026-12-06)
 
 
