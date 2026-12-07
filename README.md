@@ -666,15 +666,16 @@ and prop still compiles, but these change what a call site draws:
   where it was between 320 and 576. Its message is `t-body-small` in `on-ink`.
   Its action is the library's `text` Button in `accent-on-ink` and its close
   button the library's IconButton in `on-ink`, both 36dp tall with their focus
-  ring in `accent-on-ink`, each with a 48dp-tall target inside the strip. A
-  failure leads with its glyph in `on-ink`, where it was in the inverse error.
-  It rises 16dp as it fades in over 300ms, and under reduced motion only fades;
-  it used to rise its own height, and appear at once under reduced motion. It
-  fades out over 150ms as it closes, where it went at once, and still goes at
-  once under reduced motion; `onClose` runs as the fade starts, and for the fade
-  the message is hidden from screen readers and its controls are disabled, so a
-  test that queries Undo by role then finds none. Under forced colours on the
-  web it keeps a 1dp border, and its controls' ring is `Highlight`.
+  ring in `accent-on-ink`, each with a 48dp-tall target inside the strip. They
+  sit Kanso's 12dp apart, so Close's target is 48dp wide as well. A failure
+  leads with its glyph in `on-ink`, where it was in the inverse error. It rises
+  16dp as it fades in over 300ms, and under reduced motion only fades; it used
+  to rise its own height, and appear at once under reduced motion. It fades out
+  over 150ms as it closes, where it went at once, and still goes at once under
+  reduced motion; `onClose` runs as the fade starts, and for the fade the
+  message is hidden from screen readers and its controls are disabled, so a test
+  that queries Undo by role then finds none. Under forced colours on the web it
+  keeps a 1dp border, and its controls' ring is `Highlight`.
 - **A snackbar with an action now leaves on its own when no screen reader is
   running.** 0.21.0 and earlier kept every message with an action until it was
   closed; now, with neither VoiceOver nor TalkBack running, it leaves after ten
