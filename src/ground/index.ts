@@ -12,8 +12,8 @@ import { createContext } from 'react'
 // NavigationRail theirs, so a badge on any of them takes a ring of the right
 // colour without the call site saying so.
 //
-// Undefined is no ground provided, which every reader takes to be the
-// theme's `paper`, as web's fallback is. Not a part of the library's API, and
+// Undefined is no ground provided, which the badge takes to be the theme's
+// `ring`, and a list or table its `paper`. Not a part of the library's API, and
 // not exported from the package.
 
 /** The colour of the ground what is drawn inside sits on. */

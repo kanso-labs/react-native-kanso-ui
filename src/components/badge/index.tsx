@@ -36,7 +36,8 @@ import { COUNT_WEIGHT, ringOf, styles, stylesOf } from './styles'
 // from `--kui-ring`, which a call site sets to the ground the badge sits on;
 // a style does not cascade here, so the ring takes the colour of the ground
 // the surface around it provides through src/ground, a Card's, a selected
-// row's or a navigation bar's, and `paper` where none does. A mark in the
+// row's or a navigation bar's, and the theme's `ring`, which is `paper`, where
+// none does. A mark in the
 // flow, standing in a line or placed there by a navigation destination,
 // wears none, since nothing is under it.
 //
@@ -114,7 +115,7 @@ type BadgeProps = Omit<ViewProps, 'children'> & {
  * The count is written in the digits of the `I18nProvider`'s locale, or the
  * device's outside one. The ring round a mark over an icon takes the colour
  * of the ground a Card, a selected row or a navigation bar around it is
- * drawn on, and `paper` elsewhere.
+ * drawn on, and the theme's `ring`, which is `paper`, elsewhere.
  *
  * `style`, `ref` and `testID` land on the view wrapping what the badge is
  * drawn on, and a `style` there applies over the badge's own. Like any view,
@@ -136,7 +137,7 @@ function Badge({
   )
   const locale = useLocaleOf(undefined)
   const inFlow = use(BadgeInFlowContext)
-  const ground = use(GroundContext) ?? theme.colors.paper
+  const ground = use(GroundContext) ?? theme.colors.ring
   const forced = useForcedColors()
   const label = count === undefined ? undefined : countOf(count, max, locale)
   const alone = children === undefined || children === null

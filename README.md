@@ -50,10 +50,11 @@ export default function App() {
 
 `productTheme` draws everything inside in a product's colours. Kanso's brand is
 ink and paper, and a product brings one colour of its own: it keeps its palette
-as data, the twelve product roles in light and in dark, and builds its theme
-once with `defineProductTheme`, the same function kanso-ui takes it through. The
-function holds the palette to Kanso's contrast targets in both schemes and
-throws a `ProductThemeError` naming every pair that misses one.
+as data, the product roles in light and in dark, eleven it must set and two,
+`spotlightTonal` and `ring`, it may, and builds its theme once with
+`defineProductTheme`, the same function kanso-ui takes it through. The function
+holds the palette to Kanso's contrast targets in both schemes and throws a
+`ProductThemeError` naming every pair that misses one.
 
 ```tsx
 import {
@@ -907,8 +908,8 @@ prop and the `ThemeProduct` type are gone, with the product theme
 colour through `productTheme` instead, as kanso-ui does:
 
 1. Keep the product's palette as data in the product's own code: a
-   `ProductPalette`, each of the twelve roles in `productRoles` at a `#rrggbb`
-   or `rgba()` value in light and in dark.
+   `ProductPalette`, each role in `productRoles` it sets at a `#rrggbb` or
+   `rgba()` value in light and in dark.
 2. Build its theme once, at module scope, with `defineProductTheme(palette)`,
    which throws a `ProductThemeError` listing each pair below its contrast
    target.
@@ -955,6 +956,19 @@ one that holds 4.5:1 under the pressed layer.
 palette it accepted before. Pick an `accentOnInk` that holds 4.5:1 on `ink`
 under the pressed layer, in light and in dark. The Neon and Terminal demo
 schemes take deeper `accent-on-ink` values to hold it.
+
+### Upgrading to kanso-ui-core 0.9.0
+
+`ring` is a colour role of its own, `--kui-color-ring`, the colour a badge's
+ring is drawn in where no container sets it. The library's defaults hold it at
+`paper` in each scheme, so a theme that leaves `paper` alone sees no change. A
+theme that sets `--kui-color-paper` by hand now sets `--kui-color-ring` to the
+same value too, or its badges keep a ring in the default `paper`. A product
+theme needs nothing: `paper` is not a product role, and `ring` is an optional
+one, which `defineProductTheme` fills with `paper` when a palette leaves it out.
+Code that maps every `ProductRole`, such as a `Record<ProductRole, …>`, gains a
+`ring` entry. The seven demo schemes draw Kanso's translucent scrim rather than
+an opaque one.
 
 ## Peer dependencies
 
