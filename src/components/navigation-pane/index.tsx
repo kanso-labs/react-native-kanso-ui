@@ -6,11 +6,11 @@ import { Text as NativeText, Platform, StyleSheet, View } from 'react-native'
 
 import type { NavigationPaneDestinationProps } from '../../navigation'
 
-import { GroundContext } from '../../ground'
+import { Ground } from '../../ground'
 import { NavigationContext, NavigationItem } from '../../navigation'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
-import { nativeWeight, useTypeRole } from '../../typography/roles'
+import { useTypeRole, useWeightFace } from '../../typography/roles'
 
 // Kanso's navigation pane, from its NavigationPane page and the `k-pane`
 // classes, as kanso-ui's draws it: the column at the start of a wide screen,
@@ -78,11 +78,10 @@ const PANE_WIDTH = 248
 // The 6dp between a section's heading and its rows.
 const HEADING_GAP = 6
 
-const stylesOf = themedStyles(({ colors, spacing, typography }) =>
+const stylesOf = themedStyles(({ colors, spacing }) =>
   StyleSheet.create({
     heading: {
       color: colors.inkMuted,
-      fontWeight: nativeWeight(typography.weightSemibold),
       marginBottom: HEADING_GAP,
       marginHorizontal: spacing.kansoLg,
       marginTop: spacing.kansoXl,
@@ -166,9 +165,9 @@ function NavigationPane({
       {...props}
       style={composeStyles<ViewStyle>(own.pane, style)}
     >
-      <GroundContext value={theme.colors.paper}>
+      <Ground fill={theme.colors.paper}>
         <NavigationContext value={context}>{children}</NavigationContext>
-      </GroundContext>
+      </Ground>
     </View>
   )
 }
@@ -200,6 +199,8 @@ function NavigationPaneSection({
   const theme = useTheme()
   const own = stylesOf(theme)
   const role = useTypeRole('tLabel')
+  // The heading's semibold, in `t-label`'s family's face for that weight.
+  const semibold = useWeightFace('tLabel', theme.typography.weightSemibold)
   const headingId = useId()
   const web = Platform.OS === 'web'
   // Any name the call site gives, in either spelling: the browser reads
@@ -221,7 +222,7 @@ function NavigationPaneSection({
       <NativeText
         id={web ? headingId : undefined}
         role="heading"
-        style={composeStyles<TextStyle>(role, own.heading)}
+        style={composeStyles<TextStyle>(role, own.heading, semibold)}
       >
         {title}
       </NativeText>

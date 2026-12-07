@@ -32,6 +32,7 @@ import { AutocompleteContext } from '../../autocomplete'
 import { ButtonSlotContext } from '../../button/slots'
 import { FieldInput } from '../../field'
 import { ArrowBackGlyph, CloseGlyph } from '../../glyphs'
+import { Ground } from '../../ground'
 import { useWindowSizeClass } from '../../hooks/useWindowSizeClass'
 import { useMessages } from '../../i18n/provider'
 import { insetsOf, ModalWindow, NO_INSETS, panelRoleOf } from '../../modal'
@@ -511,7 +512,7 @@ function SearchViewPanel({
       <View
         style={docked ? resultsOf(window.height, header) : styles.resultsFull}
       >
-        {children}
+        <Ground fill={colors.surfaceContainerHigh}>{children}</Ground>
       </View>
     </Animated.View>
   )

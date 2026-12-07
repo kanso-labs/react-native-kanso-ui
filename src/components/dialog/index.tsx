@@ -47,6 +47,7 @@ import type { ResolvedTheme } from '../../theme/scope'
 
 import { ButtonSlotContext } from '../../button/slots'
 import { useForcedColors } from '../../field/contrast'
+import { Ground } from '../../ground'
 import { useWindowSizeClass } from '../../hooks/useWindowSizeClass'
 import {
   insetsOf,
@@ -852,11 +853,13 @@ function DialogContent({
             style,
           )}
         >
-          <DialogLayoutContext value={layout}>
-            <DialogActionsContext value={actions}>
-              <ButtonSlotContext value={slots}>{children}</ButtonSlotContext>
-            </DialogActionsContext>
-          </DialogLayoutContext>
+          <Ground fill={theme.colors.kansoSurface}>
+            <DialogLayoutContext value={layout}>
+              <DialogActionsContext value={actions}>
+                <ButtonSlotContext value={slots}>{children}</ButtonSlotContext>
+              </DialogActionsContext>
+            </DialogLayoutContext>
+          </Ground>
         </Animated.View>
       </View>
     </ModalWindow>

@@ -135,5 +135,52 @@ function useTypeRole(role: TypeRole): StyleProp<TextStyle> {
   return composeStyles(stylesOf(theme)[role], familyStyle(family))
 }
 
-export { familyStyle, nativeWeight, useTypeRole }
+/**
+ * A weight a role's text is drawn at other than the role's own, with the
+ * family for that weight: on iOS and Android a family names one face, which
+ * a `fontWeight` beside it does not change, so text drawn at another weight
+ * names that weight's face, and Android's own font its medium face at 500 or
+ * 600. Composed after the role's own style, which it overrides in both. The
+ * families are the role's, or a list of families, such as the mono face's,
+ * for text set in no role.
+ */
+function useWeightFace(
+  families: readonly string[] | TypeRole,
+  weight: number,
+): TextStyle {
+  const theme = useTheme()
+  const list =
+    typeof families === 'string'
+      ? theme.typography[`${families}Font`]
+      : families
+  const drawn = nativeWeight(weight)
+  const family = useFontFamily(list, drawn)
+
+  return weightFaceOf(family, drawn)
+}
+
+const weightFaces = new Map<string, TextStyle>()
+
+// One object per family and weight, so every text drawn in them is handed
+// the same one.
+function weightFaceOf(
+  family: string | undefined,
+  weight: ReturnType<typeof nativeWeight>,
+): TextStyle {
+  const key = `${family ?? ''}\u0000${weight}`
+  const known = weightFaces.get(key)
+
+  if (known !== undefined) {
+    return known
+  }
+
+  const style: TextStyle =
+    family === undefined
+      ? { fontWeight: weight }
+      : { fontFamily: family, fontWeight: weight }
+  weightFaces.set(key, style)
+  return style
+}
+
+export { familyStyle, nativeWeight, useTypeRole, useWeightFace }
 export type { TypeRole }

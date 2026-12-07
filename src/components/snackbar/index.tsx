@@ -168,17 +168,18 @@ const NO_INSETS = { bottom: 0, left: 0, right: 0, top: 0 }
 
 const stylesOf = themedStyles(({ colors, radii, shadows, spacing }) =>
   StyleSheet.create({
-    // The action and the close button, kept together after the message.
-    // They share its row while that leaves the message half the strip, and
-    // drop onto a line of their own beneath it, at the trailing edge, once
-    // they take more. The auto margin puts them at the trailing edge: on the
-    // message's row the message takes all the room first, and on a row of
-    // their own it is all the room there is.
+    // The action and the close button, kept together after the message,
+    // Kanso's 12dp apart, which leaves Close's target room to reach 48dp
+    // wide; see `closeReachOf`. They share its row while that leaves the
+    // message half the strip, and drop onto a line of their own beneath it,
+    // at the trailing edge, once they take more. The auto margin puts them
+    // at the trailing edge: on the message's row the message takes all the
+    // room first, and on a row of their own it is all the room there is.
     controls: {
       alignItems: 'center',
       flexDirection: 'row',
       flexShrink: 0,
-      gap: spacing.kansoXs,
+      gap: spacing.kansoMd,
       marginStart: 'auto',
     },
     // The strip's edge under forced colours on the web; see the header.
@@ -453,13 +454,13 @@ function closeOf(queue: SnackbarQueue, key: string) {
   }
 }
 
-// The close button's 48dp-tall target: the strip's 6dp above and below it.
-// Across, it takes half the 4dp before it, which the action's own target
-// leaves, and the strip's 6dp after it, so no target overlaps another's or
-// reaches past the strip, and it is 44dp wide. Physical edges, which
-// right-to-left swaps.
+// The close button's 48dp target: the strip's 6dp above and below it, and
+// across, half the 12dp before it, which leaves the other half to the
+// action's, and the strip's 6dp after it, so it is 48dp wide as well as tall
+// and no target overlaps another's or reaches past the strip. Physical
+// edges, which right-to-left swaps.
 function closeReachOf(spacing: ResolvedTheme['spacing']): Insets {
-  const before = spacing.kansoXs / 2
+  const before = spacing.kansoMd / 2
   const [left, right] = I18nManager.isRTL
     ? [STRIP_PADDING, before]
     : [before, STRIP_PADDING]

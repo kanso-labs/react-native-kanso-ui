@@ -6,6 +6,7 @@ import { StyleSheet, View } from 'react-native'
 
 import type { KuiTheme, ProductTheme, Scheme } from './tokens/defaults'
 
+import { GroundContext } from './ground'
 import { OverlayHost, OverlayHostContext } from './overlay/host'
 import { merged, ScopeContext, scopeFor, useScope } from './theme/scope'
 import { themedStyles } from './theme/styles'
@@ -17,6 +18,12 @@ import { themedStyles } from './theme/styles'
 // Design draws content on. Text colour does not inherit in React Native, so
 // on surface, the other half of what web paints, is what the library's text
 // draws in by default rather than something the scope sets.
+//
+// A pinned scope also clears the ground of any container around it, as web's
+// resets `--kui-color-ring` to the scheme's own: a badge inside rings in the
+// scope's `ring` rather than in a fill the scope paints over, and its mark is
+// `ink` and `on-ink` again. A scope without a scheme paints nothing, so a
+// badge in it keeps the ground it sits on.
 const stylesOf = themedStyles(({ colors }) =>
   StyleSheet.create({
     pinned: {
@@ -108,6 +115,8 @@ function ThemeScope({
     productTheme ?? parent.productTheme,
   )
   const styles = stylesOf(scope.theme)
+  const hosted =
+    host === null ? <OverlayHost>{children}</OverlayHost> : children
 
   return (
     <ScopeContext value={scope}>
@@ -118,7 +127,11 @@ function ThemeScope({
           style,
         )}
       >
-        {host === null ? <OverlayHost>{children}</OverlayHost> : children}
+        {scheme === undefined ? (
+          hosted
+        ) : (
+          <GroundContext value={undefined}>{hosted}</GroundContext>
+        )}
       </View>
     </ScopeContext>
   )

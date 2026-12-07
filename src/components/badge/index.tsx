@@ -32,13 +32,25 @@ import { COUNT_WEIGHT, ringOf, styles, stylesOf } from './styles'
 // corner under right-to-left.
 //
 // Each mark over an icon wears a 2dp ring, as Kanso's avatar stack does, so
-// an `ink` mark stays apart from the icon it overlaps. Web takes its colour
-// from `--kui-ring`, which a call site sets to the ground the badge sits on;
-// a style does not cascade here, so the ring takes the colour of the ground
-// the surface around it provides through src/ground, a Card's, a selected
-// row's or a navigation bar's, and `paper` where none does. A mark in the
-// flow, standing in a line or placed there by a navigation destination,
-// wears none, since nothing is under it.
+// an `ink` mark stays apart from the icon it overlaps. The ring is the colour
+// of the fill the badge sits on. Web reads it from `--kui-color-ring`, which
+// each container sets to its fill; a style does not cascade here, so the
+// ring takes the fill of the ground the container around it provides
+// through src/ground, and the theme's `ring`, which is `paper`, where none
+// does. The containers that provide one are a Card, a selected List or Table
+// row, NavigationBar, the rail and NavigationPane, Toolbar, and every
+// overlay surface: Dialog, Sheet, Menu, Select, ComboBox, Popover,
+// SearchView and the pickers' surface. A mark in the flow, standing in a
+// line or placed there by a navigation destination, wears none, since
+// nothing is under it.
+//
+// A ground also carries the mark's colours, for a ground an `ink` mark would
+// sink into, and the rule is the web library's: anything that sets the ring
+// to a fill of its own also sets the mark back to its own `ink` and
+// `on-ink`. src/ground's `Ground` does both at once, since it hands on a
+// fill and nothing else. A context reaches through a `Modal`, so a Dialog
+// or a Sheet opened from inside a container would otherwise draw its badges
+// in the container's colours rather than its own.
 //
 // Given nothing to wrap, the badge is the mark alone, standing in the line
 // rather than over a corner. That is the form the tabs page draws after a
@@ -112,9 +124,13 @@ type BadgeProps = Omit<ViewProps, 'children'> & {
  * ```
  *
  * The count is written in the digits of the `I18nProvider`'s locale, or the
- * device's outside one. The ring round a mark over an icon takes the colour
- * of the ground a Card, a selected row or a navigation bar around it is
- * drawn on, and `paper` elsewhere.
+ * device's outside one. The ring round a mark over an icon is the colour of
+ * the fill it sits on: the fill of a Card, a selected List or Table row, a
+ * navigation bar, rail or pane, a Toolbar or an overlay surface around it,
+ * and the theme's `ring`, which is `paper`, elsewhere. Each of those also
+ * sets the mark back to its own `ink` and `on-ink`, wherever it renders, so
+ * a badge in an overlay opened from inside a container takes the overlay's
+ * ring, not the container's.
  *
  * `style`, `ref` and `testID` land on the view wrapping what the badge is
  * drawn on, and a `style` there applies over the badge's own. Like any view,
@@ -136,7 +152,9 @@ function Badge({
   )
   const locale = useLocaleOf(undefined)
   const inFlow = use(BadgeInFlowContext)
-  const ground = use(GroundContext) ?? theme.colors.paper
+  const ground = use(GroundContext)
+  const ring = ground?.fill ?? theme.colors.ring
+  const tint = ground?.mark
   const forced = useForcedColors()
   const label = count === undefined ? undefined : countOf(count, max, locale)
   const alone = children === undefined || children === null
@@ -156,14 +174,21 @@ function Badge({
               own.large,
               alone ? styles.alone : inFlow ? styles.inFlow : styles.over,
             ],
-        ringless ? own.ringless : ringOf(String(ground)),
+        tint === undefined ? undefined : { backgroundColor: tint.fill },
+        ringless ? own.ringless : ringOf(String(ring)),
         forced ? own.forced : undefined,
       )}
     >
       {label === undefined ? null : (
         <>
           <NativeText style={styles.space}> </NativeText>
-          <NativeText style={composeStyles<TextStyle>(face, own.count)}>
+          <NativeText
+            style={composeStyles<TextStyle>(
+              face,
+              own.count,
+              tint === undefined ? undefined : { color: tint.count },
+            )}
+          >
             {label}
           </NativeText>
         </>

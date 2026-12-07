@@ -51,7 +51,7 @@ import { toggleState } from '../button'
 import { ProgressIndicator } from '../components/progress-indicator'
 import { CheckboxBox } from '../control/checkbox-box'
 import { ExpandChevron } from '../disclosure/chevron'
-import { GroundContext } from '../ground'
+import { Ground, GroundContext } from '../ground'
 import { resultsFor } from '../i18n'
 import { useLocaleOf, useMessages } from '../i18n/provider'
 import { hitSlop, usePressFeedback } from '../press'
@@ -799,9 +799,10 @@ function CollectionView<T extends object = object>({
   const isList = kind === 'list'
   // A List's own ground unless `style` gives it another: the paper, or the
   // card it sits in. A Tree's is surface.
+  const fill = StyleSheet.flatten(style)?.backgroundColor
   const ground = isList
-    ? (StyleSheet.flatten(style)?.backgroundColor ??
-      (kanso ? (around ?? theme.colors.paper) : theme.colors.surface))
+    ? (fill ??
+      (kanso ? (around?.fill ?? theme.colors.paper) : theme.colors.surface))
     : undefined
   const listStyle = composeStyles<ViewStyle>(
     ground === undefined ? undefined : { backgroundColor: ground },
@@ -847,10 +848,17 @@ function CollectionView<T extends object = object>({
     ],
   )
 
-  // A Kanso List tells what it holds the ground it is drawn on, its own
-  // `style`'s background among them, so a badge in an unselected row rings
-  // in it, as web's badge ring follows the ground it sits on.
-  const provided = kanso && isList ? ground : around
+  // A Kanso List tells what it holds the ground it is drawn on, so a badge
+  // in an unselected row rings in it, as web's badge ring follows the ground
+  // it sits on. A List filled by its own `style` is a ground of its own; one
+  // drawn on the ground around it hands that ground on whole, and one on no
+  // ground hands on the `paper` it is drawn on.
+  const ownFill = fill ?? theme.colors.paper
+  const ownGround = useMemo(() => ({ fill: ownFill }), [ownFill])
+  const provided =
+    !kanso || !isList || (fill === undefined && around !== undefined)
+      ? around
+      : ownGround
 
   return (
     <CollectionContext value={value}>
@@ -1591,9 +1599,7 @@ function RowNode({ entry }: { readonly entry: RowEntry }) {
   // on, so a badge in it rings in the fill rather than the list's ground.
   const lines =
     kanso && marked ? (
-      <GroundContext value={theme.colors.accentSoft}>
-        {drawnLines}
-      </GroundContext>
+      <Ground fill={theme.colors.accentSoft}>{drawnLines}</Ground>
     ) : (
       drawnLines
     )

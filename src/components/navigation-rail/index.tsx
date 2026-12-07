@@ -23,7 +23,7 @@ import type { ResolvedTheme } from '../../theme/scope'
 import type { FabProps } from '../fab'
 
 import { warnOnce } from '../../deprecation'
-import { GroundContext } from '../../ground'
+import { Ground } from '../../ground'
 import { scrollNameOf } from '../../group'
 import { NavigationContext, NavigationItem } from '../../navigation'
 import { hasContent } from '../../row'
@@ -345,7 +345,7 @@ function NavigationRail({
       )}
     >
       {/* A badge on a destination rings in the rail's own fill. */}
-      <GroundContext value={theme.colors.surface}>
+      <Ground fill={theme.colors.surface}>
         <View
           onLayout={widthThen(width, reduceMotion, timingOf(theme))}
           style={styles.content}
@@ -388,7 +388,7 @@ function NavigationRail({
             </View>
           </SafeArea>
         </View>
-      </GroundContext>
+      </Ground>
     </Animated.View>
   )
 }

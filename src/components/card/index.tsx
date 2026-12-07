@@ -12,7 +12,7 @@ import type { ResolvedTheme } from '../../theme/scope'
 
 import { warnDeprecated } from '../../deprecation'
 import { useForcedColors } from '../../field/contrast'
-import { GroundContext } from '../../ground'
+import { Ground } from '../../ground'
 import { usePressFeedback } from '../../press'
 import { useLinkPress } from '../../router'
 import { withOpacity } from '../../theme/color'
@@ -48,7 +48,8 @@ import { composeStyles, themedStyles } from '../../theme/styles'
 // it, and an opacity is the one fade that does.
 //
 // A card tells what it holds the ground it is drawn on, through src/ground,
-// so a badge on it rings in the card's fill rather than the paper's.
+// so a badge on it rings in the card's fill rather than the paper's, or in
+// the background a `style` gives it in place of that fill.
 
 type CardBaseProps = {
   readonly children?: ReactNode
@@ -246,20 +247,24 @@ function Card(props: CardProps) {
 }
 
 /**
- * The colour a card's content sits on: its fill, or the paper under a
- * disabled card's translucent one.
+ * The colour a card's content sits on: its fill, a `style` background in
+ * place of it, or the paper under a disabled card's translucent one.
  */
 function groundOf(
   theme: ResolvedTheme,
   variant: CardVariant,
   isDisabled: boolean,
+  style: StyleProp<ViewStyle>,
 ) {
   if (isDisabled) {
     return theme.colors.paper
   }
-  return variant === 'filled'
-    ? theme.colors.surfaceSunken
-    : theme.colors.kansoSurface
+  return (
+    StyleSheet.flatten(style)?.backgroundColor ??
+    (variant === 'filled'
+      ? theme.colors.surfaceSunken
+      : theme.colors.kansoSurface)
+  )
 }
 
 function InteractiveCard({
@@ -316,7 +321,7 @@ function InteractiveCard({
         style,
       )}
     >
-      <GroundContext value={groundOf(theme, variant, isDisabled)}>
+      <Ground fill={groundOf(theme, variant, isDisabled, style)}>
         <View
           style={composeStyles<ViewStyle>(
             styles.content,
@@ -325,7 +330,7 @@ function InteractiveCard({
         >
           {children}
         </View>
-      </GroundContext>
+      </Ground>
       {feedback.layer}
     </Pressable>
   )
@@ -357,7 +362,7 @@ function StaticCard({
   const own = stylesOf(theme)
 
   return (
-    <GroundContext value={groundOf(theme, variant, false)}>
+    <Ground fill={groundOf(theme, variant, false, style)}>
       <View
         {...props}
         style={composeStyles<ViewStyle>(
@@ -367,7 +372,7 @@ function StaticCard({
           style,
         )}
       />
-    </GroundContext>
+    </Ground>
   )
 }
 

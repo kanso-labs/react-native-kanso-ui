@@ -43,7 +43,7 @@ import { withOpacity } from '../theme/color'
 import { useTheme } from '../theme/scope'
 import { composeStyles } from '../theme/styles'
 import { useFontFamily } from '../typography/fonts'
-import { nativeWeight, useTypeRole } from '../typography/roles'
+import { useTypeRole, useWeightFace } from '../typography/roles'
 import { BORDER, BORDER_ERROR, fieldStylesOf } from './styles'
 
 // The chrome every field shares, as on web: the label above the box, the box
@@ -894,7 +894,10 @@ function FieldMessageText({
   const theme = useTheme()
   const styles = fieldStylesOf(theme)
   const role = useTypeRole('tCaption')
-  const { colors, sizing, typography } = theme
+  // Kanso's error weight, `t-label`'s 500, since `t-caption` has no stronger
+  // step, in the caption's family's face for that weight.
+  const strong = useWeightFace('tCaption', theme.typography.tLabelWeight)
+  const { colors, sizing } = theme
 
   if (!isError) {
     return (
@@ -923,7 +926,7 @@ function FieldMessageText({
         style={composeStyles<TextStyle>(
           role,
           colorOf(colors.critical),
-          weightOf(typography.tLabelWeight),
+          strong,
           FILLS,
         )}
       >
@@ -1434,12 +1437,6 @@ function webStateOf(box: BoxControl): undefined | WebState {
     ...(box.invalid ? { 'aria-invalid': true } : undefined),
     ...(box.required ? { 'aria-required': true } : undefined),
   }
-}
-
-// Kanso's error weight, `t-label`'s 500, since `t-caption` has no stronger
-// step.
-function weightOf(weight: number): TextStyle {
-  return { fontWeight: nativeWeight(weight) }
 }
 
 export { FieldChevron } from './chevron'

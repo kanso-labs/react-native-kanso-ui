@@ -34,6 +34,7 @@ import type { OverlayAlign, OverlaySide } from '../../overlay'
 import type { ResolvedTheme } from '../../theme/scope'
 
 import { ButtonSlotContext } from '../../button/slots'
+import { Ground } from '../../ground'
 import { ModalWindow, panelRoleOf, useTitleName } from '../../modal'
 import { Overlay, useAnchoredPlacement } from '../../overlay'
 import {
@@ -485,7 +486,8 @@ function PopoverPanel({
   titled,
   ...props
 }: PanelProps) {
-  const styles = stylesOf(useTheme())
+  const theme = useTheme()
+  const styles = stylesOf(theme)
   const placement = useAnchoredPlacement({
     align,
     alignOffset,
@@ -530,9 +532,11 @@ function PopoverPanel({
           contentContainerStyle={styles.content}
           style={styles.scroll}
         >
-          <TitleContext value={titled}>
-            <ButtonSlotContext value={slots}>{children}</ButtonSlotContext>
-          </TitleContext>
+          <Ground fill={theme.colors.surfaceContainer}>
+            <TitleContext value={titled}>
+              <ButtonSlotContext value={slots}>{children}</ButtonSlotContext>
+            </TitleContext>
+          </Ground>
         </ScrollView>
       </Animated.View>
     </>

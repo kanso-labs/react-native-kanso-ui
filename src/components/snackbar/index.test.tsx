@@ -17,6 +17,7 @@ import { createRef } from 'react'
 import {
   AccessibilityInfo,
   Dimensions,
+  I18nManager,
   Platform,
   StyleSheet,
   View,
@@ -110,6 +111,22 @@ function pathsIn(node: TestInstance): unknown[] {
       typeof item === 'string' ? [] : pathsIn(item),
     ),
   ]
+}
+
+// How far past each edge a control takes a press.
+function reachOf(control: TestInstance) {
+  const slop: unknown = control.props.hitSlop
+  const edge = (name: string) =>
+    typeof slop === 'object' && slop !== null
+      ? Number(Object.entries(slop).find(([key]) => key === name)?.[1] ?? 0)
+      : 0
+
+  return {
+    bottom: edge('bottom'),
+    left: edge('left'),
+    right: edge('right'),
+    top: edge('top'),
+  }
 }
 
 // The region the snackbar draws its messages in.
@@ -892,11 +909,51 @@ describe('Snackbar', () => {
       expect(undo.props.hitSlop).toMatchObject({ bottom: 6, top: 6 })
       expect(close.props.hitSlop).toEqual({
         bottom: 6,
-        left: 2,
+        left: 6,
         right: 6,
         top: 6,
       })
     })
+
+    // Kanso lays the action and Close 12dp apart. Close takes half of that
+    // and the strip's 6dp at its end, so its 36dp control takes a press
+    // across 48 by 48, and its reach toward the action stops at half the
+    // gap, short of the action's own.
+    it.each([
+      ['left to right', false],
+      ['right to left', true],
+    ])(
+      "gives Close a 48 by 48 target, short of the action's, %s",
+      async (_, rtl) => {
+        jest.replaceProperty(I18nManager, 'isRTL', rtl)
+        const queue = new Snackbar.Queue()
+        await renderSnackbar(queue)
+
+        await announce(queue, 'Label', {
+          action: { label: 'Undo', onPress() {} },
+          showCloseButton: true,
+        })
+        const close = screen.getByRole('button', { name: 'Close' })
+        const undo = screen.getByRole('button', { name: 'Undo' })
+        const { bottom, left, right, top } = reachOf(close)
+        const drawn = styleOf(close)
+        const width = Number(drawn.width ?? drawn.minWidth)
+        const height = Number(drawn.height ?? drawn.minHeight)
+        const gap = Number(styleOf(child(strip().children[1])).gap)
+        const action = reachOf(undo)
+
+        expect(gap).toBe(12)
+        expect(width + left + right).toBe(48)
+        expect(height + top + bottom).toBe(48)
+        // The two reaches into the gap between them, Close's and the
+        // action's, add up to no more than the gap, so neither target
+        // overlaps the other.
+        expect(
+          (rtl ? right : left) + (rtl ? action.left : action.right),
+        ).toBeLessThanOrEqual(gap)
+        expect(rtl ? right : left).toBeLessThanOrEqual(gap / 2)
+      },
+    )
 
     it('rings a focused control in accent-on-ink', async () => {
       const queue = new Snackbar.Queue()
@@ -959,7 +1016,7 @@ describe('Snackbar', () => {
       })
       expect(styleOf(controls)).toMatchObject({
         flexShrink: 0,
-        gap: 4,
+        gap: 12,
         marginStart: 'auto',
       })
     })

@@ -29,6 +29,7 @@ import {
   warnFieldDeprecations,
 } from '../../field'
 import { useFieldValidation } from '../../form'
+import { Ground } from '../../ground'
 import { listFor } from '../../i18n'
 import { useLocaleOf, useMessages } from '../../i18n/provider'
 import { Overlay, useAnchoredPlacement } from '../../overlay'
@@ -413,7 +414,8 @@ function SelectList({
   setPresent,
   state,
 }: SelectListProps) {
-  const styles = stylesOf(useTheme())
+  const theme = useTheme()
+  const styles = stylesOf(theme)
   const placement = useAnchoredPlacement({ align: 'start', anchor })
   const motion = usePanelMotion(isOpen, placement.placed, setPresent)
   const [panel, setPanel] = useState<HostInstance | null>(null)
@@ -441,16 +443,18 @@ function SelectList({
           motion,
         )}
       >
-        <CollectionView
-          aria-label={label}
-          focusKey={focusKeyOf(state)}
-          kind="listbox"
-          onFocusTarget={setOption}
-          revealFocus={placement.placed}
-          state={state}
-          style={SHRINKS}
-          variant="menu"
-        />
+        <Ground fill={theme.colors.kansoSurface}>
+          <CollectionView
+            aria-label={label}
+            focusKey={focusKeyOf(state)}
+            kind="listbox"
+            onFocusTarget={setOption}
+            revealFocus={placement.placed}
+            state={state}
+            style={SHRINKS}
+            variant="menu"
+          />
+        </Ground>
       </Animated.View>
     </>
   )

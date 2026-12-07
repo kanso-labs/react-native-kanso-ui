@@ -7,7 +7,7 @@ import { Text as NativeText, StyleSheet, View } from 'react-native'
 import { useForcedColors } from '../../field/contrast'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
-import { nativeWeight, useTypeRole } from '../../typography/roles'
+import { useTypeRole, useWeightFace } from '../../typography/roles'
 
 // Kanso's status mark (`k-mark`, with its `k-status` label), as kanso-ui's
 // StatusMark draws it: a small shape before the words that say what a row is
@@ -106,12 +106,11 @@ const styles = StyleSheet.create({
   root: { alignItems: 'center', flexDirection: 'row' },
 })
 
-const stylesOf = themedStyles(({ colors, spacing, typography }) =>
+const stylesOf = themedStyles(({ colors, spacing }) =>
   StyleSheet.create({
     label: {
       color: colors.inkMuted,
       flexShrink: 1,
-      fontWeight: nativeWeight(typography.weightRegular),
       minWidth: 0,
     },
     root: { gap: spacing.kansoSm },
@@ -163,6 +162,9 @@ function StatusMark({
   const theme = useTheme()
   const own = stylesOf(theme)
   const labelRole = useTypeRole('tLabel')
+  // `t-label` at the regular weight, in its family's face for that weight
+  // rather than the role's 500.
+  const regular = useWeightFace('tLabel', theme.typography.weightRegular)
   const forced = useForcedColors()
   const mark = (
     <View
@@ -187,7 +189,9 @@ function StatusMark({
     >
       {mark}
       {rendersNothing(children) ? null : (
-        <NativeText style={composeStyles<TextStyle>(labelRole, own.label)}>
+        <NativeText
+          style={composeStyles<TextStyle>(labelRole, own.label, regular)}
+        >
           {children}
         </NativeText>
       )}

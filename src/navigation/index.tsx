@@ -31,14 +31,19 @@ import { BadgeInFlowContext } from '../badge'
 import { Badge } from '../components/badge'
 import { useForcedColors } from '../field/contrast'
 import { IconStyleContext } from '../glyphs/icon-style'
-import { GroundContext } from '../ground'
+import { Ground } from '../ground'
 import { usePressFeedback } from '../press'
 import { useLinkPress } from '../router'
 import { withOpacity } from '../theme/color'
 import { useTheme } from '../theme/scope'
 import { composeStyles } from '../theme/styles'
 import { useFontFamily } from '../typography/fonts'
-import { familyStyle, nativeWeight, useTypeRole } from '../typography/roles'
+import {
+  familyStyle,
+  nativeWeight,
+  useTypeRole,
+  useWeightFace,
+} from '../typography/roles'
 import { wordsIn } from '../words'
 import {
   BAR_PILL_RADIUS,
@@ -715,11 +720,11 @@ function PaneDestination({
         <View style={own.selectionBar} testID="navigation-selection-bar" />
       ) : null}
       <View style={own.paneIcon}>
-        <GroundContext value={selected ? colors.kansoSurface : colors.paper}>
+        <Ground fill={selected ? colors.kansoSurface : colors.paper}>
           <IconStyleContext value={iconStyleOf(color, PANE_ICON)}>
             {badgeOn(shown, countAtEnd ? undefined : badge, false)}
           </IconStyleContext>
-        </GroundContext>
+        </Ground>
       </View>
       <Label
         color={color}
@@ -944,7 +949,8 @@ function Trailing({
   const theme = useTheme()
   const { colors, stateLayerOpacity, typography } = theme
   const own = stylesOf(theme)
-  const mono = useFontFamily(typography.fontFamilyMono)
+  // The mono face at weight 500, in the face for that weight.
+  const mono = useWeightFace(typography.fontFamilyMono, typography.weightMedium)
 
   if (children === undefined || children === null || children === false) {
     return null
@@ -954,13 +960,12 @@ function Trailing({
   }
   return (
     <NativeText
-      style={composeStyles<TextStyle>(own.trailing, familyStyle(mono), {
+      style={composeStyles<TextStyle>(own.trailing, mono, {
         color: isDisabled
           ? withOpacity(colors.ink, stateLayerOpacity.kansoDisabledContent)
           : colors.ink,
         fontSize: typography.tLabelSize,
         fontVariant: TABULAR,
-        fontWeight: nativeWeight(typography.weightMedium),
         letterSpacing: typography.tLabelTracking,
         lineHeight: typography.tLabelLineHeight,
       })}

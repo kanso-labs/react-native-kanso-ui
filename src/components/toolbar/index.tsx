@@ -8,6 +8,7 @@ import type { ResolvedTheme } from '../../theme/scope'
 
 import { StandardIconColorContext } from '../../button/standard'
 import { IconStyleContext } from '../../glyphs/icon-style'
+import { Ground } from '../../ground'
 import { GROUP } from '../../group'
 import { SeparatorOrientationContext } from '../../separator'
 import { useTheme } from '../../theme/scope'
@@ -193,7 +194,17 @@ function Toolbar({
               style,
             )}
           >
-            {children}
+            {/* A badge in the bar rings in the bar's own fill. */}
+            <Ground
+              fill={
+                StyleSheet.flatten(style)?.backgroundColor ??
+                (tone === 'vibrant'
+                  ? theme.colors.primaryContainer
+                  : theme.colors.surfaceContainer)
+              }
+            >
+              {children}
+            </Ground>
           </View>
         </StandardIconColorContext>
       </IconStyleContext>

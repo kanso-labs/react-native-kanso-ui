@@ -61,7 +61,7 @@ import { hitSlop, usePressFeedback } from '../../press'
 import { refsOf } from '../../ref'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
-import { nativeWeight, useTypeRole } from '../../typography/roles'
+import { useTypeRole, useWeightFace } from '../../typography/roles'
 
 // Kanso's button, from its Button page and the `k-btn` classes beside it, as
 // kanso-ui's Button draws it: a pill, 40dp tall by default, with a 20dp icon
@@ -377,11 +377,9 @@ const shadowsOf = themedStyles(({ shadows }) =>
   }),
 )
 
-// The bold a selected label turns, Kanso's second cue for a selection.
+// `xs` sets the strong label at `t-body-small`'s size.
 const boldOf = themedStyles(({ typography }) =>
   StyleSheet.create({
-    bold: { fontWeight: nativeWeight(typography.weightBold) },
-    // `xs` sets the strong label at `t-body-small`'s size.
     xs: { fontSize: typography.tBodySmallSize },
   }),
 )
@@ -503,6 +501,9 @@ function Button({
   const isDisabled = ownDisabled || group?.isDisabled === true
   const membership = groupSelectionOf(group, id)
   const role = useTypeRole(ROLES[size])
+  // The bold a selected label turns, Kanso's second cue for a selection, in
+  // the role's family's face for that weight.
+  const bold = useWeightFace(ROLES[size], theme.typography.weightBold)
   // A link is never pending, as on web, where its props have no such state.
   const pending = href === undefined && isPending
   const ringLabel = usePending(pending, pendingLabel)
@@ -603,7 +604,7 @@ function Button({
     size === 'xs' ? boldOf(theme).xs : undefined,
     styles.label,
     colors.label,
-    selectable && selected ? boldOf(theme).bold : undefined,
+    selectable && selected ? bold : undefined,
     selected && variant === 'text' ? styles.selectedText : undefined,
     pending ? pendingStyles.hidden : undefined,
   )
@@ -673,7 +674,7 @@ function Button({
           <View {...HIDDEN_COPY} style={styles.reservedCopy}>
             <ButtonLabel
               concealed={false}
-              style={composeStyles<TextStyle>(labelStyle, boldOf(theme).bold)}
+              style={composeStyles<TextStyle>(labelStyle, bold)}
             >
               {children}
             </ButtonLabel>
