@@ -51,6 +51,7 @@
       "matchPackageNames": ["@commitlint/**"]
     },
     {
+      "description": "eslint-plugin-oxlint is negated so that the shared preset, local>kanso-labs/.github:renovate-config, can put it in its oxlint and oxfmt group, which this group would otherwise take it from. Its `~` peer on the matching oxlint minor is still met by the overrides entry in package.json, which points it at the root's own oxlint, so the plugin can follow oxlint when it is published later.",
       "groupName": "eslint",
       "matchPackageNames": [
         "@eslint/**",
@@ -60,11 +61,6 @@
         "typescript-eslint",
         "!eslint-plugin-oxlint"
       ]
-    },
-    {
-      "description": "eslint-plugin-oxlint peers oxlint at a tilde range on its own minor and is published after it, or not at all. The overrides entry in package.json points the plugin's peer at the root's own oxlint, so oxlint moves on its own and the plugin follows when it is published.",
-      "groupName": "oxlint",
-      "matchPackageNames": ["eslint-plugin-oxlint", "oxlint"]
     },
     {
       "description": "react-native peers @react-native/jest-preset at its own exact version and react from the release it was built against, react-dom peers react at its own version, and Reanimated and worklets each peer a span of React Native minors, Reanimated a worklets minor besides, so they move as one pull request or not at all. react-dom is here because react-native-web and Storybook peer it.",
