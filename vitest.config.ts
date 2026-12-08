@@ -43,6 +43,11 @@ export default defineConfig({
     browserTests,
   ],
   test: {
+    // The DevTools protocol, which src/components/timeline's browser test
+    // reads Chromium's own accessibility tree through, needs both. Vitest
+    // allows them on a server bound to localhost, as this one is, but
+    // Storybook's plugin turns them off unless they are set here.
+    api: { allowExec: true, allowWrite: true },
     browser: {
       enabled: true,
       headless: true,

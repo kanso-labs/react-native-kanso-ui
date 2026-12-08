@@ -136,10 +136,16 @@ const FIELDS = [
 // alone, where the disclosure's comma is drawn this way. It stays inline, at
 // no size and clipped away, rather than taken out of the flow: Chromium reads
 // an absolutely positioned span as a block of its own and names the button
-// "Earlier , 2 done", with a space before the comma. React Native's types
-// name no `clipPath`, which React Native Web hands to the DOM as it is.
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see above
-const UNSEEN = { clipPath: 'inset(50%)', fontSize: 0 } as TextStyle
+// "Earlier , 2 done", with a space before the comma. Its line height is 0
+// too, since the title's, in pixels, would otherwise stand on the baseline
+// and deepen the line. React Native's types name no `clipPath`, which React
+// Native Web hands to the DOM as it is.
+const UNSEEN = {
+  clipPath: 'inset(50%)',
+  fontSize: 0,
+  lineHeight: 0,
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see above
+} as TextStyle
 
 // The pattern's own sizes; see the comment at the top.
 const TIME_COLUMN = 72

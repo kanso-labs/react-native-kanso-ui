@@ -67,6 +67,19 @@ const DAY = [
   </Timeline.Item>,
 ]
 
+// A day with two rows done before now, so the disclosure reads "2 done".
+const TWO_DONE = [
+  <Timeline.Item key="first" state="done" time={at(8, 4)}>
+    First item
+  </Timeline.Item>,
+  <Timeline.Item key="second" state="done" time={at(9, 30)}>
+    Second item
+  </Timeline.Item>,
+  <Timeline.Item key="third" shape="square" time={at(15, 0)}>
+    Third item
+  </Timeline.Item>,
+]
+
 afterEach(() => {
   for (const container of containers.splice(0)) {
     container.remove()
@@ -197,13 +210,14 @@ async function settled() {
 
 function textOf(container: HTMLElement, text: string) {
   // The element whose own text is `text`, whatever it holds besides: the
-  // disclosure's title also holds its unseen comma.
+  // disclosure's title also holds its unseen comma, and the space after it.
   const found = [...container.querySelectorAll('div, span')].find(
     (node) =>
       [...node.childNodes]
         .filter((child) => child.nodeType === Node.TEXT_NODE)
         .map((child) => child.nodeValue)
-        .join('') === text,
+        .join('')
+        .trim() === text,
   )
   if (!(found instanceof HTMLElement)) {
     throw new TypeError(`expected ${text}`)
@@ -322,6 +336,22 @@ describe("a timeline's layout", () => {
     expect(line.left).toBeCloseTo(mark.left + INSET, 0)
   })
 
+  it("keeps the disclosure's title one line tall, the unseen comma adding no depth", async () => {
+    const container = await mounted(
+      'timeline-title',
+      <ThemeScope theme={LARGE_TEXT}>
+        <Timeline now={NOW} testID="timeline">
+          {TWO_DONE}
+        </Timeline>
+      </ThemeScope>,
+    )
+    const title = textOf(container, 'Earlier')
+
+    expect(boxOf(title).height).toBe(
+      Number.parseFloat(getComputedStyle(title).lineHeight),
+    )
+  })
+
   it.each([
     ['en-US', 'Earlier, 2 done'],
     // Chromium puts a space at the break between the two drawn lines, which
@@ -335,7 +365,7 @@ describe("a timeline's layout", () => {
         `timeline-name-${locale}`,
         <I18nProvider locale={locale}>
           <Timeline now={NOW} testID="timeline">
-            {DAY}
+            {TWO_DONE}
           </Timeline>
         </I18nProvider>,
       )
