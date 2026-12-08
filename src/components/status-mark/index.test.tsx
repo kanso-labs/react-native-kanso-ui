@@ -476,15 +476,20 @@ describe('StatusMark', () => {
     })
 
     // Missed is an ink outline crossed from its top right to its bottom
-    // left; in the turned diamond that is the square's own upright.
+    // left; in the turned diamond it runs upright, from the top corner to
+    // the bottom one, which is the square's own diagonal from its top left.
     it.each([
-      ['circle', [10, 0, 0, 10]],
-      ['pill', [14, 0, 0, 8]],
-      ['square', [9, 0, 0, 9]],
-      ['diamond', [4, 0, 4, 8]],
-    ] satisfies [StatusMarkShape, number[]][])(
-      'crosses a missed %s from its top right to its bottom left',
-      async (shape, [x1, y1, x2, y2]) => {
+      ['circle', 'from its top right to its bottom left', [10, 0, 0, 10]],
+      ['pill', 'from its top right to its bottom left', [14, 0, 0, 8]],
+      ['square', 'from its top right to its bottom left', [9, 0, 0, 9]],
+      [
+        'diamond',
+        'upright, from its top corner to its bottom one',
+        [0, 0, 8, 8],
+      ],
+    ] satisfies [StatusMarkShape, string, number[]][])(
+      'crosses a missed %s %s',
+      async (shape, _, [x1, y1, x2, y2]) => {
         await render(
           <StatusMark shape={shape} state="missed" testID="status">
             First item
@@ -665,6 +670,7 @@ describe('StatusMark', () => {
     it.each([
       ['null', null],
       ['false', false],
+      ["''", ''],
     ])('draws none for %s', async (_, glyph) => {
       await render(
         <StatusMark glyph={glyph} size="xl" state="done" testID="status">

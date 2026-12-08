@@ -15,7 +15,7 @@ import { Platform, StyleSheet } from 'react-native'
 import { getAnimatedStyle } from 'react-native-reanimated'
 
 import type { KuiTheme, ProductTheme, Scheme } from '../tokens/defaults'
-import type { StatusMarkState } from './status-mark'
+import type { StatusMarkSize, StatusMarkState } from './status-mark'
 
 import { CheckGlyph } from '../glyphs'
 import { ThemeScope } from '../theme-scope'
@@ -771,18 +771,39 @@ describe('the status family under forced colours on the web', () => {
       (node) => node.props['aria-hidden'] === true,
     ) ?? { props: {} }
 
-    expect(look(mark)).toMatchObject({ borderWidth: 5, height: 10 })
+    expect(look(mark)).toMatchObject({
+      borderColor: 'Highlight',
+      borderWidth: 5,
+      height: 10,
+    })
     expect(look(mark).backgroundColor).toBeUndefined()
   })
 
-  it.each([
-    ['late', 'CanvasText', ['Canvas', 'CanvasText']],
-    ['missed', 'CanvasText', []],
-    ['skipped', 'GrayText', []],
-  ] satisfies [StatusMarkState, string, string[]][])(
-    "draws a %s status mark's outline, stroke and hatch in the mode's own colours",
-    async (state, edge, stripes) => {
+  it.each(['done', 'caution'] satisfies StatusMarkState[])(
+    'leaves a filled %s status mark to the mode, not in Highlight',
+    async (state) => {
       await render(<StatusMark state={state} testID="status" />)
+      await advance()
+      const mark = hosts(screen.getByTestId('status')).find(
+        (node) => node.props['aria-hidden'] === true,
+      ) ?? { props: {} }
+
+      expect(look(mark).borderColor).not.toBe('Highlight')
+      expect(look(mark).borderWidth).toBe(5)
+    },
+  )
+
+  it.each([
+    ['late', 'md', 'CanvasText', ['Canvas', 'CanvasText']],
+    ['missed', 'md', 'CanvasText', []],
+    ['skipped', 'md', 'GrayText', []],
+    ['late', 'xl', 'CanvasText', ['Canvas', 'CanvasText']],
+    ['missed', 'xl', 'CanvasText', []],
+    ['skipped', 'xl', 'GrayText', []],
+  ] satisfies [StatusMarkState, StatusMarkSize, string, string[]][])(
+    "draws a %s status mark's outline, stroke and hatch at %s in the mode's own colours",
+    async (state, size, edge, stripes) => {
+      await render(<StatusMark size={size} state={state} testID="status" />)
       await advance()
 
       expect(
@@ -797,14 +818,14 @@ describe('the status family under forced colours on the web', () => {
         [...shapes('Rect', 'stroke'), ...shapes('Line', 'stroke')].filter(
           (stroke) => stroke !== undefined,
         ),
-      ).toEqual(state === 'late' ? [edge] : [edge, edge])
+      ).toEqual(state === 'late' || size === 'xl' ? [edge] : [edge, edge])
     },
   )
 
   it.each([
     ['done', 'Canvas'],
     ['caution', 'Canvas'],
-    ['now', 'Canvas'],
+    ['now', 'HighlightText'],
     ['next', 'CanvasText'],
     ['missed', 'CanvasText'],
     ['skipped', 'GrayText'],

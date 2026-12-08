@@ -65,9 +65,12 @@ import { useTypeRole, useWeightFace } from '../../typography/roles'
 // thick as the outline. React Native has no repeating gradient, so the
 // hatch, the stroke and the bar are drawn with react-native-svg, clipped to
 // the shape, as Meter draws its hatch. The diamond is a square turned 45°, so
-// they are drawn turned back inside it, and read on screen as they do on the
-// other shapes: the stroke from the top right to the bottom left, the bar
-// level and the stripes at 135°.
+// the bar and the stripes are drawn turned back inside it, and read on screen
+// as they do on the other shapes: the bar level and the stripes at 135°. The
+// stroke runs upright there, from the top corner to the bottom one: at the
+// other shapes' angle it would run parallel to two of the diamond's edges and
+// read as one of late's stripes, and upright it is a line through two
+// corners, as it is on the other shapes.
 //
 // At `xl` a state has a glyph, drawn in the middle of the mark: `done` a
 // check in `on-ink`, `missed` a cross in `ink` and `skipped` a minus in
@@ -105,12 +108,15 @@ import { useTypeRole, useWeightFace } from '../../typography/roles'
 //
 // Under forced colours on the web a fill is painted over as the canvas, so a
 // filled mark is drawn as a border reaching its middle, in the state's
-// colour, which the mode keeps and recolours, as Meter's fill is; `next`
-// keeps its own border. What is drawn in svg takes the mode's own colours, as
-// Meter's hatch does: the outlines, the stroke and the hatch's stripes
-// `CanvasText` over `Canvas`, `skipped`'s `GrayText`, and the glyph `Canvas`
-// on a filled mark, since its fill is the mode's `CanvasText` border, and the
-// outline's colour inside one. iOS and Android keep the fill.
+// colour, which the mode keeps and recolours to `CanvasText`, as Meter's fill
+// is; `now`'s border is `Highlight`, a system colour the mode keeps, as
+// Navigation's current destination is, and `next` keeps its own border. What
+// is drawn in svg takes the mode's own colours, as Meter's hatch does: the
+// outlines, the stroke and the hatch's stripes `CanvasText` over `Canvas`, and
+// `skipped`'s outline and bar `GrayText`, at every size. The glyph is
+// `HighlightText` on `now`, `Canvas` on the other filled marks, whose fill is
+// the mode's `CanvasText` border, and the outline's colour inside one. iOS
+// and Android keep the fill.
 
 // The outline, and the stroke and bar drawn as thick, at `md` and `lg` and at
 // `xl`.
@@ -133,10 +139,16 @@ type StatusMarkProps = {
   /**
    * The icon drawn inside an `xl` mark in place of the state's own: `done`
    * draws a check, `missed` a cross and `skipped` a minus, and the others
-   * none. `null` or `false` draws none. It takes the slot's colour and size
-   * through `useIconStyle()`, as the library's other icon slots hand them,
-   * and keeps that size at every text size: an icon drawn as text passes
-   * `allowFontScaling={false}`. Ignored with `late` and at `md` and `lg`.
+   * none. `null`, `false` or `''` draws none. Replacing or removing the
+   * glyph on `missed` or `skipped` leaves an outline that reads like `next`,
+   * and the words beside the mark tell them apart. It takes the slot's colour
+   * and size through `useIconStyle()`, as the library's other icon slots hand
+   * them, and keeps that size at every text size: a string cannot stand
+   * directly in a `View` on iOS and Android, so an icon drawn as text goes
+   * inside a `Text` with `allowFontScaling={false}`. The pill and the diamond
+   * fit their glyph with some inset, so a glyph whose ink runs to the edge of
+   * its square can cross their outline. Ignored with `late` and at `md` and
+   * `lg`.
    */
   readonly glyph?: ReactNode
   readonly ref?: Ref<ComponentRef<typeof View>>
@@ -239,14 +251,15 @@ const GLYPH_COLORS = {
   skipped: 'inkMuted',
 } as const satisfies Record<GlyphState, keyof Colors>
 
-// The same under forced colours, in the mode's own: `Canvas` on a fill,
-// which the mode draws in `CanvasText`, and the outline's colour inside one.
+// The same under forced colours, in the mode's own: `HighlightText` on
+// `now`'s `Highlight`, `Canvas` on the other fills, which the mode draws in
+// `CanvasText`, and the outline's colour inside one.
 const FORCED_GLYPH_COLORS = {
   caution: 'Canvas',
   done: 'Canvas',
   missed: 'CanvasText',
   next: 'CanvasText',
-  now: 'Canvas',
+  now: 'HighlightText',
   skipped: 'GrayText',
 } as const satisfies Record<GlyphState, string>
 
@@ -300,6 +313,7 @@ function Drawing({
   forced,
   height,
   kind,
+  muted,
   outline,
   stripeGap,
   turned,
@@ -308,6 +322,8 @@ function Drawing({
   readonly color: string
   readonly forced: boolean
   readonly kind: 'bar' | 'hatch' | 'outline' | 'slash'
+  // Drawn in `GrayText` under forced colours, as `skipped` is at every size.
+  readonly muted: boolean
   readonly stripeGap: number
   readonly turned: boolean
 }) {
@@ -317,7 +333,7 @@ function Drawing({
   const id = useId()
   const hatch = `hatch${id}`
   const clip = `clip${id}`
-  const stroke = forced ? (kind === 'bar' ? 'GrayText' : 'CanvasText') : color
+  const stroke = forced ? (muted ? 'GrayText' : 'CanvasText') : color
   const period = STRIPE + stripeGap
   const line = lineOf(kind, width, height, turned)
 
@@ -460,8 +476,9 @@ function glyphStyleOf(
  * Where the stroke or the bar runs, from one end to the other, at `md` and
  * `lg`: the stroke from the top right to the bottom left and the bar level
  * through the middle, as the screen shows them. In a turned diamond the
- * screen's diagonal is the square's own upright, and its level line the
- * square's diagonal.
+ * stroke runs upright on screen, from the top corner to the bottom one, which
+ * is the square's own diagonal from its top left, and the bar runs level, the
+ * square's other diagonal.
  */
 function lineOf(
   kind: 'bar' | 'hatch' | 'outline' | 'slash',
@@ -470,7 +487,7 @@ function lineOf(
   turned: boolean,
 ): readonly [number, number, number, number] | undefined {
   if (kind === 'slash') {
-    return turned ? [width / 2, 0, width / 2, height] : [width, 0, 0, height]
+    return turned ? [0, 0, width, height] : [width, 0, 0, height]
   }
   if (kind === 'bar') {
     return turned ? [0, height, width, 0] : [0, height / 2, width, height / 2]
@@ -544,6 +561,9 @@ function StatusMark({
   const [width, height, corner] = measured
   const [kind, colorKey] = DRAWN[state]
   const color = theme.colors[colorKey]
+  // `now` keeps a `Highlight` border under forced colours, a system colour
+  // the mode leaves as it is; every other fill is recoloured `CanvasText`.
+  const markColor = forced && state === 'now' ? 'Highlight' : color
   const outline = size === 'xl' ? OUTLINE_XL : OUTLINE
   const turned = shape === 'diamond'
   // At `xl` the glyph says missed and skipped, so the stroke and the bar give
@@ -562,7 +582,7 @@ function StatusMark({
         markStyleOf(
           measured,
           kind === 'fill' || kind === 'outline' ? kind : 'hatch',
-          color,
+          markColor,
           outline,
           forced,
         ),
@@ -576,6 +596,7 @@ function StatusMark({
           forced={forced}
           height={height}
           kind={drawn === 'fill' ? 'outline' : drawn}
+          muted={state === 'skipped'}
           outline={outline}
           stripeGap={size === 'xl' ? STRIPE_GAP_XL : STRIPE}
           turned={turned}

@@ -1845,7 +1845,7 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="The four shapes, and the seven states: filled for done, outlined for next, accent for now, the one thing happening now, hatched in caution for late, crossed for missed, barred in ink-muted for skipped and filled caution for something that needs attention, each said again in the label in ink-muted. The largest size holds a glyph."
+        description="The four shapes, and the states: filled ink for done, outlined for next, accent for now, the one thing happening now, a caution hatch for late, a slash for missed, an ink-muted bar for skipped and a caution fill for something that needs attention, each said again in the label in ink-muted. The large marks hold a glyph in the colour their fill or outline sets."
         title="StatusMark"
       >
         <View style={styles.row}>

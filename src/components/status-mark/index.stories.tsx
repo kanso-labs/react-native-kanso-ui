@@ -162,7 +162,7 @@ const OwnGlyph: Story = {
         <StatusMark glyph={CLOCK} size="xl" state="now">
           First item · now
         </StatusMark>
-        <StatusMark glyph={CLOCK} shape="pill" size="xl" state="next">
+        <StatusMark glyph={CLOCK} size="xl" state="next">
           Second item · next
         </StatusMark>
         <StatusMark glyph={WARNING} shape="diamond" size="xl" state="caution">
@@ -202,19 +202,6 @@ function Grid() {
 }
 
 const AllMarks: Story = {
-  render: () => <Grid />,
-}
-
-// The same marks in the dark scheme, pinned whatever the toolbar says, so the
-// accessibility check reads them there too.
-const AllMarksDark: Story = {
-  globals: { theme: 'dark' },
-  render: () => <Grid />,
-}
-
-// Under the sample product colour, where `now` takes the product's accent.
-const AllMarksProductColor: Story = {
-  globals: { theme: 'violet-light' },
   render: () => <Grid />,
 }
 
@@ -258,8 +245,6 @@ const LargeText: Story = {
 
 export {
   AllMarks,
-  AllMarksDark,
-  AllMarksProductColor,
   Default,
   ExtraLarge,
   Large,

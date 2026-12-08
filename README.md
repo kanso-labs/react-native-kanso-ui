@@ -1079,29 +1079,34 @@ mark changes, and a test that read its `backgroundColor` finds none: the hatch
 is an svg inside the mark.
 
 - **Three states are new**: `missed`, an `ink` outline crossed by one stroke
-  from its top right to its bottom left; `skipped`, an `ink-muted` outline with
-  a bar across its middle; and `caution`, filled `caution`, for something that
-  needs attention but is not late. Shape and state stay independent, so a
-  product pairs them in its own code. `Timeline.Item` takes them too, and only
-  its `done` rows fold.
+  from its top right to its bottom left, or upright from the top corner to the
+  bottom one on the diamond; `skipped`, an `ink-muted` outline with a bar across
+  its middle; and `caution`, filled `caution`, for something that needs
+  attention but is not late. Shape and state stay independent, so a product
+  pairs them in its own code. `Timeline.Item` takes them too, and only its
+  `done` rows fold.
 - **`size="xl"` is new**: a 24dp box that holds a glyph, with each shape inside
   it so a row of mixed shapes lines up. `done` draws a check, `missed` a cross
   and `skipped` a minus; `glyph` replaces the state's own with an icon of the
   product's, which reads the slot's colour and size through `useIconStyle()`,
-  and `glyph={null}` draws none. `glyph` is ignored with `late`, whose hatch
-  leaves no room, and at `md` and `lg`.
+  and `null`, `false` or `''` draws none. Replacing or removing the glyph on
+  `missed` or `skipped` leaves an outline that reads like `next`, and the words
+  beside the mark tell them apart. The pill and the diamond fit their glyph with
+  some inset, so a glyph whose ink runs to the edge of its square can cross
+  their outline. `glyph` is ignored with `late`, whose hatch leaves no room, and
+  at `md` and `lg`.
 - **The glyphs are svg**, kanso-ui-core's check, close and minus paths thickened
   to about weight 700, the same glyphs the web draws, so no icon font has to
-  load. An icon of the product's drawn as text passes
-  `allowFontScaling={false}`, so it keeps the mark's size at a large text size,
-  as the mark does.
+  load. A string cannot stand directly in a `View` on iOS and Android, so an
+  icon of the product's drawn as text goes inside a `Text` with
+  `allowFontScaling={false}`, and keeps the mark's size at a large text size, as
+  the mark does.
 - **The mark is hidden from screen readers at every size, glyph included**, so
   the label still says the state in words.
 - **Forced colours, on the web build only**, draw the outlines, the stroke, the
-  bar and the hatch in the mode's own `CanvasText`, `GrayText` and `Canvas`, and
-  a glyph on a filled mark in `Canvas`. The web draws `now` in `Highlight` with
-  its glyph in `HighlightText`; React Native Web cannot keep a fill in that
-  mode, so `now` is drawn like the other filled marks there.
+  bar and the hatch in the mode's own `CanvasText`, `GrayText` and `Canvas`,
+  `now` in `Highlight` with its glyph in `HighlightText`, as the web does, and a
+  glyph on the other filled marks in `Canvas`.
 
 ### Upgrading to a product's own colour
 

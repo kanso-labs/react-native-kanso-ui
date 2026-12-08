@@ -145,8 +145,9 @@ import { StatusMark } from '../status-mark'
 //
 // A row before now that is late, missed, skipped, under way, in need of
 // attention or still to come stays in view, above the mark, since the reader
-// still has to see it; only what is done folds away. The timeline reads each row's `time` and `state` for that, so its
-// rows are its direct children, in time order, and it does not sort them.
+// still has to see it; only what is done folds away. The timeline reads each
+// row's `time` and `state` for that, so its rows are its direct children, in
+// time order, and it does not sort them.
 // Fragments among them are flattened, so rows mapped inside one work; any
 // other child is skipped, which a development build warns of, rather than
 // breaking the timeline.
