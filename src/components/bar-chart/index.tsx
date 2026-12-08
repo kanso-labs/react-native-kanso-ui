@@ -13,6 +13,7 @@ import { Text as NativeText, Platform, StyleSheet, View } from 'react-native'
 import { warnOnce } from '../../deprecation'
 import { useForcedColors } from '../../field/contrast'
 import { CheckGlyph } from '../../glyphs'
+import { GROUP } from '../../group'
 import { listSeparatorFor } from '../../i18n'
 import { useLocaleOf } from '../../i18n/provider'
 import { formatCount } from '../../number/count'
@@ -556,8 +557,11 @@ function BarChart({
     ].join(separator)
 
   // The view holding the items, which names them; see the comment at the
-  // top. It holds the items alone, as a list on the web must.
+  // top. It holds the items alone, as a list on the web must, and is kept a
+  // view of its own on Android, where Fabric would otherwise flatten it and
+  // its name with it.
   const listProps = {
+    ...GROUP,
     'aria-label': caption,
     role: Platform.OS === 'web' ? ('list' as const) : ('group' as const),
     testID: 'bar-chart-items',

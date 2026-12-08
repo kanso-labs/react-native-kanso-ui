@@ -202,6 +202,25 @@ describe('BarChart', () => {
       )
     })
 
+    it('keeps the named container a view of its own on Android, in columns, in rows and empty', async () => {
+      await render(<Week />)
+      expect(screen.getByTestId('bar-chart-items').props.collapsable).toBe(
+        false,
+      )
+
+      // A word wider than a column turns the chart into rows.
+      await layOut(360, 46)
+      expect(look(nth(bars(), 0)).height).toBe(16)
+      expect(screen.getByTestId('bar-chart-items').props.collapsable).toBe(
+        false,
+      )
+
+      await screen.rerender(<Week items={NO_ITEMS} />)
+      expect(screen.getByTestId('bar-chart-items').props.collapsable).toBe(
+        false,
+      )
+    })
+
     it('names them by the label alone without a goal', async () => {
       await render(<Week goal={undefined} />)
 
