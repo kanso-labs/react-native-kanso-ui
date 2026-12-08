@@ -148,6 +148,8 @@ export type {
   GlyphPickerItemProps,
   GlyphPickerProps,
 } from './components/glyph-picker'
+export { Highlight } from './components/highlight'
+export type { HighlightProps } from './components/highlight'
 export { IconButton } from './components/icon-button'
 export type {
   IconButtonProps,

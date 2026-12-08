@@ -56,6 +56,7 @@ import { FabMenu } from '../components/fab-menu'
 import { Feed } from '../components/feed'
 import { Form } from '../components/form'
 import { GlyphPicker } from '../components/glyph-picker'
+import { Highlight } from '../components/highlight'
 import { IconButton } from '../components/icon-button'
 import { InlineAlert } from '../components/inline-alert'
 import { Keycap } from '../components/keycap'
@@ -292,6 +293,11 @@ const DOT = <Dot />
 
 // The icon the icon buttons hold, the library's own plus, which reads its
 // colour and size from the button around it.
+// A result's line under its title, the searched-for term marked.
+const HIGHLIGHTED_LINE = (
+  <Highlight query="plan">Supporting line of the plan</Highlight>
+)
+
 const PLUS = <PlusGlyph />
 
 // The text field's leading icon, the library's own search, which reads its
@@ -1247,6 +1253,15 @@ function Showcase({ name }: ShowcaseProps) {
             <ClockGlyph />
           </GlyphPicker.Item>
         </GlyphPicker>
+      </Section>
+
+      <Section
+        description="A searched-for term marked inside a result's title and its line under it, on the soft accent fill with its text on it, underlined, at the weight of the text around it."
+        title="Highlight"
+      >
+        <ListItem supporting={HIGHLIGHTED_LINE}>
+          <Highlight query="plan">Reading plan</Highlight>
+        </ListItem>
       </Section>
 
       <Section
