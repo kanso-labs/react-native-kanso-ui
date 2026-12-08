@@ -98,7 +98,7 @@ async function mounted(name: string, element: ReactElement, width = PHONE) {
 }
 
 // The now mark's parts: the mark itself, its pill, the dot and the line.
-function nowParts(container: HTMLElement) {
+function nowParts(container: HTMLElement, time = written(NOW)) {
   // The one element named but not a control: rows are named by their text.
   const mark = container.querySelector('[aria-label]:not([role="button"])')
   if (!(mark instanceof HTMLElement)) {
@@ -110,13 +110,9 @@ function nowParts(container: HTMLElement) {
     return box.width === 10 && box.height === 10
   })
   const line = divs.find((node) => boxOf(node).height === 2)
-  const pill = divs.find(
-    (node) =>
-      node.children.length === 1 &&
-      node.firstElementChild?.tagName !== 'DIV' &&
-      boxOf(node).height >= 24,
-  )
-  if (dot === undefined || line === undefined || pill === undefined) {
+  // The pill: what the drawn time sits in.
+  const pill = textOf(mark, time).parentElement
+  if (dot === undefined || line === undefined || pill === null) {
     throw new Error('expected the pill, the dot and the line')
   }
   return {
@@ -217,7 +213,10 @@ describe("a timeline's layout", () => {
         </I18nProvider>
       </ThemeScope>,
     )
-    const { dot, mark, pill } = nowParts(container)
+    const { dot, mark, pill } = nowParts(
+      container,
+      written(NOW, 'el-GR', LONG_TIME),
+    )
     const time = textOf(container, written(at(15, 0), 'el-GR', LONG_TIME))
 
     expect(pill.height).toBeGreaterThan(24)
@@ -242,7 +241,7 @@ describe("a timeline's layout", () => {
         </I18nProvider>
       </View>,
     )
-    const { dot, line, mark, pill } = nowParts(container)
+    const { dot, line, mark, pill } = nowParts(container, written(NOW, 'ar-AE'))
     const time = boxOf(textOf(container, written(at(15, 0), 'ar-AE')))
     const title = boxOf(textOf(container, 'Third item'))
 

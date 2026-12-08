@@ -571,6 +571,18 @@ describe('Timeline', () => {
       expect(expanded()).toBe(true)
     })
 
+    it('names the disclosure on the web by what it holds, with the comma unseen', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
+      await drawn()
+      const comma = screen.getByText(', ')
+
+      expect(nameOf(disclosure())).toBeUndefined()
+      expect(textOf(disclosure())).toBe('Earlier ,  2 done')
+      expect(look(comma)).toEqual(
+        expect.objectContaining({ opacity: 0, position: 'absolute' }),
+      )
+    })
+
     it("names the disclosure in the product's own words", async () => {
       await drawn({
         earlierCount: (count) => `${String(count)} finished`,

@@ -200,6 +200,15 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     width: TIME_COLUMN,
   },
+  // Text a screen reader reads and nobody sees, which takes no room: on the
+  // web alone, where the disclosure's comma is drawn this way.
+  unseen: {
+    height: 1,
+    opacity: 0,
+    overflow: 'hidden',
+    position: 'absolute',
+    width: 1,
+  },
 })
 
 const stylesOf = themedStyles(({ colors, radii, spacing, typography }) =>
@@ -411,7 +420,11 @@ function EarlierPart({
     <View>
       <Pressable
         aria-expanded={state.isExpanded}
-        aria-label={triggerNameOf(label, supporting, locale)}
+        aria-label={
+          Platform.OS === 'web'
+            ? undefined
+            : triggerNameOf(label, supporting, locale)
+        }
         onPress={toggleOf(state)}
         role="button"
         {...feedback.handlers}
@@ -429,6 +442,11 @@ function EarlierPart({
           variant="kanso"
         >
           {label}
+          {Platform.OS === 'web' ? (
+            <NativeText style={styles.unseen}>
+              {listSeparatorFor(locale)}
+            </NativeText>
+          ) : null}
         </RowContent>
       </Pressable>
       <OpeningPanel isExpanded={state.isExpanded}>
@@ -731,8 +749,12 @@ function toggleOf(state: DisclosureState) {
   }
 }
 
-// The earlier part's name: its title and its count, joined by the locale's
-// list comma, so a screen reader pauses between the two lines.
+// The earlier part's name on iOS and Android: its title and its count,
+// joined by the locale's list comma, so a screen reader pauses between the
+// two lines. On the web the button is named by what it holds instead, with
+// that comma drawn unseen after the title: a name of its own that is not
+// the text drawn fails axe's label-content-name-mismatch, since the two
+// lines are drawn with no comma between them.
 function triggerNameOf(label: string, count: string, locale: string) {
   return `${label}${listSeparatorFor(locale)}${count}`
 }
