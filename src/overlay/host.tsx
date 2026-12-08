@@ -1,4 +1,5 @@
 import type { ComponentRef, ReactNode } from 'react'
+import type { ViewProps } from 'react-native'
 
 import {
   createContext,
@@ -11,9 +12,16 @@ import {
 import { Platform, StyleSheet, View } from 'react-native'
 
 import { I18nProvider, useProvidedLocale } from '../i18n/provider'
+import { touchedScreen } from '../swipe'
 import { ScopeContext, useScope } from '../theme/scope'
 
 type Entry = readonly [key: string, content: ReactNode]
+
+// What hears a touch begin on the screen; see OverlayHost.
+const SCREEN_TOUCH = Platform.select<ViewProps>({
+  default: { onTouchStart: touchedScreen },
+  web: { onPointerDown: touchedScreen },
+})
 
 /** What an overlay reaches its host through. */
 type OverlayStore = {
@@ -128,6 +136,12 @@ function Overlay({ children }: { readonly children?: ReactNode }) {
  * screen reader acts on what it reaches directly, so otherwise a swipe left
  * an open menu and a double tap worked a control under it.
  *
+ * A touch that begins anywhere on the screen closes a row a SwipeActions
+ * has open, unless it began on that row's actions: a pointer's press on the
+ * web, which a mouse sends as well as a finger, and a touch's start on a
+ * device. Either only listens, so whatever was touched takes the touch as
+ * before.
+ *
  * The outermost `ThemeScope` renders one, so an app has one at its root.
  */
 function OverlayHost({ children }: { readonly children?: ReactNode }) {
@@ -140,6 +154,7 @@ function OverlayHost({ children }: { readonly children?: ReactNode }) {
         aria-hidden={hiddenOf(hiddenBelow >= 0)}
         collapsable={false}
         style={styles.screen}
+        {...SCREEN_TOUCH}
       >
         {children}
       </View>

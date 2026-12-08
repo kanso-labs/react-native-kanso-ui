@@ -14,6 +14,7 @@ import {
 import { Platform, StyleSheet, View } from 'react-native'
 import { TokenFieldValue } from 'react-stately'
 
+import type { SwipeAction } from '../components/swipe-actions'
 import type { DemoThemeName } from './themes'
 
 import { AppBar } from '../components/app-bar'
@@ -89,6 +90,7 @@ import { SpotlightCard } from '../components/spotlight-card'
 import { Stack } from '../components/stack'
 import { StatusMark } from '../components/status-mark'
 import { SupportingPane } from '../components/supporting-pane'
+import { SwipeActions } from '../components/swipe-actions'
 import { Switch } from '../components/switch'
 import { Table } from '../components/table'
 import { Tabs } from '../components/tabs'
@@ -105,6 +107,7 @@ import { Tooltip } from '../components/tooltip'
 import { Tree } from '../components/tree'
 import {
   ArrowBackGlyph,
+  ClockGlyph,
   CloseGlyph,
   PersonGlyph,
   PlusGlyph,
@@ -271,6 +274,12 @@ const SHOWCASE_RETRY = { label: 'Try again' }
 
 // The dialog's close button's icon, the library's own close glyph.
 const CLOSE = <CloseGlyph />
+
+// The actions a swiped row shows: one neutral, one that deletes.
+const SWIPE_ACTIONS: readonly SwipeAction[] = [
+  { icon: <ClockGlyph />, label: 'Remind me later', onAction: () => {} },
+  { icon: CLOSE, label: 'Delete', onAction: () => {}, tone: 'critical' },
+]
 
 // The mark a skeleton row holds, one stable element per render.
 const SKELETON_MARK = <Skeleton.Circle />
@@ -1900,6 +1909,15 @@ function Showcase({ name }: ShowcaseProps) {
           main={SUPPORTING_PANE_MAIN}
           supporting={SUPPORTING_PANE_SUPPORTING}
         />
+      </Section>
+
+      <Section
+        description="A row slid open over its actions, a shortcut to the same actions its menu holds: a neutral one in ink on container and one that deletes in on-critical on critical, the row on its own ground with a divider line at the edge it moved by."
+        title="SwipeActions"
+      >
+        <SwipeActions defaultRevealed="end" endActions={SWIPE_ACTIONS}>
+          <ListItem supporting="Supporting line">Headline</ListItem>
+        </SwipeActions>
       </Section>
 
       <Section

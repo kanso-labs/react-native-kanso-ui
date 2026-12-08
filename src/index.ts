@@ -380,6 +380,13 @@ export type {
 } from './components/status-mark'
 export { SupportingPane } from './components/supporting-pane'
 export type { SupportingPaneProps } from './components/supporting-pane'
+export { SwipeActions } from './components/swipe-actions'
+export type {
+  SwipeAction,
+  SwipeActionsProps,
+  SwipeActionTone,
+  SwipeSide,
+} from './components/swipe-actions'
 export { Switch } from './components/switch'
 export type { SwitchProps } from './components/switch'
 export {
