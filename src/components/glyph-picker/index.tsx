@@ -42,14 +42,14 @@ import { composeStyles, themedStyles } from '../../theme/styles'
 // icon style, and the cells wrap onto rows `kanso-sm` apart. Right to left the
 // rows run from the right, as a row of views does.
 //
-// Two departures from web, which the platforms force. There are no arrow
-// keys: with a hardware keyboard each cell is a stop of its own, and Space or
-// Enter chooses it. React Native Web presses a radio for Enter alone, so the
-// cell takes Space itself there, and keeps it from scrolling the page; a call
-// site's own `onKeyDown` still hears every key first. And the group takes no
-// `name`, `form`, `isRequired` or `isInvalid`, as the library's RadioGroup
-// takes none; the picker draws no description or error on web either, and a
-// form puts its own beside it.
+// Two departures from web, which the platforms force. There are no arrow keys:
+// with a hardware keyboard each cell is a stop of its own, and Space or Enter
+// chooses it. React Native Web presses a radio for Enter alone, so the cell
+// takes Space itself there, and keeps it from scrolling the page; a call site's
+// own `onKeyDown` hears every key first, though React Native Web presses on
+// Enter before it does. And the group takes no `name`, `form`, `isRequired` or
+// `isInvalid`, as the library's RadioGroup takes none; the picker draws no
+// description or error on web either, and a form puts its own beside it.
 //
 // **A choice draws again only the two cells it changes.** The group hands its
 // cells, through context, a store of its choice from src/choice, as RadioGroup
@@ -117,9 +117,11 @@ type GlyphPickerItemProps = Omit<
   /** The cell's name, in the product's words, "Book". */
   readonly label: string
   /**
-   * The call site's own key handler. On the web it hears every key on the
-   * cell first, Space included, and calling `event.preventDefault()` on
-   * Space keeps the cell from being chosen.
+   * The call site's own key handler. On the web it hears a key on the
+   * cell before the cell takes Space, and calling `event.preventDefault()`
+   * on Space keeps the cell from being chosen. Enter is the exception:
+   * React Native Web presses on it before this handler runs, so it cannot be
+   * stopped this way.
    */
   readonly onKeyDown?: PressableProps['onKeyDown']
   /** Lands on the view around the cell, the box a layout positions. */

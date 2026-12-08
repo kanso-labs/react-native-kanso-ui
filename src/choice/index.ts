@@ -79,7 +79,9 @@ function isPrevented(event: KeyEvent) {
  * scroll. Other keys are left to the page. Every key reaches `onKeyDown`,
  * the call site's own handler, first, since this one takes its place on the
  * item, and a handler that prevents Space's default keeps the item from
- * being pressed, as the DOM's convention and a native radio have it.
+ * being pressed, as the DOM's convention has it and as a native radio does
+ * in Chromium, the one browser that was checked. Enter never reaches this:
+ * React Native Web's press responder takes it first.
  */
 function spaceThen<E extends KeyEvent>(
   press: () => void,

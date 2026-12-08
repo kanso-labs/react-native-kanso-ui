@@ -73,10 +73,11 @@ import { ColorSwatch } from '../color-swatch'
 // each is a stop of its own for a hardware keyboard, and activating it there
 // chooses it. React Native Web presses a radio for Enter alone, so on the web
 // build a swatch takes Space itself, and the page does not scroll; a call
-// site's own `onKeyDown` still hears every key first. And `layout` says how
-// the swatches are laid out rather than which keys move between them, since
-// there are none: a grid wraps them onto rows, and a stack lines them up in
-// one column, as React Aria's own stack does.
+// site's own `onKeyDown` hears every key first, though React Native Web presses
+// on Enter before it does. And `layout` says how the swatches are laid out
+// rather than which keys move between them, since there are none: a grid wraps
+// them onto rows, and a stack lines them up in one column, as React Aria's own
+// stack does.
 
 type ColorSwatchPickerItemProps = Omit<
   PressableProps,
@@ -99,9 +100,11 @@ type ColorSwatchPickerItemProps = Omit<
    */
   readonly isDisabled?: boolean
   /**
-   * The call site's own key handler. On the web it hears every key on the
-   * swatch first, Space included, and calling `event.preventDefault()` on
-   * Space keeps the swatch from being chosen.
+   * The call site's own key handler. On the web it hears a key on the
+   * swatch before the swatch takes Space, and calling `event.preventDefault()`
+   * on Space keeps the swatch from being chosen. Enter is the exception:
+   * React Native Web presses on it before this handler runs, so it cannot be
+   * stopped this way.
    */
   readonly onKeyDown?: PressableProps['onKeyDown']
   readonly ref?: Ref<ComponentRef<typeof View>>
