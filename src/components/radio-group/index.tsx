@@ -57,15 +57,16 @@ import { useTypeRole } from '../../typography/roles'
 // 48dp target through `hitSlop`.
 //
 // Two components from one module, since neither means anything without the
-// other: a radio button is a member of a group, and the group is what holds
-// the value. The group keeps React Stately's state and hands its buttons,
-// through context, a store of its choice from src/choice, so a choice draws
-// again only the button left and the button chosen. React Native Web presses
-// a radio for Enter alone, so on the web build a button takes Space itself;
-// a call site's own `onKeyDown` still hears every key first. Each button's
-// row, label and the line under it are src/control's, as Checkbox's are: the
-// label in Kanso's `t-body`, in `ink`, 12dp after the ring. A disabled
-// button's reason, as Kanso's page asks for one, is its `description`.
+// other: a radio button is a member of a group, and the group is what holds the
+// value. The group keeps React Stately's state and hands its buttons, through
+// context, a store of its choice from src/choice, so a choice draws again only
+// the button left and the button chosen. React Native Web presses a radio for
+// Enter alone, so on the web build a button takes Space itself; a call site's
+// own `onKeyDown` hears every key first, though React Native Web presses on
+// Enter before it does. Each button's row, label and the line under it are
+// src/control's, as Checkbox's are: the label in Kanso's `t-body`, in `ink`,
+// 12dp after the ring. A disabled button's reason, as Kanso's page asks for
+// one, is its `description`.
 //
 // The group is a column: its label, the buttons, and the line under them,
 // 4dp apart, with the line a further 4dp down, as web's field chrome sets
@@ -153,9 +154,11 @@ type RadioProps = Omit<ViewProps, 'children' | 'style'> & {
    */
   readonly isDisabled?: boolean
   /**
-   * The call site's own key handler. On the web it hears every key on the
-   * button first, Space included, and calling `event.preventDefault()` on
-   * Space keeps the button from being chosen.
+   * The call site's own key handler. On the web it hears a key on the
+   * button before the button takes Space, and calling `event.preventDefault()`
+   * on Space keeps the button from being chosen. Enter is the exception:
+   * React Native Web presses on it before this handler runs, so it cannot be
+   * stopped this way.
    */
   readonly onKeyDown?: ViewProps['onKeyDown']
   readonly ref?: Ref<ComponentRef<typeof View>>
