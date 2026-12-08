@@ -86,10 +86,10 @@ import { composeStyles } from '../../theme/styles'
 // named over its grid, since the heading names them all at once, and takes
 // the height of its own weeks, so a short month leaves no gap before the
 // next one's name; a calendar of one, and months side by side, keep six
-// weeks of room so the calendar holds its height from month to month. Only its `months` is read, as web draws
-// whole months alone, and with more than one the header is the plain one
-// whatever `showMonthYearMenus` says, since the menus name the first month
-// alone.
+// weeks of room so the calendar holds its height from month to month. Only
+// its `months` is read, as web draws whole months alone, and with more than
+// one the header is the plain one whatever `showMonthYearMenus` says, since
+// the menus name the first month alone.
 //
 // Web's month changes at once. Here **the weeks slide in** from the side the
 // new month comes from, Material Design's shared axis transition, and change
@@ -125,8 +125,8 @@ import { composeStyles } from '../../theme/styles'
 // - A marked day's name is the date's followed by each kind's words, joined
 //   by the locale's list joiner, which is ", " where that joiner is white
 //   space alone, as Thai's is, or where Hermes has no `Intl.ListFormat`:
-//   "Wednesday, September 9, 2026, Was due, Session". Arabic's is " و". The marks themselves
-//   are hidden from assistive technology.
+//   "Wednesday, September 9, 2026, Was due, Session". Arabic's is " و".
+//   The marks themselves are hidden from assistive technology.
 // - `showMarkerLegend` lists each kind under the months, its mark then its
 //   words, in body small. React Native has no list role, so each entry is
 //   read as its words, after the grid; it takes no focus.

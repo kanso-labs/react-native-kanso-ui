@@ -18,9 +18,10 @@ import { useTypeRole } from '../typography/roles'
 // named in src/components/calendar/index.tsx: a 14 × 3dp run of 3dp dashes
 // with 2dp gaps, and a 4dp dot, 4dp above the foot of the date's 40dp
 // circle. At a large text size the date grows taller rather than letting the
-// number reach them, as dateSizesOf in ./styles says. React Native has no gradient to draw the run with, so it is three
-// 3dp views 2dp apart, in a 14dp box rounded at its ends, which leaves the
-// last 1dp empty as web's repeating gradient does.
+// number reach them, as dateSizesOf in ./styles says. React Native has no
+// gradient to draw the run with, so it is three 3dp views 2dp apart, in a
+// 14dp box rounded at its ends, which leaves the last 1dp empty as web's
+// repeating gradient does.
 
 /** A day that carries a kind of mark, named by its key in `markerKinds`. */
 type CalendarMarker = {

@@ -208,9 +208,9 @@ const stylesOf = themedStyles(
       },
       // The open list, in the place the grid was. It takes the grid's
       // height, which the list sets as the text size gives it, so opening it
-      // moves nothing under the calendar, and scrolls inside it. The negative margin runs its rows to the container's
-      // edges, as the page draws them, under the page's outline variant
-      // divider.
+      // moves nothing under the calendar, and scrolls inside it. The negative
+      // margin runs its rows to the container's edges, as the page draws
+      // them, under the page's outline variant divider.
       list: {
         borderTopColor: colors.outlineVariant,
         borderTopWidth: 1,
@@ -309,7 +309,6 @@ const stylesOf = themedStyles(
         padding: spacing.md,
         width: rootWidthOf({ sizing, spacing }, 1),
       },
-      // A row of the grid, the page's 48dp.
       // The weekday row, in the full content role the page gives it.
       weekday: {
         color: colors.onSurface,
