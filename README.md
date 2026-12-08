@@ -994,11 +994,16 @@ the timeline keeps no clock.
   announces them.
 - **The time column grows with the text size**: 72dp at the default size, times
   the device's font scale on iOS and Android and times how far the theme sets
-  `t-figure-small` above its default, up to half the timeline's width, as web's
-  column sized in `em` does. Past that a time wraps between its words, in the
-  row and in the now mark's pill, and only a word wider than the column breaks
-  inside itself, rather than pushing the marks out of line. The earlier part
-  opens to its own height and snaps open under reduced motion.
+  `t-figure-small` above its default, and never narrower, as web's column sized
+  in `em` does.
+- **Past a third of the timeline's width, the timeline stacks**: no time column,
+  each time above its title, and the now mark's pill on its line at the start of
+  the titles, so a title keeps its room rather than breaking inside a word. The
+  timeline decides from its measured width, and from the window's until it is
+  laid out, so one narrower than 216dp stacks at the default size too. A time
+  breaks only between its words, and only a word wider than its room breaks
+  inside itself. The earlier part opens to its own height and snaps open under
+  reduced motion.
 - **No forced colours**: iOS and Android draw none, and React Native Web has no
   mode of its own to keep the now mark's fills in.
 
