@@ -64,7 +64,7 @@ const Default: Story = {
         <Menu.Content>
           <Menu.Item id="cut">Cut</Menu.Item>
           <Menu.Item id="copy">Copy</Menu.Item>
-          <Menu.Separator />
+          <Menu.Divider />
           <Menu.Item id="delete" isDisabled>
             Delete
           </Menu.Item>
@@ -143,7 +143,7 @@ const Sections: Story = {
             <Menu.Item id="first">Ascending</Menu.Item>
             <Menu.Item id="second">Descending</Menu.Item>
           </Menu.Section>
-          <Menu.Separator />
+          <Menu.Divider />
           <Menu.Section header="Field">
             <Menu.Item id="third">Name</Menu.Item>
           </Menu.Section>
@@ -191,7 +191,7 @@ const Critical: Story = {
           <Menu.Item id="second" leading={PLUS}>
             Second item
           </Menu.Item>
-          <Menu.Separator />
+          <Menu.Divider />
           <Menu.Item id="delete" isCritical leading={PLUS}>
             Delete
           </Menu.Item>

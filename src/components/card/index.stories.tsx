@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native'
 import { Card } from '.'
 import { useTheme } from '../../theme/scope'
 import { themedStyles } from '../../theme/styles'
-import { Separator } from '../separator'
+import { Divider } from '../divider'
 import { Stack } from '../stack'
 import { Text } from '../text'
 
@@ -69,7 +69,7 @@ function List() {
     <>
       {ROWS.map((label, index) => (
         <View key={label}>
-          {index === 0 ? null : <Separator />}
+          {index === 0 ? null : <Divider />}
           <View style={listStyles.row}>
             <Text variant="bodyMedium">{label}</Text>
           </View>

@@ -4,18 +4,18 @@ import type { TextStyle, ViewProps, ViewStyle } from 'react-native'
 import { use } from 'react'
 import { Text as NativeText, StyleSheet, View } from 'react-native'
 
+import { DividerOrientationContext } from '../../divider'
 import { useForcedColors } from '../../field/contrast'
-import { SeparatorOrientationContext } from '../../separator'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 import { useFontFamily } from '../../typography/fonts'
 import { familyStyle } from '../../typography/roles'
 
-// Kanso's Divider page, as kanso-ui's Separator draws it: a 1dp hairline of
+// Kanso's Divider page, as kanso-ui's Divider draws it: a 1dp hairline of
 // `divider`, the full width of its container, with no margin. The hairline
 // is decoration and never the only boundary of a control, which takes
 // `outline`, so it needs no 3:1 against the paper. Kanso's rows draw their
-// own hairline between them; a separator is for a break between two groups
+// own hairline between them; a divider is for a break between two groups
 // inside one block, such as the parts of a total and its result.
 //
 // Given a `label`, it is the page's now line instead, `k-now`: the label in
@@ -157,9 +157,9 @@ const VERTICAL: { readonly 'aria-orientation': 'vertical' } = {
   'aria-orientation': 'vertical',
 }
 
-type SeparatorInset = 'both' | 'none' | 'start'
+type DividerInset = 'both' | 'none' | 'start'
 
-type SeparatorProps = ViewProps & {
+type DividerProps = ViewProps & {
   /**
    * How far the rule is held off the ends it runs between. `start` holds it
    * 16dp off the leading end, where Kanso's inset list starts its rows;
@@ -167,7 +167,7 @@ type SeparatorProps = ViewProps & {
    * rather than a fixed side.
    * @default 'none'
    */
-  readonly inset?: SeparatorInset
+  readonly inset?: DividerInset
   /**
    * Draws Kanso's now line in place of the hairline: this label in an
    * accent pill, "Now · 14:32", then a 2dp accent rule across the rest of
@@ -202,7 +202,7 @@ type SeparatorProps = ViewProps & {
  * ```tsx
  * <Stack gap="none">
  *   <Text>First item</Text>
- *   <Separator inset="start" />
+ *   <Divider inset="start" />
  *   <Text>Second item</Text>
  * </Stack>
  * ```
@@ -214,7 +214,7 @@ type SeparatorProps = ViewProps & {
  * ```tsx
  * import { Text as NativeText } from 'react-native'
  *
- * <Separator inset="both" label={<>Now · <NativeText>14:32</NativeText></>} />
+ * <Divider inset="both" label={<>Now · <NativeText>14:32</NativeText></>} />
  * ```
  *
  * The time is in React Native's own `Text`, which takes the pill's colour
@@ -226,15 +226,15 @@ type SeparatorProps = ViewProps & {
  * `style`, `ref` and `testID` land on the `View`, and a `style` there applies
  * over the rule's own.
  */
-function Separator({
+function Divider({
   inset = 'none',
   label,
   orientation: own,
   style,
   ...props
-}: SeparatorProps) {
+}: DividerProps) {
   const theme = useTheme()
-  const provided = use(SeparatorOrientationContext)
+  const provided = use(DividerOrientationContext)
   const orientation = own ?? provided ?? 'horizontal'
   const forced = useForcedColors()
   const face = familyStyle(
@@ -296,6 +296,6 @@ function Separator({
   )
 }
 
-export type { SeparatorInset, SeparatorProps }
+export type { DividerInset, DividerProps }
 
-export { Separator }
+export { Divider }

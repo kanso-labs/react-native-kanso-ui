@@ -196,7 +196,7 @@ function InteractiveListItem({
  *
  * For a list of rows a person moves through, selects or acts on, use List,
  * which draws the same row with a hairline between each. A ListItem draws
- * none, so rows stacked by hand take a Separator between them. It is a
+ * none, so rows stacked by hand take a Divider between them. It is a
  * `View` with no role unless `interactive`,
  * when it is a `Pressable` announced as a button. Either is one element to a
  * screen reader, unless a slot holds a control of its own. The press props belong to

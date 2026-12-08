@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { Chip } from './chip'
 import { ChipGroup } from './chip-group'
-import { SegmentedButton } from './segmented-button'
+import { SegmentedControl } from './segmented-control'
 
 // A selection moves nothing: a chip keeps the check's room while it draws no
 // check, and a segment's label holds its width at the chosen weight. Jest
@@ -152,16 +152,20 @@ describe('a selection', () => {
 
   it('keeps every segment where it was, and as wide, as another is chosen', async () => {
     const container = await mounted('segments', (keys) => (
-      <SegmentedButton
+      <SegmentedControl
         aria-label="Label"
         selectedKeys={keys.length === 0 ? FIRST : keys}
       >
-        <SegmentedButton.Segment id="first">First item</SegmentedButton.Segment>
-        <SegmentedButton.Segment id="second">
+        <SegmentedControl.Segment id="first">
+          First item
+        </SegmentedControl.Segment>
+        <SegmentedControl.Segment id="second">
           Second item
-        </SegmentedButton.Segment>
-        <SegmentedButton.Segment id="third">Third item</SegmentedButton.Segment>
-      </SegmentedButton>
+        </SegmentedControl.Segment>
+        <SegmentedControl.Segment id="third">
+          Third item
+        </SegmentedControl.Segment>
+      </SegmentedControl>
     ))
     const { after, before } = await selectThenMeasure(
       container,

@@ -4,7 +4,7 @@ import type { ViewProps } from 'react-native'
 
 import { Text as NativeText, Platform, StyleSheet, View } from 'react-native'
 
-import { Separator } from '.'
+import { Divider } from '.'
 import { useTheme } from '../../theme/scope'
 import { themedStyles } from '../../theme/styles'
 import { Card } from '../card'
@@ -12,7 +12,7 @@ import { ListItem } from '../list-item'
 import { Stack } from '../stack'
 import { Text } from '../text'
 
-// A separator is a 1dp rule, so on its own there is nothing to judge it
+// A divider is a 1dp rule, so on its own there is nothing to judge it
 // against. `BetweenRows` and `BetweenInlineItems` place it where it will be
 // used, between stacked rows and between inline items, since what matters is
 // whether it reads as a divider next to real content. The boxes take
@@ -92,9 +92,9 @@ function InlineItems() {
   return (
     <Stack align="center" direction="row" style={inline}>
       <Text variant="labelLarge">First</Text>
-      <Separator orientation="vertical" />
+      <Divider orientation="vertical" />
       <Text variant="labelLarge">Second</Text>
-      <Separator orientation="vertical" />
+      <Divider orientation="vertical" />
       <Text variant="labelLarge">Third</Text>
     </Stack>
   )
@@ -112,7 +112,7 @@ function NowLine() {
         <ListItem supporting="Supporting line" trailing="09:00">
           Headline
         </ListItem>
-        <Separator
+        <Divider
           inset="both"
           label={
             <>
@@ -136,11 +136,11 @@ function Rows(props: { readonly inset?: 'both' | 'none' | 'start' }) {
       <View style={row}>
         <Text>First item</Text>
       </View>
-      <Separator {...props} />
+      <Divider {...props} />
       <View style={row}>
         <Text>Second item</Text>
       </View>
-      <Separator {...props} />
+      <Divider {...props} />
       <View style={row}>
         <Text>Third item</Text>
       </View>
@@ -149,9 +149,9 @@ function Rows(props: { readonly inset?: 'both' | 'none' | 'start' }) {
 }
 
 const meta = {
-  component: Separator,
-  title: 'Components/Separator',
-} satisfies Meta<typeof Separator>
+  component: Divider,
+  title: 'Components/Divider',
+} satisfies Meta<typeof Divider>
 
 type Story = StoryObj<typeof meta>
 

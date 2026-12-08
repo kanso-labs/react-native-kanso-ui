@@ -25,9 +25,9 @@ import { demoProductThemes } from '../theming/themes'
 import { Avatar } from './avatar'
 import { Badge } from './badge'
 import { Card } from './card'
+import { Divider } from './divider'
 import { List } from './list'
 import { ListItem } from './list-item'
-import { Separator } from './separator'
 import { Table } from './table'
 
 // The content family's move to Kanso, across the family: the pairs it draws
@@ -133,6 +133,16 @@ function contrastOf(colour: unknown, ground: string) {
   const b = luminanceOf(ground)
 
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+}
+
+// The hairline's host, which a role query does not reach, since a
+// divider is not an element a screen reader stops on.
+function dividerOf(): TestInstance {
+  const found = hosts().find((node) => node.props.role === 'separator')
+  if (found === undefined) {
+    throw new Error('expected a divider')
+  }
+  return found
 }
 
 async function drawn(
@@ -265,16 +275,6 @@ function OwnWords() {
   return <NativeText>Headline</NativeText>
 }
 
-// The hairline's host, which a role query does not reach, since a
-// separator is not an element a screen reader stops on.
-function separatorOf(): TestInstance {
-  const found = hosts().find((node) => node.props.role === 'separator')
-  if (found === undefined) {
-    throw new Error('expected a separator')
-  }
-  return found
-}
-
 // A `matchMedia` whose every query matches, or, with `matches` false, none.
 function stubForcedColours(matches = true) {
   Object.defineProperty(globalThis, 'matchMedia', {
@@ -340,7 +340,7 @@ describe.each(SCHEMES)('the content family in %s', (_name, scheme, product) => {
     })
 
     it("draws the now line's label on its pill", async () => {
-      await drawn(scheme, product, <Separator label="Now" />)
+      await drawn(scheme, product, <Divider label="Now" />)
       const pill = filled(colors.accent)
 
       expect(
@@ -352,7 +352,7 @@ describe.each(SCHEMES)('the content family in %s', (_name, scheme, product) => {
       await drawn(
         scheme,
         product,
-        <Separator
+        <Divider
           label={
             <>
               Now · <NativeText>14:32</NativeText>
@@ -507,7 +507,7 @@ describe.each(SCHEMES)('the content family in %s', (_name, scheme, product) => {
 
   describe('boundaries and indicators, 3:1 against what is around them', () => {
     it("draws the now line's rule on the paper", async () => {
-      await drawn(scheme, product, <Separator label="Now" />)
+      await drawn(scheme, product, <Divider label="Now" />)
 
       expect(contrastOf(colors.accent, page)).toBeGreaterThanOrEqual(3)
       expect(
@@ -715,8 +715,8 @@ describe('forced colours on the web', () => {
       undefined,
       <>
         <Badge>{ICON}</Badge>
-        <Separator label="Now" />
-        <Separator />
+        <Divider label="Now" />
+        <Divider />
         <Card interactive>
           <NativeText>Label</NativeText>
         </Card>
@@ -746,7 +746,7 @@ describe('forced colours on the web', () => {
 
   it("draws the now line's pill and rule as borders", async () => {
     forceColours()
-    await drawn('light', undefined, <Separator label="Now" />)
+    await drawn('light', undefined, <Divider label="Now" />)
     const [pill, rule] = hosts()
       .map((node) => look(node))
       .filter((style) => style.backgroundColor === colors.accent)
@@ -757,9 +757,9 @@ describe('forced colours on the web', () => {
 
   it('draws the hairline as a border', async () => {
     forceColours()
-    await drawn('light', undefined, <Separator />)
+    await drawn('light', undefined, <Divider />)
 
-    expect(look(separatorOf())).toMatchObject({
+    expect(look(dividerOf())).toMatchObject({
       borderTopWidth: 1,
       height: 1,
     })
@@ -792,8 +792,8 @@ describe('forced colours on the web', () => {
         undefined,
         <>
           <Badge>{ICON}</Badge>
-          <Separator label="Now" />
-          <Separator />
+          <Divider label="Now" />
+          <Divider />
           <Card interactive>
             <NativeText>Label</NativeText>
           </Card>
@@ -1049,7 +1049,7 @@ describe('what a screen reader is told', () => {
     await drawn(
       'light',
       undefined,
-      <Separator
+      <Divider
         label={
           <>
             Now <NativeText>10:24</NativeText>

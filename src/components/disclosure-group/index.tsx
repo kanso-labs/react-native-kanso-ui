@@ -7,7 +7,7 @@ import { View } from 'react-native'
 import { useDisclosureGroupState } from 'react-stately/useDisclosureGroupState'
 
 import { DisclosureGroupStateContext } from '../../disclosure'
-import { Separator } from '../separator'
+import { Divider } from '../divider'
 
 // kanso-ui's DisclosureGroup: a stack of Disclosures that agree with each
 // other about what is open, the lists page's accordion. The sections are the
@@ -20,7 +20,7 @@ import { Separator } from '../separator'
 // Aria keeps, handed to the sections through context.
 //
 // **A rule between the sections, and none at the ends.** The group draws the
-// library's `Separator` between each pair rather than asking each section to
+// library's `Divider` between each pair rather than asking each section to
 // draw a border, so a section drawn on its own and a section in a group stay
 // the same component. `divided={false}` leaves them undivided, for a stack
 // sitting on cards of its own.
@@ -116,7 +116,7 @@ function DisclosureGroup({
 function dividedChildren(children: ReactNode) {
   return flatten(children).map((section, index) => (
     <Fragment key={keyOf(section, index)}>
-      {index === 0 ? null : <Separator />}
+      {index === 0 ? null : <Divider />}
       {section}
     </Fragment>
   ))

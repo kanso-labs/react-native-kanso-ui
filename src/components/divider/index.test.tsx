@@ -7,10 +7,10 @@ import { render, screen } from '@testing-library/react-native'
 import { createRef } from 'react'
 import { StyleSheet, View } from 'react-native'
 
-import type { SeparatorInset } from '.'
+import type { DividerInset } from '.'
 import type { KuiTheme } from '../../tokens/defaults'
 
-import { Separator } from '.'
+import { Divider } from '.'
 import { ThemeScope } from '../../theme-scope'
 import { scopeFor } from '../../theme/scope'
 
@@ -28,7 +28,7 @@ const MARGINS = [
 // The margins each inset sets, for each orientation, and nothing else.
 const INSETS: readonly (readonly [
   'horizontal' | 'vertical',
-  SeparatorInset,
+  DividerInset,
   ViewStyle,
 ])[] = [
   ['horizontal', 'none', {}],
@@ -73,9 +73,9 @@ function styleOf(element: {
 // role query, which finds only those, does not reach it. A screen reader on
 // either platform passes over a rule rather than stopping on it, which is the
 // point, and React Native Web still writes the role onto the element.
-describe('Separator', () => {
+describe('Divider', () => {
   it('draws a horizontal 1dp rule in the divider role', async () => {
-    await render(<Separator testID="rule" />)
+    await render(<Divider testID="rule" />)
 
     const rule = screen.getByTestId('rule')
     const style = styleOf(rule)
@@ -91,7 +91,7 @@ describe('Separator', () => {
   })
 
   it('draws a vertical 1dp rule in the divider role', async () => {
-    await render(<Separator orientation="vertical" testID="rule" />)
+    await render(<Divider orientation="vertical" testID="rule" />)
 
     const rule = screen.getByTestId('rule')
     const style = styleOf(rule)
@@ -109,7 +109,7 @@ describe('Separator', () => {
   it('reads its colour from the scope around it', async () => {
     await render(
       <ThemeScope theme={RED_RULE}>
-        <Separator testID="rule" />
+        <Divider testID="rule" />
       </ThemeScope>,
     )
 
@@ -121,7 +121,7 @@ describe('Separator', () => {
     'holds a %s rule off its ends by the %s inset',
     async (orientation, inset, margins) => {
       await render(
-        <Separator inset={inset} orientation={orientation} testID="rule" />,
+        <Divider inset={inset} orientation={orientation} testID="rule" />,
       )
 
       expect(marginsOf(styleOf(screen.getByTestId('rule')))).toEqual(margins)
@@ -135,7 +135,7 @@ describe('Separator', () => {
 
   it('draws the call site’s style over its own, on the host view', async () => {
     const ref = createRef<ComponentRef<typeof View>>()
-    await render(<Separator ref={ref} style={CALL_SITE} testID="rule" />)
+    await render(<Divider ref={ref} style={CALL_SITE} testID="rule" />)
 
     const rule = screen.getByTestId('rule')
 
@@ -146,7 +146,7 @@ describe('Separator', () => {
 
 describe('the now line', () => {
   it('draws its label in on-accent on an accent pill, beside an accent rule', async () => {
-    await render(<Separator label="Now" testID="now" />)
+    await render(<Divider label="Now" testID="now" />)
     const now = screen.getByTestId('now')
     const views = now.children.filter(
       (child): child is TestInstance => typeof child !== 'string',
@@ -178,7 +178,7 @@ describe('the now line', () => {
   it.each(['both', 'start'] as const)(
     'takes the %s inset at its ends',
     async (inset) => {
-      await render(<Separator inset={inset} label="Now" testID="now" />)
+      await render(<Divider inset={inset} label="Now" testID="now" />)
 
       expect(styleOf(screen.getByTestId('now')).marginStart).toBe(
         theme.spacing.kansoLg,

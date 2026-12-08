@@ -17,7 +17,7 @@ type StoryModule = Record<string, StoryFn> & { default: Meta }
 const TOGGLES: readonly (readonly [string, string])[] = [
   ['chip', 'Default'],
   ['icon-button', 'Toggle'],
-  ['segmented-button', 'MultipleSelection'],
+  ['segmented-control', 'MultipleSelection'],
 ]
 
 function storyOf(component: string, name: string) {

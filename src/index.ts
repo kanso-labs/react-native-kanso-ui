@@ -138,6 +138,8 @@ export type {
 } from './components/disclosure'
 export { DisclosureGroup } from './components/disclosure-group'
 export type { DisclosureGroupProps } from './components/disclosure-group'
+export { Divider } from './components/divider'
+export type { DividerInset, DividerProps } from './components/divider'
 export { DropZone, FileTrigger } from './components/drop-zone'
 export type { DropZoneProps, FileTriggerProps } from './components/drop-zone'
 export { EmptyState } from './components/empty-state'
@@ -210,20 +212,20 @@ export type {
 export {
   Menu,
   MenuContent,
+  MenuDivider,
   MenuItem,
   MenuLoadMore,
   MenuSection,
-  MenuSeparator,
   MenuSubmenu,
 } from './components/menu'
 export type {
   MenuAlign,
   MenuContentProps,
+  MenuDividerProps,
   MenuItemProps,
   MenuLoadMoreProps,
   MenuProps,
   MenuSectionProps,
-  MenuSeparatorProps,
   MenuSide,
   MenuSubmenuProps,
   MenuTrigger,
@@ -315,17 +317,15 @@ export type {
   SearchViewProps,
 } from './components/search-view'
 export {
-  SegmentedButton,
-  SegmentedButtonSegment,
-} from './components/segmented-button'
+  SegmentedControl,
+  SegmentedControlSegment,
+} from './components/segmented-control'
 export type {
-  SegmentedButtonProps,
-  SegmentedButtonSegmentProps,
-} from './components/segmented-button'
+  SegmentedControlProps,
+  SegmentedControlSegmentProps,
+} from './components/segmented-control'
 export { Select } from './components/select'
 export type { SelectProps } from './components/select'
-export { Separator } from './components/separator'
-export type { SeparatorInset, SeparatorProps } from './components/separator'
 export {
   Sheet,
   SheetBody,

@@ -246,7 +246,7 @@ Material Design's standard toggle does.
 
 ### Upgrading to Kanso's selection family
 
-Checkbox, CheckboxGroup, RadioGroup, Switch, Chip, ChipGroup, SegmentedButton
+Checkbox, CheckboxGroup, RadioGroup, Switch, Chip, ChipGroup, SegmentedControl
 and Slider take Kanso's look: its colours, type, focus ring, boundaries and
 state layers, over Material Design's shape morphs, springs and ripples. Every
 name and prop still compiles, but these change what a call site draws:
@@ -255,10 +255,10 @@ name and prop still compiles, but these change what a call site draws:
   chosen radio, a switch that is on and a selected chip fill with `ink`, and a
   chosen segment lifts onto `kanso-surface` inside an `outline` edge. Only a
   slider's filled track takes the product's accent.
-- **SegmentedButton draws no check.** The chosen segment's cues are its lifted
+- **SegmentedControl draws no check.** The chosen segment's cues are its lifted
   surface and its label turning `ink` at weight 600. `showSelectedIcon` now
   defaults to `false`; `true` still draws the check and warns in development.
-- **SegmentedButton sits in a sunken track**, `surface-sunken` with 4dp of
+- **SegmentedControl sits in a sunken track**, `surface-sunken` with 4dp of
   padding and 2dp between 36dp pill segments, where it was a 40dp outlined row
   of joined segments. Its segments stay one width, the widest label's.
 - **Slider has one size.** A 6dp track in a 48dp row, with a 24dp thumb that
@@ -304,14 +304,14 @@ TokenField's tokens draw the chip as they did before.
 
 **Deprecated, and kept working until a later breaking release:**
 
-| Deprecated                                   | What it draws now                                           | Use instead                                                       |
-| -------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------- |
-| RadioGroup's `orientation="horizontal"`      | The radios along a line, with a development warning         | No `orientation`, or a SegmentedButton for a short row of choices |
-| Chip's `elevated`                            | The outlined chip, with a development warning               | No `elevated`                                                     |
-| Chip's `variant="suggestion"`                | The assist chip, with a development warning                 | `variant="assist"`                                                |
-| SegmentedButton's `showSelectedIcon`         | The check before a chosen label, with a development warning | No `showSelectedIcon`                                             |
-| Slider's `size="sm"`, `"md"`, `"lg"`, `"xl"` | `xs`, the one size, with a development warning              | No `size`                                                         |
-| Slider's `icon`                              | Nothing, with a development warning                         | Name what the slider sets in `label`                              |
+| Deprecated                                   | What it draws now                                           | Use instead                                                        |
+| -------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------ |
+| RadioGroup's `orientation="horizontal"`      | The radios along a line, with a development warning         | No `orientation`, or a SegmentedControl for a short row of choices |
+| Chip's `elevated`                            | The outlined chip, with a development warning               | No `elevated`                                                      |
+| Chip's `variant="suggestion"`                | The assist chip, with a development warning                 | `variant="assist"`                                                 |
+| SegmentedControl's `showSelectedIcon`        | The check before a chosen label, with a development warning | No `showSelectedIcon`                                              |
+| Slider's `size="sm"`, `"md"`, `"lg"`, `"xl"` | `xs`, the one size, with a development warning              | No `size`                                                          |
+| Slider's `icon`                              | Nothing, with a development warning                         | Name what the slider sets in `label`                               |
 
 ### Upgrading to Kanso's inputs family
 
@@ -393,7 +393,7 @@ family that has not moved and silently stops reaching this one:
 
 ### Upgrading to Kanso's content family
 
-Avatar, Badge, Card, Separator, ListItem, List and Table take Kanso's look: its
+Avatar, Badge, Card, Divider, ListItem, List and Table take Kanso's look: its
 colours, type, layers, focus ring and hairlines. ListBox, Tree, Menu and the
 navigation drawer draw the rows they drew before. Every name and prop still
 compiles, but these change what a call site draws:
@@ -415,9 +415,9 @@ compiles, but these change what a call site draws:
   on an interactive card. An interactive card takes Kanso's 8%, 10% and 12%
   layers of `ink` and no longer lifts. A disabled card fills at 12% of `ink` and
   fades what it holds to 38%.
-- **Separator is a `divider` hairline**, its insets 16dp. A new `label` draws
-  the now line: an `accent` rule 2dp thick beside a 26dp `accent` pill holding
-  the label in `on-accent`, at 12/16 and weight 700.
+- **Divider is a `divider` hairline**, its insets 16dp. A new `label` draws the
+  now line: an `accent` rule 2dp thick beside a 26dp `accent` pill holding the
+  label in `on-accent`, at 12/16 and weight 700.
 - **ListItem and List draw Kanso's row**: at least 60dp tall, or 44dp under the
   new `density="compact"`, 16dp in with 12dp between the slots, and centred
   whatever it holds. The title is 16/22 at weight 500 in `ink`, the supporting
@@ -451,13 +451,13 @@ family that has not moved and silently stops reaching this one:
 | `--kui-color-primary-container`, `--kui-color-secondary-container`, `--kui-color-tertiary-container`, `--kui-color-positive-container`, `--kui-color-negative-container` and their `on-` roles, for Avatar's tones | `--kui-color-container`, `--kui-color-ink`, `--kui-color-on-ink`, `--kui-color-accent-soft`, `--kui-color-on-accent-soft`       |
 | `--kui-color-error`, `--kui-color-on-error`, for Badge                                                                                                                                                             | `--kui-color-ink`, `--kui-color-on-ink`, and `--kui-color-paper` for its ring                                                   |
 | `--kui-color-surface`, `--kui-color-surface-container-low`, `--kui-color-surface-container-highest`, for Card and List                                                                                             | `--kui-color-kanso-surface`, `--kui-color-surface-sunken`, `--kui-color-paper`                                                  |
-| `--kui-color-outline-variant`, for Separator, Card's border and every rule between rows                                                                                                                            | `--kui-color-divider`. `--kui-color-outline` still draws an interactive card's border and a table's column edges                |
+| `--kui-color-outline-variant`, for Divider, Card's border and every rule between rows                                                                                                                              | `--kui-color-divider`. `--kui-color-outline` still draws an interactive card's border and a table's column edges                |
 | `--kui-color-on-surface`, `--kui-color-on-surface-variant`, for a row's text, a table's cells and headers, the empty and footer text, and the state layers of Card, a row and a table                              | `--kui-color-ink`, `--kui-color-ink-muted`                                                                                      |
 | `--kui-color-primary-container`, `--kui-color-on-primary-container`, `--kui-color-primary`, for a selected List or Table row and a dragged column edge                                                             | `--kui-color-accent-soft`, `--kui-color-on-accent-soft`, `--kui-color-ink`                                                      |
 | `--kui-color-primary`, as the focus ring of Card, ListItem, a List row, a Table row and a table's sort header                                                                                                      | `--kui-color-focus-ring`                                                                                                        |
 | `--kui-radius-circle`, `--kui-radius-sm`, `--kui-radius-md`, `--kui-radius-pill`, for Avatar, Card and Badge                                                                                                       | `--kui-radius-kanso-pill`, `--kui-radius-kanso-sm`, `--kui-radius-kanso-2xl`                                                    |
 | `--kui-shadow-elevation1`, `--kui-shadow-elevation2`, for Card                                                                                                                                                     | `--kui-shadow-kanso-1`                                                                                                          |
-| `--kui-spacing-*`, for Card's padding, Separator's insets, a row and a cell                                                                                                                                        | `--kui-spacing-kanso-*`                                                                                                         |
+| `--kui-spacing-*`, for Card's padding, Divider's insets, a row and a cell                                                                                                                                          | `--kui-spacing-kanso-*`                                                                                                         |
 | `--kui-sizing-row-*`, `--kui-sizing-icon-sm`, for a row's height and a sorted column's arrow                                                                                                                       | `--kui-sizing-kanso-row`, `--kui-sizing-kanso-row-compact`, `--kui-sizing-kanso-avatar-*`, `--kui-sizing-kanso-icon-sm`         |
 | `--kui-typography-body-*`, `-label-*`, `-title-small-*`, for Avatar, Badge, a row, a section heading and a table                                                                                                   | `--kui-typography-t-body-*`, `-t-body-strong-*`, `-t-body-small-*`, `-t-label-*`, `-t-caption-*`, `-t-figure-*`, `-t-section-*` |
 | `--kui-state-layer-opacity-*`: `-hover`, `-focus`, `-pressed`, `-disabled-container` and `-disabled-content`, for Card, a row and a table                                                                          | `--kui-state-layer-opacity-kanso-*`                                                                                             |
@@ -868,10 +868,10 @@ name and prop still compiles, but these change what a call site draws:
   `ink`, its icons at 20dp in `ink-muted`, and Kanso's layers and ring. A chosen
   item keeps the surface, its check and a label at 600 saying so, where it took
   tertiary container. A disabled item is `ink` at 38%. A section's heading is
-  `t-label` in `ink-muted`, and a separator the `divider` hairline with 4dp
-  either side.
+  `t-label` in `ink-muted`, and a divider the `divider` hairline with 4dp either
+  side.
 - **`isCritical` on `Menu.Item` is new**, and draws a destructive item's label
-  and icon in `critical`. Put it last, after a `Menu.Separator`.
+  and icon in `critical`. Put it last, after a `Menu.Divider`.
 
 **Deprecated:** NavigationRail and NavigationTree. Both keep working, drawn as
 before, and a development build warns once; they will be removed in a later
@@ -890,7 +890,7 @@ that has not moved and silently stops reaching these:
 | `--kui-color-secondary`, `--kui-color-on-surface-variant`                  | `--kui-color-ink`, `--kui-color-ink-muted`                                                                      |
 | `--kui-color-tertiary-container`, `--kui-color-on-tertiary-container`      | none: a chosen menu item has no container                                                                       |
 | `--kui-color-on-surface` (Menu)                                            | `--kui-color-ink`                                                                                               |
-| `--kui-color-outline-variant`, for a menu's separator                      | `--kui-color-divider`                                                                                           |
+| `--kui-color-outline-variant`, for a menu's divider                        | `--kui-color-divider`                                                                                           |
 | `--kui-radius-xs` (Menu), `--kui-radius-pill` (NavigationBar's pill)       | `--kui-radius-kanso-md` for Menu's corners and a bar destination's; the pill's 16dp is fixed at half its height |
 | `--kui-shadow-elevation2` (Menu)                                           | `--kui-shadow-kanso-2`                                                                                          |
 | `--kui-typography-label-medium-*`, `--kui-typography-label-large-*`        | `--kui-typography-t-caption-*` (NavigationBar), `t-body-*` (Menu)                                               |

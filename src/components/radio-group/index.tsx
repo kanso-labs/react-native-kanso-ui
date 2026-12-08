@@ -127,7 +127,7 @@ type RadioGroupProps = Omit<ViewProps, 'children' | 'style'> & {
    * Lays the buttons one under another, Kanso's only layout, so long labels
    * wrap. `'horizontal'` is deprecated: it still lays the buttons along a
    * line that wraps, and warns in development; leave `orientation` out, or
-   * use a `SegmentedButton` for a short row of choices.
+   * use a `SegmentedControl` for a short row of choices.
    * @default 'vertical'
    */
   readonly orientation?: RadioGroupOrientation
@@ -453,7 +453,7 @@ function RadioGroup({
     warnDeprecated(
       'RadioGroup',
       'orientation="horizontal"',
-      'still lays the buttons along a line. Leave `orientation` out, or use a SegmentedButton for a short row of choices',
+      'still lays the buttons along a line. Leave `orientation` out, or use a SegmentedControl for a short row of choices',
     )
   }
   const store = useChoiceStore<string>(state.selectedValue, (next) => {

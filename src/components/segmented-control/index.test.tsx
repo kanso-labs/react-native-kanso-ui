@@ -16,10 +16,10 @@ import { createRef, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { getAnimatedStyle } from 'react-native-reanimated'
 
-import type { SegmentedButtonProps } from '.'
+import type { SegmentedControlProps } from '.'
 import type { Key } from '../..'
 
-import { SegmentedButton } from '.'
+import { SegmentedControl } from '.'
 import { useIconStyle } from '../../glyphs/icon-style'
 import { withOpacity } from '../../theme/color'
 import { scopeFor } from '../../theme/scope'
@@ -162,19 +162,19 @@ function gapOf(name: string) {
 }
 
 // The sample set with the probe icon before every label.
-function IconSegments(props: Partial<SegmentedButtonProps>) {
+function IconSegments(props: Partial<SegmentedControlProps>) {
   return (
-    <SegmentedButton aria-label="Label" {...props}>
-      <SegmentedButton.Segment icon={ICON} id="first">
+    <SegmentedControl aria-label="Label" {...props}>
+      <SegmentedControl.Segment icon={ICON} id="first">
         First item
-      </SegmentedButton.Segment>
-      <SegmentedButton.Segment icon={ICON} id="second">
+      </SegmentedControl.Segment>
+      <SegmentedControl.Segment icon={ICON} id="second">
         Second item
-      </SegmentedButton.Segment>
-      <SegmentedButton.Segment icon={ICON} id="third">
+      </SegmentedControl.Segment>
+      <SegmentedControl.Segment icon={ICON} id="third">
         Third item
-      </SegmentedButton.Segment>
-    </SegmentedButton>
+      </SegmentedControl.Segment>
+    </SegmentedControl>
   )
 }
 
@@ -295,13 +295,15 @@ function segment(label: string) {
   )
 }
 
-function Segments(props: Partial<SegmentedButtonProps>) {
+function Segments(props: Partial<SegmentedControlProps>) {
   return (
-    <SegmentedButton aria-label="Label" {...props}>
-      <SegmentedButton.Segment id="first">First item</SegmentedButton.Segment>
-      <SegmentedButton.Segment id="second">Second item</SegmentedButton.Segment>
-      <SegmentedButton.Segment id="third">Third item</SegmentedButton.Segment>
-    </SegmentedButton>
+    <SegmentedControl aria-label="Label" {...props}>
+      <SegmentedControl.Segment id="first">First item</SegmentedControl.Segment>
+      <SegmentedControl.Segment id="second">
+        Second item
+      </SegmentedControl.Segment>
+      <SegmentedControl.Segment id="third">Third item</SegmentedControl.Segment>
+    </SegmentedControl>
   )
 }
 
@@ -361,7 +363,7 @@ afterEach(() => {
   jest.useRealTimers()
 })
 
-describe('SegmentedButton', () => {
+describe('SegmentedControl', () => {
   describe('semantics', () => {
     it('is a radio group of radios named by their labels while one is chosen', async () => {
       await render(<Segments defaultSelectedKeys={FIRST} />)
@@ -394,11 +396,11 @@ describe('SegmentedButton', () => {
 
     it('takes aria-labelledby in place of a label', async () => {
       await render(
-        <SegmentedButton aria-labelledby="heading">
-          <SegmentedButton.Segment id="first">
+        <SegmentedControl aria-labelledby="heading">
+          <SegmentedControl.Segment id="first">
             First item
-          </SegmentedButton.Segment>
-        </SegmentedButton>,
+          </SegmentedControl.Segment>
+        </SegmentedControl>,
       )
 
       expect(group().props['aria-labelledby']).toBe('heading')
@@ -406,13 +408,13 @@ describe('SegmentedButton', () => {
 
     it('names a segment with no label by its aria-label', async () => {
       await render(
-        <SegmentedButton aria-label="Label">
-          <SegmentedButton.Segment
+        <SegmentedControl aria-label="Label">
+          <SegmentedControl.Segment
             aria-label="First item"
             icon={ICON}
             id="first"
           />
-        </SegmentedButton>,
+        </SegmentedControl>,
       )
 
       expect(screen.getByRole('radio', { name: 'First item' })).toBeTruthy()
@@ -428,14 +430,14 @@ describe('SegmentedButton', () => {
 
     it('disables a segment given isDisabled alone', async () => {
       await render(
-        <SegmentedButton aria-label="Label">
-          <SegmentedButton.Segment id="first">
+        <SegmentedControl aria-label="Label">
+          <SegmentedControl.Segment id="first">
             First item
-          </SegmentedButton.Segment>
-          <SegmentedButton.Segment id="second" isDisabled>
+          </SegmentedControl.Segment>
+          <SegmentedControl.Segment id="second" isDisabled>
             Second item
-          </SegmentedButton.Segment>
-        </SegmentedButton>,
+          </SegmentedControl.Segment>
+        </SegmentedControl>,
       )
 
       expect(segment('First item')).toBeEnabled()
@@ -452,9 +454,9 @@ describe('SegmentedButton', () => {
     it('renders nothing for a segment outside a set', async () => {
       await render(
         <View testID="outside">
-          <SegmentedButton.Segment id="first">
+          <SegmentedControl.Segment id="first">
             First item
-          </SegmentedButton.Segment>
+          </SegmentedControl.Segment>
         </View>,
       )
 
@@ -581,18 +583,18 @@ describe('SegmentedButton', () => {
     it('takes no press on a disabled segment', async () => {
       const onSelectionChange = jest.fn()
       await render(
-        <SegmentedButton
+        <SegmentedControl
           aria-label="Label"
           defaultSelectedKeys={FIRST}
           onSelectionChange={onSelectionChange}
         >
-          <SegmentedButton.Segment id="first">
+          <SegmentedControl.Segment id="first">
             First item
-          </SegmentedButton.Segment>
-          <SegmentedButton.Segment id="second" isDisabled>
+          </SegmentedControl.Segment>
+          <SegmentedControl.Segment id="second" isDisabled>
             Second item
-          </SegmentedButton.Segment>
-        </SegmentedButton>,
+          </SegmentedControl.Segment>
+        </SegmentedControl>,
       )
 
       await fireEvent.press(segment('Second item'), PRESS)
@@ -603,21 +605,21 @@ describe('SegmentedButton', () => {
     it("calls the segment's own onPress before it chooses it", async () => {
       const order: string[] = []
       await render(
-        <SegmentedButton
+        <SegmentedControl
           aria-label="Label"
           defaultSelectedKeys={FIRST}
           onSelectionChange={pushThen(order, 'selection')}
         >
-          <SegmentedButton.Segment id="first">
+          <SegmentedControl.Segment id="first">
             First item
-          </SegmentedButton.Segment>
-          <SegmentedButton.Segment
+          </SegmentedControl.Segment>
+          <SegmentedControl.Segment
             id="second"
             onPress={pushThen(order, 'press')}
           >
             Second item
-          </SegmentedButton.Segment>
-        </SegmentedButton>,
+          </SegmentedControl.Segment>
+        </SegmentedControl>,
       )
 
       await fireEvent.press(segment('Second item'), PRESS)
@@ -627,19 +629,19 @@ describe('SegmentedButton', () => {
 
     it('takes segments from inside a fragment, and nothing else', async () => {
       await render(
-        <SegmentedButton aria-label="Label" defaultSelectedKeys={SECOND}>
+        <SegmentedControl aria-label="Label" defaultSelectedKeys={SECOND}>
           <>
-            <SegmentedButton.Segment id="first">
+            <SegmentedControl.Segment id="first">
               First item
-            </SegmentedButton.Segment>
-            <SegmentedButton.Segment id="second">
+            </SegmentedControl.Segment>
+            <SegmentedControl.Segment id="second">
               Second item
-            </SegmentedButton.Segment>
+            </SegmentedControl.Segment>
           </>
           {null}
           {false}
           Stray text
-        </SegmentedButton>,
+        </SegmentedControl>,
       )
 
       expect(screen.getAllByRole('radio')).toHaveLength(2)
@@ -653,18 +655,18 @@ describe('SegmentedButton', () => {
   describe('the check', () => {
     it('draws the check before the chosen label, in place of its icon', async () => {
       await render(
-        <SegmentedButton
+        <SegmentedControl
           aria-label="Label"
           defaultSelectedKeys={FIRST}
           {...CHECKED}
         >
-          <SegmentedButton.Segment icon={ICON} id="first">
+          <SegmentedControl.Segment icon={ICON} id="first">
             First item
-          </SegmentedButton.Segment>
-          <SegmentedButton.Segment icon={ICON} id="second">
+          </SegmentedControl.Segment>
+          <SegmentedControl.Segment icon={ICON} id="second">
             Second item
-          </SegmentedButton.Segment>
-        </SegmentedButton>,
+          </SegmentedControl.Segment>
+        </SegmentedControl>,
       )
 
       expect(glyphOf('First item')).toBe(checkPath)
@@ -682,11 +684,11 @@ describe('SegmentedButton', () => {
 
     it('keeps the icon of a chosen segment, which draws no check by default', async () => {
       await render(
-        <SegmentedButton aria-label="Label" defaultSelectedKeys={FIRST}>
-          <SegmentedButton.Segment icon={ICON} id="first">
+        <SegmentedControl aria-label="Label" defaultSelectedKeys={FIRST}>
+          <SegmentedControl.Segment icon={ICON} id="first">
             First item
-          </SegmentedButton.Segment>
-        </SegmentedButton>,
+          </SegmentedControl.Segment>
+        </SegmentedControl>,
       )
 
       expect(glyphOf('First item')).toBe(`${colors.ink} ${String(GLYPH)}`)
@@ -701,13 +703,13 @@ describe('SegmentedButton', () => {
 
     it('keeps the icon of a chosen segment with no label', async () => {
       await render(
-        <SegmentedButton aria-label="Label" defaultSelectedKeys={FIRST}>
-          <SegmentedButton.Segment
+        <SegmentedControl aria-label="Label" defaultSelectedKeys={FIRST}>
+          <SegmentedControl.Segment
             aria-label="First item"
             icon={ICON}
             id="first"
           />
-        </SegmentedButton>,
+        </SegmentedControl>,
       )
 
       const leading = child(segment('First item').children.at(2))
@@ -721,15 +723,15 @@ describe('SegmentedButton', () => {
       'takes %p from a condition for no label, and keeps the icon',
       async (label) => {
         await render(
-          <SegmentedButton aria-label="Label" defaultSelectedKeys={FIRST}>
-            <SegmentedButton.Segment
+          <SegmentedControl aria-label="Label" defaultSelectedKeys={FIRST}>
+            <SegmentedControl.Segment
               aria-label="First item"
               icon={ICON}
               id="first"
             >
               {label}
-            </SegmentedButton.Segment>
-          </SegmentedButton>,
+            </SegmentedControl.Segment>
+          </SegmentedControl>,
         )
 
         expect(measurer().children).toHaveLength(0)
@@ -741,9 +743,9 @@ describe('SegmentedButton', () => {
 
     it('keeps no slot in a segment with neither a label nor an icon', async () => {
       await render(
-        <SegmentedButton aria-label="Label" defaultSelectedKeys={FIRST}>
-          <SegmentedButton.Segment aria-label="First item" id="first" />
-        </SegmentedButton>,
+        <SegmentedControl aria-label="Label" defaultSelectedKeys={FIRST}>
+          <SegmentedControl.Segment aria-label="First item" id="first" />
+        </SegmentedControl>,
       )
 
       const leading = child(segment('First item').children.at(2))
@@ -752,11 +754,11 @@ describe('SegmentedButton', () => {
 
     it('hands the icon the label colour at 18dp', async () => {
       await render(
-        <SegmentedButton aria-label="Label" defaultSelectedKeys={NONE}>
-          <SegmentedButton.Segment icon={ICON} id="first">
+        <SegmentedControl aria-label="Label" defaultSelectedKeys={NONE}>
+          <SegmentedControl.Segment icon={ICON} id="first">
             First item
-          </SegmentedButton.Segment>
-        </SegmentedButton>,
+          </SegmentedControl.Segment>
+        </SegmentedControl>,
       )
 
       expect(screen.getByTestId('icon')).toHaveTextContent(
@@ -806,14 +808,14 @@ describe('SegmentedButton', () => {
 
     it('draws no edge of its own, disabled or not', async () => {
       await render(
-        <SegmentedButton aria-label="Label">
-          <SegmentedButton.Segment id="first">
+        <SegmentedControl aria-label="Label">
+          <SegmentedControl.Segment id="first">
             First item
-          </SegmentedButton.Segment>
-          <SegmentedButton.Segment id="second" isDisabled>
+          </SegmentedControl.Segment>
+          <SegmentedControl.Segment id="second" isDisabled>
             Second item
-          </SegmentedButton.Segment>
-        </SegmentedButton>,
+          </SegmentedControl.Segment>
+        </SegmentedControl>,
       )
 
       for (const name of ['First item', 'Second item']) {
@@ -837,13 +839,13 @@ describe('SegmentedButton', () => {
 
     it('draws the chosen container of an icon with no label the same way', async () => {
       await render(
-        <SegmentedButton aria-label="Label" defaultSelectedKeys={FIRST}>
-          <SegmentedButton.Segment
+        <SegmentedControl aria-label="Label" defaultSelectedKeys={FIRST}>
+          <SegmentedControl.Segment
             aria-label="First item"
             icon={ICON}
             id="first"
           />
-        </SegmentedButton>,
+        </SegmentedControl>,
       )
 
       expect(styleOf(indicator()).backgroundColor).toBe(colors.kansoSurface)
@@ -857,14 +859,14 @@ describe('SegmentedButton', () => {
 
     it('draws a chosen disabled segment the same way in a set that is not', async () => {
       await render(
-        <SegmentedButton aria-label="Label" defaultSelectedKeys={SECOND}>
-          <SegmentedButton.Segment id="first">
+        <SegmentedControl aria-label="Label" defaultSelectedKeys={SECOND}>
+          <SegmentedControl.Segment id="first">
             First item
-          </SegmentedButton.Segment>
-          <SegmentedButton.Segment id="second" isDisabled>
+          </SegmentedControl.Segment>
+          <SegmentedControl.Segment id="second" isDisabled>
             Second item
-          </SegmentedButton.Segment>
-        </SegmentedButton>,
+          </SegmentedControl.Segment>
+        </SegmentedControl>,
       )
 
       expect(styleOf(indicator()).backgroundColor).toBe(DISABLED_CONTAINER)
@@ -892,14 +894,14 @@ describe('SegmentedButton', () => {
 
     it('draws a ripple unless disableRipple turns it off', async () => {
       await render(
-        <SegmentedButton aria-label="Label">
-          <SegmentedButton.Segment id="first">
+        <SegmentedControl aria-label="Label">
+          <SegmentedControl.Segment id="first">
             First item
-          </SegmentedButton.Segment>
-          <SegmentedButton.Segment disableRipple id="second">
+          </SegmentedControl.Segment>
+          <SegmentedControl.Segment disableRipple id="second">
             Second item
-          </SegmentedButton.Segment>
-        </SegmentedButton>,
+          </SegmentedControl.Segment>
+        </SegmentedControl>,
       )
 
       // The layer, then the ripple where one is drawn.
@@ -1046,11 +1048,11 @@ describe('SegmentedButton', () => {
 
     it("takes the call site's own hitSlop", async () => {
       await render(
-        <SegmentedButton aria-label="Label" hitSlop={HIT_SLOP}>
-          <SegmentedButton.Segment hitSlop={HIT_SLOP} id="first">
+        <SegmentedControl aria-label="Label" hitSlop={HIT_SLOP}>
+          <SegmentedControl.Segment hitSlop={HIT_SLOP} id="first">
             First item
-          </SegmentedButton.Segment>
-        </SegmentedButton>,
+          </SegmentedControl.Segment>
+        </SegmentedControl>,
       )
 
       expect(group().props.hitSlop).toEqual(HIT_SLOP)
@@ -1121,11 +1123,11 @@ describe('SegmentedButton', () => {
 
     it('keeps room for an icon', async () => {
       await render(
-        <SegmentedButton aria-label="Label">
-          <SegmentedButton.Segment icon={ICON} id="first">
+        <SegmentedControl aria-label="Label">
+          <SegmentedControl.Segment icon={ICON} id="first">
             First item
-          </SegmentedButton.Segment>
-        </SegmentedButton>,
+          </SegmentedControl.Segment>
+        </SegmentedControl>,
       )
 
       await measure([60])
@@ -1137,18 +1139,18 @@ describe('SegmentedButton', () => {
 
     it('makes a segment with no label as wide as its icon and padding', async () => {
       await render(
-        <SegmentedButton aria-label="Label">
-          <SegmentedButton.Segment
+        <SegmentedControl aria-label="Label">
+          <SegmentedControl.Segment
             aria-label="First item"
             icon={ICON}
             id="first"
           />
-          <SegmentedButton.Segment
+          <SegmentedControl.Segment
             aria-label="Second item"
             icon={ICON}
             id="second"
           />
-        </SegmentedButton>,
+        </SegmentedControl>,
       )
 
       expect(measurer().children).toHaveLength(0)
@@ -1159,16 +1161,16 @@ describe('SegmentedButton', () => {
 
     it('holds a segment with no label at least the 48dp target wide', async () => {
       await render(
-        <SegmentedButton aria-label="Label">
-          <SegmentedButton.Segment
+        <SegmentedControl aria-label="Label">
+          <SegmentedControl.Segment
             aria-label="First item"
             icon={ICON}
             id="first"
           />
-          <SegmentedButton.Segment id="second">
+          <SegmentedControl.Segment id="second">
             Second item
-          </SegmentedButton.Segment>
-        </SegmentedButton>,
+          </SegmentedControl.Segment>
+        </SegmentedControl>,
       )
 
       expect(styleOf(segment('First item')).minWidth).toBe(48)
@@ -1220,13 +1222,13 @@ describe('SegmentedButton', () => {
 
     it('draws an icon with no label with no gap after it', async () => {
       await render(
-        <SegmentedButton aria-label="Label" defaultSelectedKeys={FIRST}>
-          <SegmentedButton.Segment
+        <SegmentedControl aria-label="Label" defaultSelectedKeys={FIRST}>
+          <SegmentedControl.Segment
             aria-label="First item"
             icon={ICON}
             id="first"
           />
-        </SegmentedButton>,
+        </SegmentedControl>,
       )
 
       const parts = segment('First item').children.map(child)
@@ -1423,16 +1425,16 @@ describe('SegmentedButton', () => {
 
     it('leaves an icon with no label as it is', async () => {
       await render(
-        <SegmentedButton aria-label="Label" defaultSelectedKeys={FIRST}>
-          <SegmentedButton.Segment icon={ICON} id="first">
+        <SegmentedControl aria-label="Label" defaultSelectedKeys={FIRST}>
+          <SegmentedControl.Segment icon={ICON} id="first">
             First item
-          </SegmentedButton.Segment>
-          <SegmentedButton.Segment
+          </SegmentedControl.Segment>
+          <SegmentedControl.Segment
             aria-label="Second item"
             icon={ICON}
             id="second"
           />
-        </SegmentedButton>,
+        </SegmentedControl>,
       )
 
       await measure([60])
@@ -1444,17 +1446,17 @@ describe('SegmentedButton', () => {
 
     it('counts only a segment that could draw a glyph', async () => {
       await render(
-        <SegmentedButton aria-label="Label" defaultSelectedKeys={FIRST}>
-          <SegmentedButton.Segment icon={ICON} id="first">
+        <SegmentedControl aria-label="Label" defaultSelectedKeys={FIRST}>
+          <SegmentedControl.Segment icon={ICON} id="first">
             First item
-          </SegmentedButton.Segment>
-          <SegmentedButton.Segment id="second">
+          </SegmentedControl.Segment>
+          <SegmentedControl.Segment id="second">
             Second item
-          </SegmentedButton.Segment>
-          <SegmentedButton.Segment id="third">
+          </SegmentedControl.Segment>
+          <SegmentedControl.Segment id="third">
             Third item
-          </SegmentedButton.Segment>
-        </SegmentedButton>,
+          </SegmentedControl.Segment>
+        </SegmentedControl>,
       )
 
       await measure()
@@ -1618,18 +1620,18 @@ describe('SegmentedButton', () => {
       // The set opens on a disabled segment, whose container is drawn flat,
       // so a container that went back to it would show.
       await render(
-        <SegmentedButton
+        <SegmentedControl
           aria-label="Label"
           defaultSelectedKeys={FIRST}
           disallowEmptySelection={false}
         >
-          <SegmentedButton.Segment id="first" isDisabled>
+          <SegmentedControl.Segment id="first" isDisabled>
             First item
-          </SegmentedButton.Segment>
-          <SegmentedButton.Segment id="second">
+          </SegmentedControl.Segment>
+          <SegmentedControl.Segment id="second">
             Second item
-          </SegmentedButton.Segment>
-        </SegmentedButton>,
+          </SegmentedControl.Segment>
+        </SegmentedControl>,
       )
 
       await fireEvent.press(segment('Second item'), PRESS)
@@ -1733,16 +1735,16 @@ describe('SegmentedButton', () => {
     it('puts style, testID and ref on the segment, its style last', async () => {
       const ref = createRef<ComponentRef<typeof View>>()
       await render(
-        <SegmentedButton aria-label="Label">
-          <SegmentedButton.Segment
+        <SegmentedControl aria-label="Label">
+          <SegmentedControl.Segment
             id="first"
             ref={ref}
             style={CALL_SITE}
             testID="segment"
           >
             First item
-          </SegmentedButton.Segment>
-        </SegmentedButton>,
+          </SegmentedControl.Segment>
+        </SegmentedControl>,
       )
 
       expect(screen.getByTestId('segment')).toBe(segment('First item'))
@@ -1753,11 +1755,11 @@ describe('SegmentedButton', () => {
     it("calls the segment's own onLayout after recording where it is", async () => {
       const onLayout = jest.fn()
       await render(
-        <SegmentedButton aria-label="Label" defaultSelectedKeys={FIRST}>
-          <SegmentedButton.Segment id="first" onLayout={onLayout}>
+        <SegmentedControl aria-label="Label" defaultSelectedKeys={FIRST}>
+          <SegmentedControl.Segment id="first" onLayout={onLayout}>
             First item
-          </SegmentedButton.Segment>
-        </SegmentedButton>,
+          </SegmentedControl.Segment>
+        </SegmentedControl>,
       )
 
       await layOut(segment('First item'), { width: 100 })
@@ -1771,15 +1773,15 @@ describe('SegmentedButton', () => {
       const onFocus = jest.fn()
       const onPressIn = jest.fn()
       await render(
-        <SegmentedButton aria-label="Label">
-          <SegmentedButton.Segment
+        <SegmentedControl aria-label="Label">
+          <SegmentedControl.Segment
             id="first"
             onFocus={onFocus}
             onPressIn={onPressIn}
           >
             First item
-          </SegmentedButton.Segment>
-        </SegmentedButton>,
+          </SegmentedControl.Segment>
+        </SegmentedControl>,
       )
 
       await fireEvent(segment('First item'), 'focus')

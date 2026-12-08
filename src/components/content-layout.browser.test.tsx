@@ -8,9 +8,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { PersonGlyph } from '../glyphs'
 import { Badge } from './badge'
+import { Divider } from './divider'
 import { List } from './list'
 import { ListItem } from './list-item'
-import { Separator } from './separator'
 import { Table } from './table'
 
 // The content family's measurements, which need layout: Kanso's 60dp and
@@ -209,7 +209,7 @@ describe("the content family's layout", () => {
 
   it('insets the now line 16dp at both ends', async () => {
     const container = await mounted('now-line', () => (
-      <Separator inset="both" label="Now" testID="now" />
+      <Divider inset="both" label="Now" testID="now" />
     ))
     const line = boxOf(container, 'now')
     const outer = container.getBoundingClientRect()

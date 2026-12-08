@@ -49,7 +49,7 @@ import {
   NavigationBar,
   NumberField,
   SearchField,
-  SegmentedButton,
+  SegmentedControl,
   Snackbar,
   Switch,
   Table,
@@ -280,11 +280,11 @@ describe('chips and segments', () => {
 
   it('sizes a segment’s icon at the small step', async () => {
     await renderRestated(
-      <SegmentedButton aria-label="Label">
-        <SegmentedButton.Segment icon={ICON} id="first">
+      <SegmentedControl aria-label="Label">
+        <SegmentedControl.Segment icon={ICON} id="first">
           First item
-        </SegmentedButton.Segment>
-      </SegmentedButton>,
+        </SegmentedControl.Segment>
+      </SegmentedControl>,
     )
 
     expect(probed()).toEqual([String(STEP.sm)])
@@ -535,11 +535,11 @@ describe('the geometry around an icon', () => {
 
   it('holds a segment’s icon in a box of the small step', async () => {
     await renderRestated(
-      <SegmentedButton aria-label="Label">
-        <SegmentedButton.Segment icon={ICON} id="first">
+      <SegmentedControl aria-label="Label">
+        <SegmentedControl.Segment icon={ICON} id="first">
           First item
-        </SegmentedButton.Segment>
-      </SegmentedButton>,
+        </SegmentedControl.Segment>
+      </SegmentedControl>,
     )
 
     expect(styleOf(probeSlot())).toMatchObject({

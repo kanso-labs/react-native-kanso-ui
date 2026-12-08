@@ -50,6 +50,7 @@ import { DateRangePicker } from '../components/date-range-picker'
 import { Dialog } from '../components/dialog'
 import { Disclosure } from '../components/disclosure'
 import { DisclosureGroup } from '../components/disclosure-group'
+import { Divider } from '../components/divider'
 import { DropZone, FileTrigger } from '../components/drop-zone'
 import { EmptyState } from '../components/empty-state'
 import { Fab } from '../components/fab'
@@ -81,9 +82,8 @@ import { Radio, RadioGroup } from '../components/radio-group'
 import { RangeCalendar } from '../components/range-calendar'
 import { SearchField } from '../components/search-field'
 import { SearchView } from '../components/search-view'
-import { SegmentedButton } from '../components/segmented-button'
+import { SegmentedControl } from '../components/segmented-control'
 import { Select } from '../components/select'
-import { Separator } from '../components/separator'
 import { Sheet } from '../components/sheet'
 import { Skeleton } from '../components/skeleton'
 import { Slider } from '../components/slider'
@@ -447,7 +447,7 @@ const stylesOf = themedStyles(({ colors, radii, spacing }) =>
     intro: {
       gap: spacing.xxs,
     },
-    // A row of an outlined card with no padding of its own, so the separator
+    // A row of an outlined card with no padding of its own, so the divider
     // section shows rules between real rows.
     item: {
       paddingHorizontal: spacing.lg,
@@ -661,7 +661,7 @@ function Section({ children, description, title }: SectionProps) {
 
   return (
     <View style={styles.section} testID="showcase-section">
-      <Separator />
+      <Divider />
       <View style={styles.intro}>
         <Text role="heading" variant="titleLarge">
           {title}
@@ -1180,6 +1180,23 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
+        description="A hairline in the divider role: full width, inset at the leading end, and inset at both; and the now line, its label in on-accent on an accent pill beside an accent rule."
+        title="Divider"
+      >
+        <Card padding="none" variant="outlined">
+          <Item>First item</Item>
+          <Divider />
+          <Item>Second item</Item>
+          <Divider inset="start" />
+          <Item>Third item</Item>
+          <Divider inset="both" />
+          <Item>Fourth item</Item>
+          <Divider label="Now · 14:32" />
+          <Item>Fifth item</Item>
+        </Card>
+      </Section>
+
+      <Section
         description="The outlined card's rule again, dashed, so a scheme that moves the card's rule moves the drop target with it."
         title="DropZone"
       >
@@ -1447,7 +1464,7 @@ function Showcase({ name }: ShowcaseProps) {
         <Card padding="none" variant="outlined">
           {LIST_ROWS.map(({ leading, name: person, trailing }, index) => (
             <View key={person}>
-              {index === 0 ? null : <Separator inset="start" />}
+              {index === 0 ? null : <Divider inset="start" />}
               <ListItem
                 interactive
                 leading={leading}
@@ -1482,7 +1499,7 @@ function Showcase({ name }: ShowcaseProps) {
             <Menu.Content>
               <Menu.Item id="first">First item</Menu.Item>
               <Menu.Item id="second">Second item</Menu.Item>
-              <Menu.Separator />
+              <Menu.Divider />
               <Menu.Item id="third" isCritical>
                 Third item
               </Menu.Item>
@@ -1765,22 +1782,22 @@ function Showcase({ name }: ShowcaseProps) {
 
       <Section
         description="A sunken track for the whole set, with the chosen segment lifted onto Kanso's surface inside an outline edge and its label turned ink and heavier."
-        title="SegmentedButton"
+        title="SegmentedControl"
       >
-        <SegmentedButton
+        <SegmentedControl
           aria-label="Label"
           defaultSelectedKeys={SEGMENT_SELECTION}
         >
-          <SegmentedButton.Segment id="first">
+          <SegmentedControl.Segment id="first">
             First item
-          </SegmentedButton.Segment>
-          <SegmentedButton.Segment id="second">
+          </SegmentedControl.Segment>
+          <SegmentedControl.Segment id="second">
             Second item
-          </SegmentedButton.Segment>
-          <SegmentedButton.Segment id="third">
+          </SegmentedControl.Segment>
+          <SegmentedControl.Segment id="third">
             Third item
-          </SegmentedButton.Segment>
-        </SegmentedButton>
+          </SegmentedControl.Segment>
+        </SegmentedControl>
       </Section>
 
       <Section
@@ -1788,23 +1805,6 @@ function Showcase({ name }: ShowcaseProps) {
         title="Select"
       >
         <Select defaultValue="second" label="Label" options={SELECT_OPTIONS} />
-      </Section>
-
-      <Section
-        description="A hairline in the divider role: full width, inset at the leading end, and inset at both; and the now line, its label in on-accent on an accent pill beside an accent rule."
-        title="Separator"
-      >
-        <Card padding="none" variant="outlined">
-          <Item>First item</Item>
-          <Separator />
-          <Item>Second item</Item>
-          <Separator inset="start" />
-          <Item>Third item</Item>
-          <Separator inset="both" />
-          <Item>Fourth item</Item>
-          <Separator label="Now · 14:32" />
-          <Item>Fifth item</Item>
-        </Card>
       </Section>
 
       <Section
@@ -2210,7 +2210,7 @@ function Showcase({ name }: ShowcaseProps) {
           <Toolbar aria-label="Label">
             <IconButton aria-label="Add">{PLUS}</IconButton>
             <IconButton aria-label="Add">{PLUS}</IconButton>
-            <Separator />
+            <Divider />
             <IconButton aria-label="Close">{CLOSE}</IconButton>
           </Toolbar>
         </View>

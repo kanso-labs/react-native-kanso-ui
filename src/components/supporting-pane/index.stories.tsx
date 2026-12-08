@@ -6,7 +6,7 @@ import { SupportingPane } from '.'
 import { useTheme } from '../../theme/scope'
 import { themedStyles } from '../../theme/styles'
 import { Card } from '../card'
-import { Separator } from '../separator'
+import { Divider } from '../divider'
 import { Stack } from '../stack'
 import { Tag } from '../tag'
 import { Text } from '../text'
@@ -46,7 +46,7 @@ function MainPane() {
         <Text tone="muted" variant="bodyMedium">
           Supporting line
         </Text>
-        <Separator />
+        <Divider />
         <Text tone="muted" variant="bodyMedium">
           The main pane takes whatever width the supporting pane leaves from the
           expanded window size up.

@@ -5,8 +5,8 @@ import { StyleSheet } from 'react-native'
 import { Toolbar } from '.'
 import { CheckGlyph, CloseGlyph, MinusGlyph, PlusGlyph } from '../../glyphs'
 import { Button } from '../button'
+import { Divider } from '../divider'
 import { IconButton } from '../icon-button'
-import { Separator } from '../separator'
 import { TextField } from '../text-field'
 
 // The library's own glyphs, which read the colour and size the button hands
@@ -35,7 +35,7 @@ const CONTROLS = (
     <IconButton aria-label="First item">{FIRST}</IconButton>
     <IconButton aria-label="Second item">{SECOND}</IconButton>
     <IconButton aria-label="Third item">{THIRD}</IconButton>
-    <Separator />
+    <Divider />
     <IconButton aria-label="Fourth item">{FOURTH}</IconButton>
   </>
 )
@@ -47,7 +47,7 @@ const MIXED = (
   <>
     <IconButton aria-label="First item">{FIRST}</IconButton>
     <IconButton aria-label="Second item">{SECOND}</IconButton>
-    <Separator />
+    <Divider />
     <TextField defaultValue="First item" label="Label" style={styles.field} />
     <Button variant="tonal">Label</Button>
   </>
@@ -59,7 +59,7 @@ const DISABLED = (
     <IconButton aria-label="Second item" isDisabled>
       {SECOND}
     </IconButton>
-    <Separator />
+    <Divider />
     <IconButton aria-label="Third item">{THIRD}</IconButton>
   </>
 )
