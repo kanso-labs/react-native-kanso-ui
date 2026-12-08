@@ -162,19 +162,6 @@ const Marked: Story = {
   },
 }
 
-// The same marks at a phone's width.
-const MarkedOnAPhone: Story = {
-  ...Marked,
-  decorators: [atWidth('phone')],
-}
-
-// The same marks at a tablet's width, where the calendar keeps the page's
-// 360dp.
-const MarkedOnATablet: Story = {
-  ...Marked,
-  decorators: [atWidth('tablet')],
-}
-
 // German's long compound words in the legend, at a phone's width: the
 // entries wrap onto rows of their own and nothing leaves the calendar.
 const MarkedLongWords: Story = {
@@ -194,8 +181,9 @@ const MarkedRightToLeft: Story = {
   decorators: [rightToLeft],
 }
 
-// Twice the text at a phone's width: the legend's words grow and wrap, and
-// the marks keep their size under the numbers.
+// Twice the text at a phone's width: the legend's words grow and wrap, the
+// marks keep their size, and every date grows taller, so the marks stay under
+// the numbers rather than on them.
 const MarkedLargeText: Story = {
   ...Marked,
   decorators: [atWidth('phone'), largeText],
@@ -209,8 +197,6 @@ export {
   Marked,
   MarkedLargeText,
   MarkedLongWords,
-  MarkedOnAPhone,
-  MarkedOnATablet,
   MarkedRightToLeft,
   MonthAndYearMenus,
   Today,
