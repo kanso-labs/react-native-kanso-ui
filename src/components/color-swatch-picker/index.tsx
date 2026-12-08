@@ -6,13 +6,15 @@ import type {
   ViewStyle,
 } from 'react-native'
 import type { Color } from 'react-stately'
-import type { ColorPickerState } from 'react-stately/useColorPickerState'
 
 import { createContext, use } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Platform, Pressable, StyleSheet, View } from 'react-native'
 import Svg, { Line } from 'react-native-svg'
 import { useColorPickerState } from 'react-stately/useColorPickerState'
 
+import type { ChoiceStore } from '../../choice'
+
+import { spaceThen, useChoiceStore, useIsChosen } from '../../choice'
 import { GROUP } from '../../group'
 import { useLocaleOf, useMessages } from '../../i18n/provider'
 import { hitSlop, usePressFeedback } from '../../press'
@@ -63,18 +65,21 @@ import { ColorSwatch } from '../color-swatch'
 // radio group, named "Color swatches" in the locale unless `aria-label` or
 // `aria-labelledby` names it, and each swatch a radio named by its colour and
 // reporting whether it is checked; what the item draws is hidden from it,
-// since the radio's name already says it.
+// since the radio's name already says it. The picker hands its swatches a
+// store of its choice from src/choice, so a choice draws again only the
+// swatch left and the swatch chosen.
 //
 // Two departures from web. The arrow keys do not move between the swatches:
 // each is a stop of its own for a hardware keyboard, and activating it there
-// chooses it. And `layout` says how the swatches are laid out rather than
+// chooses it. React Native Web presses a radio for Enter alone, so on the web
+// build a swatch takes Space itself, and the page does not scroll. And `layout` says how the swatches are laid out rather than
 // which keys move between them, since there are none: a grid wraps them onto
 // rows, and a stack lines them up in one column, as React Aria's own stack
 // does.
 
 type ColorSwatchPickerItemProps = Omit<
   PressableProps,
-  'children' | 'disabled' | 'style'
+  'aria-checked' | 'children' | 'disabled' | 'role' | 'style'
 > & {
   /**
    * What the item draws. A `ColorSwatch` by default, which draws the item's
@@ -127,7 +132,7 @@ const RING = 2
 const RING_GAP = 2
 const FOCUS_OFFSET = 6
 
-const PickerContext = createContext<ColorPickerState | null>(null)
+const PickerContext = createContext<ChoiceStore<Color> | null>(null)
 
 const styles = StyleSheet.create({
   stack: {
@@ -202,7 +207,7 @@ const REACH = hitSlop(SWATCH, SWATCH)
 // what react-perf's jsx-no-new-function-as-prop is after; the React Compiler
 // memoises the result on its inputs.
 function chooseThen(
-  state: ColorPickerState,
+  store: ChoiceStore<Color>,
   color: Color,
   isSelected: boolean,
   onPress: PressableProps['onPress'],
@@ -211,7 +216,7 @@ function chooseThen(
     onPress?.(event)
 
     if (!isSelected) {
-      state.setColor(color)
+      store.choose(color)
     }
   }
 }
@@ -254,6 +259,9 @@ function ColorSwatchPicker({
     onChange: picked.onChange,
     value: picked.value,
   })
+  const store = useChoiceStore<Color>(state.color.toString('hexa'), (next) => {
+    state.setColor(next)
+  })
   const label =
     ariaLabel ??
     (props['aria-labelledby'] === undefined
@@ -272,7 +280,7 @@ function ColorSwatchPicker({
         style,
       )}
     >
-      <PickerContext value={state}>{children}</PickerContext>
+      <PickerContext value={store}>{children}</PickerContext>
     </View>
   )
 }
@@ -289,12 +297,18 @@ function ColorSwatchPickerItem({
   children,
   color: own = '#0000',
   isDisabled = false,
+  onBlur,
+  onFocus,
+  onHoverIn,
+  onHoverOut,
   onPress,
+  onPressIn,
+  onPressOut,
   style,
   ...props
 }: ColorSwatchPickerItemProps) {
   const theme = useTheme()
-  const state = use(PickerContext)
+  const store = use(PickerContext)
   const locale = useLocaleOf(undefined)
   const messages = useMessages()
   const color = colorOf(own)
@@ -302,16 +316,22 @@ function ColorSwatchPickerItem({
     color: theme.colors.primary,
     disabled: isDisabled,
     disableRipple: true,
+    onBlur,
+    onFocus,
+    onHoverIn,
+    onHoverOut,
+    onPressIn,
+    onPressOut,
   })
 
-  if (state === null) {
+  if (store === null) {
     throw new Error(
       'A ColorSwatchPicker.Item is drawn inside a ColorSwatchPicker, which holds its value.',
     )
   }
 
   const styled = stylesOf(theme)
-  const isSelected = state.color.toString('hexa') === color.toString('hexa')
+  const isSelected = useIsChosen(store, color.toString('hexa'))
   const ring = ringOf(styled, {
     hovered: feedback.hovered,
     isSelected,
@@ -320,14 +340,17 @@ function ColorSwatchPickerItem({
 
   return (
     <Pressable
-      aria-checked={isSelected}
-      aria-label={ariaLabel ?? colorNameOf(color, locale, messages.transparent)}
-      role="radio"
       {...props}
       {...feedback.handlers}
+      {...(Platform.OS === 'web'
+        ? { onKeyDown: spaceThen(pickOf(store, color, isSelected), isDisabled) }
+        : undefined)}
+      aria-checked={isSelected}
+      aria-label={ariaLabel ?? colorNameOf(color, locale, messages.transparent)}
       disabled={isDisabled}
       hitSlop={REACH}
-      onPress={chooseThen(state, color, isSelected, onPress)}
+      onPress={chooseThen(store, color, isSelected, onPress)}
+      role="radio"
       style={composeStyles<ViewStyle>(
         styled.item,
         feedback.ring === undefined ? undefined : styled.focused,
@@ -366,6 +389,15 @@ function ColorSwatchPickerItem({
       )}
     </Pressable>
   )
+}
+
+// Space's choice on the web build, which the chosen swatch leaves as it is.
+function pickOf(store: ChoiceStore<Color>, color: Color, isSelected: boolean) {
+  return () => {
+    if (!isSelected) {
+      store.choose(color)
+    }
+  }
 }
 
 // The ring a swatch draws, if any: primary while chosen, which the pointer

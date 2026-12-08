@@ -11,7 +11,7 @@ import {
   jest,
 } from '@jest/globals'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
-import { createRef } from 'react'
+import { createRef, Profiler } from 'react'
 import { Platform, StyleSheet, View } from 'react-native'
 import { getAnimatedStyle } from 'react-native-reanimated'
 
@@ -51,6 +51,9 @@ async function advance(milliseconds: number) {
   })
 }
 
+// How often each button's Profiler saw it drawn, by its value.
+const renders = new Map<string, number>()
+
 function button(name: string) {
   return screen.getByRole('radio', { name })
 }
@@ -64,6 +67,10 @@ function child(element: null | TestNode | undefined) {
     throw new TypeError('expected a view')
   }
   return element
+}
+
+function countRender(id: string) {
+  renders.set(id, (renders.get(id) ?? 0) + 1)
 }
 
 // The dot's colour.
@@ -94,6 +101,18 @@ function group() {
     throw new TypeError('expected the group')
   }
   return root
+}
+
+// A key pressed on a button under web, as React Native Web hands it on.
+function keyDown(name: string, key: string, repeat = false) {
+  const preventDefault = jest.fn()
+  return {
+    fired: fireEvent(button(name), 'keyDown', {
+      nativeEvent: { key, repeat },
+      preventDefault,
+    }),
+    preventDefault,
+  }
 }
 
 function Options() {
@@ -391,6 +410,105 @@ describe('RadioGroup', () => {
       expect(button('Second item')).toBeEnabled()
       expect(button('First item')).toBeChecked()
       expect(onChange).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('the keyboard, the handlers and what a choice draws', () => {
+    it('checks a button with Space on the web, and keeps the page from scrolling', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
+      const onChange = jest.fn()
+      await render(
+        <RadioGroup defaultValue="first" label="Label" onChange={onChange}>
+          <Options />
+        </RadioGroup>,
+      )
+
+      const space = keyDown('Second item', ' ')
+      await space.fired
+
+      expect(space.preventDefault).toHaveBeenCalled()
+      expect(onChange).toHaveBeenCalledWith('second')
+      expect(button('Second item')).toBeChecked()
+    })
+
+    it('leaves other keys to the page, and checks nothing with a held Space or in a read-only group', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
+      const onChange = jest.fn()
+      await render(
+        <RadioGroup isReadOnly label="Label" onChange={onChange}>
+          <Options />
+        </RadioGroup>,
+      )
+
+      const tab = keyDown('Second item', 'Tab')
+      await tab.fired
+      await keyDown('Second item', ' ').fired
+      await keyDown('Third item', ' ', true).fired
+
+      expect(tab.preventDefault).not.toHaveBeenCalled()
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('hands a button’s focus and blur on to the call site', async () => {
+      const onBlur = jest.fn()
+      const onFocus = jest.fn()
+      await render(
+        <RadioGroup label="Label">
+          <Radio onBlur={onBlur} onFocus={onFocus} value="first">
+            First item
+          </Radio>
+        </RadioGroup>,
+      )
+
+      await fireEvent(button('First item'), 'focus', {})
+      await fireEvent(button('First item'), 'blur', {})
+
+      expect(onFocus).toHaveBeenCalledTimes(1)
+      expect(onBlur).toHaveBeenCalledTimes(1)
+    })
+
+    it('draws again only the button left and the button chosen', async () => {
+      renders.clear()
+      const values = ['a', 'b', 'c', 'd', 'e', 'f']
+      await render(
+        <RadioGroup defaultValue="a" label="Label">
+          {values.map((value) => (
+            <Profiler id={value} key={value} onRender={countRender}>
+              <Radio value={value}>{value}</Radio>
+            </Profiler>
+          ))}
+        </RadioGroup>,
+      )
+      expect(renders.size).toBe(values.length)
+      renders.clear()
+
+      await fireEvent.press(button('b'))
+
+      expect(button('b')).toBeChecked()
+      expect([...renders.keys()].sort()).toEqual(['a', 'b'])
+    })
+
+    it('follows a value the call site changes, and a group ruled out later', async () => {
+      const view = await render(
+        <RadioGroup label="Label" value="first">
+          <Options />
+        </RadioGroup>,
+      )
+
+      await view.rerender(
+        <RadioGroup label="Label" value="third">
+          <Options />
+        </RadioGroup>,
+      )
+      expect(button('Third item')).toBeChecked()
+      expect(button('First item')).not.toBeChecked()
+
+      await view.rerender(
+        <RadioGroup isDisabled label="Label" value="third">
+          <Options />
+        </RadioGroup>,
+      )
+      expect(button('First item')).toBeDisabled()
     })
   })
 
