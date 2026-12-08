@@ -583,6 +583,19 @@ describe('Timeline', () => {
       )
     })
 
+    it.each([
+      ['en-US', 'Earlier, 2 done'],
+      ['ar-AE', 'سابقًا وتم إنجاز اثنين'],
+      ['ja-JP', 'これより前、2件完了'],
+    ])(
+      'joins the title and the count with the list comma of %s',
+      async (locale, name) => {
+        await drawn({}, { locale })
+
+        expect(nameOf(disclosure())).toBe(name)
+      },
+    )
+
     it("names the disclosure in the product's own words", async () => {
       await drawn({
         earlierCount: (count) => `${String(count)} finished`,

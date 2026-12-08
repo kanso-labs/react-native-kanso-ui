@@ -379,13 +379,17 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     countOf: '{part} من {count}',
     currentPage: '{label}، الصفحة الحالية',
     decrease: 'خفض {label}',
+    // "Done: n" as an impersonal passive, تم إنجاز, which takes no
+    // agreement, so no plural form can fall into another gender than the
+    // rest; the one and two forms spell the number out, in the masculine
+    // that an implied عنصر, "item", takes.
     doneCount: {
-      few: '{count} مكتملة',
-      many: '{count} مكتملًا',
-      one: 'مكتمل واحد',
-      other: '{count} مكتمل',
-      two: 'مكتملان',
-      zero: '{count} مكتمل',
+      few: 'تم إنجاز {count}',
+      many: 'تم إنجاز {count}',
+      one: 'تم إنجاز واحد',
+      other: 'تم إنجاز {count}',
+      two: 'تم إنجاز اثنين',
+      zero: 'تم إنجاز {count}',
     },
     dragHandle: 'مقبض السحب',
     earlier: 'سابقًا',
