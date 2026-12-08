@@ -143,6 +143,8 @@ export { Feed } from './components/feed'
 export type { FeedProps } from './components/feed'
 export { Form } from './components/form'
 export type { FormHandle, FormProps } from './components/form'
+export { Highlight } from './components/highlight'
+export type { HighlightProps } from './components/highlight'
 export { IconButton } from './components/icon-button'
 export type {
   IconButtonProps,
