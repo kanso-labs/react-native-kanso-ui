@@ -67,10 +67,17 @@ function chooseNothing() {
 /**
  * Space on an item under web: it presses the item through `press`, once
  * however long the key is held, unless `isDisabled`, and the page does not
- * scroll. Other keys are left to the page.
+ * scroll. Other keys are left to the page. Every key reaches `onKeyDown`,
+ * the call site's own handler, first, since this one takes its place on the
+ * item.
  */
-function spaceThen(press: () => void, isDisabled: boolean) {
-  return (event: KeyEvent) => {
+function spaceThen<E extends KeyEvent>(
+  press: () => void,
+  isDisabled: boolean,
+  onKeyDown?: ((event: E) => void) | null,
+) {
+  return (event: E) => {
+    onKeyDown?.(event)
     if (event.nativeEvent.key !== KEY_SPACE) {
       return
     }

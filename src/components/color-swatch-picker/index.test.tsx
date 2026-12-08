@@ -564,6 +564,27 @@ describe('ColorSwatchPicker', () => {
       expect(onChange).not.toHaveBeenCalled()
     })
 
+    it('hands a key on a swatch on to the call site’s own onKeyDown on the web, Space included', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
+      const onChange = jest.fn<(value: Color) => void>()
+      const onKeyDown =
+        jest.fn<(event: { nativeEvent: { key: string } }) => void>()
+      await render(
+        <Picker defaultValue={PURPLE} onChange={onChange}>
+          <ColorSwatchPicker.Item color={PURPLE} />
+          <ColorSwatchPicker.Item color={GREY} onKeyDown={onKeyDown} />
+        </Picker>,
+      )
+
+      await keyDown(NAMES[GREY], 'Tab').fired
+      await keyDown(NAMES[GREY], ' ').fired
+
+      expect(
+        onKeyDown.mock.calls.map(([event]) => event.nativeEvent.key),
+      ).toEqual(['Tab', ' '])
+      expect(hexOf(onChange.mock.calls[0]?.[0])).toBe(GREY)
+    })
+
     it('hands a swatch’s focus, hover and press handlers on to the call site', async () => {
       const handlers = {
         onBlur: jest.fn(),

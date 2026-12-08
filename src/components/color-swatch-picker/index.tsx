@@ -72,10 +72,11 @@ import { ColorSwatch } from '../color-swatch'
 // Two departures from web. The arrow keys do not move between the swatches:
 // each is a stop of its own for a hardware keyboard, and activating it there
 // chooses it. React Native Web presses a radio for Enter alone, so on the web
-// build a swatch takes Space itself, and the page does not scroll. And `layout` says how the swatches are laid out rather than
-// which keys move between them, since there are none: a grid wraps them onto
-// rows, and a stack lines them up in one column, as React Aria's own stack
-// does.
+// build a swatch takes Space itself, and the page does not scroll; a call
+// site's own `onKeyDown` still hears every key first. And `layout` says how
+// the swatches are laid out rather than which keys move between them, since
+// there are none: a grid wraps them onto rows, and a stack lines them up in
+// one column, as React Aria's own stack does.
 
 type ColorSwatchPickerItemProps = Omit<
   PressableProps,
@@ -301,6 +302,7 @@ function ColorSwatchPickerItem({
   onFocus,
   onHoverIn,
   onHoverOut,
+  onKeyDown,
   onPress,
   onPressIn,
   onPressOut,
@@ -343,8 +345,14 @@ function ColorSwatchPickerItem({
       {...props}
       {...feedback.handlers}
       {...(Platform.OS === 'web'
-        ? { onKeyDown: spaceThen(pickOf(store, color, isSelected), isDisabled) }
-        : undefined)}
+        ? {
+            onKeyDown: spaceThen(
+              pickOf(store, color, isSelected),
+              isDisabled,
+              onKeyDown,
+            ),
+          }
+        : { onKeyDown })}
       aria-checked={isSelected}
       aria-label={ariaLabel ?? colorNameOf(color, locale, messages.transparent)}
       disabled={isDisabled}
