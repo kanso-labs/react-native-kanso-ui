@@ -6,6 +6,8 @@ import { useEffect, useState } from 'react'
 import { AppRegistry, View } from 'react-native'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { ThemeScope } from '../theme-scope'
+import { LARGE_TEXT, RIGHT_TO_LEFT } from '../theming/samples'
 import { InlineAlert } from './inline-alert'
 import { LoadingIndicator } from './loading-indicator'
 import { Meter } from './meter'
@@ -15,7 +17,8 @@ import { StatusMark } from './status-mark'
 // The status family's measurements, which need layout: the meter's 4dp and
 // 8dp tracks, its segments and its target, Kanso's bar filling its row, the
 // spinner's two sizes, the inline alert's 48dp target inside its box and its
-// focus handoff, and the status mark centred on a label that wraps. Jest lays
+// focus handoff, and the status mark centred on a label that wraps, its xl
+// box whole at every text size and its drawing unturned right to left. Jest lays
 // nothing out, so this is pinned here, in Chromium through
 // `npm run test:storybook`, where React Native Web draws the family and the
 // browser measures it, as src/components/content-layout.browser.test.tsx
@@ -328,4 +331,72 @@ describe("the status family's layout", () => {
       expect(boxOf(container, 'status').width).toBe(10)
     },
   )
+
+  // Every xl mark takes the whole 24dp box, so a row of mixed shapes lines
+  // up, the turned diamond's corners included.
+  it.each(['circle', 'diamond', 'pill', 'square'] as const)(
+    'gives an xl %s the whole 24dp box',
+    async (shape) => {
+      const container = await mounted(`mark-xl-${shape}`, () => (
+        <View style={AT_OWN_WIDTH}>
+          <StatusMark shape={shape} size="xl" testID="status" />
+        </View>
+      ))
+      const box = boxOf(container, 'status')
+
+      expect(box.width).toBe(24)
+      expect(box.height).toBe(24)
+    },
+  )
+
+  // The mark and its glyph are graphics, so a large text size grows the
+  // label and leaves them as they are; the mark stays centred on the label.
+  it('keeps an xl mark and its glyph at their size at a large text size', async () => {
+    const container = await mounted('mark-xl-large-text', () => (
+      <ThemeScope theme={LARGE_TEXT}>
+        <View style={NARROW}>
+          <StatusMark size="xl" testID="status">
+            {LONG}
+          </StatusMark>
+        </View>
+      </ThemeScope>
+    ))
+    const status = elementOf(container, 'status')
+    const [mark, label] = [...status.children].map((part) =>
+      part.getBoundingClientRect(),
+    )
+    const glyph = status.querySelector('svg')?.getBoundingClientRect()
+
+    expect(mark.width).toBe(24)
+    expect(mark.height).toBe(24)
+    expect(glyph?.width).toBe(16)
+    expect(glyph?.height).toBe(16)
+    expect(label.height).toBeGreaterThan(48)
+    expect(mark.top + mark.height / 2).toBeCloseTo(
+      label.top + label.height / 2,
+      0,
+    )
+  })
+
+  // Right to left the label moves to the mark's other side, and the mark
+  // keeps its drawing: the stroke still runs from the top right.
+  it('puts the label before the mark right to left, and leaves the mark unturned', async () => {
+    const container = await mounted('mark-rtl', () => (
+      <View {...RIGHT_TO_LEFT}>
+        <StatusMark state="missed" testID="status">
+          First item · missed
+        </StatusMark>
+      </View>
+    ))
+    const status = elementOf(container, 'status')
+    const [mark, label] = [...status.children]
+    const line = status.querySelector('line')
+
+    expect(mark.getBoundingClientRect().left).toBeGreaterThan(
+      label.getBoundingClientRect().right,
+    )
+    expect(line?.getAttribute('x1')).toBe('10')
+    expect(line?.getAttribute('y2')).toBe('10')
+    expect(getComputedStyle(mark).transform).toBe('none')
+  })
 })

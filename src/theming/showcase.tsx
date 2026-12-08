@@ -1845,7 +1845,7 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="The four shapes in ink, and the four states: filled for done, outlined for next, caution for late and accent for now, the one thing happening now, each said again in the label in ink-muted."
+        description="The four shapes, and the seven states: filled for done, outlined for next, accent for now, the one thing happening now, hatched in caution for late, crossed for missed, barred in ink-muted for skipped and filled caution for something that needs attention, each said again in the label in ink-muted. The largest size holds a glyph."
         title="StatusMark"
       >
         <View style={styles.row}>
@@ -1859,8 +1859,35 @@ function Showcase({ name }: ShowcaseProps) {
           <StatusMark shape="square" state="now">
             Fourth item · now
           </StatusMark>
+          <StatusMark shape="square" state="missed">
+            Fifth item · missed
+          </StatusMark>
+          <StatusMark shape="pill" state="skipped">
+            Sixth item · skipped
+          </StatusMark>
+          <StatusMark shape="diamond" state="caution">
+            Seventh item · needs attention
+          </StatusMark>
           <StatusMark shape="circle" size="lg">
-            Fifth item · done
+            Eighth item · done
+          </StatusMark>
+        </View>
+        <View style={styles.row}>
+          <StatusMark size="xl">First item · done</StatusMark>
+          <StatusMark shape="pill" size="xl" state="now">
+            Second item · now
+          </StatusMark>
+          <StatusMark shape="diamond" size="xl" state="late">
+            Third item · late
+          </StatusMark>
+          <StatusMark shape="square" size="xl" state="missed">
+            Fourth item · missed
+          </StatusMark>
+          <StatusMark shape="pill" size="xl" state="skipped">
+            Fifth item · skipped
+          </StatusMark>
+          <StatusMark shape="diamond" size="xl" state="caution">
+            Sixth item · needs attention
           </StatusMark>
         </View>
       </Section>

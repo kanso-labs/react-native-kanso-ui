@@ -547,7 +547,7 @@ describe('Timeline', () => {
       ])
     })
 
-    it.each(['late', 'next', 'now'] as const)(
+    it.each(['caution', 'late', 'missed', 'next', 'now', 'skipped'] as const)(
       'keeps a %s row before now in view, above the mark',
       async (state) => {
         await drawn({

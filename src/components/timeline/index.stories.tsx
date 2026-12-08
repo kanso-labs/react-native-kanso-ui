@@ -149,6 +149,76 @@ const OwnWords: Story = {
   },
 }
 
+// Rows before now that were missed, skipped or need attention stay above the
+// mark beside the late one, since only the done rows fold away. Each says its
+// state in words, since done, now and caution differ by colour alone.
+const MissedAndSkipped: Story = {
+  args: {
+    children: [
+      <Timeline.Item
+        key="first"
+        state="done"
+        supporting="Step · done"
+        time={at(8, 4)}
+      >
+        First item
+      </Timeline.Item>,
+      <Timeline.Item
+        key="second"
+        shape="square"
+        state="missed"
+        supporting="Review · missed"
+        time={at(9, 30)}
+      >
+        Second item
+      </Timeline.Item>,
+      <Timeline.Item
+        key="third"
+        shape="pill"
+        state="skipped"
+        supporting="Session · skipped"
+        time={at(10, 15)}
+      >
+        Third item
+      </Timeline.Item>,
+      <Timeline.Item
+        key="fourth"
+        shape="diamond"
+        state="late"
+        supporting="Build · late"
+        time={at(11, 20)}
+      >
+        Fourth item
+      </Timeline.Item>,
+      <Timeline.Item
+        key="fifth"
+        shape="diamond"
+        state="caution"
+        supporting="Build · needs attention"
+        time={at(13, 0)}
+      >
+        Fifth item
+      </Timeline.Item>,
+      <Timeline.Item
+        key="sixth"
+        state="now"
+        supporting="Step · under way"
+        time={at(14, 10)}
+      >
+        Sixth item
+      </Timeline.Item>,
+      <Timeline.Item
+        key="seventh"
+        shape="square"
+        supporting="Review · next"
+        time={at(15, 0)}
+      >
+        Seventh item
+      </Timeline.Item>,
+    ],
+  },
+}
+
 // A 24-hour clock, as the format asks for it.
 const TwentyFourHour: Story = {
   args: {
@@ -248,6 +318,7 @@ export {
   LargeTextRightToLeft,
   LargeTextTablet,
   LongWords,
+  MissedAndSkipped,
   OwnWords,
   Phone,
   RightToLeft,

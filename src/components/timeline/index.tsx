@@ -143,9 +143,9 @@ import { StatusMark } from '../status-mark'
 // by both its lines, "Earlier, 5 done", joined by the locale's list comma,
 // so a screen reader pauses between them.
 //
-// A row before now that is late, under way or still to come stays in view,
-// above the mark, since it still needs the reader; only what is done folds
-// away. The timeline reads each row's `time` and `state` for that, so its
+// A row before now that is late, missed, skipped, under way, in need of
+// attention or still to come stays in view, above the mark, since the reader
+// still has to see it; only what is done folds away. The timeline reads each row's `time` and `state` for that, so its
 // rows are its direct children, in time order, and it does not sort them.
 // Fragments among them are flattened, so rows mapped inside one work; any
 // other child is skipped, which a development build warns of, rather than
@@ -406,8 +406,9 @@ type TimelineItemProps = {
    */
   readonly shape?: StatusMarkShape
   /**
-   * The state the mark's fill shows: `done`, `next`, `late` or `now`, for
-   * the one thing under way. A row before the timeline's `now` folds into
+   * The state the mark shows, one of StatusMark's: `done`, `next`, `late`,
+   * `missed`, `skipped`, `caution`, or `now` for the one thing under way,
+   * drawn at StatusMark's `md`. A row before the timeline's `now` folds into
    * its earlier part only when it is `done`. The mark is hidden from screen
    * readers, so say the state in `supporting` too.
    * @default 'next'
