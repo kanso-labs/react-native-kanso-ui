@@ -2,8 +2,11 @@ import { describe, expect, it } from '@jest/globals'
 
 import {
   columnSizeFor,
+  countOfFor,
   directionOf,
+  lateFor,
   limitFor,
+  listSeparatorFor,
   messagesFor,
   resultsFor,
   slideLabelFor,
@@ -138,6 +141,135 @@ describe('a field’s character limit', () => {
     } finally {
       if (rules !== undefined) {
         Object.defineProperty(Intl, 'PluralRules', rules)
+      }
+    }
+  })
+})
+
+describe('how many of a segmented meter’s segments are late', () => {
+  it.each([
+    [1, 'en-US', '1 late'],
+    [3, 'en-US', '3 late'],
+    [1, 'ar-AE', 'متأخر واحد'],
+    [2, 'ar-AE', 'متأخران'],
+    [2, 'pl-PL', '2 spóźnione'],
+    [5, 'pl-PL', '5 spóźnionych'],
+    [1, 'ja-JP', '1件遅れ'],
+  ])('says %i in %s', (count, locale, words) => {
+    expect(lateFor(count, locale)).toBe(words)
+  })
+
+  it('has every locale’s words, as kanso-ui’s table has them', () => {
+    for (const [locale, messages] of Object.entries(MESSAGES)) {
+      expect([locale, messages.late.other]).toEqual([
+        locale,
+        expect.stringContaining('{count}'),
+      ])
+    }
+  })
+})
+
+describe('a segmented meter’s count', () => {
+  // In words in every locale, never the figures a screen reader reads as a
+  // fraction or a date, for every count of segments a meter draws.
+  it('is words in every locale, for one to eight segments', () => {
+    for (const locale of Object.keys(MESSAGES)) {
+      for (let whole = 1; whole <= 8; whole++) {
+        const count = countOfFor(1, whole, locale)
+        expect([locale, count.includes('/')]).toEqual([locale, false])
+        expect([locale, count.includes('{')]).toEqual([locale, false])
+      }
+    }
+  })
+
+  it('writes its figures in the locale’s digits and grouping', () => {
+    expect(countOfFor(1200, 4000, 'fr-FR')).toMatch(/^1\s200 sur 4\s000$/u)
+  })
+
+  // The six locales whose carousel writes "2/6": a meter's count says them
+  // in words, a postposition or a counter where the language has one and
+  // the case of the whole where it does not.
+  it.each([
+    ['et-EE', '2 neljast'],
+    ['fi-FI', '2 neljästä'],
+    ['hu-HU', '4 közül 2'],
+    ['ja-JP', '4件中2件'],
+    ['ko-KR', '4개 중 2개'],
+    ['tr-TR', 'dörtte 2'],
+  ])('says a count in words in %s', (locale, expected) => {
+    expect(countOfFor(2, 4, locale)).toBe(expected)
+    expect(slideLabelFor(2, 4, locale)).toBe('2/4')
+  })
+
+  it('falls back to figures past eight where the whole takes a case', () => {
+    expect(countOfFor(2, 9, 'fi-FI')).toBe('2/9')
+    expect(countOfFor(1, 8, 'fi-FI')).toBe('1 kahdeksasta')
+    expect(countOfFor(3, 6, 'tr-TR')).toBe('altıda 3')
+  })
+
+  // A count, not a position: "2 of 4", never "the second, of 4".
+  it.each([
+    ['zh-CN', '4 项中的 2 项'],
+    ['zh-TW', '4 項中的 2 項'],
+  ])('says a count rather than a position in %s', (locale, expected) => {
+    expect(countOfFor(2, 4, locale)).toBe(expected)
+  })
+})
+
+describe('the comma between a list’s items', () => {
+  it.each([
+    ['en-US', ', '],
+    ['ja-JP', '、'],
+    ['ar-AE', ' و'],
+  ])('is the locale’s own in %s', (locale, comma) => {
+    expect(listSeparatorFor(locale)).toBe(comma)
+  })
+
+  // Kept per locale, so a screen of meters builds one formatter. sv-SE is a
+  // locale no other test here asks for.
+  it('asks Intl.ListFormat once per locale', () => {
+    const format = Object.getOwnPropertyDescriptor(Intl, 'ListFormat')
+    const made: string[] = []
+    class Counted extends Intl.ListFormat {
+      constructor(
+        locale?: Intl.LocalesArgument,
+        options?: Intl.ListFormatOptions,
+      ) {
+        super(locale, options)
+        made.push(String(locale))
+      }
+    }
+    Object.defineProperty(Intl, 'ListFormat', {
+      configurable: true,
+      value: Counted,
+    })
+
+    try {
+      listSeparatorFor('sv-SE')
+      listSeparatorFor('sv-SE')
+
+      expect(made).toEqual(['sv-SE'])
+    } finally {
+      if (format !== undefined) {
+        Object.defineProperty(Intl, 'ListFormat', format)
+      }
+    }
+  })
+
+  // zh-TW is a locale no other test here asks for, so the comma kept per
+  // locale cannot answer from a run that had the formatter.
+  it('is a comma without Intl.ListFormat', () => {
+    const format = Object.getOwnPropertyDescriptor(Intl, 'ListFormat')
+    Object.defineProperty(Intl, 'ListFormat', {
+      configurable: true,
+      value: undefined,
+    })
+
+    try {
+      expect(listSeparatorFor('zh-TW')).toBe(', ')
+    } finally {
+      if (format !== undefined) {
+        Object.defineProperty(Intl, 'ListFormat', format)
       }
     }
   })

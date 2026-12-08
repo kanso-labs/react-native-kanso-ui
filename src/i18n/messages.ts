@@ -9,8 +9,9 @@
 // remove button, NumberField's steppers, what opening and closing a tree's row
 // is called, a TimePicker's two headlines and two actions, what a ColorSwatch
 // of a fully transparent colour is called, a ColorSwatchPicker's name, what a
-// carousel calls itself, its items and its two buttons, and a table's sorting,
-// resize handles and select-all checkbox. Each one a call site might want in
+// carousel calls itself, its items and its two buttons, a table's sorting,
+// resize handles and select-all checkbox, and how many of a segmented meter's
+// segments are late. Each one a call site might want in
 // other words stands behind a prop that names it otherwise: `pendingLabel` for
 // the ring, `aria-label` for the handle, the picker, a trail and a carousel's
 // item, `label` for the loading-more row, `renderEmptyState` for the empty one,
@@ -20,8 +21,9 @@
 // four buttons, `decrementLabel` and `incrementLabel` for the steppers,
 // `selectTimeLabel`, `enterTimeLabel`, `cancelLabel` and `confirmLabel` for the
 // time picker, `colorName` for the swatch, `previousLabel` and `nextLabel` for
-// the carousel, and `resizeLabel` and `selectAllLabel` for a table's handles
-// and its select-all checkbox.
+// the carousel, `resizeLabel` and `selectAllLabel` for a table's handles
+// and its select-all checkbox, and `caption` and `valueText` for a meter's
+// late count.
 //
 // Copied from kanso-ui's src/i18n/messages.ts, one entry per locale React Aria
 // ships, and kept in step with it by hand: the web library publishes no copy of
@@ -60,6 +62,24 @@
 // kanso-ui's table rather than taken from a translation service, and each one
 // wants a native speaker's eye before it is trusted; a call site can always
 // pass its own words through the prop.
+
+/**
+ * A message in each plural form the locale's rules give it, where `other`
+ * always stands in for a form the locale's entry leaves out.
+ */
+/**
+ * A segmented meter's "2 of 4" for a language whose "of four" is a case of
+ * the number rather than a word beside it, Finnish's "neljästä", Estonian's
+ * "neljast", Turkish's "dörtte", where a figure would need a case ending a
+ * screen reader cannot say. `forms` runs from one to eight, the most segments
+ * a meter draws, and is looked up by the whole count; `pattern` places the
+ * part and the form, `{part} {of}`. Past eight the count falls back to
+ * figures, "2/9", which nothing the library draws reaches.
+ */
+type CountForms = {
+  readonly forms: readonly string[]
+  readonly pattern: string
+}
 
 type LibraryMessages = {
   /** What a SearchView's back button is called. */
@@ -134,6 +154,14 @@ type LibraryMessages = {
   /** What CopyField's button says. */
   readonly copy: string
   /**
+   * A segmented meter's count in words, "2 of 4" in English, `{part}` of
+   * `{count}`: never the figures "2/4", which a screen reader reads as a
+   * fraction or a date. A language whose "of four" is a case of the number
+   * rather than a word beside it, such as Finnish's "neljästä", names the
+   * case for each count from one to eight in `forms`; see `CountForms`.
+   */
+  readonly countOf: CountForms | string
+  /**
    * What a Breadcrumbs trail's current item reads as on iOS and Android,
    * where `{label}` is its label.
    */
@@ -157,6 +185,11 @@ type LibraryMessages = {
    * is the field's label.
    */
   readonly increase: string
+  /**
+   * How many of a segmented meter's segments are late, "1 late" in English,
+   * in the plural form the locale's rules give the count.
+   */
+  readonly late: PluralForms
   /** What a pending button's ring is called. */
   readonly loading: string
   /** What a collection's row says while more items are on their way. */
@@ -290,10 +323,6 @@ type LibraryMessages = {
   readonly treePosition: string
 }
 
-/**
- * A message in each plural form the locale's rules give it, where `other`
- * always stands in for a form the locale's entry leaves out.
- */
 type PluralForms = Partial<Record<Intl.LDMLPluralRule, string>> & {
   readonly other: string
 }
@@ -335,12 +364,21 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'موافق',
     copied: 'تم النسخ',
     copy: 'نسخ',
+    countOf: '{part} من {count}',
     currentPage: '{label}، الصفحة الحالية',
     decrease: 'خفض {label}',
     dragHandle: 'مقبض السحب',
     enterTime: 'أدخل الوقت',
     expand: 'تمديد',
     increase: 'زيادة {label}',
+    late: {
+      few: '{count} متأخرة',
+      many: '{count} متأخرًا',
+      one: 'متأخر واحد',
+      other: '{count} متأخر',
+      two: 'متأخران',
+      zero: '{count} متأخر',
+    },
     loading: 'جارٍ التحميل',
     loadingMore: 'جارٍ تحميل المزيد',
     nextSlide: 'الشريحة التالية',
@@ -426,12 +464,17 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Копирано',
     copy: 'Копиране',
+    countOf: '{part} от {count}',
     currentPage: '{label}, текуща страница',
     decrease: 'Намаляване {label}',
     dragHandle: 'Манипулатор за плъзгане',
     enterTime: 'Въведете час',
     expand: 'Разширяване',
     increase: 'Усилване {label}',
+    late: {
+      one: '{count} закъснял',
+      other: '{count} закъснели',
+    },
     loading: 'Зареждане',
     loadingMore: 'Зареждане на още',
     nextSlide: 'Следващ слайд',
@@ -517,12 +560,19 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Zkopírováno',
     copy: 'Kopírovat',
+    countOf: '{part} z {count}',
     currentPage: '{label}, aktuální stránka',
     decrease: 'Snížit {label}',
     dragHandle: 'Úchyt pro přetažení',
     enterTime: 'Zadejte čas',
     expand: 'Roztáhnout',
     increase: 'Zvýšit {label}',
+    late: {
+      few: '{count} zpožděné',
+      many: '{count} zpožděných',
+      one: '{count} zpožděný',
+      other: '{count} zpožděných',
+    },
     loading: 'Načítání',
     loadingMore: 'Načítání dalších',
     nextSlide: 'Další snímek',
@@ -605,12 +655,16 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Kopieret',
     copy: 'Kopiér',
+    countOf: '{part} af {count}',
     currentPage: '{label}, aktuel side',
     decrease: 'Reducer {label}',
     dragHandle: 'Trækhåndtag',
     enterTime: 'Angiv tidspunkt',
     expand: 'Udvid',
     increase: 'Øg {label}',
+    late: {
+      other: '{count} forsinket',
+    },
     loading: 'Indlæser',
     loadingMore: 'Indlæser flere',
     nextSlide: 'Næste dias',
@@ -697,12 +751,16 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Kopiert',
     copy: 'Kopieren',
+    countOf: '{part} von {count}',
     currentPage: '{label}, aktuelle Seite',
     decrease: '{label} verringern',
     dragHandle: 'Ziehpunkt',
     enterTime: 'Uhrzeit eingeben',
     expand: 'Erweitern',
     increase: '{label} erhöhen',
+    late: {
+      other: '{count} verspätet',
+    },
     loading: 'Wird geladen',
     loadingMore: 'Weitere werden geladen',
     nextSlide: 'Nächste Folie',
@@ -790,12 +848,17 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Αντιγράφηκε',
     copy: 'Αντιγραφή',
+    countOf: '{part} από {count}',
     currentPage: '{label}, τρέχουσα σελίδα',
     decrease: 'Μείωση {label}',
     dragHandle: 'Λαβή μεταφοράς',
     enterTime: 'Εισαγωγή ώρας',
     expand: 'Ανάπτυξη',
     increase: 'Αύξηση {label}',
+    late: {
+      one: '{count} καθυστερημένο',
+      other: '{count} καθυστερημένα',
+    },
     loading: 'Φόρτωση',
     loadingMore: 'Φόρτωση περισσότερων',
     nextSlide: 'Επόμενη διαφάνεια',
@@ -879,12 +942,16 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Copied',
     copy: 'Copy',
+    countOf: '{part} of {count}',
     currentPage: '{label}, current page',
     decrease: 'Decrease {label}',
     dragHandle: 'Drag handle',
     enterTime: 'Enter time',
     expand: 'Expand',
     increase: 'Increase {label}',
+    late: {
+      other: '{count} late',
+    },
     loading: 'Loading',
     loadingMore: 'Loading more',
     nextSlide: 'Next slide',
@@ -970,12 +1037,16 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'Aceptar',
     copied: 'Copiado',
     copy: 'Copiar',
+    countOf: '{part} de {count}',
     currentPage: '{label}, página actual',
     decrease: 'Reducir {label}',
     dragHandle: 'Control de arrastre',
     enterTime: 'Introducir hora',
     expand: 'Expandir',
     increase: 'Aumentar {label}',
+    late: {
+      other: '{count} con retraso',
+    },
     loading: 'Cargando',
     loadingMore: 'Cargando más',
     nextSlide: 'Diapositiva siguiente',
@@ -1060,12 +1131,28 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Kopeeritud',
     copy: 'Kopeeri',
+    countOf: {
+      forms: [
+        'ühest',
+        'kahest',
+        'kolmest',
+        'neljast',
+        'viiest',
+        'kuuest',
+        'seitsmest',
+        'kaheksast',
+      ],
+      pattern: '{part} {of}',
+    },
     currentPage: '{label}, praegune leht',
     decrease: 'Vähenda {label}',
     dragHandle: 'Lohistamispide',
     enterTime: 'Sisesta kellaaeg',
     expand: 'Laienda',
     increase: 'Suurenda {label}',
+    late: {
+      other: '{count} hilinenud',
+    },
     loading: 'Laadimine',
     loadingMore: 'Laaditakse veel',
     nextSlide: 'Järgmine slaid',
@@ -1151,12 +1238,28 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Kopioitu',
     copy: 'Kopioi',
+    countOf: {
+      forms: [
+        'yhdestä',
+        'kahdesta',
+        'kolmesta',
+        'neljästä',
+        'viidestä',
+        'kuudesta',
+        'seitsemästä',
+        'kahdeksasta',
+      ],
+      pattern: '{part} {of}',
+    },
     currentPage: '{label}, nykyinen sivu',
     decrease: 'Vähennä {label}',
     dragHandle: 'Vetokahva',
     enterTime: 'Anna aika',
     expand: 'Laajenna',
     increase: 'Lisää {label}',
+    late: {
+      other: '{count} myöhässä',
+    },
     loading: 'Ladataan',
     loadingMore: 'Ladataan lisää',
     nextSlide: 'Seuraava dia',
@@ -1244,12 +1347,16 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Copié',
     copy: 'Copier',
+    countOf: '{part} sur {count}',
     currentPage: '{label}, page actuelle',
     decrease: 'Diminuer {label}',
     dragHandle: 'Poignée de déplacement',
     enterTime: 'Saisir l’heure',
     expand: 'Développer',
     increase: 'Augmenter {label}',
+    late: {
+      other: '{count} en retard',
+    },
     loading: 'Chargement',
     loadingMore: 'Chargement de la suite',
     nextSlide: 'Diapositive suivante',
@@ -1336,12 +1443,16 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'אישור',
     copied: 'הועתק',
     copy: 'העתק',
+    countOf: '{part} מתוך {count}',
     currentPage: '{label}, הדף הנוכחי',
     decrease: 'הקטן {label}',
     dragHandle: 'ידית גרירה',
     enterTime: 'הזנת שעה',
     expand: 'הרחב',
     increase: 'הגדל {label}',
+    late: {
+      other: '{count} באיחור',
+    },
     loading: 'טוען',
     loadingMore: 'טוען עוד',
     nextSlide: 'השקופית הבאה',
@@ -1428,12 +1539,18 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'U redu',
     copied: 'Kopirano',
     copy: 'Kopiraj',
+    countOf: '{part} od {count}',
     currentPage: '{label}, trenutačna stranica',
     decrease: 'Smanji {label}',
     dragHandle: 'Ručica za povlačenje',
     enterTime: 'Unesite vrijeme',
     expand: 'Proširi',
     increase: 'Povećaj {label}',
+    late: {
+      few: '{count} kasne',
+      one: '{count} kasni',
+      other: '{count} kasni',
+    },
     loading: 'Učitavanje',
     loadingMore: 'Učitava se još',
     nextSlide: 'Sljedeći slajd',
@@ -1520,12 +1637,16 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Másolva',
     copy: 'Másolás',
+    countOf: '{count} közül {part}',
     currentPage: '{label}, aktuális oldal',
     decrease: '{label} csökkentése',
     dragHandle: 'Húzófogantyú',
     enterTime: 'Időpont megadása',
     expand: 'Kibontás',
     increase: '{label} növelése',
+    late: {
+      other: '{count} késésben',
+    },
     loading: 'Betöltés',
     loadingMore: 'Továbbiak betöltése',
     nextSlide: 'Következő dia',
@@ -1613,12 +1734,16 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Copiato',
     copy: 'Copia',
+    countOf: '{part} di {count}',
     currentPage: '{label}, pagina corrente',
     decrease: 'Riduci {label}',
     dragHandle: 'Punto di trascinamento',
     enterTime: 'Inserisci l’ora',
     expand: 'Espandi',
     increase: 'Aumenta {label}',
+    late: {
+      other: '{count} in ritardo',
+    },
     loading: 'Caricamento',
     loadingMore: 'Caricamento di altri elementi',
     nextSlide: 'Diapositiva successiva',
@@ -1701,12 +1826,16 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'コピーしました',
     copy: 'コピー',
+    countOf: '{count}件中{part}件',
     currentPage: '{label}、現在のページ',
     decrease: '{label}を縮小',
     dragHandle: 'ドラッグハンドル',
     enterTime: '時刻を入力',
     expand: '展開',
     increase: '{label}を拡大',
+    late: {
+      other: '{count}件遅れ',
+    },
     loading: '読み込み中',
     loadingMore: 'さらに読み込み中',
     nextSlide: '次のスライド',
@@ -1789,12 +1918,16 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: '확인',
     copied: '복사됨',
     copy: '복사',
+    countOf: '{count}개 중 {part}개',
     currentPage: '{label}, 현재 페이지',
     decrease: '{label} 감소',
     dragHandle: '드래그 핸들',
     enterTime: '시간 입력',
     expand: '펼치기',
     increase: '{label} 증가',
+    late: {
+      other: '{count}개 지연',
+    },
     loading: '로드 중',
     loadingMore: '더 로드하는 중',
     nextSlide: '다음 슬라이드',
@@ -1882,12 +2015,16 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'Gerai',
     copied: 'Nukopijuota',
     copy: 'Kopijuoti',
+    countOf: '{part} iš {count}',
     currentPage: '{label}, dabartinis puslapis',
     decrease: 'Sumažinti {label}',
     dragHandle: 'Vilkimo rankenėlė',
     enterTime: 'Įveskite laiką',
     expand: 'Išskleisti',
     increase: 'Padidinti {label}',
+    late: {
+      other: '{count} vėluoja',
+    },
     loading: 'Įkeliama',
     loadingMore: 'Įkeliama daugiau',
     nextSlide: 'Kita skaidrė',
@@ -1975,12 +2112,16 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'Labi',
     copied: 'Nokopēts',
     copy: 'Kopēt',
+    countOf: '{part} no {count}',
     currentPage: '{label}, pašreizējā lapa',
     decrease: 'Samazināšana {label}',
     dragHandle: 'Vilkšanas turis',
     enterTime: 'Ievadiet laiku',
     expand: 'Izvērst',
     increase: 'Palielināšana {label}',
+    late: {
+      other: '{count} kavējas',
+    },
     loading: 'Notiek ielāde',
     loadingMore: 'Notiek papildu ielāde',
     nextSlide: 'Nākamais slaids',
@@ -2063,12 +2204,16 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Kopiert',
     copy: 'Kopier',
+    countOf: '{part} av {count}',
     currentPage: '{label}, gjeldende side',
     decrease: 'Reduser {label}',
     dragHandle: 'Drahåndtak',
     enterTime: 'Angi klokkeslett',
     expand: 'Utvid',
     increase: 'Øk {label}',
+    late: {
+      other: '{count} forsinket',
+    },
     loading: 'Laster inn',
     loadingMore: 'Laster inn flere',
     nextSlide: 'Neste lysbilde',
@@ -2154,12 +2299,16 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Gekopieerd',
     copy: 'Kopiëren',
+    countOf: '{part} van {count}',
     currentPage: '{label}, huidige pagina',
     decrease: '{label} verlagen',
     dragHandle: 'Sleepgreep',
     enterTime: 'Tijd invoeren',
     expand: 'Uitvouwen',
     increase: '{label} verhogen',
+    late: {
+      other: '{count} te laat',
+    },
     loading: 'Laden',
     loadingMore: 'Meer laden',
     nextSlide: 'Volgende dia',
@@ -2245,12 +2394,19 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Skopiowano',
     copy: 'Kopiuj',
+    countOf: '{part} z {count}',
     currentPage: '{label}, bieżąca strona',
     decrease: 'Zmniejsz {label}',
     dragHandle: 'Uchwyt do przeciągania',
     enterTime: 'Wpisz godzinę',
     expand: 'Rozwiń',
     increase: 'Zwiększ {label}',
+    late: {
+      few: '{count} spóźnione',
+      many: '{count} spóźnionych',
+      one: '{count} spóźniony',
+      other: '{count} spóźnionych',
+    },
     loading: 'Ładowanie',
     loadingMore: 'Ładowanie kolejnych',
     nextSlide: 'Następny slajd',
@@ -2338,12 +2494,17 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Copiado',
     copy: 'Copiar',
+    countOf: '{part} de {count}',
     currentPage: '{label}, página atual',
     decrease: 'Diminuir {label}',
     dragHandle: 'Alça de arrastar',
     enterTime: 'Digite o horário',
     expand: 'Expandir',
     increase: 'Aumentar {label}',
+    late: {
+      one: '{count} atrasado',
+      other: '{count} atrasados',
+    },
     loading: 'Carregando',
     loadingMore: 'Carregando mais',
     nextSlide: 'Próximo slide',
@@ -2430,12 +2591,17 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Copiado',
     copy: 'Copiar',
+    countOf: '{part} de {count}',
     currentPage: '{label}, página atual',
     decrease: 'Diminuir {label}',
     dragHandle: 'Pega para arrastar',
     enterTime: 'Introduzir a hora',
     expand: 'Expandir',
     increase: 'Aumentar {label}',
+    late: {
+      one: '{count} atrasado',
+      other: '{count} atrasados',
+    },
     loading: 'A carregar',
     loadingMore: 'A carregar mais',
     nextSlide: 'Diapositivo seguinte',
@@ -2522,12 +2688,18 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Copiat',
     copy: 'Copiați',
+    countOf: '{part} din {count}',
     currentPage: '{label}, pagina curentă',
     decrease: 'Scădere {label}',
     dragHandle: 'Mâner de tragere',
     enterTime: 'Introduceți ora',
     expand: 'Extindeți',
     increase: 'Creștere {label}',
+    late: {
+      few: '{count} întârziate',
+      one: '{count} întârziat',
+      other: '{count} întârziate',
+    },
     loading: 'Se încarcă',
     loadingMore: 'Se încarcă mai multe',
     nextSlide: 'Diapozitivul următor',
@@ -2615,12 +2787,19 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'ОК',
     copied: 'Скопировано',
     copy: 'Копировать',
+    countOf: '{part} из {count}',
     currentPage: '{label}, текущая страница',
     decrease: 'Уменьшение {label}',
     dragHandle: 'Маркер перемещения',
     enterTime: 'Введите время',
     expand: 'Развернуть',
     increase: 'Увеличение {label}',
+    late: {
+      few: '{count} просрочено',
+      many: '{count} просрочено',
+      one: '{count} просрочен',
+      other: '{count} просрочено',
+    },
     loading: 'Загрузка',
     loadingMore: 'Загрузка ещё',
     nextSlide: 'Следующий слайд',
@@ -2706,12 +2885,19 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Skopírované',
     copy: 'Kopírovať',
+    countOf: '{part} z {count}',
     currentPage: '{label}, aktuálna stránka',
     decrease: 'Znížiť {label}',
     dragHandle: 'Úchyt na presúvanie',
     enterTime: 'Zadajte čas',
     expand: 'Rozbaliť',
     increase: 'Zvýšiť {label}',
+    late: {
+      few: '{count} oneskorené',
+      many: '{count} oneskorených',
+      one: '{count} oneskorený',
+      other: '{count} oneskorených',
+    },
     loading: 'Načítava sa',
     loadingMore: 'Načítavajú sa ďalšie',
     nextSlide: 'Nasledujúca snímka',
@@ -2798,12 +2984,19 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'V redu',
     copied: 'Kopirano',
     copy: 'Kopiraj',
+    countOf: '{part} od {count}',
     currentPage: '{label}, trenutna stran',
     decrease: 'Upadati {label}',
     dragHandle: 'Ročica za vlečenje',
     enterTime: 'Vnesite čas',
     expand: 'Razširi',
     increase: 'Povečajte {label}',
+    late: {
+      few: '{count} zamujajo',
+      one: '{count} zamuja',
+      other: '{count} zamuja',
+      two: '{count} zamujata',
+    },
     loading: 'Nalaganje',
     loadingMore: 'Nalaganje več',
     nextSlide: 'Naslednji diapozitiv',
@@ -2890,12 +3083,18 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'U redu',
     copied: 'Kopirano',
     copy: 'Kopiraj',
+    countOf: '{part} od {count}',
     currentPage: '{label}, trenutna stranica',
     decrease: 'Smanji {label}',
     dragHandle: 'Ručica za prevlačenje',
     enterTime: 'Unesite vreme',
     expand: 'Proširi',
     increase: 'Povećaj {label}',
+    late: {
+      few: '{count} kasne',
+      one: '{count} kasni',
+      other: '{count} kasni',
+    },
     loading: 'Učitavanje',
     loadingMore: 'Učitavanje još',
     nextSlide: 'Sledeći slajd',
@@ -2979,12 +3178,17 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'OK',
     copied: 'Kopierat',
     copy: 'Kopiera',
+    countOf: '{part} av {count}',
     currentPage: '{label}, aktuell sida',
     decrease: 'Minska {label}',
     dragHandle: 'Draghandtag',
     enterTime: 'Ange tid',
     expand: 'Expandera',
     increase: 'Öka {label}',
+    late: {
+      one: '{count} försenad',
+      other: '{count} försenade',
+    },
     loading: 'Läser in',
     loadingMore: 'Läser in fler',
     nextSlide: 'Nästa bild',
@@ -3069,12 +3273,28 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'Tamam',
     copied: 'Kopyalandı',
     copy: 'Kopyala',
+    countOf: {
+      forms: [
+        'birde',
+        'ikide',
+        'üçte',
+        'dörtte',
+        'beşte',
+        'altıda',
+        'yedide',
+        'sekizde',
+      ],
+      pattern: '{of} {part}',
+    },
     currentPage: '{label}, geçerli sayfa',
     decrease: '{label} azalt',
     dragHandle: 'Sürükleme tutamacı',
     enterTime: 'Saati girin',
     expand: 'Genişlet',
     increase: '{label} arttır',
+    late: {
+      other: '{count} gecikmiş',
+    },
     loading: 'Yükleniyor',
     loadingMore: 'Daha fazlası yükleniyor',
     nextSlide: 'Sonraki slayt',
@@ -3161,12 +3381,19 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: 'Гаразд',
     copied: 'Скопійовано',
     copy: 'Копіювати',
+    countOf: '{part} з {count}',
     currentPage: '{label}, поточна сторінка',
     decrease: 'Зменшити {label}',
     dragHandle: 'Маркер переміщення',
     enterTime: 'Введіть час',
     expand: 'Розгорнути',
     increase: 'Збільшити {label}',
+    late: {
+      few: '{count} прострочені',
+      many: '{count} прострочених',
+      one: '{count} прострочений',
+      other: '{count} прострочених',
+    },
     loading: 'Завантаження',
     loadingMore: 'Завантаження ще',
     nextSlide: 'Наступний слайд',
@@ -3251,12 +3478,16 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: '确定',
     copied: '已复制',
     copy: '复制',
+    countOf: '{count} 项中的 {part} 项',
     currentPage: '{label}，当前页面',
     decrease: '降低 {label}',
     dragHandle: '拖动手柄',
     enterTime: '输入时间',
     expand: '扩展',
     increase: '提高 {label}',
+    late: {
+      other: '{count} 项逾期',
+    },
     loading: '正在加载',
     loadingMore: '正在加载更多',
     nextSlide: '下一张',
@@ -3339,12 +3570,16 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     confirm: '確定',
     copied: '已複製',
     copy: '複製',
+    countOf: '{count} 項中的 {part} 項',
     currentPage: '{label}，目前頁面',
     decrease: '縮小 {label}',
     dragHandle: '拖曳控點',
     enterTime: '輸入時間',
     expand: '展開',
     increase: '放大 {label}',
+    late: {
+      other: '{count} 項逾期',
+    },
     loading: '正在載入',
     loadingMore: '正在載入更多',
     nextSlide: '下一張',
@@ -3399,4 +3634,4 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
 }
 
 export { MESSAGES }
-export type { LibraryMessages, PluralForms }
+export type { CountForms, LibraryMessages, PluralForms }
