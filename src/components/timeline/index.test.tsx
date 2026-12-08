@@ -396,6 +396,13 @@ function rowOf(text: string) {
   return row
 }
 
+// A timeline at twice the text size, laid out 360dp wide, where it stacks.
+async function stacked() {
+  atFontScale(2)
+  await drawn({ defaultEarlierExpanded: true })
+  await laidOut(360)
+}
+
 // The text a node holds that a screen reader reads, joined by spaces.
 function textOf(node: TestInstance): string {
   const parts: string[] = []
@@ -956,34 +963,82 @@ describe('Timeline', () => {
     })
 
     describe('the time column', () => {
-      it('is 72dp at the default text size, however narrow the timeline', async () => {
-        await drawn()
+      it.each([360, 768])(
+        'is 72dp at the default text size, %idp wide',
+        async (width) => {
+          await drawn()
+          await laidOut(width)
 
-        expect(columns()).toEqual([72, 72])
-        await laidOut(100)
+          expect(columns()).toEqual([72, 72])
+        },
+      )
+
+      it('is never narrower than 72dp, at a font scale below the default', async () => {
+        atFontScale(0.85)
+        await drawn()
+        await laidOut(360)
 
         expect(columns()).toEqual([72, 72])
       })
 
-      it("grows with the device's font scale, up to half the timeline's width", async () => {
-        atFontScale(2)
+      it("grows with the device's font scale while it stays under a third of the timeline", async () => {
+        atFontScale(1.3)
         await drawn()
-
-        expect(columns()).toEqual([144, 144])
         await laidOut(360)
 
-        expect(columns()).toEqual([144, 144])
-        await laidOut(240)
-
-        expect(columns()).toEqual([120, 120])
+        expect(columns()).toEqual([72 * 1.3, 72 * 1.3])
       })
 
       it('grows with the size the theme sets the time in', async () => {
         await drawn({}, { theme: LARGE_TEXT })
-        await laidOut(360)
+        await laidOut(768)
 
         expect(columns()).toEqual([144, 144])
       })
+
+      it('stays side by side at twice the text in a 768dp timeline, and stacks in a 360dp one', async () => {
+        atFontScale(2)
+        await drawn()
+        await laidOut(768)
+
+        expect(columns()).toEqual([144, 144])
+        await laidOut(360)
+
+        expect(columns()).toEqual([undefined, undefined])
+      })
+
+      it('stacks at twice the size the theme sets the time in, 360dp wide', async () => {
+        await drawn({}, { theme: LARGE_TEXT })
+        await laidOut(360)
+
+        expect(columns()).toEqual([undefined, undefined])
+      })
+
+      it('stacks a timeline narrower than three columns, even at the default text size', async () => {
+        await drawn()
+        await laidOut(216)
+
+        expect(columns()).toEqual([72, 72])
+        await laidOut(215)
+
+        expect(columns()).toEqual([undefined, undefined])
+      })
+
+      it.each([
+        [360, [undefined, undefined]],
+        [768, [144, 144]],
+      ])(
+        "starts from the window's width, %idp, before the timeline is laid out",
+        async (width, expected) => {
+          Dimensions.set({
+            screen: { ...INITIAL.screen, fontScale: 2, width },
+            window: { ...INITIAL.window, fontScale: 2, width },
+          })
+          await drawn()
+
+          expect(columns()).toEqual(expected)
+        },
+      )
 
       it("hands a layout on to the call site's own handler", async () => {
         const onLayout = jest.fn()
@@ -991,6 +1046,122 @@ describe('Timeline', () => {
         await laidOut(360)
 
         expect(onLayout).toHaveBeenCalledTimes(1)
+      })
+    })
+
+    describe('stacked', () => {
+      it("writes each row's time above its title, at the start, in the time's role and colour", async () => {
+        await stacked()
+        const time = screen.getByText(written(at(15, 0)))
+        const title = screen.getByText('Fifth item')
+        const lines = time.parent?.children ?? []
+
+        expect(title.parent).toBe(time.parent)
+        expect(lines.indexOf(time)).toBe(0)
+        expect(lines.indexOf(title)).toBe(1)
+        expect(look(time)).toEqual(
+          expect.objectContaining({
+            color: light.colors.inkMuted,
+            fontSize: light.typography.tFigureSmallSize,
+            fontVariant: ['tabular-nums'],
+            lineHeight: light.typography.tFigureSmallLineHeight,
+          }),
+        )
+        expect(look(time).textAlign).toBeUndefined()
+      })
+
+      it('keeps the mark column alone in the leading slot, on every row and the fold', async () => {
+        await stacked()
+
+        for (const text of ['Earlier', 'First item', 'Fifth item']) {
+          const row = screen.getByText(text).parent?.parent
+          if (row == null) {
+            throw new Error(`expected the row of ${text}`)
+          }
+          // The widths the row sets, other than its press layers'.
+          const widths = hosts(row)
+            .map((node) => look(node))
+            .filter((style) => style.position !== 'absolute')
+            .map((style) => style.width)
+            .filter((width) => typeof width === 'number')
+
+          expect(widths).toContain(16)
+          expect(Math.max(...widths)).toBeLessThan(72)
+        }
+      })
+
+      it('sits the pill on the line at the start of the content column, the dot in the mark column', async () => {
+        await stacked()
+        const pill = pillTime().parent
+        const content = pill?.parent
+        const line = content?.children.find(
+          (child) => typeof child !== 'string' && child !== pill,
+        )
+        const track = content?.parent?.children ?? []
+        const dotColumn = track.find(
+          (child) => typeof child !== 'string' && child !== content,
+        )
+
+        expect(
+          content === null ? {} : look(content ?? pill ?? nowMark()),
+        ).toEqual(
+          expect.objectContaining({ alignItems: 'flex-start', flexGrow: 1 }),
+        )
+        expect(content?.children.indexOf(line ?? '')).toBe(0)
+        expect(
+          typeof line === 'string' || line === undefined ? {} : look(line),
+        ).toEqual(
+          expect.objectContaining({
+            backgroundColor: light.colors.accent,
+            end: 0,
+            height: 2,
+            position: 'absolute',
+            start: -(light.spacing.kansoMd + 3),
+            top: '50%',
+          }),
+        )
+        expect(
+          typeof dotColumn === 'string' || dotColumn === undefined
+            ? {}
+            : look(dotColumn),
+        ).toEqual(expect.objectContaining({ width: 16 }))
+        expect(
+          typeof dotColumn === 'string' || dotColumn === undefined
+            ? undefined
+            : hosts(dotColumn).map((node) => look(node).width),
+        ).toEqual([16, 10])
+      })
+
+      it('reads the same as side by side: the same stops, in the same order, with the same names', async () => {
+        atFontScale(2)
+        await drawn({ defaultEarlierExpanded: true })
+        await laidOut(768)
+        const sideBySide = readingOrder()
+        await laidOut(360)
+
+        expect(columns()).toEqual([undefined, undefined])
+        expect(readingOrder()).toEqual(sideBySide)
+      })
+
+      it('lays nothing out by one side alone, so it mirrors right to left', async () => {
+        await stacked()
+        const PAIRS = [
+          ['left', 'right'],
+          ['marginLeft', 'marginRight'],
+          ['paddingLeft', 'paddingRight'],
+          ['borderLeftWidth', 'borderRightWidth'],
+        ] as const
+
+        for (const node of hosts(screen.getByTestId('timeline'))) {
+          const style = look(node)
+          if (style.position === 'absolute' && style.opacity !== undefined) {
+            continue
+          }
+          for (const [one, other] of PAIRS) {
+            expect(style[one]).toBe(style[other])
+          }
+          expect(style.textAlign).not.toBe('left')
+        }
       })
     })
 

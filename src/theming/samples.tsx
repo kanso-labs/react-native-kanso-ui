@@ -22,20 +22,28 @@ const RIGHT_TO_LEFT = Platform.select<ViewProps & { readonly dir?: 'rtl' }>({
   web: { dir: 'rtl' },
 })
 
+/**
+ * Every type role's size and line height at `factor` times the library's,
+ * as a device's text size setting scales them.
+ */
+function textAt(factor: number): KuiTheme {
+  return Object.fromEntries(
+    Object.entries(light).flatMap(([property, value]) => {
+      const px = /^(\d+(?:\.\d+)?)px$/u.exec(value)
+      return /^--kui-typography-.+-(?:line-height|size)$/u.test(property) &&
+        px !== null
+        ? [[property, `${String(Number(px[1]) * factor)}px`]]
+        : []
+    }),
+  )
+}
+
 // Twice every type role's size and line height, the step the platforms'
 // largest text sizes reach. A device scales text by its own setting, which
 // React Native Web has no counterpart for, so the web Storybook reads a large
 // text size through the theme instead. On a device the story's text is
 // scaled by the device's setting on top.
-const LARGE_TEXT: KuiTheme = Object.fromEntries(
-  Object.entries(light).flatMap(([property, value]) => {
-    const px = /^(\d+(?:\.\d+)?)px$/u.exec(value)
-    return /^--kui-typography-.+-(?:line-height|size)$/u.test(property) &&
-      px !== null
-      ? [[property, `${String(Number(px[1]) * 2)}px`]]
-      : []
-  }),
-)
+const LARGE_TEXT: KuiTheme = textAt(2)
 
 // A phone's width and a tablet's, either side of the medium window size
 // class's 600dp.
@@ -72,4 +80,12 @@ const rightToLeft: Decorator = (Story) => (
   </View>
 )
 
-export { atWidth, LARGE_TEXT, largeText, RIGHT_TO_LEFT, rightToLeft, WIDTHS }
+export {
+  atWidth,
+  LARGE_TEXT,
+  largeText,
+  RIGHT_TO_LEFT,
+  rightToLeft,
+  textAt,
+  WIDTHS,
+}

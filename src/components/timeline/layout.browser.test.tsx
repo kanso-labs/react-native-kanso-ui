@@ -3,14 +3,19 @@
 import type { ReactElement } from 'react'
 import type { RootTag } from 'react-native'
 
+import { composeStories } from '@storybook/react'
+import { Children, isValidElement } from 'react'
 import { AppRegistry, View } from 'react-native'
 import { afterEach, describe, expect, it } from 'vitest'
 import { cdp } from 'vitest/browser'
 
+import type { TimelineItemProps } from '.'
+
 import { Timeline } from '.'
 import { I18nProvider } from '../../i18n/provider'
 import { ThemeScope } from '../../theme-scope'
-import { LARGE_TEXT, RIGHT_TO_LEFT } from '../../theming/samples'
+import { LARGE_TEXT, RIGHT_TO_LEFT, textAt } from '../../theming/samples'
+import * as stories from './index.stories'
 
 // A timeline's layout, which needs it: the times, the marks and the titles
 // lined up down every row and the disclosure, the now mark's pill inside the
@@ -24,10 +29,13 @@ import { LARGE_TEXT, RIGHT_TO_LEFT } from '../../theming/samples'
 
 const containers: HTMLElement[] = []
 
-// A phone's width, and the row's 16dp in.
+// A phone's width, a wider phone's and a tablet's, and the row's 16dp in.
 const PHONE = 360
+const WIDE_PHONE = 412
+const TABLET = 768
 const INSET = 16
 const TIME_COLUMN = 72
+const MARK_COLUMN = 16
 
 // A day fixed in local time.
 const at = (hours: number, minutes = 0) => new Date(2026, 0, 5, hours, minutes)
@@ -81,6 +89,16 @@ const TWO_DONE = [
   </Timeline.Item>,
 ]
 
+// The stories' day, whose titles, lines and times are what a reader sees.
+const { Default } = composeStories(stories)
+const STORY_DAY = Default.args.children
+const STORY_ROWS = Children.toArray(STORY_DAY).filter(
+  (child): child is ReactElement<TimelineItemProps> => isValidElement(child),
+)
+const TITLES = STORY_ROWS.map((row) => plainOf(row.props.children))
+const LINES = STORY_ROWS.map((row) => plainOf(row.props.supporting))
+const STORY_TIMES = STORY_ROWS.map((row) => row.props.time)
+
 afterEach(() => {
   for (const container of containers.splice(0)) {
     container.remove()
@@ -132,6 +150,17 @@ async function chromiumNameOf(container: HTMLElement) {
     throw new TypeError('expected the disclosure to be named')
   }
   return name
+}
+
+// That `element` draws `text` whole, or broken only between its words.
+function expectWholeWords(element: HTMLElement, text: string) {
+  const words = text.split(/\s+/u)
+  const lines = linesOf(element)
+
+  expect(lines.join(' ')).toBe(text)
+  for (const line of lines) {
+    expect(words).toEqual(expect.arrayContaining(line.split(' ')))
+  }
 }
 
 // The first node under `root`, itself included, that `test` accepts, across
@@ -203,6 +232,15 @@ async function mounted(name: string, element: ReactElement, width = PHONE) {
   return container
 }
 
+// The now mark: the one element named but not a control.
+function nowMarkOf(container: HTMLElement) {
+  const mark = container.querySelector('[aria-label]:not([role="button"])')
+  if (!(mark instanceof HTMLElement)) {
+    throw new TypeError('expected the now mark')
+  }
+  return mark
+}
+
 // The now mark's parts: the mark itself, its pill, the dot and the line.
 function nowParts(container: HTMLElement, time = written(NOW)) {
   // The one element named but not a control: rows are named by their text.
@@ -229,12 +267,37 @@ function nowParts(container: HTMLElement, time = written(NOW)) {
   }
 }
 
+// A row's title or line as the stories write it, plain text.
+function plainOf(node: unknown) {
+  if (typeof node !== 'string') {
+    throw new TypeError('expected plain text')
+  }
+  return node
+}
+
+// A row's time, among the rows rather than in the now mark's pill: the rows
+// are the list items no name is given.
+function rowTimeOf(container: HTMLElement, time: string) {
+  const rowItem = [
+    ...container.querySelectorAll('[role="listitem"]:not([aria-label])'),
+  ].find((item) => item.textContent.includes(time))
+  if (!(rowItem instanceof HTMLElement)) {
+    throw new TypeError(`expected the row at ${time}`)
+  }
+  return textOf(rowItem, time)
+}
+
 // A frame for React Native Web to apply the styles a render set, and one for
 // the browser to lay them out, once the fonts load.
 async function settled() {
   await document.fonts.ready
   await new Promise((resolve) => requestAnimationFrame(resolve))
   await new Promise((resolve) => requestAnimationFrame(resolve))
+}
+
+// Renders `element` at twice the text size, 360px wide, where it stacks.
+async function stackedAtTwice(name: string, element: ReactElement) {
+  return mounted(name, <ThemeScope theme={LARGE_TEXT}>{element}</ThemeScope>)
 }
 
 function textOf(container: HTMLElement, text: string) {
@@ -316,15 +379,17 @@ describe("a timeline's layout", () => {
   })
 
   it.each([
-    ['a phone', PHONE, 2 * TIME_COLUMN],
-    // Half the timeline, past which a time wraps between its words.
-    ['a narrow timeline', 200, 100],
+    ['1.3 times the text, 360', 1.3, PHONE],
+    ['1.3 times the text, 412', 1.3, WIDE_PHONE],
+    ['1.5 times the text, 360', 1.5, PHONE],
+    ['1.5 times the text, 412', 1.5, WIDE_PHONE],
+    ['twice the text, 768', 2, TABLET],
   ])(
-    'grows the column with the text size in %s, breaking a time only between its words',
-    async (_name, width, column) => {
+    'keeps the rows side by side at %s wide, the column grown, a time breaking only between its words',
+    async (_name, factor, width) => {
       const container = await mounted(
-        `timeline-twice-${String(width)}`,
-        <ThemeScope theme={LARGE_TEXT}>
+        `timeline-side-${String(factor)}-${String(width)}`,
+        <ThemeScope theme={textAt(factor)}>
           <Timeline now={at(11, 20)} testID="timeline">
             {DAY}
           </Timeline>
@@ -332,35 +397,129 @@ describe("a timeline's layout", () => {
         width,
       )
       const whole = boxOf(timelineOf(container))
+      const column = TIME_COLUMN * factor
       const time = written(at(11, 20))
-      // The row drawn at that time, among those after the earlier part: the
-      // rows are the list items no name is given.
-      const rowItem = [
-        ...container.querySelectorAll('[role="listitem"]:not([aria-label])'),
-      ].find((item) => item.textContent.includes(time))
-      if (!(rowItem instanceof HTMLElement)) {
-        throw new TypeError('expected the row')
-      }
-      const row = textOf(rowItem, time)
+      const row = rowTimeOf(container, time)
       const { pill } = nowParts(container, time)
-      const pillText = textOf(
-        container.querySelector('[aria-label]:not([role="button"])') ??
-          container,
-        time,
-      )
-      const words = time.split(/\s+/u)
+      const pillText = textOf(nowMarkOf(container), time)
 
       expect(boxOf(row).right).toBeCloseTo(whole.left + INSET + column, 0)
       expect(pill.right).toBeCloseTo(whole.left + INSET + column, 0)
       for (const text of [row, pillText]) {
-        const lines = linesOf(text)
-        expect(lines.join(' ')).toBe(time)
-        for (const line of lines) {
-          expect(words).toEqual(expect.arrayContaining(line.split(' ')))
-        }
+        expectWholeWords(text, time)
       }
     },
   )
+
+  it.each([
+    ['1.3 times', 1.3, PHONE],
+    ['1.3 times', 1.3, WIDE_PHONE],
+    ['1.5 times', 1.5, PHONE],
+    ['1.5 times', 1.5, WIDE_PHONE],
+    ['twice', 2, PHONE],
+    ['twice', 2, WIDE_PHONE],
+  ])(
+    'breaks no title, line or time inside a word at %s the text, %ipx wide',
+    async (_name, factor, width) => {
+      const container = await mounted(
+        `timeline-words-${String(factor)}-${String(width)}`,
+        <ThemeScope theme={textAt(factor)}>
+          <Timeline defaultEarlierExpanded now={NOW} testID="timeline">
+            {STORY_DAY}
+          </Timeline>
+        </ThemeScope>,
+        width,
+      )
+      const texts = [
+        ...TITLES,
+        ...LINES,
+        ...STORY_TIMES.map((time) => written(time)),
+      ]
+
+      expect(TITLES).toContain('Fourth item')
+      for (const text of texts) {
+        expectWholeWords(textOf(container, text), text)
+      }
+    },
+  )
+
+  describe('stacked, at twice the text 360px wide', () => {
+    it('writes each time above its title at the start, and lines the titles up with the disclosure', async () => {
+      const container = await stackedAtTwice(
+        'timeline-stacked',
+        <Timeline defaultEarlierExpanded now={NOW} testID="timeline">
+          {STORY_DAY}
+        </Timeline>,
+      )
+      const disclosure = boxOf(textOf(container, 'Earlier'))
+
+      for (const [index, title] of TITLES.entries()) {
+        const time = STORY_TIMES[index] ?? NOW
+        const titleBox = boxOf(textOf(container, title))
+        const timeBox = boxOf(rowTimeOf(container, written(time)))
+
+        expect(timeBox.bottom).toBeLessThanOrEqual(titleBox.top + 0.5)
+        expect(timeBox.left).toBeCloseTo(titleBox.left, 0)
+        expect(titleBox.left).toBeCloseTo(disclosure.left, 0)
+      }
+    })
+
+    it('sits the pill on the line at the start of the content column, the dot in the mark column', async () => {
+      const container = await stackedAtTwice(
+        'timeline-stacked-now',
+        <Timeline now={NOW} testID="timeline">
+          {STORY_DAY}
+        </Timeline>,
+      )
+      const { dot, line, mark, pill } = nowParts(container)
+      const title = boxOf(textOf(container, 'Fifth item'))
+
+      expect(pill.left).toBeCloseTo(title.left, 0)
+      expect(pill.height).toBe(24)
+      expect(pill.right).toBeLessThan(mark.right - INSET)
+      expect(middle(dot) * 2).toBeCloseTo(middle(pill) * 2, 0)
+      expect(middle(line) * 2).toBeCloseTo(middle(pill) * 2, 0)
+      expect(dot.left + dot.width / 2).toBeCloseTo(
+        mark.left + INSET + MARK_COLUMN / 2,
+        0,
+      )
+      expect(line.left).toBeLessThanOrEqual(dot.right)
+      expect(line.left).toBeGreaterThanOrEqual(dot.left)
+      expect(line.right).toBeCloseTo(mark.right - INSET, 0)
+    })
+
+    it('mirrors right to left: the times and the pill at the right of the titles, the line running leftward', async () => {
+      const container = await stackedAtTwice(
+        'timeline-stacked-rtl',
+        <View {...RIGHT_TO_LEFT}>
+          <I18nProvider locale="ar-AE">
+            <Timeline defaultEarlierExpanded now={NOW} testID="timeline">
+              {STORY_DAY}
+            </Timeline>
+          </I18nProvider>
+        </View>,
+      )
+      const { dot, line, mark, pill } = nowParts(
+        container,
+        written(NOW, 'ar-AE'),
+      )
+      const title = boxOf(textOf(container, 'Fifth item'))
+      const time = boxOf(rowTimeOf(container, written(at(15, 0), 'ar-AE')))
+      const disclosure = boxOf(textOf(container, 'سابقًا'))
+
+      expect(pill.right).toBeCloseTo(title.right, 0)
+      expect(time.right).toBeCloseTo(title.right, 0)
+      expect(time.bottom).toBeLessThanOrEqual(title.top + 0.5)
+      expect(disclosure.right).toBeCloseTo(title.right, 0)
+      expect(dot.left + dot.width / 2).toBeCloseTo(
+        mark.right - INSET - MARK_COLUMN / 2,
+        0,
+      )
+      expect(line.right).toBeGreaterThanOrEqual(dot.left)
+      expect(line.right).toBeLessThanOrEqual(dot.right)
+      expect(line.left).toBeCloseTo(mark.left + INSET, 0)
+    })
+  })
 
   it('takes no focus at the now mark', async () => {
     const container = await mounted(
@@ -412,16 +571,14 @@ describe("a timeline's layout", () => {
     }
   })
 
-  it('wraps a long time inside the column at a large text size', async () => {
+  it('wraps a long time inside the column', async () => {
     const container = await mounted(
-      'timeline-large',
-      <ThemeScope theme={LARGE_TEXT}>
-        <I18nProvider locale="el-GR">
-          <Timeline formatOptions={LONG_TIME} now={NOW} testID="timeline">
-            {DAY}
-          </Timeline>
-        </I18nProvider>
-      </ThemeScope>,
+      'timeline-long',
+      <I18nProvider locale="el-GR">
+        <Timeline formatOptions={LONG_TIME} now={NOW} testID="timeline">
+          {DAY}
+        </Timeline>
+      </I18nProvider>,
     )
     const { dot, mark, pill } = nowParts(
       container,
@@ -432,12 +589,12 @@ describe("a timeline's layout", () => {
     expect(pill.height).toBeGreaterThan(24)
     expect(pill.left).toBeGreaterThanOrEqual(mark.left + INSET)
     expect(pill.right).toBeLessThanOrEqual(
-      mark.left + INSET + 2 * TIME_COLUMN + 0.5,
+      mark.left + INSET + TIME_COLUMN + 0.5,
     )
     expect(mark.right).toBeLessThanOrEqual(PHONE)
     expect(middle(dot)).toBeCloseTo(middle(pill), 0)
     expect(time.scrollWidth).toBeLessThanOrEqual(time.clientWidth)
-    expect(boxOf(time).width).toBeLessThanOrEqual(2 * TIME_COLUMN)
+    expect(boxOf(time).width).toBeLessThanOrEqual(TIME_COLUMN)
   })
 
   it('mirrors right to left: the times at the right, the line running leftward', async () => {
