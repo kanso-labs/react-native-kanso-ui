@@ -35,14 +35,14 @@
 // Whitespace a line may break at: everything `\s` matches but the no-break
 // spaces and U+FEFF, which is a no-break space too, and the zero-width space,
 // which `\s` leaves out.
-const SPACE = /^(?:[^\S   ﻿]|​)$/u
+const SPACE = /^(?:[^\S\u00A0\u2007\u202F\uFEFF]|\u200B)$/u
 
 // A hyphen, after which a line may break, but for before a number.
-const HYPHEN = /^[-‐]$/u
+const HYPHEN = /^[-\u2010]$/u
 const NUMBER = /^\p{N}$/u
-const EN_DASH = '–'
-const EM_DASH = '—'
-const SOFT_HYPHEN = '­'
+const EN_DASH = '\u2013'
+const EM_DASH = '\u2014'
+const SOFT_HYPHEN = '\u00AD'
 
 // A letter or a digit, which a line may break between and an ideograph.
 const WORD = /^[\p{L}\p{N}]$/u
