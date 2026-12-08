@@ -413,7 +413,7 @@ describe('Highlight', () => {
   })
 
   describe.each(SCHEMES)('in %s', (_name, scheme, product, theme) => {
-    it('holds the marked text to 4.5:1 on its fill, on the paper and on the surface', async () => {
+    it('holds the marked text to 4.5:1 on its fill, on the paper, on the surface and on the sunken surface', async () => {
       await drawn(
         <ThemeScope productTheme={product} scheme={scheme} theme={theme}>
           <Text>
@@ -433,6 +433,9 @@ describe('Highlight', () => {
       ).toBeGreaterThanOrEqual(4.5)
       expect(
         contrastOf(style.color, resolved.colors.kansoSurface),
+      ).toBeGreaterThanOrEqual(4.5)
+      expect(
+        contrastOf(style.color, resolved.colors.surfaceSunken),
       ).toBeGreaterThanOrEqual(4.5)
     })
   })

@@ -91,18 +91,6 @@ const InResults: Story = {
   render: (args) => <Results query={args.query} />,
 }
 
-// The same results at a phone's width.
-const OnAPhone: Story = {
-  decorators: [atWidth('phone')],
-  render: (args) => <Results query={args.query} />,
-}
-
-// The same results at a tablet's width.
-const OnATablet: Story = {
-  decorators: [atWidth('tablet')],
-  render: (args) => <Results query={args.query} />,
-}
-
 // Under the sample product colour, which the mark's soft fill and its text
 // follow. Inside a `ThemeScope`, so it follows the light and dark schemes as
 // a product's screens do.
@@ -114,8 +102,8 @@ const ProductColour: Story = {
   ),
 }
 
-// German's long compound words at a phone's width: a word that wraps carries
-// its mark onto the next line, and nothing runs past the column.
+// German's long compound words at a phone's width: each wraps whole onto a
+// line of its own, its mark inside it, and nothing runs past the column.
 const LongWords: Story = {
   args: { children: LONG_WORDS, query: 'verwaltung gestaltung' },
   decorators: [atWidth('phone')],
@@ -155,8 +143,6 @@ export {
   InResults,
   LargeText,
   LongWords,
-  OnAPhone,
-  OnATablet,
   ProductColour,
   RightToLeft,
 }

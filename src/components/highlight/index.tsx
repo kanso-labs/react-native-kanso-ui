@@ -25,9 +25,9 @@ import { themedStyles } from '../../theme/styles'
 // is marked is the text as written. A window is counted in whole characters
 // as a person reads them, so a decomposed "Café" is four, as the composed one
 // is, and an emoji with a skin tone, a joined family, a flag, a keycap or a
-// decomposed Hangul syllable is one, never split by a mark; one a character longer and one shorter are
-// tried too, which takes in a soft hyphen or another character the collator
-// ignores, and "ß" against "ss". The query is split at white space. A term is
+// decomposed Hangul syllable is one, never split by a mark; one a character
+// longer and one shorter are tried too, which takes in a soft hyphen or
+// another character the collator ignores, and "ß" against "ss". The query is split at white space. A term is
 // marked wherever it occurs, its own overlapping repeats at the first, so
 // "ana" marks "ana" once in "banana", and terms that meet or overlap each
 // other are drawn as one mark. It needs nothing Hermes lacks: `Intl.Collator`,
@@ -136,6 +136,9 @@ function collatorOf(locale: string) {
  * Place it inside a text: the library's Text, a row's headline or line, or
  * React Native's own. `style`, `ref` and `testID` land on React Native's own
  * Text, which holds the text and its marks and sets no type of its own.
+ *
+ * It scans the whole text on each render, so it is meant for short text: a
+ * result's title and its line, not a document.
  */
 function Highlight({ children, query, ...props }: HighlightProps) {
   const theme = useTheme()
