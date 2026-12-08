@@ -9,7 +9,10 @@ import {
 } from '@internationalized/date'
 import { StyleSheet, View } from 'react-native'
 
+import type { CalendarMarker, CalendarMarkerKind } from '.'
+
 import { Calendar } from '.'
+import { atWidth, largeText, rightToLeft } from '../../theming/samples'
 
 // Fixed months, so every story reads the same whenever it is opened. The
 // calendar outlines today wherever it falls in view, so a fixed view holds
@@ -35,6 +38,35 @@ const styles = StyleSheet.create({
     gap: 16,
   },
 })
+
+// Two kinds of mark, told apart by shape, as web's stories mark them: the
+// dashes a step that was due takes, in the caution tone, and the dot a
+// session takes. The 9th carries both, the 15th is the date held, and the 1st
+// of October's copy in the last week draws nothing, since October's own grid
+// draws it.
+const MARKER_KINDS: Readonly<Record<string, CalendarMarkerKind>> = {
+  late: { label: 'Was due', shape: 'dashes', tone: 'caution' },
+  session: { label: 'Session', shape: 'dot' },
+}
+
+// The same kinds in German's long compound words, which the legend wraps.
+const LONG_MARKER_KINDS: Readonly<Record<string, CalendarMarkerKind>> = {
+  late: {
+    label: 'Überschrittener Fälligkeitstermin',
+    shape: 'dashes',
+    tone: 'caution',
+  },
+  session: { label: 'Wiederholungsveranstaltung', shape: 'dot' },
+}
+
+const MARKERS: readonly CalendarMarker[] = [
+  { date: new CalendarDate(2026, 9, 3), kind: 'late' },
+  { date: new CalendarDate(2026, 9, 9), kind: 'late' },
+  { date: new CalendarDate(2026, 9, 9), kind: 'session' },
+  { date: new CalendarDate(2026, 9, 15), kind: 'session' },
+  { date: new CalendarDate(2026, 9, 22), kind: 'session' },
+  { date: new CalendarDate(2026, 10, 1), kind: 'session' },
+]
 
 function isWeekend(date: DateValue) {
   const day = getDayOfWeek(date, LOCALE)
@@ -118,11 +150,54 @@ const Locales: Story = {
   ),
 }
 
+// Marked days with their legend. Each kind is drawn by its shape under the
+// number, inside the date's circle, so today's outline, the selected fill and
+// the focus ring all stay whole; a marked day's name adds the kind's words,
+// "Wednesday, September 9, 2026, Was due, Session".
+const Marked: Story = {
+  args: {
+    markerKinds: MARKER_KINDS,
+    markers: MARKERS,
+    showMarkerLegend: true,
+  },
+}
+
+// German's long compound words in the legend, at a phone's width: the
+// entries wrap onto rows of their own and nothing leaves the calendar.
+const MarkedLongWords: Story = {
+  args: {
+    ...Marked.args,
+    locale: 'de-DE',
+    markerKinds: LONG_MARKER_KINDS,
+  },
+  decorators: [atWidth('phone')],
+}
+
+// Marked days right to left, as Egypt writes Arabic: the grid turned over,
+// the marks still centred under their numbers, and the legend running from
+// the right.
+const MarkedRightToLeft: Story = {
+  args: { ...Marked.args, locale: 'ar-EG' },
+  decorators: [rightToLeft],
+}
+
+// Twice the text at a phone's width: the legend's words grow and wrap, the
+// marks keep their size, and every date grows taller, so the marks stay under
+// the numbers rather than on them.
+const MarkedLargeText: Story = {
+  ...Marked,
+  decorators: [atWidth('phone'), largeText],
+}
+
 export {
   Bounded,
   Compact,
   Default,
   Locales,
+  Marked,
+  MarkedLargeText,
+  MarkedLongWords,
+  MarkedRightToLeft,
   MonthAndYearMenus,
   Today,
   TwoMonths,

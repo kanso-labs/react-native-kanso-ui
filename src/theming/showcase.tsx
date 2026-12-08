@@ -173,6 +173,19 @@ const PRODUCT_ICON_TONES = [
 // it is opened, and before today, so no outline moves into it.
 const CALENDAR_DATE = new CalendarDate(2026, 9, 15)
 
+// Two kinds of mark on the calendar, told apart by shape: dashes in the
+// caution role, and a dot in the calendar's quieter text role, one of them
+// on the chosen day.
+const CALENDAR_MARKER_KINDS = {
+  late: { label: 'Was due', shape: 'dashes', tone: 'caution' },
+  session: { label: 'Session', shape: 'dot' },
+} as const
+const CALENDAR_MARKERS = [
+  { date: new CalendarDate(2026, 9, 3), kind: 'late' },
+  { date: CALENDAR_DATE, kind: 'session' },
+  { date: new CalendarDate(2026, 9, 22), kind: 'session' },
+]
+
 // The range calendar's and the range picker's range, the week up to the
 // calendar's date.
 const CALENDAR_RANGE = {
@@ -802,13 +815,16 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="The dates and the weekday row take body large from the type scale and the month in the header label large, and the chosen day sits on the primary role."
+        description="The dates and the weekday row take body large from the type scale and the month in the header label large, and the chosen day sits on the primary role. A marked day's dashes take the caution role and its dot on surface variant, and the legend body small."
         title="Calendar"
       >
         <Calendar
           aria-label="Label"
           defaultValue={CALENDAR_DATE}
           locale="en-US"
+          markerKinds={CALENDAR_MARKER_KINDS}
+          markers={CALENDAR_MARKERS}
+          showMarkerLegend
         />
       </Section>
 

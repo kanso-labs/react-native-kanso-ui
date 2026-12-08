@@ -110,7 +110,10 @@ function monthsOf() {
 }
 
 function resize(width: number) {
-  Dimensions.set({ ...INITIAL, window: { ...INITIAL.window, width } })
+  Dimensions.set({
+    screen: { ...INITIAL.screen, fontScale: 1 },
+    window: { ...INITIAL.window, fontScale: 1, width },
+  })
 }
 
 function styleOf(element: {
@@ -152,6 +155,12 @@ function weekdaysOf() {
 
 beforeEach(() => {
   jest.useFakeTimers({ now: NOW })
+  // Jest's own window sets the device's text size at twice the default,
+  // which grows the dates; the calendar is drawn at the default here.
+  Dimensions.set({
+    screen: { ...INITIAL.screen, fontScale: 1 },
+    window: { ...INITIAL.window, fontScale: 1 },
+  })
 })
 
 afterEach(() => {
