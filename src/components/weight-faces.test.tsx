@@ -14,7 +14,7 @@ import { Currency } from './currency'
 import { InlineAlert } from './inline-alert'
 import { Meter } from './meter'
 import { NavigationPane } from './navigation-pane'
-import { SegmentedButton } from './segmented-button'
+import { SegmentedControl } from './segmented-control'
 import { StatusMark } from './status-mark'
 import { Tag } from './tag'
 import { TextField } from './text-field'
@@ -89,10 +89,12 @@ const CASES: readonly (readonly [string, ReactElement, string, string])[] = [
   ['a tag at 700', <Tag key="tag">Label</Tag>, 'Label', 'Bold'],
   [
     'a chosen segment at 600',
-    <SegmentedButton aria-label="Label" defaultSelectedKeys={FIRST} key="seg">
-      <SegmentedButton.Segment id="first">First item</SegmentedButton.Segment>
-      <SegmentedButton.Segment id="second">Second item</SegmentedButton.Segment>
-    </SegmentedButton>,
+    <SegmentedControl aria-label="Label" defaultSelectedKeys={FIRST} key="seg">
+      <SegmentedControl.Segment id="first">First item</SegmentedControl.Segment>
+      <SegmentedControl.Segment id="second">
+        Second item
+      </SegmentedControl.Segment>
+    </SegmentedControl>,
     'First item',
     'SemiBold',
   ],
@@ -182,12 +184,14 @@ describe.each(['android', 'ios'] as const)('weight faces on %s', (os) => {
     jest.replaceProperty(Platform, 'OS', os)
     register(PLAIN)
     await render(
-      <SegmentedButton aria-label="Label" defaultSelectedKeys={FIRST}>
-        <SegmentedButton.Segment id="first">First item</SegmentedButton.Segment>
-        <SegmentedButton.Segment id="second">
+      <SegmentedControl aria-label="Label" defaultSelectedKeys={FIRST}>
+        <SegmentedControl.Segment id="first">
+          First item
+        </SegmentedControl.Segment>
+        <SegmentedControl.Segment id="second">
           Second item
-        </SegmentedButton.Segment>
-      </SegmentedButton>,
+        </SegmentedControl.Segment>
+      </SegmentedControl>,
     )
 
     await waitFor(() => {
@@ -243,19 +247,23 @@ const SYSTEM_CASES: readonly (readonly [
   ],
   [
     'a chosen segment’s label',
-    <SegmentedButton aria-label="Label" defaultSelectedKeys={FIRST} key="seg">
-      <SegmentedButton.Segment id="first">First item</SegmentedButton.Segment>
-      <SegmentedButton.Segment id="second">Second item</SegmentedButton.Segment>
-    </SegmentedButton>,
+    <SegmentedControl aria-label="Label" defaultSelectedKeys={FIRST} key="seg">
+      <SegmentedControl.Segment id="first">First item</SegmentedControl.Segment>
+      <SegmentedControl.Segment id="second">
+        Second item
+      </SegmentedControl.Segment>
+    </SegmentedControl>,
     'First item',
     'sans-serif-medium',
   ],
   [
     'a resting segment’s label',
-    <SegmentedButton aria-label="Label" defaultSelectedKeys={FIRST} key="seg">
-      <SegmentedButton.Segment id="first">First item</SegmentedButton.Segment>
-      <SegmentedButton.Segment id="second">Second item</SegmentedButton.Segment>
-    </SegmentedButton>,
+    <SegmentedControl aria-label="Label" defaultSelectedKeys={FIRST} key="seg">
+      <SegmentedControl.Segment id="first">First item</SegmentedControl.Segment>
+      <SegmentedControl.Segment id="second">
+        Second item
+      </SegmentedControl.Segment>
+    </SegmentedControl>,
     'Second item',
     'sans-serif-medium',
   ],

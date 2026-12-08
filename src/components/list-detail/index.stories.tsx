@@ -11,8 +11,8 @@ import { useTheme } from '../../theme/scope'
 import { themedStyles } from '../../theme/styles'
 import { Button } from '../button'
 import { Card } from '../card'
+import { Divider } from '../divider'
 import { List } from '../list'
-import { Separator } from '../separator'
 import { Stack } from '../stack'
 import { Text } from '../text'
 
@@ -147,7 +147,7 @@ function DetailPane({ children = 'Headline' }: DetailPaneProps) {
         <Text tone="muted" variant="bodyMedium">
           Supporting line
         </Text>
-        <Separator />
+        <Divider />
         <Text tone="muted" variant="bodyMedium">
           The detail pane takes the flexible track, so it takes whatever the
           list does not.

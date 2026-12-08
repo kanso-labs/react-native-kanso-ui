@@ -25,7 +25,7 @@ const VIEWS: readonly (readonly [string, string, string])[] = [
   ['navigation-bar', 'Default', 'tablist'],
   ['radio-group', 'Default', 'radiogroup'],
   ['range-calendar', 'Default', 'group'],
-  ['segmented-button', 'Default', 'radiogroup'],
+  ['segmented-control', 'Default', 'radiogroup'],
   ['split-button', 'Default', 'group'],
   ['tabs', 'Default', 'tablist'],
   ['toolbar', 'Default', 'toolbar'],

@@ -6,7 +6,7 @@ import { ListItem } from '.'
 import { ChevronEndGlyph, PersonGlyph } from '../../glyphs'
 import { Avatar } from '../avatar'
 import { Card } from '../card'
-import { Separator } from '../separator'
+import { Divider } from '../divider'
 import { Text } from '../text'
 
 const styles = StyleSheet.create({
@@ -98,7 +98,7 @@ const InAList: Story = {
     <Card padding="none" variant="outlined">
       {ROWS.map(({ label, value }, index) => (
         <View key={label}>
-          {index === 0 ? null : <Separator />}
+          {index === 0 ? null : <Divider />}
           <ListItem
             interactive
             leading={PERSON}

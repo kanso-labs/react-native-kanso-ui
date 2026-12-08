@@ -40,7 +40,7 @@ import { themedStyles } from '../theme/styles'
 //
 // The hairline between rows is the List's to draw, on every row after the
 // first of a group. A ListItem stands alone and draws none, so the rows a
-// call site stacks take a Separator between them, as they did.
+// call site stacks take a Divider between them, as they did.
 
 /**
  * Which spec page's row this is: the lists page's, the menus page's or the

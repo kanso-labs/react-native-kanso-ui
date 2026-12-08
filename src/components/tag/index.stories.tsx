@@ -8,8 +8,8 @@ import { Tag } from '.'
 import { ClockGlyph } from '../../glyphs'
 import { atWidth, largeText, rightToLeft } from '../../theming/samples'
 import { Card } from '../card'
+import { Divider } from '../divider'
 import { ListItem } from '../list-item'
-import { Separator } from '../separator'
 import { Stack } from '../stack'
 
 const styles = StyleSheet.create({
@@ -92,15 +92,15 @@ const InListRow: Story = {
         <ListItem supporting="Supporting line" trailing={FIRST}>
           First item
         </ListItem>
-        <Separator />
+        <Divider />
         <ListItem supporting="Supporting line" trailing={SECOND}>
           Second item
         </ListItem>
-        <Separator />
+        <Divider />
         <ListItem supporting="Supporting line" trailing={LATE}>
           Third item
         </ListItem>
-        <Separator />
+        <Divider />
         <ListItem supporting="Supporting line" trailing={THIRD}>
           Fourth item
         </ListItem>

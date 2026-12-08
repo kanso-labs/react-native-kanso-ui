@@ -24,7 +24,7 @@ import { CheckboxGroup } from './checkbox-group'
 import { Chip } from './chip'
 import { ChipGroup } from './chip-group'
 import { Radio, RadioGroup } from './radio-group'
-import { SegmentedButton } from './segmented-button'
+import { SegmentedControl } from './segmented-control'
 import { Slider } from './slider'
 import { Switch } from './switch'
 
@@ -67,8 +67,8 @@ const ICON = <Checkbox aria-label="Label" />
 
 const SEGMENTS = (
   <>
-    <SegmentedButton.Segment id="first">First item</SegmentedButton.Segment>
-    <SegmentedButton.Segment id="second">Second item</SegmentedButton.Segment>
+    <SegmentedControl.Segment id="first">First item</SegmentedControl.Segment>
+    <SegmentedControl.Segment id="second">Second item</SegmentedControl.Segment>
   </>
 )
 
@@ -289,7 +289,7 @@ function textColour(text: string) {
   ).color
 }
 
-// The segmented button's track.
+// The segmented control's track.
 function trackOf() {
   const track = hosts().find((node) => node.props.role === 'radiogroup')
   if (track === undefined) {
@@ -383,9 +383,9 @@ describe.each(SCHEMES)(
         await drawn(
           scheme,
           product,
-          <SegmentedButton aria-label="Label" defaultSelectedKeys={FIRST}>
+          <SegmentedControl aria-label="Label" defaultSelectedKeys={FIRST}>
             {SEGMENTS}
-          </SegmentedButton>,
+          </SegmentedControl>,
         )
         const track = trackOf().backgroundColor
         const lifted = liftedOf().at(0)
@@ -424,9 +424,9 @@ describe.each(SCHEMES)(
           await drawn(
             scheme,
             product,
-            <SegmentedButton aria-label="Label" defaultSelectedKeys={FIRST}>
+            <SegmentedControl aria-label="Label" defaultSelectedKeys={FIRST}>
               {SEGMENTS}
-            </SegmentedButton>,
+            </SegmentedControl>,
           )
           const segment = screen.getByRole('radio', { name: 'Second item' })
           await fireEvent(segment, event, data)
@@ -582,9 +582,9 @@ describe.each(SCHEMES)(
         await drawn(
           scheme,
           product,
-          <SegmentedButton aria-label="Label" defaultSelectedKeys={FIRST}>
+          <SegmentedControl aria-label="Label" defaultSelectedKeys={FIRST}>
             {SEGMENTS}
-          </SegmentedButton>,
+          </SegmentedControl>,
         )
         const track = trackOf().backgroundColor
         const lifted = liftedOf().at(0)
@@ -765,9 +765,9 @@ describe('the selection family’s two cues', () => {
     await drawn(
       'light',
       undefined,
-      <SegmentedButton aria-label="Label" defaultSelectedKeys={FIRST}>
+      <SegmentedControl aria-label="Label" defaultSelectedKeys={FIRST}>
         {SEGMENTS}
-      </SegmentedButton>,
+      </SegmentedControl>,
     )
     const chosen = look(screen.getByText('First item'))
     const other = look(screen.getByText('Second item'))
@@ -786,9 +786,9 @@ describe('the selection family’s hidden copies', () => {
     await drawn(
       'light',
       undefined,
-      <SegmentedButton aria-label="Label" defaultSelectedKeys={FIRST}>
+      <SegmentedControl aria-label="Label" defaultSelectedKeys={FIRST}>
         {SEGMENTS}
-      </SegmentedButton>,
+      </SegmentedControl>,
     )
     const copies = screen.getAllByText('Second item', {
       includeHiddenElements: true,
@@ -809,7 +809,7 @@ describe('the selection family’s hidden copies', () => {
     await drawn(
       'light',
       undefined,
-      <SegmentedButton aria-label="Label">{SEGMENTS}</SegmentedButton>,
+      <SegmentedControl aria-label="Label">{SEGMENTS}</SegmentedControl>,
     )
 
     expect(
@@ -846,11 +846,11 @@ describe('the selection family’s deprecations', () => {
       'variant="suggestion"',
     ],
     [
-      "SegmentedButton's check",
+      "SegmentedControl's check",
       // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop under test
-      <SegmentedButton aria-label="Label" key="segments" showSelectedIcon>
+      <SegmentedControl aria-label="Label" key="segments" showSelectedIcon>
         {SEGMENTS}
-      </SegmentedButton>,
+      </SegmentedControl>,
       'showSelectedIcon',
     ],
     [

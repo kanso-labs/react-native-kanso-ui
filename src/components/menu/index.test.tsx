@@ -990,7 +990,7 @@ describe('Menu', () => {
     })
   })
 
-  describe('sections and separators', () => {
+  describe('sections and dividers', () => {
     it('draws a section as a group named by its header', async () => {
       await render(
         withScope(
@@ -1000,7 +1000,7 @@ describe('Menu', () => {
               <Menu.Section header="Order">
                 <Menu.Item id="first">Ascending</Menu.Item>
               </Menu.Section>
-              <Menu.Separator testID="rule" />
+              <Menu.Divider testID="rule" />
               <Menu.Section aria-label="Field">
                 <Menu.Item id="third">Name</Menu.Item>
               </Menu.Section>
@@ -1054,7 +1054,7 @@ describe('Menu', () => {
             <Button>Open</Button>
             <Menu.Content>
               <Menu.Item id="first">First item</Menu.Item>
-              <Menu.Separator testID="rule" />
+              <Menu.Divider testID="rule" />
               <Menu.Item id="second">Second item</Menu.Item>
             </Menu.Content>
           </Menu>,

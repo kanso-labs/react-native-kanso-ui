@@ -72,8 +72,8 @@ import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 import { useFontFamily } from '../../typography/fonts'
 import { familyStyle, nativeWeight, useTypeRole } from '../../typography/roles'
+import { Divider } from '../divider'
 import { ProgressIndicator } from '../progress-indicator'
-import { Separator } from '../separator'
 
 // Kanso's menu, from its Menu page and the `k-menu` classes, as kanso-ui's
 // draws it: a short list of actions floating over the page from a button.
@@ -85,10 +85,10 @@ import { Separator } from '../separator'
 // focus and press lay Kanso's 8%, 10% and 12% layers of the item's colour
 // over it, through src/press, and the ring is Kanso's 2dp `focus-ring`,
 // drawn inside the item rather than 2dp outside it, since the item runs the
-// surface's whole width and the surface clips what scrolls. A separator is
+// surface's whole width and the surface clips what scrolls. A divider is
 // the `divider` hairline with 4dp either side. `isCritical` draws the
 // destructive item, label and icon, in `critical`; the page puts it last,
-// after a separator, and its verb says what it does, so the colour is never
+// after a divider, and its verb says what it does, so the colour is never
 // the only cue.
 //
 // **An item is at least 48dp tall, where Kanso's page gives 44.** A menu
@@ -108,7 +108,7 @@ import { Separator } from '../separator'
 // others would read as a different kind of thing.
 //
 // Six parts, as on web: `Menu.Content`, `Menu.Item`, `Menu.Section`,
-// `Menu.Separator`, `Menu.Submenu` and `Menu.LoadMore`. A `Button`,
+// `Menu.Divider`, `Menu.Submenu` and `Menu.LoadMore`. A `Button`,
 // `IconButton` or `Chip` placed directly inside `Menu` is its trigger, wired
 // through the button's slots as Popover's is, so an assist chip opens a menu
 // of choices as it does on web.
@@ -194,6 +194,10 @@ const stylesOf = themedStyles(
       content: {
         paddingVertical: spacing.kansoXs,
       },
+      // Kanso's divider: the hairline with 4dp either side of it.
+      divider: {
+        marginVertical: spacing.kansoXs,
+      },
       empty: {
         color: colors.inkMuted,
       },
@@ -227,10 +231,6 @@ const stylesOf = themedStyles(
         alignItems: 'center',
         justifyContent: 'center',
         minHeight: ITEM_HEIGHT,
-      },
-      // Kanso's separator: the hairline with 4dp either side of it.
-      separator: {
-        marginVertical: spacing.kansoXs,
       },
       slot: {
         alignItems: 'center',
@@ -274,7 +274,7 @@ type MenuContentProps<T extends object = object> = Omit<
    */
   readonly alignOffset?: number
   /**
-   * The items, each a `Menu.Item`, `Menu.Section`, `Menu.Separator`,
+   * The items, each a `Menu.Item`, `Menu.Section`, `Menu.Divider`,
    * `Menu.Submenu` or `Menu.LoadMore`. With `items`, a function from an item
    * to its part, called for each item in turn.
    */
@@ -334,6 +334,11 @@ type MenuContentProps<T extends object = object> = Omit<
   readonly style?: StyleProp<ViewStyle>
 }
 
+type MenuDividerProps = {
+  readonly style?: StyleProp<ViewStyle>
+  readonly testID?: string
+}
+
 type MenuItemProps = Omit<
   PressableProps,
   'children' | 'disabled' | 'id' | 'role' | 'style'
@@ -352,7 +357,7 @@ type MenuItemProps = Omit<
   readonly id?: Key
   /**
    * Draws the item as destructive, its label and icon in `critical`. Put it
-   * last, after a `Menu.Separator`, and let its verb say what it does, so
+   * last, after a `Menu.Divider`, and let its verb say what it does, so
    * the colour is never the only cue.
    * @default false
    */
@@ -457,11 +462,6 @@ type MenuSectionProps = {
    */
   readonly header?: ReactNode
   readonly id?: Key
-}
-
-type MenuSeparatorProps = {
-  readonly style?: StyleProp<ViewStyle>
-  readonly testID?: string
 }
 
 type MenuSide = OverlaySide
@@ -702,14 +702,14 @@ MenuSection.getCollectionNode = function* getCollectionNode(
 }
 
 /** A rule between groups of items, with the menus page's 8dp either side. */
-function MenuSeparator(_props: MenuSeparatorProps): null {
+function MenuDivider(_props: MenuDividerProps): null {
   return null
 }
 
-MenuSeparator.getCollectionNode = function* getCollectionNode(
-  props: MenuSeparatorProps,
+MenuDivider.getCollectionNode = function* getCollectionNode(
+  props: MenuDividerProps,
 ) {
-  yield { hasChildNodes: false, props, rendered: null, type: 'separator' }
+  yield { hasChildNodes: false, props, rendered: null, type: 'divider' }
 }
 
 /**
@@ -924,23 +924,23 @@ function MenuNode<T>({
   const own = stylesOf(useTheme())
 
   switch (node.type) {
-    case 'loader': {
+    case 'divider': {
       // oxlint-disable-next-line typescript/no-unsafe-assignment -- a node carries the props its part was written with, which React Stately types as `any`
+      const { style, testID }: MenuDividerProps = node.props
+      return (
+        <Divider
+          style={composeStyles<ViewStyle>(own.divider, style)}
+          testID={testID}
+        />
+      )
+    }
+    case 'loader': {
+      // oxlint-disable-next-line typescript/no-unsafe-assignment -- see above
       const props: MenuLoadMoreProps = node.props
       return <LoaderRow props={props} viewport={panel.viewport} />
     }
     case 'section': {
       return <SectionNode node={node} panel={panel} />
-    }
-    case 'separator': {
-      // oxlint-disable-next-line typescript/no-unsafe-assignment -- see above
-      const { style, testID }: MenuSeparatorProps = node.props
-      return (
-        <Separator
-          style={composeStyles<ViewStyle>(own.separator, style)}
-          testID={testID}
-        />
-      )
     }
     default: {
       // oxlint-disable-next-line typescript/no-unsafe-assignment -- see above
@@ -1404,29 +1404,29 @@ function useViewport() {
 }
 
 Menu.Content = MenuContent
+Menu.Divider = MenuDivider
 Menu.Item = MenuItem
 Menu.LoadMore = MenuLoadMore
 Menu.Section = MenuSection
-Menu.Separator = MenuSeparator
 Menu.Submenu = MenuSubmenu
 
 export {
   Menu,
   MenuContent,
+  MenuDivider,
   MenuItem,
   MenuLoadMore,
   MenuSection,
-  MenuSeparator,
   MenuSubmenu,
 }
 export type {
   MenuAlign,
   MenuContentProps,
+  MenuDividerProps,
   MenuItemProps,
   MenuLoadMoreProps,
   MenuProps,
   MenuSectionProps,
-  MenuSeparatorProps,
   MenuSide,
   MenuSubmenuProps,
   MenuTrigger,

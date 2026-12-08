@@ -7,10 +7,10 @@ import type { IconStep, IconStyle } from '../../glyphs/icon-style'
 import type { ResolvedTheme } from '../../theme/scope'
 
 import { StandardIconColorContext } from '../../button/standard'
+import { DividerOrientationContext } from '../../divider'
 import { IconStyleContext } from '../../glyphs/icon-style'
 import { Ground } from '../../ground'
 import { GROUP } from '../../group'
-import { SeparatorOrientationContext } from '../../separator'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 
@@ -32,7 +32,7 @@ import { composeStyles, themedStyles } from '../../theme/styles'
 // its own on-surface variant is already the bar's.
 //
 // **A rule inside it runs across the bar, not along it.** The bar tells a
-// `Separator` among its controls to run the other way, so a rule between two
+// `Divider` among its controls to run the other way, so a rule between two
 // controls is correct without the call site saying which way it runs. A modal
 // window opened from the bar clears that, and an overlay never sees it, so a
 // rule in a dialog, sheet or popover draws as it does anywhere else.
@@ -53,7 +53,7 @@ type ToolbarProps = Omit<ViewProps, 'children' | 'style'> & {
   /** The controls, and any rule between them. */
   readonly children?: ReactNode
   /**
-   * Which way the bar runs. A `Separator` among its controls runs across it.
+   * Which way the bar runs. A `Divider` among its controls runs across it.
    * @default 'horizontal'
    */
   readonly orientation?: 'horizontal' | 'vertical'
@@ -98,7 +98,7 @@ const stylesOf = themedStyles(({ colors, radii, spacing }) =>
     // taller than 64dp should make the bar taller rather than overflow it.
     //
     // The cross axis takes the 8dp the page puts between items rather than
-    // nothing. A `Separator` takes its length from the bar, so with no
+    // nothing. A `Divider` takes its length from the bar, so with no
     // padding there a rule would run the full 64dp and cut the container in
     // two instead of dividing what is inside it.
     horizontal: {
@@ -141,7 +141,7 @@ function iconStyleOf(
  *   <IconButton aria-label="First item">
  *     <FirstIcon />
  *   </IconButton>
- *   <Separator />
+ *   <Divider />
  *   <IconButton aria-label="Second item">
  *     <SecondIcon />
  *   </IconButton>
@@ -152,7 +152,7 @@ function iconStyleOf(
  * you, and a toolbar with no name is a group a screen reader cannot
  * announce.
  *
- * `orientation` decides which way the bar runs, and a `Separator` among its
+ * `orientation` decides which way the bar runs, and a `Divider` among its
  * controls draws across that direction without being told; one inside an
  * overlay opened from the bar draws as it would anywhere else. `style`,
  * `ref` and `testID` land on the bar, which is the element a layout
@@ -173,7 +173,7 @@ function Toolbar({
       : theme.colors.onSurfaceVariant
 
   return (
-    <SeparatorOrientationContext
+    <DividerOrientationContext
       value={orientation === 'horizontal' ? 'vertical' : 'horizontal'}
     >
       <IconStyleContext value={iconStyleOf(content, theme.sizing)}>
@@ -208,7 +208,7 @@ function Toolbar({
           </View>
         </StandardIconColorContext>
       </IconStyleContext>
-    </SeparatorOrientationContext>
+    </DividerOrientationContext>
   )
 }
 

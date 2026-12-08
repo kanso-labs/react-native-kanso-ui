@@ -42,11 +42,11 @@ import {
   CriticalActionsContext,
 } from '../button/slots'
 import { StandardIconColorContext } from '../button/standard'
+import { DividerOrientationContext } from '../divider'
 import { OverlayHost } from '../overlay'
 import { textOf } from '../plain-text'
 import { focusVisibleOn } from '../press'
 import { sendScreenReaderTo, useScreenReader } from '../screen-reader'
-import { SeparatorOrientationContext } from '../separator'
 import { useTheme } from '../theme/scope'
 import { composeStyles, themedStyles } from '../theme/styles'
 import { TextLineContext, TextSizeContext } from '../typography/size'
@@ -370,7 +370,7 @@ function ModalWindow({
               <TextSizeContext value={undefined}>
                 <CriticalActionsContext value={critical.actions}>
                   <ButtonTooltipContext value={null}>
-                    <SeparatorOrientationContext value={null}>
+                    <DividerOrientationContext value={null}>
                       <StandardIconColorContext value={null}>
                         <OverlayHost>
                           {/* A screen reader and a keyboard skip the scrim: the first
@@ -410,7 +410,7 @@ function ModalWindow({
                           )}
                         </OverlayHost>
                       </StandardIconColorContext>
-                    </SeparatorOrientationContext>
+                    </DividerOrientationContext>
                   </ButtonTooltipContext>
                 </CriticalActionsContext>
               </TextSizeContext>

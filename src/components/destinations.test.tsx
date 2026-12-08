@@ -184,7 +184,7 @@ async function drawnMenu(
         <Menu.Item id="first" leading={PLUS}>
           First item
         </Menu.Item>
-        <Menu.Separator />
+        <Menu.Divider />
         <Menu.Item id="second" isCritical leading={PLUS}>
           Second item
         </Menu.Item>

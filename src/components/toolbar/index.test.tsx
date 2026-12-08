@@ -14,9 +14,9 @@ import { useIconStyle } from '../../glyphs/icon-style'
 import { ThemeScope } from '../../theme-scope'
 import { scopeFor } from '../../theme/scope'
 import { Dialog } from '../dialog'
+import { Divider } from '../divider'
 import { IconButton } from '../icon-button'
 import { Popover } from '../popover'
-import { Separator } from '../separator'
 
 const { theme } = scopeFor('light', {})
 const { colors, radii, spacing } = theme
@@ -243,11 +243,11 @@ describe('Toolbar', () => {
     })
   })
 
-  describe('a separator', () => {
+  describe('a divider', () => {
     it('runs across a horizontal bar', async () => {
       await render(
         <Toolbar aria-label="Label">
-          <Separator testID="rule" />
+          <Divider testID="rule" />
         </Toolbar>,
       )
 
@@ -258,7 +258,7 @@ describe('Toolbar', () => {
     it('runs across a vertical bar', async () => {
       await render(
         <Toolbar aria-label="Label" orientation="vertical">
-          <Separator testID="rule" />
+          <Divider testID="rule" />
         </Toolbar>,
       )
 
@@ -268,7 +268,7 @@ describe('Toolbar', () => {
     it('runs the way its call site says, when it says', async () => {
       await render(
         <Toolbar aria-label="Label">
-          <Separator orientation="horizontal" testID="rule" />
+          <Divider orientation="horizontal" testID="rule" />
         </Toolbar>,
       )
 
@@ -279,7 +279,7 @@ describe('Toolbar', () => {
       await render(
         <Toolbar aria-label="Label">
           <Dialog.Content defaultOpen>
-            <Separator testID="rule" />
+            <Divider testID="rule" />
           </Dialog.Content>
         </Toolbar>,
       )
@@ -296,7 +296,7 @@ describe('Toolbar', () => {
                 <PlusGlyph />
               </IconButton>
               <Popover.Content aria-label="Panel">
-                <Separator testID="rule" />
+                <Divider testID="rule" />
               </Popover.Content>
             </Popover>
           </Toolbar>

@@ -12,10 +12,10 @@ import { useIconStyle } from '../../glyphs/icon-style'
 import { I18nProvider } from '../../i18n/provider'
 import { atWidth, largeText, rightToLeft } from '../../theming/samples'
 import { Checkbox } from '../checkbox'
+import { Divider } from '../divider'
 import { IconButton } from '../icon-button'
 import { ListItem } from '../list-item'
 import { Menu } from '../menu'
-import { Separator } from '../separator'
 
 function dotOf(color: ColorValue | undefined, size: number): ViewStyle {
   return {
@@ -158,7 +158,7 @@ function Rows({
     <View>
       {ROWS[language].map(([title, supporting], index) => (
         <View key={title}>
-          {index > 0 ? <Separator /> : null}
+          {index > 0 ? <Divider /> : null}
           <SwipeActions
             defaultRevealed={index === 0 ? open : null}
             endActions={endOf(words)}

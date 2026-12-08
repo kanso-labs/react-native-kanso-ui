@@ -47,7 +47,7 @@ import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 import { useTypeRole, useWeightFace } from '../../typography/roles'
 
-// Kanso's SegmentedControl page (`k-seg`), as kanso-ui's SegmentedButton
+// Kanso's SegmentedControl page (`k-seg`), as kanso-ui's SegmentedControl
 // draws it: two to five segments in one sunken pill, of which one or several
 // are chosen. The track is `surface-sunken` with 4dp of padding and 2dp
 // between segments; a segment is a 36dp pill with 16dp of inline padding and
@@ -174,9 +174,9 @@ type Place = {
   readonly y: number
 }
 
-type SegmentedButtonProps = LabelledBy &
+type SegmentedControlProps = LabelledBy &
   Omit<ViewProps, 'aria-label' | 'aria-labelledby' | 'children' | 'style'> & {
-    /** The segments, each a `SegmentedButton.Segment` with an `id`. */
+    /** The segments, each a `SegmentedControl.Segment` with an `id`. */
     readonly children?: ReactNode
     /** The keys chosen at first, when the set keeps its own selection. */
     readonly defaultSelectedKeys?: Iterable<Key>
@@ -215,7 +215,7 @@ type SegmentedButtonProps = LabelledBy &
     readonly style?: StyleProp<ViewStyle>
   }
 
-type SegmentedButtonSegmentProps = Omit<
+type SegmentedControlSegmentProps = Omit<
   PressableProps,
   'children' | 'disabled' | 'id' | 'style'
 > & {
@@ -416,7 +416,7 @@ const trackReachOf = themedStyles(({ spacing }) =>
  * Undefined until every label has been measured.
  */
 function basisOf(
-  segments: readonly ReactElement<SegmentedButtonSegmentProps>[],
+  segments: readonly ReactElement<SegmentedControlSegmentProps>[],
   labels: ReadonlyMap<Key, number>,
   showSelectedIcon: boolean,
   { sizing, spacing }: ResolvedTheme,
@@ -475,7 +475,7 @@ function contentOf(
  * segments are laid out.
  */
 function crowdedOf(
-  segments: readonly ReactElement<SegmentedButtonSegmentProps>[],
+  segments: readonly ReactElement<SegmentedControlSegmentProps>[],
   labels: ReadonlyMap<Key, number>,
   places: ReadonlyMap<Key, Place>,
   showSelectedIcon: boolean,
@@ -686,7 +686,7 @@ function placeThen(
 // that draws the check, or an icon of its own. A segment that never needs
 // the slot keeps no room for it, which would be dead space in every segment.
 function reservesGlyph(
-  { children, icon }: SegmentedButtonSegmentProps,
+  { children, icon }: SegmentedControlSegmentProps,
   showSelectedIcon: boolean,
 ) {
   return (showSelectedIcon && hasLabel(children)) || icon !== undefined
@@ -719,10 +719,10 @@ function samePlace(known: Place | undefined, place: Place) {
  * is reported by.
  *
  * ```tsx
- * <SegmentedButton aria-label="Label" defaultSelectedKeys={['first']}>
- *   <SegmentedButton.Segment id="first">First item</SegmentedButton.Segment>
- *   <SegmentedButton.Segment id="second">Second item</SegmentedButton.Segment>
- * </SegmentedButton>
+ * <SegmentedControl aria-label="Label" defaultSelectedKeys={['first']}>
+ *   <SegmentedControl.Segment id="first">First item</SegmentedControl.Segment>
+ *   <SegmentedControl.Segment id="second">Second item</SegmentedControl.Segment>
+ * </SegmentedControl>
  * ```
  *
  * Name the set with `aria-label` or `aria-labelledby`, one of which the
@@ -731,7 +731,7 @@ function samePlace(known: Place | undefined, place: Place) {
  *
  * `style`, `ref` and `testID` land on the track.
  */
-function SegmentedButton({
+function SegmentedControl({
   children,
   defaultSelectedKeys,
   disallowEmptySelection,
@@ -743,7 +743,7 @@ function SegmentedButton({
   showSelectedIcon = false,
   style,
   ...props
-}: SegmentedButtonProps) {
+}: SegmentedControlProps) {
   const theme = useTheme()
   const role = useTypeRole('tBodySmall')
   const faces = useLabelFaces(theme)
@@ -776,7 +776,7 @@ function SegmentedButton({
 
   if (showSelectedIcon) {
     warnDeprecated(
-      'SegmentedButton',
+      'SegmentedControl',
       'showSelectedIcon',
       "draws Material Design's check before a chosen label, which Kanso's segment does without. Leave it out",
     )
@@ -858,11 +858,11 @@ function SegmentedButton({
  * what names it. A chosen segment lifts onto Kanso's surface and turns its
  * label heavier; it draws its `icon`, if it has one, or the check in its
  * place where the set's deprecated `showSelectedIcon` asks for it. Renders
- * nothing outside a `SegmentedButton`.
+ * nothing outside a `SegmentedControl`.
  *
  * `style`, `ref` and `testID` land on the segment's `Pressable`.
  */
-function SegmentedButtonSegment({
+function SegmentedControlSegment({
   children,
   disableRipple = false,
   hitSlop: ownHitSlop,
@@ -879,7 +879,7 @@ function SegmentedButtonSegment({
   onPressOut,
   style,
   ...props
-}: SegmentedButtonSegmentProps) {
+}: SegmentedControlSegmentProps) {
   const theme = useTheme()
   const group = use(GroupContext)
   const role = useTypeRole('tBodySmall')
@@ -1066,7 +1066,7 @@ const HIDDEN_COPY = {
  */
 function segmentsOf(
   children: ReactNode,
-): ReactElement<SegmentedButtonSegmentProps>[] {
+): ReactElement<SegmentedControlSegmentProps>[] {
   return Children.toArray(children).flatMap((child) => {
     if (!isValidElement<{ readonly children?: ReactNode }>(child)) {
       return []
@@ -1074,7 +1074,7 @@ function segmentsOf(
     if (child.type === Fragment) {
       return segmentsOf(child.props.children)
     }
-    return isValidElement<SegmentedButtonSegmentProps>(child) ? [child] : []
+    return isValidElement<SegmentedControlSegmentProps>(child) ? [child] : []
   })
 }
 
@@ -1178,7 +1178,7 @@ function useSegmentMotion({
   }
 }
 
-SegmentedButton.Segment = SegmentedButtonSegment
+SegmentedControl.Segment = SegmentedControlSegment
 
-export { SegmentedButton, SegmentedButtonSegment }
-export type { SegmentedButtonProps, SegmentedButtonSegmentProps }
+export { SegmentedControl, SegmentedControlSegment }
+export type { SegmentedControlProps, SegmentedControlSegmentProps }
