@@ -1332,6 +1332,48 @@ weeks, with an optional goal. It takes kanso-ui's props.
   screen reader reads instead. The goal rule is a row of dashes rather than a
   dashed border, which Android draws only on a view bordered on every side.
 
+### ProgressRing
+
+`ProgressRing` is new, kanso-ui's large ring with its value written inside: a
+clock counting down, or an amount toward a goal. It takes kanso-ui's props.
+
+```tsx
+<ProgressRing
+  caption="Ends 3:00 pm"
+  kind="timer"
+  label="Practice session"
+  maxValue={50}
+  statusLabel="Running"
+  value={22}
+  valueLabel="28:00"
+  valueText="28 minutes left"
+/>
+```
+
+- **What it draws:** a 280dp ring with a 14dp stroke, or 340dp with 16dp at
+  `size="lg"`, its track in `container` and its arc from twelve o'clock in
+  `accent` while `active`, in `ink` while `paused` and as a whole ring in `ink`
+  when `done`. Inside, the eyebrow opens on the accent pill, a pause glyph or a
+  check, the number is in `t-figure-hero` or `t-figure-hero-large` with tabular
+  figures, and one line sits under it.
+- **It grows with the text**, with the theme's number size and the device's font
+  scale, up to its container's width. A longer number, "1:28:00", is set smaller
+  to fit inside the stroke. Nothing is truncated.
+- **A screen reader reads it as one element.** A `timer` takes the timer role
+  and is no live region, so it is not read at every tick; an `amount` is a
+  progress bar with its value. A change of `status` after the first render is
+  said once, in the label and `statusLabel`'s words, and nothing else is. That
+  leaves the product three duties: pass a `statusLabel` that says the state,
+  since the glyph beside it is hidden; do not announce the same change itself as
+  well, or it is heard twice; and announce anything else it wants said in its
+  own live region or announcement.
+- **The arc moves** to a new value over the short motion duration, and holds
+  still under reduced motion. Right to left, nothing is mirrored.
+- **Where it differs from the web:** the arc's colour changes at once with the
+  state, where kanso-ui eases it. `t-figure-hero` and `t-figure-hero-large`,
+  from kanso-ui-core 0.10.0, are type roles here as everywhere else, so
+  `useTypeRole('tFigureHero')` reads them.
+
 ### Upgrading to a product's own colour
 
 From 0.20.0 the library carries no product's colours. `ThemeScope`'s `product`

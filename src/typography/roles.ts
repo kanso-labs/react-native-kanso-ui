@@ -13,7 +13,8 @@ import { useFontFamily } from './fonts'
  * title, body and label roles at large, medium and small, and the Kanso styles
  * the families that have moved to Kanso's look set their text in: `t-body`,
  * `t-body-small`, `t-body-strong`, `t-caption`, `t-display`, `t-figure`,
- * `t-headline`, `t-label`, `t-label-strong`, `t-section` and `t-title`.
+ * `t-figure-hero`, `t-figure-hero-large`, `t-figure-small`, `t-headline`,
+ * `t-label`, `t-label-strong`, `t-section` and `t-title`.
  */
 type TypeRole =
   | 'bodyLarge'
@@ -34,6 +35,8 @@ type TypeRole =
   | 'tCaption'
   | 'tDisplay'
   | 'tFigure'
+  | 'tFigureHero'
+  | 'tFigureHeroLarge'
   | 'tFigureSmall'
   | 'tHeadline'
   | 'titleLarge'
@@ -112,6 +115,8 @@ const stylesOf = themedStyles(({ typography }) =>
     tCaption: roleStyle(typography, 'tCaption'),
     tDisplay: roleStyle(typography, 'tDisplay'),
     tFigure: roleStyle(typography, 'tFigure'),
+    tFigureHero: roleStyle(typography, 'tFigureHero'),
+    tFigureHeroLarge: roleStyle(typography, 'tFigureHeroLarge'),
     tFigureSmall: roleStyle(typography, 'tFigureSmall'),
     tHeadline: roleStyle(typography, 'tHeadline'),
     titleLarge: roleStyle(typography, 'titleLarge'),

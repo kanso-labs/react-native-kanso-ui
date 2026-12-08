@@ -29,9 +29,13 @@ import { I18nManager, StyleSheet, Text } from 'react-native'
 import * as glyphs from '.'
 import { IconStyleContext, useIconStyle } from './icon-style'
 
+// kanso-ui's pause, which kanso-ui-core does not carry yet: Material Symbols'
+// filled pause, written here as kanso-ui writes it.
+const PAUSE = 'M14 19V5h4v14h-4Zm-8 0V5h4v14H6Z'
+
 // The paths @kanso-labs/kanso-ui-core publishes, read from the package rather
 // than from the source under test, so a glyph drawing any other path fails its
-// case.
+// case. The pause is the one exception, above.
 const PATHS: Record<keyof typeof glyphs, string> = {
   ArrowBackGlyph: arrowBackPath,
   ArrowDownwardGlyph: arrowDownwardPath,
@@ -49,6 +53,7 @@ const PATHS: Record<keyof typeof glyphs, string> = {
   InfoGlyph: infoPath,
   KeyboardGlyph: keyboardPath,
   MinusGlyph: minusPath,
+  PauseGlyph: PAUSE,
   PersonGlyph: personPath,
   PlusGlyph: plusPath,
   SearchGlyph: searchPath,

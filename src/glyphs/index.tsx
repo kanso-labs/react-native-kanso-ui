@@ -41,7 +41,8 @@ import { glyphStyles } from './styles'
 // Material Symbols on their 24-unit grid, which is what the checkbox page draws
 // at 18dp, the icon buttons page at 20 and the search, menus, date picker and
 // time picker pages at 24. The package is a devDependency, so the build writes
-// them into dist.
+// them into dist. The pause a progress ring draws is the one exception, written
+// here as kanso-ui writes it until kanso-ui-core carries it; see `PAUSE_PATH`.
 
 type GlyphProps = {
   /** The fill. Defaults to the colour of the slot the glyph sits in. */
@@ -238,6 +239,19 @@ function MinusGlyph(props: GlyphProps) {
 
 const IndeterminateGlyph = MinusGlyph
 
+// What a paused progress ring draws before its word: two upright bars. Drawn
+// here until kanso-ui-core carries the path, as kanso-ui draws it; it is
+// Material Symbols' filled pause on the same grid.
+const PAUSE_PATH = 'M14 19V5h4v14h-4Zm-8 0V5h4v14H6Z'
+
+function PauseGlyph(props: GlyphProps) {
+  return (
+    <Glyph {...props}>
+      <Path d={PAUSE_PATH} />
+    </Glyph>
+  )
+}
+
 // What an avatar with no name to take initials from draws: Material Design's
 // anonymous person, a head over shoulders.
 function PersonGlyph(props: GlyphProps) {
@@ -292,6 +306,7 @@ export {
   InfoGlyph,
   KeyboardGlyph,
   MinusGlyph,
+  PauseGlyph,
   PersonGlyph,
   PlusGlyph,
   SearchGlyph,
