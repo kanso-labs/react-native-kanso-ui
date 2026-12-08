@@ -341,14 +341,17 @@ const stylesOf = themedStyles(({ colors, spacing }) =>
       backgroundColor: colors.accent,
     },
     // In a row the bar lies along the row, so its rounded end is the end
-    // rather than the top.
+    // rather than the top, and its length is its share of the track rather
+    // than a column's 28dp. The cap is lifted with a value rather than
+    // `undefined`, which React Native Web leaves the column's cap in place
+    // for.
     barRow: {
       borderBottomEndRadius: 6,
       borderBottomStartRadius: 2,
       borderTopEndRadius: 6,
       borderTopStartRadius: 2,
       height: ROW_BAR,
-      maxWidth: undefined,
+      maxWidth: '100%',
     },
     column: {
       gap: spacing.kansoXs,

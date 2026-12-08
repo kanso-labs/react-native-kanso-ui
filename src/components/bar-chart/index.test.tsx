@@ -445,6 +445,27 @@ describe('BarChart', () => {
       expect(items().at(1)?.props['aria-label']).toBe('Mo, 100 min, Goal met')
     })
 
+    it('draws each row’s bar its share of the track, past a column’s 28dp', async () => {
+      await render(<Week />)
+      await layOut(360, 46)
+
+      // The longest bar, 125, takes the whole room beside the check, far past
+      // a column's 28dp; every other is its share of it, and a zero a stub.
+      const lengths = bars().map((bar) => Number(look(bar).width))
+      const longest = Math.max(...lengths)
+      expect(longest).toBeGreaterThan(200)
+      for (const [index, { value }] of WEEK.entries()) {
+        expect(nth(bars(), index)).toBeTruthy()
+        expect(lengths[index]).toBeCloseTo(
+          value === 0 ? 2 : (longest * value) / 125,
+          5,
+        )
+      }
+      for (const bar of bars()) {
+        expect(look(bar).maxWidth).toBe('100%')
+      }
+    })
+
     it('gives every row the widest label, capped at 40% of the chart', async () => {
       await render(<Week />)
       await layOut(300, 200)

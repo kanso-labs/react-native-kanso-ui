@@ -14,7 +14,8 @@ import { LARGE_TEXT, RIGHT_TO_LEFT } from '../../theming/samples'
 
 // BarChart as laid out, which Jest cannot measure: a week in columns at a
 // phone's width, side by side with every bar at most 28px wide; the same week
-// in rows at twice the text, and with long labels, nothing past the chart;
+// in rows at twice the text, and with long labels, each bar its share and
+// nothing past the chart;
 // the goal rule at a met bar's top; and right to left, the first item at the
 // right. In Chromium, through `npm run test:storybook`.
 
@@ -183,9 +184,23 @@ describe('BarChart in Chromium', () => {
       for (let index = 1; index < rows.length; index += 1) {
         expect(rows[index]).toBeGreaterThan(rows[index - 1] ?? 0)
       }
-      for (const bar of all(container, 'bar-chart-bar')) {
+      const bars = all(container, 'bar-chart-bar')
+      for (const bar of bars) {
         expect(bar.getBoundingClientRect().height).toBeCloseTo(16, 0)
       }
+      // Each bar its share of the longest, 125, which runs well past a
+      // column's 28px.
+      const lengths = bars.map((bar) => bar.getBoundingClientRect().width)
+      const longest = Math.max(...lengths)
+      expect(longest).toBeGreaterThan(56)
+      // Within a pixel of its share; a zero draws a stub instead.
+      expect(
+        items.map(
+          ({ value }, index) =>
+            value === 0 ||
+            Math.abs((lengths[index] ?? 0) - (longest * value) / 125) < 1,
+        ),
+      ).toEqual(items.map(() => true))
       expectInside(container)
     }
   })
