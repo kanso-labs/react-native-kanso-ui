@@ -379,9 +379,9 @@ function markerOf(
  * with `late` hatching the ones that are late, and `target` marks a value
  * across the bar. A segmented meter says its count in words, "2 of 4, 1
  * late", and writes "1 late" under the hatch, both in the locale's words;
- * `valueText` and `caption` take the product's own. For work the app is doing, reach for ProgressIndicator
- * instead: a meter has no indeterminate state, because a measurement always
- * has a value.
+ * `valueText` and `caption` take the product's own. For work the app is
+ * doing, reach for ProgressIndicator instead: a meter has no indeterminate
+ * state, because a measurement always has a value.
  *
  * ```tsx
  * <Meter label="Label" late={1} maxValue={4} segments={4} value={2} />
@@ -389,8 +389,8 @@ function markerOf(
  *
  * A screen reader hears it as a progress bar named by its label, with its
  * value as `valueText`, `valueLabel` or `formatOptions` writes it and
- * `caption` as its description. `style`, `ref` and `testID` land on the meter as a whole,
- * which is the view a layout positions.
+ * `caption` as its description. `style`, `ref` and `testID` land on the
+ * meter as a whole, which is the view a layout positions.
  */
 function Meter({
   'aria-label': ariaLabel,

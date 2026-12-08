@@ -243,7 +243,6 @@ function luminanceOf(colour: string) {
   return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb
 }
 
-// The colour a text is drawn in, read off the host that draws it.
 // The fill of each of a segmented meter's segments, in order: the track's
 // children, the views that grow to share it.
 function segmentFills(): string[] {
@@ -280,6 +279,7 @@ function stubForcedColours(matches = true) {
   })
 }
 
+// The colour a text is drawn in, read off the host that draws it.
 function textColour(text: RegExp | string) {
   return look(screen.getByText(text, { includeHiddenElements: true })).color
 }
@@ -461,9 +461,20 @@ describe.each(SCHEMES)(
           <Meter label="Label" late={1} maxValue={4} segments={4} value={2} />,
         )
         const [, , , empty] = segmentFills()
+        // The stripe: the pattern's half-width rect, drawn over its ground.
+        const stripes = hosts()
+          .filter(
+            (node) =>
+              node.type === 'Rect' &&
+              Number(node.props.width) < Number(node.props.height),
+          )
+          .map((node): unknown => node.props.fill)
 
         expect(empty).toBe(colors.container)
-        expect(contrastOf(colors.caution, empty)).toBeGreaterThanOrEqual(3)
+        expect(stripes.length).toBeGreaterThan(0)
+        for (const stripe of stripes) {
+          expect(contrastOf(stripe, empty)).toBeGreaterThanOrEqual(3)
+        }
       })
 
       it("draws a late segment's hatch on the paper", async () => {

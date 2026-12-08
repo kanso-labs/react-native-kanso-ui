@@ -298,6 +298,32 @@ describe('Meter', () => {
           said: web ? 'Second step' : 'Second step, 1 late',
         })
       })
+
+      it('describes the meter by its late caption beside a valueLabel', async () => {
+        jest.replaceProperty(Platform, 'OS', os)
+        await render(
+          <Meter
+            label="Label"
+            late={1}
+            maxValue={4}
+            segments={4}
+            value={2}
+            valueLabel="Two done"
+          />,
+        )
+        const caption = screen.getByText('1 late', {
+          includeHiddenElements: true,
+        })
+
+        const { 'aria-describedby': describedBy, 'aria-valuetext': said } =
+          meter().props as Record<string, unknown>
+        const web = os === 'web'
+
+        expect({ describedBy, said }).toEqual({
+          describedBy: web ? (caption.props.nativeID as unknown) : undefined,
+          said: web ? 'Two done' : 'Two done, 1 late',
+        })
+      })
     })
 
     it('draws no caption with caption={null}', async () => {

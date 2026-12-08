@@ -901,28 +901,6 @@ that has not moved and silently stops reaching these:
 | `--kui-state-layer-opacity-*`                                              | `--kui-state-layer-opacity-kanso-*`                                                                             |
 | `--kui-motion-duration-long2`, `--kui-motion-easing-emphasized` (the pill) | `--kui-motion-duration-short2`, `--kui-motion-easing-standard`                                                  |
 
-### Upgrading to a segmented Meter that speaks for itself
-
-A segmented meter now says its count in words, so a screen reader hears "2 of 4"
-where the bar draws "2/4", and with `late` set, "2 of 4, 1 late", in the
-`I18nProvider`'s locale, with the locale's plural forms and its own comma. Under
-the hatch it writes "1 late" in `caution` itself, so a `caption` that said only
-that can go: left in, a reader hears it twice. That caption of the library's is
-drawn for a sighted reader and left out of what a screen reader hears, since the
-value already says it, until `valueLabel` or `valueText` replaces that value.
-`caption={null}` draws none. `late` is now said, and captioned, as no more than
-the segments the count leaves after the done ones.
-
-`valueText` is new: what a screen reader hears as the value, in the product's
-own words, such as "2 of 4 steps, 1 late", beside the same figures drawn. It
-works on a continuous meter too. A `valueLabel` that only spelled the count out,
-such as "2 of 4 done", can go, or move to `valueText`, since `valueLabel`
-changes what is drawn as well.
-
-A test that read a segmented meter's value as `'2/4'` reads `'2 of 4'` now. On
-iOS and Android a caption of the call site's is still read after the value, as
-part of it: "2 of 4, Target 3".
-
 ### Upgrading to Kanso's Tag
 
 Tag is Kanso's status pill, as kanso-ui's is. Every name and prop still
@@ -963,6 +941,28 @@ compiles, but these change what a call site draws:
 | `--kui-color-positive`, `--kui-color-negative`, for the outlined tag's rule and words                    | `--kui-color-on-positive-soft`, `--kui-color-on-negative-soft`                                          |
 | `--kui-radius-sm`, `--kui-spacing-xs`, `--kui-spacing-sm`, `--kui-spacing-xxs`                           | `--kui-radius-kanso-pill`, `--kui-spacing-kanso-xs`; the 26dp height, 10dp sides and 5dp ends are fixed |
 | `--kui-typography-label-small-*`                                                                         | `--kui-typography-t-caption-*`, at `--kui-typography-weight-bold`                                       |
+
+### Upgrading to a segmented Meter that speaks for itself
+
+A segmented meter now says its count in words, so a screen reader hears "2 of 4"
+where the bar draws "2/4", and with `late` set, "2 of 4, 1 late", in the
+`I18nProvider`'s locale, with the locale's plural forms and its own comma. Under
+the hatch it writes "1 late" in `caution` itself, so a `caption` that said only
+that can go: left in, a reader hears it twice. That caption of the library's is
+drawn for a sighted reader and left out of what a screen reader hears, since the
+value already says it, until `valueLabel` or `valueText` replaces that value.
+`caption={null}` draws none. `late` is now said, and captioned, as no more than
+the segments the count leaves after the done ones.
+
+`valueText` is new: what a screen reader hears as the value, in the product's
+own words, such as "2 of 4 steps, 1 late", beside the same figures drawn. It
+works on a continuous meter too. A `valueLabel` that only spelled the count out,
+such as "2 of 4 done", can go, or move to `valueText`, since `valueLabel`
+changes what is drawn as well.
+
+A test that read a segmented meter's value as `'2/4'` reads `'2 of 4'` now. On
+iOS and Android a caption of the call site's is still read after the value, as
+part of it: "2 of 4, Target 3".
 
 ### Upgrading to a product's own colour
 

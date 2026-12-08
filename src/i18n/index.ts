@@ -165,8 +165,9 @@ function countOfFor(part: number, count: number, locale?: string): string {
 
 /**
  * What a locale writes between the items of a list it has not finished, its
- * comma: the middle literal of a three-item `conjunction` list in the
- * `narrow` style. Neither shorter route does. A two-item list joins with the
+ * comma, or the joining word where it has no comma, as Arabic's "و": the
+ * middle literal of a three-item `conjunction` list in the `narrow` style.
+ * Neither shorter route does. A two-item list joins with the
  * locale's word for "and" in most locales, "2 of 4 and 1 late", and the
  * `unit` style joins with a bare space in English, "2 of 4 1 late", and with
  * nothing at all in Japanese. Where `Intl.ListFormat` is missing, as it can
