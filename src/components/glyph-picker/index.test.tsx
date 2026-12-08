@@ -4,13 +4,13 @@ import type { TestInstance } from 'test-renderer'
 
 import { describe, expect, it, jest } from '@jest/globals'
 import { fireEvent, render, screen } from '@testing-library/react-native'
-import { createRef } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { createRef, Profiler } from 'react'
+import { Platform, StyleSheet, View } from 'react-native'
 
 import type { KuiTheme, ProductTheme, Scheme } from '../../tokens/defaults'
 
 import { GlyphPicker } from '.'
-import { CalendarGlyph, ClockGlyph, PersonGlyph } from '../../glyphs'
+import { CalendarGlyph, ClockGlyph, PersonGlyph, PlusGlyph } from '../../glyphs'
 import { ThemeScope } from '../../theme-scope'
 import { scopeFor } from '../../theme/scope'
 import { LARGE_TEXT } from '../../theming/samples'
@@ -115,6 +115,35 @@ function isGroup(node: TestInstance) {
   return typeof node.type === 'string' && node.props.role === 'radiogroup'
 }
 
+// A key pressed on a cell under web, as React Native Web hands it on.
+function keyDown(radio: TestInstance, key: string, repeat = false) {
+  const preventDefault = jest.fn()
+  return {
+    fired: fireEvent(radio, 'keyDown', {
+      nativeEvent: { key, repeat },
+      preventDefault,
+    }),
+    preventDefault,
+  }
+}
+
+// The state layer a cell draws under its glyph: the view filled in the
+// feedback's colour, at an opacity.
+function layerOf(radio: TestInstance) {
+  const found = radio
+    .queryAll(
+      (node) =>
+        typeof node.type === 'string' &&
+        look(node).backgroundColor === light.colors.ink &&
+        look(node).opacity !== undefined,
+    )
+    .at(0)
+  if (found === undefined) {
+    throw new TypeError('expected a state layer')
+  }
+  return found
+}
+
 function linearOf(channel: number) {
   const value = channel / 255
   return value <= 0.039_28 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
@@ -150,6 +179,20 @@ function Picker({
       </GlyphPicker.Item>
     </GlyphPicker>
   )
+}
+
+// How often each item's Profiler saw it drawn, by the item's value.
+const renders = new Map<string, number>()
+
+function countRender(id: string) {
+  renders.set(id, (renders.get(id) ?? 0) + 1)
+}
+
+// A press with no point on the page, on a cell that measures nothing, so the
+// ripple waits and the press is all a case sees.
+const PRESS = {
+  currentTarget: { measure: () => undefined },
+  nativeEvent: {},
 }
 
 // The views drawing the choice ring: a 2dp border with no fill, inside a cell.
@@ -280,6 +323,80 @@ describe('GlyphPicker', () => {
         expect(radio).not.toBeChecked()
       }
       expect(rings()).toHaveLength(0)
+    })
+
+    it('chooses a cell with Space on the web, and keeps the page from scrolling', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
+      const onChange = jest.fn()
+      await render(<Picker defaultValue="person" onChange={onChange} />)
+
+      const space = keyDown(cell('Calendar'), ' ')
+      await space.fired
+
+      expect(space.preventDefault).toHaveBeenCalled()
+      expect(onChange).toHaveBeenCalledWith('calendar')
+      expect(cell('Calendar')).toBeChecked()
+    })
+
+    it('leaves other keys to the page, and a held Space chooses once', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
+      const onChange = jest.fn()
+      await render(<Picker clockDisabled onChange={onChange} />)
+
+      const tab = keyDown(cell('Calendar'), 'Tab')
+      await tab.fired
+      await keyDown(cell('Calendar'), ' ', true).fired
+      await keyDown(cell('Clock'), ' ').fired
+
+      expect(tab.preventDefault).not.toHaveBeenCalled()
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('chooses nothing with Space in a read-only group', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
+      const onChange = jest.fn()
+      await render(<Picker isReadOnly onChange={onChange} />)
+
+      await keyDown(cell('Calendar'), ' ').fired
+
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('follows a controlled value the call site changes, and a group ruled out later', async () => {
+      const view = await render(<Picker value="person" />)
+
+      await view.rerender(<Picker value="calendar" />)
+      expect(cell('Calendar')).toBeChecked()
+      expect(cell('Person')).not.toBeChecked()
+      expect(rings()).toHaveLength(1)
+
+      await view.rerender(<Picker isDisabled value="calendar" />)
+      for (const radio of screen.getAllByRole('radio')) {
+        expect(radio).toBeDisabled()
+      }
+    })
+
+    it('draws again only the cell left and the cell chosen', async () => {
+      renders.clear()
+      const values = ['a', 'b', 'c', 'd', 'e', 'f']
+      await render(
+        <GlyphPicker aria-label="Glyph" defaultValue="a">
+          {values.map((value) => (
+            <Profiler id={value} key={value} onRender={countRender}>
+              <GlyphPicker.Item label={value} value={value}>
+                <PlusGlyph />
+              </GlyphPicker.Item>
+            </Profiler>
+          ))}
+        </GlyphPicker>,
+      )
+      expect(renders.size).toBe(values.length)
+      renders.clear()
+
+      await fireEvent.press(cell('b'))
+
+      expect(cell('b')).toBeChecked()
+      expect([...renders.keys()].sort()).toEqual(['a', 'b'])
     })
 
     it('throws outside a picker', async () => {
@@ -416,6 +533,85 @@ describe('GlyphPicker', () => {
         flexWrap: 'wrap',
         gap: light.spacing.kansoSm,
       })
+    })
+  })
+
+  describe('the press feedback', () => {
+    it('draws its hover layer in ink at kanso-hover', async () => {
+      await render(<Picker />)
+
+      await fireEvent(cell('Calendar'), 'hoverIn', {})
+
+      expect(look(layerOf(cell('Calendar')))).toMatchObject({
+        backgroundColor: light.colors.ink,
+        opacity: light.stateLayerOpacity.kansoHover,
+      })
+      expect(light.stateLayerOpacity.kansoHover).toBe(0.08)
+    })
+
+    it('draws its pressed layer in ink at kanso-pressed', async () => {
+      await render(<Picker />)
+
+      await fireEvent(cell('Calendar'), 'hoverIn', {})
+      await fireEvent(cell('Calendar'), 'pressIn', PRESS)
+
+      expect(look(layerOf(cell('Calendar')))).toMatchObject({
+        backgroundColor: light.colors.ink,
+        opacity: light.stateLayerOpacity.kansoPressed,
+      })
+      expect(light.stateLayerOpacity.kansoPressed).toBe(0.12)
+    })
+
+    it('hands a cell’s focus, hover and press handlers on to the call site', async () => {
+      const handlers = {
+        onBlur: jest.fn(),
+        onFocus: jest.fn(),
+        onHoverIn: jest.fn(),
+        onHoverOut: jest.fn(),
+        onPressIn: jest.fn(),
+        onPressOut: jest.fn(),
+      }
+      await render(
+        <GlyphPicker aria-label="Glyph">
+          <GlyphPicker.Item label="Person" value="person" {...handlers}>
+            <PersonGlyph />
+          </GlyphPicker.Item>
+        </GlyphPicker>,
+      )
+
+      for (const event of [
+        'focus',
+        'blur',
+        'hoverIn',
+        'hoverOut',
+        'pressIn',
+        'pressOut',
+      ]) {
+        // oxlint-disable-next-line no-await-in-loop -- one event after another
+        await fireEvent(cell('Person'), event, PRESS)
+      }
+
+      for (const handler of Object.values(handlers)) {
+        expect(handler).toHaveBeenCalledTimes(1)
+      }
+    })
+
+    it('keeps the radio’s own role, state and name whatever the call site passes', async () => {
+      // Past the type, which leaves them out, as a spread object can.
+      const overrides = {
+        'aria-checked': false,
+        'aria-label': 'Other',
+        role: 'button',
+      }
+      await render(
+        <GlyphPicker aria-label="Glyph" defaultValue="person">
+          <GlyphPicker.Item label="Person" value="person" {...overrides}>
+            <PersonGlyph />
+          </GlyphPicker.Item>
+        </GlyphPicker>,
+      )
+
+      expect(cell('Person')).toBeChecked()
     })
   })
 

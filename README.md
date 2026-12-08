@@ -1189,12 +1189,18 @@ as rows of cells. It is a radio group, as on the web.
 ```
 
 - **The group** takes `value`, `defaultValue` and `onChange`, `isDisabled`,
-  `isReadOnly`, and `aria-label` or `aria-labelledby`, one of which it needs.
-  Its `style`, `ref` and `testID` land on the group.
+  `isReadOnly`, and `aria-label` or `aria-labelledby`, one of which its type
+  requires. React Native links `aria-labelledby` on Android and the web alone,
+  so iOS needs `aria-label`. Its `style`, `ref` and `testID` land on the group.
+  A read-only group reads as one that can be chosen, since React Native has no
+  read-only state to say, so give it an `accessibilityHint` that says the choice
+  is fixed.
 - **Each item** takes a `value`, a `label` in the product's words ("Book", never
   the glyph's file name) and the glyph as its children, and `isDisabled`. Its
   `style`, `ref` and `testID` land on the view around the cell, the box a layout
-  positions; the rest land on the cell.
+  positions; the rest land on the cell, its focus, hover and press handlers
+  called beside the cell's own. Its role, checked state and name are the radio's
+  own.
 - **The choice is a ring, not a colour**: the chosen cell carries a 2dp `ink`
   ring inside its edge, and its glyph and fill do not change. A focused cell
   takes Kanso's `focus-ring` outline 2dp outside, so a cell chosen and focused
@@ -1203,8 +1209,12 @@ as rows of cells. It is a radio group, as on the web.
 - **A screen reader hears a radio group**, and each cell as a radio named by its
   `label`, checked or not. The glyph is hidden from it.
 - **There are no arrow keys on a device**: with a hardware keyboard each cell is
-  a stop of its own, and Space or Enter chooses it. The web's Left, Right, Up,
-  Down, Home and End are not offered.
+  a stop of its own, and Space or Enter chooses it. On the web build the cell
+  takes Space itself, since React Native Web presses a radio for Enter alone,
+  and the page does not scroll. The web's Left, Right, Up, Down, Home and End
+  are not offered.
+- **A choice draws again only the cell left and the cell chosen**, so a long set
+  costs no more to choose in than a short one.
 - **The picker draws no description and no error message.** A form puts its own
   beside it and ties them to the group, through `accessibilityHint` or a
   labelled neighbour, as on the web.

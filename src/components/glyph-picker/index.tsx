@@ -5,10 +5,16 @@ import type {
   ViewProps,
   ViewStyle,
 } from 'react-native'
-import type { RadioGroupState } from 'react-stately/useRadioGroupState'
 
-import { createContext, use, useMemo } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import {
+  createContext,
+  use,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from 'react'
+import { Platform, Pressable, StyleSheet, View } from 'react-native'
 import { useRadioGroupState } from 'react-stately/useRadioGroupState'
 
 import type { IconStyle } from '../../glyphs/icon-style'
@@ -23,7 +29,8 @@ import { composeStyles, themedStyles } from '../../theme/styles'
 // Material Design carries no page for it, so its look is Kanso's, as on web.
 //
 // **It is a radio group**, as on web: one choice from a few in view. A screen
-// reader hears a radio group named by `aria-label` or `aria-labelledby`, and
+// reader hears a radio group named by `aria-label`, or by `aria-labelledby`
+// on Android and the web, where React Native links it, and
 // each cell a radio named by its `label`, checked or not; the glyph itself is
 // hidden, since the label already says it.
 //
@@ -42,14 +49,45 @@ import { composeStyles, themedStyles } from '../../theme/styles'
 //
 // Two departures from web, which the platforms force. There are no arrow
 // keys: with a hardware keyboard each cell is a stop of its own, and Space or
-// Enter chooses it. And the group takes no `name`, `form`, `isRequired` or
+// Enter chooses it. React Native Web presses a radio for Enter alone, so the
+// cell takes Space itself there, and keeps it from scrolling the page.
+//
+// **A choice draws again only the two cells it changes.** The group publishes
+// its choice to a store of its own, and each cell reads from it only whether
+// its value is the one chosen, so the cells around them stay as they were. And the group takes no `name`, `form`, `isRequired` or
 // `isInvalid`, as the library's RadioGroup takes none; the picker draws no
 // description or error on web either, and a form puts its own beside it.
 
 /** The ring that marks the chosen cell, inside its edge. */
 const RING = 2
 
-const GlyphPickerContext = createContext<null | RadioGroupState>(null)
+/**
+ * Whether each cell is chosen, through a store the group publishes its
+ * choice to, and the call a cell makes to choose. One object for the group's
+ * life, so a choice reaches only the cells whose answer it changes.
+ */
+type ChoiceStore = {
+  readonly choose: (value: string) => void
+  readonly publish: (
+    chosen: null | string,
+    choose: (value: string) => void,
+  ) => void
+  readonly read: () => null | string
+  readonly subscribe: (listener: () => void) => () => void
+}
+
+/**
+ * What the cells read from their group: its store, and whether the whole
+ * group is ruled out, which changes rarely and draws every cell again.
+ */
+type GlyphPickerContextValue = {
+  readonly isDisabled: boolean
+  readonly store: ChoiceStore
+}
+
+const GlyphPickerContext = createContext<GlyphPickerContextValue | null>(null)
+
+const KEY_SPACE = ' '
 
 const stylesOf = themedStyles(
   ({ colors, radii, sizing, spacing, stateLayerOpacity }) =>
@@ -86,7 +124,7 @@ const stylesOf = themedStyles(
 
 type GlyphPickerItemProps = Omit<
   PressableProps,
-  'children' | 'disabled' | 'style'
+  'aria-checked' | 'aria-label' | 'children' | 'disabled' | 'role' | 'style'
 > & {
   /** The glyph, drawn at 24dp in `ink` and hidden from a screen reader. */
   readonly children: ReactNode
@@ -107,28 +145,74 @@ type GlyphPickerItemProps = Omit<
   readonly value: string
 }
 
-type GlyphPickerProps = Omit<ViewProps, 'children' | 'style'> & {
-  /** The glyphs to choose from, each a `GlyphPicker.Item`. */
-  readonly children?: ReactNode
-  /** The glyph chosen at first, when the picker keeps its own value. */
-  readonly defaultValue?: null | string
-  /**
-   * Rules out every glyph, so none can be chosen.
-   * @default false
-   */
-  readonly isDisabled?: boolean
-  /**
-   * Keeps the choice as it is: the cells take focus, and a press chooses
-   * nothing.
-   * @default false
-   */
-  readonly isReadOnly?: boolean
-  /** Called with the glyph's `value` when another is chosen. */
-  readonly onChange?: (value: string) => void
-  readonly ref?: Ref<ComponentRef<typeof View>>
-  readonly style?: StyleProp<ViewStyle>
-  /** The chosen glyph's `value`, when the call site holds the value. */
-  readonly value?: null | string
+/**
+ * The group's name, which a screen reader says on entering it: `aria-label`,
+ * or `aria-labelledby` naming a text beside it. React Native links
+ * `aria-labelledby` on Android and the web alone, so iOS needs `aria-label`.
+ */
+type GlyphPickerNaming =
+  | { readonly 'aria-label': string; readonly 'aria-labelledby'?: string }
+  | { readonly 'aria-label'?: string; readonly 'aria-labelledby': string }
+
+type GlyphPickerProps = GlyphPickerNaming &
+  Omit<ViewProps, 'aria-label' | 'aria-labelledby' | 'children' | 'style'> & {
+    /** The glyphs to choose from, each a `GlyphPicker.Item`. */
+    readonly children?: ReactNode
+    /** The glyph chosen at first, when the picker keeps its own value. */
+    readonly defaultValue?: null | string
+    /**
+     * Rules out every glyph, so none can be chosen.
+     * @default false
+     */
+    readonly isDisabled?: boolean
+    /**
+     * Keeps the choice as it is: the cells take focus, and a press chooses
+     * nothing. React Native has no read-only state for a screen reader to say,
+     * so the cells read as radios that can be chosen; give the group an
+     * `accessibilityHint` that says the choice is fixed.
+     * @default false
+     */
+    readonly isReadOnly?: boolean
+    /** Called with the glyph's `value` when another is chosen. */
+    readonly onChange?: (value: string) => void
+    readonly ref?: Ref<ComponentRef<typeof View>>
+    readonly style?: StyleProp<ViewStyle>
+    /** The chosen glyph's `value`, when the call site holds the value. */
+    readonly value?: null | string
+  }
+
+// The group's store, holding the choice it last published, and the call
+// that chooses through the group's latest state.
+function choiceStoreOf(first: null | string): ChoiceStore {
+  let chosen = first
+  let chooseThrough: (value: string) => void = chooseNothing
+  const listeners = new Set<() => void>()
+  return {
+    choose: (value) => {
+      chooseThrough(value)
+    },
+    publish: (next, choose) => {
+      chooseThrough = choose
+      if (next !== chosen) {
+        chosen = next
+        for (const listener of listeners) {
+          listener()
+        }
+      }
+    },
+    read: () => chosen,
+    subscribe: (listener) => {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+  }
+}
+
+// What a store chooses through before its group has published.
+function chooseNothing() {
+  // Nothing to choose through yet.
 }
 
 // A press's choice, after the call site's own `onPress`. React Stately's
@@ -137,13 +221,13 @@ type GlyphPickerProps = Omit<ViewProps, 'children' | 'style'> & {
 // jsx-no-new-function-as-prop is after; the React Compiler memoises the result
 // on its inputs.
 function chooseThen(
-  state: RadioGroupState,
+  store: ChoiceStore,
   value: string,
   onPress: PressableProps['onPress'],
 ) {
   return (event: Parameters<NonNullable<PressableProps['onPress']>>[0]) => {
     onPress?.(event)
-    state.setSelectedValue(value)
+    store.choose(value)
   }
 }
 
@@ -164,7 +248,9 @@ function chooseThen(
  *
  * The chosen cell carries an `ink` ring inside its edge. A screen reader
  * hears a radio group named by `aria-label` or `aria-labelledby`, one of
- * which it needs, and each cell a radio named by its `label`.
+ * which it needs, and each cell a radio named by its `label`. React Native
+ * links `aria-labelledby` on Android and the web alone, so iOS needs
+ * `aria-label`.
  *
  * The picker draws no description and no error message: a form puts its own
  * beside it and ties them to the group, through `accessibilityHint` or a
@@ -188,6 +274,14 @@ function GlyphPicker({
     onChange,
     value,
   })
+  const [store] = useState(() => choiceStoreOf(state.selectedValue))
+  const group = useMemo(() => ({ isDisabled, store }), [isDisabled, store])
+
+  useLayoutEffect(() => {
+    store.publish(state.selectedValue, (next) => {
+      state.setSelectedValue(next)
+    })
+  })
 
   return (
     <View
@@ -197,7 +291,7 @@ function GlyphPicker({
       role="radiogroup"
       style={composeStyles<ViewStyle>(own.picker, style)}
     >
-      <GlyphPickerContext value={state}>{children}</GlyphPickerContext>
+      <GlyphPickerContext value={group}>{children}</GlyphPickerContext>
     </View>
   )
 }
@@ -213,7 +307,13 @@ function GlyphPickerItem({
   children,
   isDisabled: ownDisabled = false,
   label,
+  onBlur,
+  onFocus,
+  onHoverIn,
+  onHoverOut,
   onPress,
+  onPressIn,
+  onPressOut,
   ref,
   style,
   testID,
@@ -221,9 +321,9 @@ function GlyphPickerItem({
   ...props
 }: GlyphPickerItemProps) {
   const theme = useTheme()
-  const state = use(GlyphPickerContext)
+  const group = use(GlyphPickerContext)
 
-  if (state === null) {
+  if (group === null) {
     throw new Error(
       'A GlyphPicker.Item is drawn inside a GlyphPicker, which holds its choice.',
     )
@@ -231,13 +331,23 @@ function GlyphPickerItem({
 
   const own = stylesOf(theme)
   const { colors, radii, sizing } = theme
-  const isDisabled = ownDisabled || state.isDisabled
-  const isSelected = state.selectedValue === value
+  const { store } = group
+  const isDisabled = ownDisabled || group.isDisabled
+  const isSelected = useSyncExternalStore(
+    store.subscribe,
+    () => store.read() === value,
+  )
   const feedback = usePressFeedback({
     color: colors.ink,
     corners: { borderRadius: radii.kansoMd },
     disabled: isDisabled,
     kanso: true,
+    onBlur,
+    onFocus,
+    onHoverIn,
+    onHoverOut,
+    onPressIn,
+    onPressOut,
   })
   const icon = useMemo<IconStyle>(
     () => ({ color: colors.ink, size: sizing.kansoIconLg }),
@@ -247,14 +357,17 @@ function GlyphPickerItem({
   return (
     <View ref={ref} style={style} testID={testID}>
       <Pressable
+        {...props}
+        {...feedback.handlers}
+        {...(Platform.OS === 'web'
+          ? { onKeyDown: spaceThen(store, value, isDisabled) }
+          : undefined)}
         aria-checked={isSelected}
         aria-disabled={isDisabled}
         aria-label={label}
-        role="radio"
-        {...props}
-        {...feedback.handlers}
         disabled={isDisabled}
-        onPress={chooseThen(state, value, onPress)}
+        onPress={chooseThen(store, value, onPress)}
+        role="radio"
         style={composeStyles<ViewStyle>(own.cell, feedback.ring)}
       >
         {feedback.layer}
@@ -270,6 +383,23 @@ function GlyphPickerItem({
       </Pressable>
     </View>
   )
+}
+
+// Space on a cell under web, which React Native Web presses a radio for only
+// on Enter: it chooses the cell, and the page does not scroll.
+function spaceThen(store: ChoiceStore, value: string, isDisabled: boolean) {
+  return (event: {
+    readonly nativeEvent: { readonly key: string; readonly repeat?: boolean }
+    readonly preventDefault: () => void
+  }) => {
+    if (event.nativeEvent.key !== KEY_SPACE) {
+      return
+    }
+    event.preventDefault()
+    if (!isDisabled && event.nativeEvent.repeat !== true) {
+      store.choose(value)
+    }
+  }
 }
 
 GlyphPicker.Item = GlyphPickerItem

@@ -19,6 +19,7 @@ import {
   WarningGlyph,
 } from '../../glyphs'
 import { ThemeScope } from '../../theme-scope'
+import { scopeFor } from '../../theme/scope'
 import { LARGE_TEXT, RIGHT_TO_LEFT } from '../../theming/samples'
 
 // GlyphPicker as laid out, which Jest cannot measure: 48px cells 8px apart,
@@ -53,6 +54,14 @@ function cellsIn(container: HTMLElement) {
   )
   expect(cells).toHaveLength(8)
   return cells
+}
+
+// A `#rrggbb` colour as the browser computes it, `rgb(r, g, b)`.
+function computedOf(hex: string) {
+  const channels = [1, 3, 5].map((start) =>
+    Number.parseInt(hex.slice(start, start + 2), 16),
+  )
+  return `rgb(${channels.join(', ')})`
 }
 
 // Renders `element` into a container of its own, `width` wide.
@@ -196,9 +205,20 @@ describe('GlyphPicker in Chromium', () => {
     await settled()
 
     const style = getComputedStyle(focused)
+    const { focusRing, ink } = scopeFor('light', {}).theme.colors
     expect(style.outlineWidth).toBe('2px')
     expect(style.outlineOffset).toBe('2px')
     expect(style.outlineStyle).toBe('solid')
+    expect(style.outlineColor).toBe(computedOf(focusRing))
+
+    // The chosen cell keeps its ring inside its edge beside the focus ring.
+    const rings = [...focused.querySelectorAll('div')].filter(
+      (node) => getComputedStyle(node).borderTopWidth === '2px',
+    )
+    expect(rings).toHaveLength(1)
+    expect(getComputedStyle(rings[0] ?? focused).borderTopColor).toBe(
+      computedOf(ink),
+    )
   })
 
   it('keeps its cells and glyphs at their size at twice the text', async () => {
