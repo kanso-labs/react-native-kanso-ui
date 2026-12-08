@@ -173,6 +173,17 @@ function contrastOf(colour: unknown, ground: unknown) {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
 }
 
+// The lead disc the item's icon sits in.
+function discOf() {
+  const disc = screen.getByTestId('item', {
+    includeHiddenElements: true,
+  }).parent
+  if (disc === null) {
+    throw new Error('expected the lead disc')
+  }
+  return disc
+}
+
 async function drawn(
   scheme: Scheme,
   product: ProductTheme | undefined,
@@ -284,6 +295,11 @@ function layerOf(pressable: TestInstance): TextStyle & ViewStyle {
   return layer
 }
 
+// A layout event `width` wide.
+function layoutOf(width: number) {
+  return { nativeEvent: { layout: { height: 0, width, x: 0, y: 0 } } }
+}
+
 function look(node: {
   props: { style?: StyleProp<TextStyle & ViewStyle> }
 }): TextStyle & ViewStyle {
@@ -323,6 +339,17 @@ function opacityOf(text: string) {
     }
   }
   throw new Error('expected a fading row')
+}
+
+// The text the title's runs are measured in, out of sight, and the view
+// across the row it sits in.
+function runsMeasure() {
+  const text = hosts().find((node) => node.props.onTextLayout !== undefined)
+  const row = text?.parent
+  if (text === undefined || row == null) {
+    throw new Error("expected the title's measure")
+  }
+  return { row, text }
 }
 
 function Sample({
@@ -427,6 +454,22 @@ describe('SpotlightCard', () => {
       expect(look(textNamed('Late')).color).toBe(light.colors.onCautionSoft)
     })
 
+    it('puts a status with no eyebrow at the end of its row, as on web', async () => {
+      await render(<SpotlightCard status="Late" title="Headline" />)
+
+      expect(look(screen.getByLabelText('Late')).justifyContent).toBe(
+        'flex-end',
+      )
+    })
+
+    it('spreads the eyebrow and the status to either end of their row', async () => {
+      await drawn('light', undefined, {})
+
+      expect(look(screen.getByLabelText('1 of 3, Late')).justifyContent).toBe(
+        'space-between',
+      )
+    })
+
     it('leaves the top row out when there is neither eyebrow nor status', async () => {
       await render(<SpotlightCard testID="card" title="Headline" />)
 
@@ -441,35 +484,62 @@ describe('SpotlightCard', () => {
       }
     })
 
-    describe('where a word of the title has no room beside the disc', () => {
+    describe('where a run of the title has no room beside the disc', () => {
       // The card's content is 320dp wide on a phone: the disc and its gap
       // leave the title 250dp of it.
       const ROW = 320
 
-      // Lays the title's measure out: the row, then its widest word.
-      async function measured(widest: number) {
-        await drawn('light', undefined, {})
-        const word = screen
-          .getAllByText('Headline', { includeHiddenElements: true })
-          .at(0)
-        if (word === undefined) {
-          throw new Error("expected the title's measure")
+      // Lays the title's measure out: the row, then its widest run, and, on
+      // iOS and Android, the lines the runs took.
+      async function measured(widest: number, lines?: number) {
+        const { row, text } = runsMeasure()
+        await fireEvent(row, 'layout', layoutOf(ROW))
+        await fireEvent(text, 'layout', layoutOf(widest))
+        if (lines !== undefined) {
+          await fireEvent(text, 'textLayout', {
+            nativeEvent: { lines: Array.from({ length: lines }, () => ({})) },
+          })
         }
-        const words = word.parent
-        const row = words?.parent
-        if (words === null || row == null) {
-          throw new Error("expected the title's measure")
-        }
-        await fireEvent(row, 'layout', {
-          nativeEvent: { layout: { height: 0, width: ROW, x: 0, y: 0 } },
-        })
-        await fireEvent(words, 'layout', {
-          nativeEvent: { layout: { height: 0, width: widest, x: 0, y: 0 } },
-        })
       }
 
-      it('keeps the title beside the disc where its widest word fits', async () => {
-        await measured(250)
+      it('measures every run on a line of its own, in one text', async () => {
+        await drawn(
+          'light',
+          undefined,
+          {},
+          <SpotlightCard icon={ITEM} title="Headline that runs on" />,
+        )
+        const { row, text } = runsMeasure()
+
+        expect(row.children).toHaveLength(1)
+        expect(text.props.numberOfLines).toBeUndefined()
+        expect(text.props.children).toBe('Headline\nthat\nruns\non')
+      })
+
+      it.each([
+        ['between Japanese characters', '見出しの行', '見\n出\nし\nの\n行'],
+        ['after a hyphen', 'Sign-in line', 'Sign-\nin\nline'],
+        ['never at a no-break space', '10\u00A0km', '10\u00A0km'],
+      ])('splits the runs %s', async (_, title, runs) => {
+        await drawn(
+          'light',
+          undefined,
+          {},
+          <SpotlightCard icon={ITEM} title={title} />,
+        )
+
+        expect(runsMeasure().text.props.children).toBe(runs)
+      })
+
+      it('hides the measure from a screen reader, so the title is read once', async () => {
+        await drawn('light', undefined, {})
+
+        expect(screen.getAllByText('Headline')).toHaveLength(1)
+      })
+
+      it('keeps the title beside the disc where its widest run fits', async () => {
+        await drawn('light', undefined, {})
+        await measured(250, 1)
         const { main, text } = mainRow()
 
         expect(main.flexDirection).toBe('row')
@@ -480,7 +550,8 @@ describe('SpotlightCard', () => {
       })
 
       it('gives the title the whole row, with the disc below it', async () => {
-        await measured(251)
+        await drawn('light', undefined, {})
+        await measured(251, 1)
         const { main, text } = mainRow()
 
         expect(main.flexDirection).toBe('column-reverse')
@@ -492,8 +563,9 @@ describe('SpotlightCard', () => {
         ).toBeUndefined()
       })
 
-      it('lets Android hyphenate a word wider than the whole row', async () => {
-        await measured(ROW)
+      it('lets Android hyphenate a run the measure had to break', async () => {
+        await drawn('light', undefined, {})
+        await measured(ROW - 12, 2)
 
         expect(mainRow().main.flexDirection).toBe('column-reverse')
         expect(textNamed('Headline').props.android_hyphenationFrequency).toBe(
@@ -507,6 +579,35 @@ describe('SpotlightCard', () => {
         expect(
           screen.getAllByText('Headline', { includeHiddenElements: true }),
         ).toHaveLength(1)
+      })
+
+      it.each([
+        ['', false],
+        [' under reduced motion', true],
+      ])(
+        'draws neither the disc nor the title until the first measure%s',
+        async (_, reduced) => {
+          mockReducedMotion = reduced
+          await drawn('light', undefined, {})
+
+          expect(mainRow().text.opacity).toBe(0)
+          expect(look(discOf()).opacity).toBe(0)
+          await measured(251, 1)
+          expect(mainRow().text.opacity).toBeUndefined()
+          expect(look(discOf()).opacity).toBeUndefined()
+          expect(mainRow().main.flexDirection).toBe('column-reverse')
+        },
+      )
+
+      it("never lays the next item out by the last one's measure", async () => {
+        mockReducedMotion = true
+        const view = await render(<Sample itemKey="first" />)
+        await measured(251, 1)
+        expect(mainRow().main.flexDirection).toBe('column-reverse')
+        await view.rerender(<Sample itemKey="second" />)
+
+        expect(mainRow().main.flexDirection).toBe('row')
+        expect(mainRow().text.opacity).toBe(0)
       })
     })
 
@@ -539,6 +640,28 @@ describe('SpotlightCard', () => {
 
       expect(card.props.role).toBe('region')
       expect(card.props['aria-labelledby']).toBe(title.props.nativeID)
+    })
+
+    it("names the region by the caller's own label on the web", async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
+      await render(
+        <>
+          <SpotlightCard aria-label="Label" testID="named" title="Headline" />
+          <SpotlightCard
+            aria-labelledby="elsewhere"
+            testID="labelled"
+            title="Headline"
+          />
+        </>,
+      )
+
+      expect(screen.getByTestId('named').props['aria-labelledby']).toBe(
+        undefined,
+      )
+      expect(screen.getByTestId('named').props['aria-label']).toBe('Label')
+      expect(screen.getByTestId('labelled').props['aria-labelledby']).toBe(
+        'elsewhere',
+      )
     })
   })
 
@@ -621,7 +744,7 @@ describe('SpotlightCard', () => {
   })
 
   describe('under forced colours on the web', () => {
-    it('draws a 1dp ink edge round the card and its filled actions', async () => {
+    it('draws a 1dp edge round the card and every action', async () => {
       jest.replaceProperty(Platform, 'OS', 'web')
       const matchMedia = jest.fn(() => ({
         addEventListener: jest.fn(),
@@ -646,6 +769,8 @@ describe('SpotlightCard', () => {
         expect(look(buttonNamed('Second action')).borderColor).toBe(
           light.colors.ink,
         )
+        // The outlined edge is the mode's button text, as on web.
+        expect(look(buttonNamed('Third action')).borderColor).toBe('ButtonText')
       } finally {
         Reflect.deleteProperty(globalThis, 'matchMedia')
       }

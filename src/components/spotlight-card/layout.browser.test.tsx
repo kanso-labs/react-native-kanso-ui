@@ -16,16 +16,30 @@ import { LARGE_TEXT, RIGHT_TO_LEFT } from '../../theming/samples'
 // room in half the row, as a large text size makes it on a phone, and side by
 // side again once it fits; the status under the eyebrow where their row is
 // full; the title beside the disc, and across the whole row with the disc
-// below it where a word of it has no room beside the disc, as a large text
-// size makes it on a phone; and the lead disc at the start edge either way
-// round. Jest lays
-// nothing out, so this is pinned here, in Chromium through
+// below it where a run of it has no room beside the disc, as a large text
+// size makes it on a phone, or as one long word makes it, while a title of
+// several words, or a Japanese one, wraps beside the disc; a lone status at
+// the end of its row; and the lead disc at the start edge either way round.
+// Jest lays nothing out, so this is pinned here, in Chromium through
 // `npm run test:storybook`.
 
 const containers: HTMLElement[] = []
 
 const ITEM = <CheckCircleGlyph />
 const CLOCK = <ClockGlyph />
+
+// A title of several words that wraps beside the disc on a phone.
+const WRAPPING = 'Headline that runs onto a second line'
+
+// A Japanese title wider than the room beside the disc on a phone, which
+// breaks between its characters.
+const JAPANESE = '二行目まで続く長い見出し'
+
+// One word wider than the room beside the disc on a phone.
+const LONG_WORD = 'Internationalization'
+
+// t-title's line height, which a title on one line is drawn in.
+const TITLE_LINE = 38
 
 // An eyebrow that leaves the status no room beside it on a phone at a large
 // text size, where "1 of 3" and the status still share a row.
@@ -51,7 +65,7 @@ function boxOf(container: HTMLElement, name: string) {
   return found.getBoundingClientRect()
 }
 
-function card(theme = {}, eyebrow = '1 of 3') {
+function card(theme = {}, eyebrow = '1 of 3', title = 'Headline') {
   return (
     <ThemeScope theme={theme}>
       <SpotlightCard
@@ -61,7 +75,7 @@ function card(theme = {}, eyebrow = '1 of 3') {
         status="Late"
         statusIcon={CLOCK}
         testID="card"
-        title="Headline"
+        title={title}
       >
         <SpotlightCard.Action>First action</SpotlightCard.Action>
         <SpotlightCard.Action variant="tonal">
@@ -204,6 +218,56 @@ describe("the spotlight card's layout", () => {
 
     expect(title.left).toBeGreaterThanOrEqual(disc.right + 14)
     expect(title.top).toBeLessThan(disc.bottom)
+  })
+
+  it.each([
+    ['of several words', WRAPPING],
+    ['in Japanese', JAPANESE],
+  ])(
+    'keeps a title %s beside the disc as it wraps on a phone',
+    async (_, title) => {
+      const container = await mounted(
+        `spotlight-wraps-${String(title.length)}`,
+        card({}, '1 of 3', title),
+        PHONE,
+      )
+      const disc = discOf(container)
+      const text = textBox(container, title)
+
+      expect(text.height).toBeGreaterThan(TITLE_LINE)
+      expect(text.left).toBeGreaterThanOrEqual(disc.right + 14)
+      expect(text.top).toBeLessThan(disc.bottom)
+    },
+  )
+
+  it('gives a word too long to sit beside the disc the whole row on a phone', async () => {
+    const container = await mounted(
+      'spotlight-long-word',
+      card({}, '1 of 3', LONG_WORD),
+      PHONE,
+    )
+    const whole = elementOf(container, 'card').getBoundingClientRect()
+    const disc = discOf(container)
+    const title = textBox(container, LONG_WORD)
+
+    expect(title.left).toBe(whole.left + 20)
+    expect(disc.top).toBeGreaterThanOrEqual(title.bottom)
+    expect(disc.left).toBe(whole.left + 20)
+  })
+
+  it('puts a status with no eyebrow at the end of its row', async () => {
+    const container = await mounted(
+      'spotlight-status-alone',
+      <ThemeScope>
+        <SpotlightCard status="Late" testID="card" title="Headline" />
+      </ThemeScope>,
+      WIDE,
+    )
+    const whole = elementOf(container, 'card').getBoundingClientRect()
+    const status = textBox(container, 'Late')
+
+    expect(whole.right - 20 - status.right).toBeLessThan(16)
+    expect(status.left - whole.left).toBeGreaterThan(whole.width / 2)
   })
 
   it('gives the title the whole row, with the disc below it, at a large text size', async () => {

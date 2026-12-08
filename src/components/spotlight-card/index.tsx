@@ -3,6 +3,7 @@ import type {
   LayoutChangeEvent,
   PressableProps,
   StyleProp,
+  TextLayoutEvent,
   TextStyle,
   ViewProps,
   ViewStyle,
@@ -38,6 +39,7 @@ import { composeStyles, themedStyles } from '../../theme/styles'
 import { useTypeRole, useWeightFace } from '../../typography/roles'
 import { Button } from '../button'
 import { Tag } from '../tag'
+import { runsOf } from './runs'
 
 // Kanso's SpotlightCard, as kanso-ui's draws it: the one thing that needs the
 // person now, with the actions that resolve it. No Material Design page draws
@@ -55,9 +57,11 @@ import { Tag } from '../tag'
 // - the top row, the eyebrow (`k-spot__eyebrow`, `t-label` at 600 in
 //   `on-spotlight-muted`) that counts the queue, "1 of 3", and the status, a
 //   caution `Tag` that says in words how late the item is, its icon extra.
-//   The tag drops under the eyebrow where the row has no room for both, as a
-//   large text size makes it on a phone. Both are text, so the row is one
-//   stop for a screen reader, read as "1 of 3, Late";
+//   A status with no eyebrow sits at the end of the row, where web's empty
+//   eyebrow pushes it. The tag drops under the eyebrow where the row has no
+//   room for both, as a large text size makes it on a phone, where web's row
+//   does not wrap. Both are text, so the row is one stop for a screen reader,
+//   read as "1 of 3, Late", where web reads the two apart;
 // - the main row, the 56dp `size-avatar-lg` lead disc in the button's
 //   `spotlight-button` fill with the item's icon at 28dp, then the title, a
 //   heading in the voice face at 32/38, Kanso's `t-title`, and the meta line,
@@ -68,20 +72,33 @@ import { Tag } from '../tag'
 //   `spotlight-button`, and up to two more two-up below it at 48dp, the tonal
 //   one in `spotlight-tonal` and the outlined one inside a 1dp
 //   `spotlight-line` edge, each 12dp either side of its label. One of the two
-//   alone takes the whole row, where Kanso's two-column grid would leave it
-//   half of one: a half-width button beside an empty cell reads as an action
-//   missing.
+//   alone takes the whole row, as on web, where Kanso's two-column grid would
+//   leave it half of one: a half-width button beside an empty cell reads as an
+//   action missing.
 //
-// **The title takes the whole row where a word of it has no room beside
-// the disc**, as a large text size makes it on a phone, and the disc moves
-// below it, where web keeps the two side by side and breaks the word inside
-// itself with `overflow-wrap: anywhere`. A title given as text measures its
-// widest word on one line, out of sight, against the row less the disc and
-// its gap, so a title that only wraps between words stays beside the disc.
-// Where that word is wider than the whole row too, Android breaks it with a
-// hyphen, through `android_hyphenationFrequency`; iOS has no such setting
-// for a text, and breaks the word between two letters with no hyphen. A title
-// given as anything but text is not measured and stays beside the disc.
+// **The title takes the whole row where a run of it has no room beside the
+// disc**, as a large text size makes it on a phone, and the disc moves below
+// it, where web keeps the two side by side and breaks the run inside itself
+// with `overflow-wrap: anywhere`. A run is a stretch of the title no line
+// break falls inside, split as the platforms' line breakers split it, which
+// ./runs.ts sets out: at breaking whitespace but never at a no-break space,
+// after a hyphen or a slash, between two Han, Hiragana or Katakana
+// characters, and in Thai, Lao, Khmer and Myanmar at `Intl.Segmenter`'s word
+// boundaries where the engine has it. So a title that only wraps between runs,
+// a Japanese one among them, stays beside the disc. A title given as text is
+// measured in one text, out of sight, each run on a line of its own and the
+// text as wide as its widest line, against the row less the disc and its gap.
+// Where a run is wider than the whole row too, the measure breaks it, and
+// Android breaks the title's with a hyphen, through
+// `android_hyphenationFrequency`; iOS has no such setting for a text, and
+// breaks it between two letters with no hyphen. A title given as anything but
+// text is not measured and stays beside the disc, and so is one in a script
+// the engine finds no words in, as Hermes does in Thai, Lao, Khmer and Myanmar.
+//
+// The disc and the title are laid out but not drawn until the title's first
+// measure arrives, so no frame draws them beside each other and then apart,
+// under reduced motion too, where nothing fades them in. The measure lives
+// with the item, so the next item is never laid out by the last one's.
 //
 // **The two-up actions stack where a label has no room in its half**, which
 // web leaves to the label wrapping inside it. Each measures its label on one
@@ -183,8 +200,8 @@ const styles = StyleSheet.create({
     flexBasis: 'auto',
     flexGrow: 0,
   },
-  // The measure of the title's words: the row's width, out of sight and out
-  // of the layout, holding each word on a line of its own.
+  // The measure of the title's runs: the row's width, out of sight and out
+  // of the layout.
   titleMeasure: {
     end: 0,
     opacity: 0,
@@ -193,9 +210,19 @@ const styles = StyleSheet.create({
     start: 0,
     top: 0,
   },
-  // The widest of those words, which this box shrinks to.
-  titleWords: {
+  // The runs, each on a line of its own, in one text that shrinks to the
+  // widest of them.
+  titleRuns: {
     alignSelf: 'flex-start',
+  },
+  // A lone status at the end of its row, where web's empty eyebrow pushes it.
+  topEnd: {
+    justifyContent: 'flex-end',
+  },
+  // The disc and the title, laid out but not drawn until the title's first
+  // measure arrives, so no frame draws them in the wrong arrangement.
+  unmeasured: {
+    opacity: 0,
   },
   whole: {
     flexBasis: '100%',
@@ -363,7 +390,7 @@ function actionStylesOf(
   }
   return variant === 'tonal'
     ? { ...row, edge: forcedEdge, fill: colors.spotlightTonal }
-    : { ...row, edge: colors.spotlightLine }
+    : { ...row, edge: forced ? 'ButtonText' : colors.spotlightLine }
 }
 
 /**
@@ -400,6 +427,110 @@ function Entering({
     <Animated.View style={composeStyles<AnimatedStyle<ViewStyle>>(style, fade)}>
       {children}
     </Animated.View>
+  )
+}
+
+/**
+ * The main row, the disc, the title and the meta line, keyed by the item, so
+ * its measure of the title is the item's own; see the header.
+ */
+function MainRow({
+  icon,
+  meta,
+  title,
+  titleId,
+}: {
+  readonly icon: ReactNode
+  readonly meta: ReactNode
+  readonly title: ReactNode
+  readonly titleId: string
+}) {
+  const theme = useTheme()
+  const { colors, sizing } = theme
+  const own = stylesOf(theme)
+  const voice = useTypeRole('tTitle')
+  const body = useTypeRole('tBody')
+  const lead = useMemo(
+    () => ({ color: colors.onSpotlightButton, size: LEAD_ICON }),
+    [colors.onSpotlightButton],
+  )
+  // The title's runs, measured where the title is text and there is a disc
+  // for it to share the row with.
+  const runs =
+    icon !== undefined &&
+    (typeof title === 'string' || typeof title === 'number')
+      ? (runsOf(String(title)) ?? [])
+      : []
+  const [row, setRow] = useState<number>()
+  const [widest, setWidest] = useState<number>()
+  const [wraps, setWraps] = useState(false)
+  const measureRow = useCallback((event: LayoutChangeEvent) => {
+    setRow(event.nativeEvent.layout.width)
+  }, [])
+  const measureRuns = useCallback((event: LayoutChangeEvent) => {
+    setWidest(event.nativeEvent.layout.width)
+  }, [])
+  const countLines = useCallback(
+    (event: TextLayoutEvent) => {
+      setWraps(event.nativeEvent.lines.length > runs.length)
+    },
+    [runs.length],
+  )
+  const measuring = runs.length > 0
+  const shown = !measuring || (row !== undefined && widest !== undefined)
+  const stacked =
+    measuring &&
+    row !== undefined &&
+    row > 0 &&
+    (wraps || (widest ?? 0) > row - sizing.kansoAvatarLg - LEAD_GAP)
+  // A run wider than the whole row, which the measure had to break.
+  const hyphenate = stacked && wraps
+  const unseen = shown ? undefined : styles.unmeasured
+
+  return (
+    <Entering
+      style={
+        stacked ? composeStyles<ViewStyle>(own.main, styles.stacked) : own.main
+      }
+    >
+      {measuring ? (
+        <View {...HIDDEN} onLayout={measureRow} style={styles.titleMeasure}>
+          <NativeText
+            onLayout={measureRuns}
+            onTextLayout={countLines}
+            style={composeStyles<TextStyle>(voice, own.title, styles.titleRuns)}
+          >
+            {runs.join('\n')}
+          </NativeText>
+        </View>
+      ) : null}
+      {icon === undefined ? null : (
+        <View {...HIDDEN} style={composeStyles<ViewStyle>(own.lead, unseen)}>
+          <IconStyleContext value={lead}>{icon}</IconStyleContext>
+        </View>
+      )}
+      <View
+        style={composeStyles<ViewStyle>(
+          styles.text,
+          stacked ? styles.textWhole : undefined,
+          unseen,
+        )}
+      >
+        <NativeText
+          android_hyphenationFrequency={hyphenate ? 'normal' : undefined}
+          nativeID={titleId}
+          role="heading"
+          style={composeStyles<TextStyle>(voice, own.title)}
+        >
+          {title}
+        </NativeText>
+        {meta === undefined ? null : (
+          <NativeText style={composeStyles<TextStyle>(body, own.meta)}>
+            {meta}
+          </NativeText>
+        )}
+      </View>
+    </Entering>
   )
 }
 
@@ -503,18 +634,12 @@ function SpotlightCard({
   const label = useTypeRole('tLabel')
   // The eyebrow at `t-label`'s size and Kanso's 600, in that weight's face.
   const strong = useWeightFace('tLabel', typography.weightSemibold)
-  const voice = useTypeRole('tTitle')
-  const body = useTypeRole('tBody')
   const ground = useMemo(
     () => ({
       fill: colors.spotlight,
       mark: { count: colors.spotlight, fill: colors.onSpotlight },
     }),
     [colors.onSpotlight, colors.spotlight],
-  )
-  const lead = useMemo(
-    () => ({ color: colors.onSpotlightButton, size: LEAD_ICON }),
-    [colors.onSpotlightButton],
   )
   // The two rows that fade are siblings, so each takes its own key from the
   // item's.
@@ -524,36 +649,18 @@ function SpotlightCard({
   // text it can read.
   const topName = nameOf([eyebrow, status])
   const hasTop = eyebrow !== undefined || status !== undefined
-  // The title's widest word against the row, measured where the title is
-  // text and there is a disc for it to share the row with.
-  const words =
-    icon !== undefined &&
-    (typeof title === 'string' || typeof title === 'number')
-      ? String(title)
-          .split(/\s+/u)
-          .filter((word) => word !== '')
-      : []
-  const [row, setRow] = useState(0)
-  const [widest, setWidest] = useState(0)
-  const measureRow = useCallback((event: LayoutChangeEvent) => {
-    setRow(event.nativeEvent.layout.width)
-  }, [])
-  const measureWords = useCallback((event: LayoutChangeEvent) => {
-    setWidest(event.nativeEvent.layout.width)
-  }, [])
-  const stacked =
-    words.length > 0 &&
-    row > 0 &&
-    widest > row - theme.sizing.kansoAvatarLg - LEAD_GAP
-  // A word as wide as the whole row: the measure holds it to the row's
-  // width, which is all it can report.
-  const hyphenate = stacked && widest >= row - 0.5
 
   return (
     <GroundContext value={ground}>
       <View
         {...(Platform.OS === 'web'
-          ? { 'aria-labelledby': titleId, role: 'region' as const }
+          ? {
+              // A caller's own name for the region wins over the title, as
+              // on web.
+              'aria-labelledby':
+                props['aria-label'] === undefined ? titleId : undefined,
+              role: 'region' as const,
+            }
           : undefined)}
         {...props}
         style={composeStyles<ViewStyle>(
@@ -567,7 +674,11 @@ function SpotlightCard({
             <View
               accessible={topName !== undefined}
               aria-label={topName}
-              style={own.top}
+              style={
+                eyebrow === undefined
+                  ? composeStyles<ViewStyle>(own.top, styles.topEnd)
+                  : own.top
+              }
             >
               {eyebrow === undefined ? null : (
                 <NativeText
@@ -584,56 +695,13 @@ function SpotlightCard({
             </View>
           </Entering>
         ) : null}
-        <Entering
+        <MainRow
+          icon={icon}
           key={keyOf('main')}
-          style={
-            stacked
-              ? composeStyles<ViewStyle>(own.main, styles.stacked)
-              : own.main
-          }
-        >
-          {words.length === 0 ? null : (
-            <View {...HIDDEN} onLayout={measureRow} style={styles.titleMeasure}>
-              <View onLayout={measureWords} style={styles.titleWords}>
-                {words.map((word, index) => (
-                  <NativeText
-                    // oxlint-disable-next-line react/no-array-index-key -- a word can repeat, and the list is the title's own order
-                    key={index}
-                    numberOfLines={1}
-                    style={composeStyles<TextStyle>(voice, own.title)}
-                  >
-                    {word}
-                  </NativeText>
-                ))}
-              </View>
-            </View>
-          )}
-          {icon === undefined ? null : (
-            <View {...HIDDEN} style={own.lead}>
-              <IconStyleContext value={lead}>{icon}</IconStyleContext>
-            </View>
-          )}
-          <View
-            style={composeStyles<ViewStyle>(
-              styles.text,
-              stacked ? styles.textWhole : undefined,
-            )}
-          >
-            <NativeText
-              android_hyphenationFrequency={hyphenate ? 'normal' : undefined}
-              nativeID={titleId}
-              role="heading"
-              style={composeStyles<TextStyle>(voice, own.title)}
-            >
-              {title}
-            </NativeText>
-            {meta === undefined ? null : (
-              <NativeText style={composeStyles<TextStyle>(body, own.meta)}>
-                {meta}
-              </NativeText>
-            )}
-          </View>
-        </Entering>
+          meta={meta}
+          title={title}
+          titleId={titleId}
+        />
         {children === undefined ? null : (
           <SpotlightActions>{children}</SpotlightActions>
         )}

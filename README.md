@@ -1014,12 +1014,23 @@ that sets them reaches it.
 - **The two-up actions stack** where a label has no room in half the row, as a
   large text size makes it on a phone, rather than breaking the label word by
   word. The web lets the label wrap instead.
-- **The title takes the whole row** where a word of a title given as text has no
-  room beside the disc, as a large text size makes it on a phone, and the disc
-  moves below it, rather than breaking the word inside itself as the web does. A
-  word wider than the whole row still breaks: with a hyphen on Android, and
-  between two letters with none on iOS, which has no hyphenation setting for a
-  text.
+- **The title takes the whole row** where a run of a title given as text has no
+  room beside the disc, as a large text size or one long word makes it on a
+  phone, and the disc moves below it, rather than breaking the run inside itself
+  as the web does. A run is a stretch no line break falls inside, split as the
+  platforms split a line: at breaking whitespace but never at a no-break space
+  (U+00A0, U+2007, U+202F), after a hyphen or a slash, between two Han, Hiragana
+  or Katakana characters, and in Thai, Lao, Khmer and Myanmar at
+  `Intl.Segmenter`'s word boundaries. So a title that wraps between runs, a
+  Japanese one among them, stays beside the disc. Hermes has no
+  `Intl.Segmenter`, so there a title in one of those four scripts is not
+  measured and stays beside the disc. A run wider than the whole row still
+  breaks: with a hyphen on Android, and between two letters with none on iOS,
+  which has no hyphenation setting for a text.
+- **The status drops under the eyebrow** where their row has no room for both,
+  as a large text size makes it on a phone. The web's top row does not wrap.
+- **The top row is one stop for a screen reader**, read as "1 of 3, Late", where
+  the web reads the eyebrow and the status apart.
 - **The status is a caution `Tag`**, so it takes Tag's look and its forced
   colours edge on the web.
 
