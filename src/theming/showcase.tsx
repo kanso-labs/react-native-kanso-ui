@@ -77,6 +77,7 @@ import { NumberField } from '../components/number-field'
 import { Popover } from '../components/popover'
 import { ProductIcon } from '../components/product-icon'
 import { ProgressIndicator } from '../components/progress-indicator'
+import { ProgressRing } from '../components/progress-ring'
 import { Radio, RadioGroup } from '../components/radio-group'
 import { RangeCalendar } from '../components/range-calendar'
 import { SearchField } from '../components/search-field'
@@ -1702,6 +1703,36 @@ function Showcase({ name }: ShowcaseProps) {
             shape="wavy"
             value={60}
             variant="circular"
+          />
+        </View>
+      </Section>
+
+      <Section
+        description="The three states of a large ring: active, its arc in the accent over a container track with the accent pill; paused, its arc in ink with a pause glyph; done, the whole ring in ink with a check. The number is ink in the mono face and the words around it ink-muted, so a scheme that moves accent, ink, ink-muted or container moves the ring."
+        title="ProgressRing"
+      >
+        <View style={styles.row}>
+          <ProgressRing
+            caption="Supporting line"
+            label="Label"
+            statusLabel="Active"
+            value={44}
+            valueLabel="01:00"
+          />
+          <ProgressRing
+            caption="Supporting line"
+            label="Label"
+            status="paused"
+            statusLabel="Paused"
+            value={44}
+            valueLabel="01:00"
+          />
+          <ProgressRing
+            caption="Supporting line"
+            label="Label"
+            status="done"
+            statusLabel="Done"
+            valueLabel="02:00"
           />
         </View>
       </Section>

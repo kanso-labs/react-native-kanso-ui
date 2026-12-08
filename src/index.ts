@@ -299,6 +299,13 @@ export type {
   ProgressIndicatorTone,
   ProgressIndicatorVariant,
 } from './components/progress-indicator'
+export { ProgressRing } from './components/progress-ring'
+export type {
+  ProgressRingKind,
+  ProgressRingProps,
+  ProgressRingSize,
+  ProgressRingStatus,
+} from './components/progress-ring'
 export { Radio, RadioGroup } from './components/radio-group'
 export type {
   RadioGroupOrientation,
