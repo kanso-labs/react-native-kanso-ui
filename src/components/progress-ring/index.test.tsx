@@ -254,6 +254,23 @@ function number() {
   return screen.getByTestId('progress-ring-number', HIDDEN)
 }
 
+// How far the drawn number's farthest corner reaches past the inside edge of
+// the stroke, in a ring `width` across at `fontScale`, from the size and line
+// height the number is given and Roboto Mono's advance, 0.6em a character:
+// at most zero when it is clear of it.
+function overlapOfStroke(
+  size: ProgressRingSize,
+  width: number,
+  fontScale: number,
+) {
+  const { fontSize = 0, lineHeight = 0 } = look(number())
+  const characters = String(number().props.children).length
+  const halfWidth = (fontSize * fontScale * 0.6 * characters) / 2
+  const halfHeight = (lineHeight * fontScale) / 2
+  const stroke = (size === 'md' ? 14 / 280 : 16 / 340) * width
+  return Math.hypot(halfWidth, halfHeight) - (width / 2 - stroke)
+}
+
 function paths() {
   return (
     screen.root
@@ -523,20 +540,32 @@ describe('ProgressRing', () => {
       expect(look(number()).fontSize).toBe(typography.tFigureHeroSize)
     })
 
+    it.each<[ProgressRingSize, number, number]>([
+      ['md', 280, typography.tFigureHeroSize],
+      ['lg', 340, typography.tFigureHeroLargeSize],
+    ])(
+      'sets "10,000" at its style’s size at rest in %s, clear of the stroke',
+      async (size, diameter, styleSize) => {
+        await render(<Ring size={size} valueLabel="10,000" />)
+        await layOut(diameter)
+
+        expect(look(number()).fontSize).toBe(styleSize)
+        expect(overlapOfStroke(size, diameter, 1)).toBeLessThanOrEqual(0)
+      },
+    )
+
     it.each<[ProgressRingSize, number]>([
       ['md', 280],
       ['lg', 340],
     ])(
-      'sets "1:28:00" smaller in %s, to what fits the ring',
+      'sets "1:28:00" smaller in %s, to what fits the ring, clear of the stroke',
       async (size, diameter) => {
         await render(<Ring size={size} valueLabel="1:28:00" />)
         await layOut(diameter)
 
         const { fontSize = 0, lineHeight = 0 } = look(number())
-        expect(fontSize).toBeCloseTo((diameter * 0.72) / (7 * 0.6), 5)
-        // Roboto Mono's advance, 0.6em, times its characters: inside the
-        // content's padding, 12% each side, and so clear of the stroke.
-        expect(fontSize * 0.6 * 7).toBeLessThan(diameter * 0.76)
+        expect(fontSize).toBeCloseTo((diameter * 0.83) / (7 * 0.6), 5)
+        expect(overlapOfStroke(size, diameter, 1)).toBeLessThanOrEqual(0)
         expect(lineHeight / fontSize).toBeCloseTo(
           size === 'md'
             ? typography.tFigureHeroLineHeight / typography.tFigureHeroSize
@@ -546,6 +575,15 @@ describe('ProgressRing', () => {
         )
       },
     )
+
+    it('lets the number take more of the ring than the words above and below it', async () => {
+      await render(<Ring valueLabel="1:28:00" />)
+
+      expect(look(number()).maxWidth).toBeUndefined()
+      for (const word of [words()[0], words()[2]]) {
+        expect(look(word).maxWidth ?? look(word.parent!).maxWidth).toBe('76%')
+      }
+    })
   })
 
   describe('enlarged text', () => {
@@ -575,9 +613,8 @@ describe('ProgressRing', () => {
 
       const { fontSize = 0, lineHeight = 0 } = look(number())
       // Drawn at twice the size it is given, as the device scales it.
-      const drawn = fontSize * 2
-      expect(drawn).toBeCloseTo((320 * 0.72) / (7 * 0.6), 5)
-      expect(drawn * 0.6 * 7).toBeLessThan(320 * 0.76)
+      expect(fontSize * 2).toBeCloseTo((320 * 0.83) / (7 * 0.6), 5)
+      expect(overlapOfStroke('md', 320, 2)).toBeLessThanOrEqual(0)
       expect(lineHeight).toBeLessThan(typography.tFigureHeroLineHeight)
       for (const word of words()) {
         expect(word.props.numberOfLines).toBeUndefined()

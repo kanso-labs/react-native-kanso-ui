@@ -109,7 +109,8 @@ const LargerText: Story = {
 }
 
 // A timer past an hour, whose seven characters are set smaller than
-// "28:00" so they stay clear of the stroke.
+// "28:00" so they stay clear of the stroke. Up to six characters, "10,000"
+// as in Amount, keep their style's size.
 const LongerNumber: Story = {
   args: { maxValue: 120, value: 32, valueLabel: '1:28:00' },
 }

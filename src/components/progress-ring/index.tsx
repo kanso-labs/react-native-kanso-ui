@@ -173,15 +173,22 @@ const GEOMETRY = {
 } as const
 
 // The number's size: the style's, capped so the number fits the share of the
-// ring's width it may take, FIT of it, as web's is. Roboto Mono gives every
-// character an advance of 0.6em, so the number is that times its characters
-// wide, and the cap is written from the count: "28:00" fits at rest in
-// either size, "1:28:00" is set smaller, and at twice the text in a ring held
-// to a phone's width each is set to what the ring can hold.
-const FIT = 0.72
+// ring's width it may take, FIT of it, as web's is, which leaves the corners
+// of the figures clear of the stroke. Roboto Mono gives every character an
+// advance of 0.6em, so the number is that times its characters wide, and the
+// cap is written from the count: up to six characters, "28:00" or "10,000",
+// keep their style's size at rest in either size; "1:28:00" is set smaller;
+// and at twice the text in a ring held to its container each is set to what
+// the ring can hold. The advance is Roboto Mono's alone: digits it lacks,
+// such as Arabic-Indic ones, fall back to another face whose widths the cap
+// does not know, which a five-character number still fits.
+const FIT = 0.83
 const ADVANCE = 0.6
 
 const GAP = 4
+// The share of the ring's width the words above and below the number wrap
+// within, as web's 12% padding either side leaves them.
+const WORDS = '76%'
 const GLYPH = 18
 const WORD_WEIGHT = 600
 
@@ -210,7 +217,6 @@ const styles = StyleSheet.create({
     gap: GAP,
     justifyContent: 'center',
     left: 0,
-    paddingHorizontal: '12%',
     position: 'absolute',
     right: 0,
     top: 0,
@@ -227,13 +233,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexDirection: 'row',
     gap: GAP,
+    maxWidth: WORDS,
   },
   root: {
     aspectRatio: 1,
     maxWidth: '100%',
   },
+  // The caption is held to the eyebrow's width, while the number, whose cap
+  // keeps it clear of the stroke, may take more of the ring's.
   text: {
+    maxWidth: WORDS,
     textAlign: 'center',
+  },
+  // The eyebrow's word wraps inside the row beside its mark.
+  word: {
+    flexShrink: 1,
   },
 })
 
@@ -466,6 +480,7 @@ function ProgressRing({
               <NativeText
                 style={composeStyles<TextStyle>(
                   labelRole,
+                  styles.word,
                   own.eyebrow,
                   status === 'active' ? undefined : wordFace,
                   status === 'active' ? undefined : own.word,

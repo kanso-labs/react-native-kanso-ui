@@ -14,7 +14,8 @@ import { ThemeScope } from '../../theme-scope'
 import { LARGE_TEXT, RIGHT_TO_LEFT } from '../../theming/samples'
 
 // ProgressRing as laid out, which Jest cannot measure: each size's diameter;
-// the number clear of the stroke at rest, with a longer number, and at twice
+// the number clear of the stroke at rest, "10,000" at its style's size, a
+// longer number set smaller, and at twice
 // the text in a ring held to a phone's width, where the ring is no wider
 // than its container; and right to left, the drawing turned as it is left to
 // right. In Chromium, through `npm run test:storybook`.
@@ -158,6 +159,26 @@ describe('ProgressRing in Chromium', () => {
 
       expect(box.width).toBeCloseTo(diameter, 0)
       expect(box.height).toBeCloseTo(diameter, 0)
+      expect(overlapOfStroke(container, size)).toBeLessThanOrEqual(0)
+    },
+  )
+
+  it.each([
+    ['md', 64],
+    ['lg', 76],
+  ] as const)(
+    'sets "10,000" at %s’s full %spx, clear of the stroke',
+    async (size, fontSize) => {
+      const container = await mounted(
+        `progress-ring-amount-${size}`,
+        ring({ size, valueLabel: '10,000' }),
+      )
+      const number = byTestId(container, 'progress-ring-number')
+
+      expect(Number.parseFloat(getComputedStyle(number).fontSize)).toBeCloseTo(
+        fontSize,
+        1,
+      )
       expect(overlapOfStroke(container, size)).toBeLessThanOrEqual(0)
     },
   )
