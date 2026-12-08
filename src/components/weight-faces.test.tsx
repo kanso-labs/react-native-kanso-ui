@@ -16,6 +16,7 @@ import { Meter } from './meter'
 import { NavigationPane } from './navigation-pane'
 import { SegmentedButton } from './segmented-button'
 import { StatusMark } from './status-mark'
+import { Tag } from './tag'
 import { TextField } from './text-field'
 
 // The faces the app has registered with expo-font, which a case fills in.
@@ -85,6 +86,7 @@ function styleOf(element: {
 // change, so each names the face for the weight it draws.
 const CASES: readonly (readonly [string, ReactElement, string, string])[] = [
   ['a chip’s label at 500', <Chip key="chip">Label</Chip>, 'Label', 'Medium'],
+  ['a tag at 700', <Tag key="tag">Label</Tag>, 'Label', 'Bold'],
   [
     'a chosen segment at 600',
     <SegmentedButton aria-label="Label" defaultSelectedKeys={FIRST} key="seg">

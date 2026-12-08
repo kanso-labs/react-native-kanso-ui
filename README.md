@@ -901,6 +901,47 @@ that has not moved and silently stops reaching these:
 | `--kui-state-layer-opacity-*`                                              | `--kui-state-layer-opacity-kanso-*`                                                                             |
 | `--kui-motion-duration-long2`, `--kui-motion-easing-emphasized` (the pill) | `--kui-motion-duration-short2`, `--kui-motion-easing-standard`                                                  |
 
+### Upgrading to Kanso's Tag
+
+Tag is Kanso's status pill, as kanso-ui's is. Every name and prop still
+compiles, but these change what a call site draws:
+
+- **A tag is a 26dp pill**, 10dp either side of its words at 12/16 and weight
+  700 in `t-caption`'s face, and 5dp above and below them, where it was a label
+  small tag on the 8dp corner with a 1dp border, a visible rule when outlined.
+  It has no rule outside forced colours on the web, where it draws a 1dp border
+  in `ink`, which the mode recolours.
+- **The tones are Kanso's**: `neutral` is `ink` on `container`, where it was on
+  surface variant on surface container highest, and `positive` and `negative`
+  their soft fills under their own on-colours, where they took their containers.
+  `accent`, `accent-soft`, `caution` and `critical` are new: the product colour
+  for the one thing happening now, its quiet fill for what comes next, late or
+  needing attention, and an error.
+- **`icon` is new**: a 16dp icon before the words, in their colour, hidden from
+  a screen reader since the words already say it. An icon passed among the
+  children is still drawn as given, at 16dp.
+- **The words wrap inside the pill rather than being cut off** when a tag is
+  wider than what holds it, as a large text size can make it on a phone. They
+  stay on one line otherwise.
+
+**Deprecated, and kept working until a later breaking release:**
+
+| Deprecated                    | What it draws now                                | Use instead          |
+| ----------------------------- | ------------------------------------------------ | -------------------- |
+| Tag's `tone="primary"`        | `tone="accent-soft"`, with a development warning | `tone="accent-soft"` |
+| Tag's `variant`, `"outlined"` | the filled tag, with a development warning       | leave `variant` out  |
+
+**`--kui-*` overrides aimed at Tag need Kanso's names:**
+
+| No longer reaches Tag                                                                                    | Override instead                                                                                        |
+| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `--kui-color-surface-container-highest`, `--kui-color-on-surface-variant`, `--kui-color-outline-variant` | `--kui-color-container`, `--kui-color-ink`                                                              |
+| `--kui-color-primary-container`, `--kui-color-on-primary-container`, `--kui-color-primary`               | `--kui-color-accent-soft`, `--kui-color-on-accent-soft`                                                 |
+| `--kui-color-positive-container`, `--kui-color-negative-container` and their on-colours                  | `--kui-color-positive-soft`, `--kui-color-negative-soft` and their on-colours                           |
+| `--kui-color-positive`, `--kui-color-negative`, for the outlined tag's rule and words                    | `--kui-color-on-positive-soft`, `--kui-color-on-negative-soft`                                          |
+| `--kui-radius-sm`, `--kui-spacing-xs`, `--kui-spacing-sm`, `--kui-spacing-xxs`                           | `--kui-radius-kanso-pill`, `--kui-spacing-kanso-xs`; the 26dp height, 10dp sides and 5dp ends are fixed |
+| `--kui-typography-label-small-*`                                                                         | `--kui-typography-t-caption-*`, at `--kui-typography-weight-bold`                                       |
+
 ### Upgrading to a product's own colour
 
 From 0.20.0 the library carries no product's colours. `ThemeScope`'s `product`

@@ -68,9 +68,7 @@ function SupportingContent() {
             {label}
           </Text>
         ))}
-        <Tag tone="neutral" variant="outlined">
-          Label
-        </Tag>
+        <Tag>Label</Tag>
       </Stack>
     </Card>
   )

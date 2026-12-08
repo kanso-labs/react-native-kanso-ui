@@ -6,133 +6,184 @@ import { Text as NativeText, StyleSheet, View } from 'react-native'
 
 import type { IconStyle } from '../../glyphs/icon-style'
 
+import { warnDeprecated } from '../../deprecation'
+import { useForcedColors } from '../../field/contrast'
 import { IconStyleContext } from '../../glyphs/icon-style'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
-import { useTypeRole } from '../../typography/roles'
+import { useTypeRole, useWeightFace } from '../../typography/roles'
 
-// A tag states something about what it sits beside, such as a count, a status
-// or a version, and is never itself the thing you press. That is the whole
+// A tag states something about what it sits beside, such as a status, a count
+// or an attribute, and is never itself the thing you press. That is the whole
 // line between this and Chip: a chip is a two-state button, so reaching for
 // one to draw a read-only label puts a control in the accessibility tree that
 // nothing can operate. The view takes no press and no role.
 //
-// Both variants carry a 1dp border, and `filled` makes it transparent rather
-// than dropping it, so a tag is the same size either way. Emphasising one tag
-// in a row otherwise nudges its neighbours by a dp each side.
+// It is Kanso's status pill, the word form of its Badge page, as kanso-ui's
+// Tag draws it: a 26dp pill, 10dp either side of one to three words at 12/16
+// and weight 700, with an optional 16dp icon before them, tucked 2dp into the
+// padding. The page's 26dp and 10dp are its own, between the sizing and
+// spacing scales' steps, so they are literals here as on web. It has no
+// pressed, hover or focus state: it changes with the data, and each state is
+// a different word, so colour is never the only cue.
 //
 // Tabular figures are unconditional, for the same reason Currency sets them:
-// what ends up in a tag is mostly numeric, such as counts, versions and ports,
-// and a stack of them down a list wobbles on proportional digits. Text that
-// carries no digits is unaffected.
+// a column of tags holding times or counts wobbles on proportional digits.
+// Text that carries no digits is unaffected.
 //
-// No Material Design page draws a tag, as on web. The badges page's large
-// badge is the nearest, a label-small count on an 8dp corner, and that is the
-// type and the corner here. A tag stands beside a word rather than on an icon,
-// so it takes the padding and the 1dp rule above in place of the badge's 16dp
-// box, and the container roles in place of the badge's error pair, since it
-// names a state rather than flagging one.
+// The tones follow the Badge page's names. `accent` is the solid product
+// colour, which Kanso keeps for the one thing happening now, and
+// `accent-soft` its quiet container. Avatar's page names its soft fill
+// `accent`, so the same word draws differently on the two components.
+//
+// Material Design's `primary` tone and `outlined` variant are deprecated, as
+// on web. They draw the `accent-soft` tone and the filled tag, and say so once
+// in development.
 //
 // A tag labels something else, so it is never what makes a row wrap or
-// shrink: `flexShrink: 0` holds its width, and its label stays on one line.
+// shrink: `flexShrink: 0` holds its width. Its words stay on one line while
+// the tag fits what holds it. Web keeps them on one line whatever happens; a
+// device's text size can make one tag wider than a phone's column, and there
+// the words wrap inside the pill rather than being cut off, so a state is
+// never read in part.
+//
+// Under forced colours on the web the fill is painted over, so the pill draws
+// a 1dp border in `ink`, which the mode recolours, as web's draws one in
+// `CanvasText`. Unlike web's, which keeps its padding beside the border and
+// grows 2dp wider, it gives the border's width back out of the padding, so a
+// tag keeps its size whatever the mode. iOS and Android have no such mode.
+//
+// A line of `t-caption` is 16dp, so 5dp above and below it makes the 26dp
+// pill: one line is exactly 26dp, and words that wrap or a large text size
+// keep the same 5dp between them and the fill's edge.
+
+// Kanso's pill, its own measures between the scales' steps; see the header.
+const HEIGHT = 26
+const BLOCK_PADDING = 5
+const INLINE_PADDING = 10
+// How far the icon is tucked into the padding before it.
+const ICON_TUCK = 2
+const FORCED_BORDER = 1
+
 const styles = StyleSheet.create({
   label: {
-    flexShrink: 0,
+    flexShrink: 1,
     fontVariant: ['tabular-nums'],
+    letterSpacing: 0,
   },
 })
 
-const stylesOf = themedStyles(({ radii, spacing }) =>
+const stylesOf = themedStyles(({ colors, radii, sizing, spacing }) =>
   StyleSheet.create({
     base: {
       alignItems: 'center',
-      borderRadius: radii.sm,
-      borderWidth: 1,
+      borderRadius: radii.kansoPill,
       flexDirection: 'row',
       flexShrink: 0,
-      gap: spacing.xs,
-      paddingHorizontal: spacing.sm,
-      paddingVertical: spacing.xxs,
+      gap: spacing.kansoXs,
+      maxWidth: '100%',
+      minHeight: HEIGHT,
+      paddingHorizontal: INLINE_PADDING,
+      paddingVertical: BLOCK_PADDING,
+    },
+    forced: {
+      borderColor: colors.ink,
+      borderWidth: FORCED_BORDER,
+      paddingHorizontal: INLINE_PADDING - FORCED_BORDER,
+      paddingVertical: BLOCK_PADDING - FORCED_BORDER,
+    },
+    // Its own slot, Kanso's small icon square as web's 16 by 16 box is, so
+    // an icon of any size lines up on the label's middle, tucked into the
+    // padding before it.
+    icon: {
+      alignItems: 'center',
+      flexShrink: 0,
+      height: sizing.kansoIconSm,
+      justifyContent: 'center',
+      marginStart: -ICON_TUCK,
+      width: sizing.kansoIconSm,
     },
   }),
 )
 
-// `neutral` draws from the surface roles rather than a colour of its own,
-// which is what lets it state something without ranking it. The other three
-// name a direction, and are the same three Currency uses, plus primary for the
-// notable-but-not-good-or-bad case.
-//
-// Outlined takes the tone at full strength for both the rule and the text,
-// rather than the on-container pairing filled uses. There is no container
-// there for an on-colour to be legible against, since the surface is the
-// background, so the container roles would read as washed out.
-const tonesOf = themedStyles(({ colors }) => ({
-  filled: {
-    negative: toneOf(
-      colors.negativeContainer,
-      'transparent',
-      colors.onNegativeContainer,
-    ),
-    neutral: toneOf(
-      colors.surfaceContainerHighest,
-      'transparent',
-      colors.onSurfaceVariant,
-    ),
-    positive: toneOf(
-      colors.positiveContainer,
-      'transparent',
-      colors.onPositiveContainer,
-    ),
-    primary: toneOf(
-      colors.primaryContainer,
-      'transparent',
-      colors.onPrimaryContainer,
-    ),
-  },
-  outlined: {
-    negative: toneOf('transparent', colors.negative, colors.negative),
-    neutral: toneOf(
-      'transparent',
-      colors.outlineVariant,
-      colors.onSurfaceVariant,
-    ),
-    positive: toneOf('transparent', colors.positive, colors.positive),
-    primary: toneOf('transparent', colors.primary, colors.primary),
-  },
-}))
+// Each tone is a soft container under its own on-colour, apart from two:
+// `neutral`, the plain `container` under `ink`, which states without
+// ranking, and `accent`, the product colour itself under `on-accent`.
+// `positive` and `negative` are the pair Currency and Figure use; `caution`
+// is late or needs attention; `critical` is for errors alone, so money over
+// budget, `negative`, never reads as a broken field.
+const tonesOf = themedStyles(
+  ({ colors }): Readonly<Record<DrawnTone, ToneStyles>> => ({
+    accent: toneOf(colors.accent, colors.onAccent),
+    'accent-soft': toneOf(colors.accentSoft, colors.onAccentSoft),
+    caution: toneOf(colors.cautionSoft, colors.onCautionSoft),
+    critical: toneOf(colors.criticalSoft, colors.onCriticalSoft),
+    negative: toneOf(colors.negativeSoft, colors.onNegativeSoft),
+    neutral: toneOf(colors.container, colors.ink),
+    positive: toneOf(colors.positiveSoft, colors.onPositiveSoft),
+  }),
+)
+
+// The tones a tag draws: every tone but the deprecated `primary`, which draws
+// `accent-soft`.
+type DrawnTone = Exclude<TagTone, 'primary'>
 
 type TagProps = ViewProps & {
   /**
-   * What the tag says. A string or a number is drawn as its label, and runs
-   * of them as one label; anything else, such as an icon, is drawn as given,
-   * handed the tag's colour and size through `useIconStyle()`.
+   * What the tag says. A string or a number is drawn as its words, and runs
+   * of them as one label; anything else is drawn as given, handed the tag's
+   * colour and size through `useIconStyle()`.
    */
   readonly children?: ReactNode
+  /**
+   * An icon before the words, which the words already say: hidden from a
+   * screen reader. It takes the tag's colour and Kanso's small icon size,
+   * 16dp, through `useIconStyle()`.
+   */
+  readonly icon?: ReactNode
   readonly ref?: Ref<ComponentRef<typeof View>>
   /**
-   * Which colour role the tag carries. `neutral` states without ranking; the
-   * other three read as good, bad, or worth noticing.
+   * Which state the tag names. `neutral` states without ranking, an
+   * attribute; `accent` spends the product colour, and is for "Now" alone;
+   * `accent-soft` is its quiet fill, for what comes next; `positive` is done,
+   * or money coming in; `caution` is late, or needs attention; `negative` is
+   * money over budget; `critical` is an error.
    *
-   * Each is a container under its own on-colour, legible on the surface
-   * family, which is what the library's own tokens and every demo scheme are
-   * held to. Over a container of its own the pair is one colour family on top
-   * of another and is not guaranteed, so a custom theme placing a tag there
-   * has to check that pair itself.
+   * Avatar's `accent` is drawn soft, as its own page names it: the soft tag
+   * is `accent-soft` here.
+   *
+   * `primary` is deprecated, draws `accent-soft`, and warns once in
+   * development.
    * @default 'neutral'
    */
   readonly tone?: TagTone
   /**
-   * How much weight the tag pulls. `filled` sits on a container of its own;
-   * `outlined` is a rule on the surface, for a tag that should not compete
-   * with the thing it labels.
+   * Kanso's tag is filled, so `outlined` draws the filled tag and warns once
+   * in development.
    * @default 'filled'
+   * @deprecated Leave `variant` out: the tag is filled.
    */
   readonly variant?: TagVariant
 }
 
-type TagTone = 'negative' | 'neutral' | 'positive' | 'primary'
+type TagTone =
+  | 'accent'
+  | 'accent-soft'
+  | 'caution'
+  | 'critical'
+  | 'negative'
+  | 'neutral'
+  | 'positive'
+  | 'primary'
 
 type TagVariant = 'filled' | 'outlined'
+
+/** One tone's styles: the fill, the words' colour, and that colour alone. */
+type ToneStyles = {
+  readonly container: ViewStyle
+  readonly content: string
+  readonly label: TextStyle
+}
 
 /**
  * The children in order, with each run of strings and numbers drawn as one
@@ -151,11 +202,7 @@ function contentOf(
   const flush = () => {
     if (text !== undefined) {
       content.push(
-        <NativeText
-          key={`label-${String(content.length)}`}
-          numberOfLines={1}
-          style={label}
-        >
+        <NativeText key={`label-${String(content.length)}`} style={label}>
           {text}
         </NativeText>,
       )
@@ -181,28 +228,30 @@ function contentOf(
 }
 
 /**
- * The colour and size the tag hands an icon beside its label. Built by a call
- * rather than written inline, which is what react-perf's
- * jsx-no-new-object-as-prop is after; the React Compiler memoises the result
- * on its inputs.
+ * The colour and size the tag hands an icon. Built by a call rather than
+ * written inline, which is what react-perf's jsx-no-new-object-as-prop is
+ * after; the React Compiler memoises the result on its inputs.
  */
 function iconStyleOf(color: string, size: number): IconStyle {
   return { color, size }
 }
 
 /**
- * A short, read-only label attached to something else, such as a count or a
- * status beside a row's headline. It takes no press: for a label that can be
- * selected, reach for Chip.
+ * A short, read-only label attached to something else, Kanso's status pill:
+ * "Done", "Late", "Label". It takes no press and no role, so put it after
+ * the title it describes, which is the order a screen reader reads them in.
+ * For a label that can be selected, reach for Chip; for a count on an icon,
+ * Badge.
  *
  * ```tsx
- * <ListItem trailing={<Tag tone="positive">Label</Tag>}>Headline</ListItem>
+ * <Tag icon={<ClockGlyph />} tone="caution">
+ *   Late
+ * </Tag>
  * ```
  *
- * The label is set in label small with tabular figures, on one line. An icon
- * given beside it is drawn at the label's line height in the label's colour,
- * so a tag with an icon is the same height as one without. A screen reader
- * reads the label where the tag sits; the tag adds no role of its own.
+ * The words are set at 12/16 and weight 700 in tabular figures, on one line
+ * while the tag fits what holds it. A screen reader reads them where the tag
+ * sits, and leaves the icon out.
  *
  * Like any view, a tag stretches across a column it sits in on its own, so a
  * call site placing one there sets `alignSelf`. A row slot, such as
@@ -213,48 +262,71 @@ function iconStyleOf(color: string, size: number): IconStyle {
  */
 function Tag({
   children,
+  icon,
   style,
   tone = 'neutral',
+  // oxlint-disable-next-line typescript/no-deprecated -- read only to warn that it is deprecated
   variant = 'filled',
   ...props
 }: TagProps) {
+  if (tone === 'primary') {
+    warnDeprecated(
+      'Tag',
+      'tone="primary"',
+      'draws tone="accent-soft". Use tone="accent-soft"',
+    )
+  }
+  if (variant === 'outlined') {
+    warnDeprecated(
+      'Tag',
+      'variant="outlined"',
+      'draws the filled tag. Leave variant out',
+    )
+  }
   const theme = useTheme()
-  const role = useTypeRole('labelSmall')
-  const toned = tonesOf(theme)[variant][tone]
+  const role = useTypeRole('tCaption')
+  const bold = useWeightFace('tCaption', theme.typography.weightBold)
+  const forced = useForcedColors()
+  const own = stylesOf(theme)
+  const toned = tonesOf(theme)[tone === 'primary' ? 'accent-soft' : tone]
+  const iconStyle = iconStyleOf(toned.content, theme.sizing.kansoIconSm)
 
   return (
     <View
       {...props}
       style={composeStyles<ViewStyle>(
-        stylesOf(theme).base,
+        own.base,
         toned.container,
+        forced ? own.forced : undefined,
         style,
       )}
     >
-      <IconStyleContext
-        value={iconStyleOf(
-          toned.content,
-          theme.typography.labelSmallLineHeight,
+      <IconStyleContext value={iconStyle}>
+        {icon === undefined || icon === null ? null : (
+          <View
+            accessibilityElementsHidden
+            aria-hidden
+            importantForAccessibility="no-hide-descendants"
+            style={own.icon}
+          >
+            {icon}
+          </View>
         )}
-      >
         {contentOf(
           children,
-          composeStyles<TextStyle>(role, styles.label, toned.label),
+          composeStyles<TextStyle>(role, bold, styles.label, toned.label),
         )}
       </IconStyleContext>
     </View>
   )
 }
 
-/**
- * One tone's styles: the container's fill and rule, the label's colour, and
- * that colour on its own for an icon beside the label.
- */
-function toneOf(background: string, border: string, content: string) {
+/** One tone's styles, from its fill and the colour of what is on it. */
+function toneOf(background: string, content: string): ToneStyles {
   return {
     content,
     ...StyleSheet.create({
-      container: { backgroundColor: background, borderColor: border },
+      container: { backgroundColor: background },
       label: { color: content },
     }),
   }

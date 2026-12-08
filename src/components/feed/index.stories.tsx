@@ -70,9 +70,7 @@ function ItemCard({
         <Text tone="muted" variant="bodySmall">
           {supporting}
         </Text>
-        <Tag tone="neutral" variant="outlined">
-          Label
-        </Tag>
+        <Tag>Label</Tag>
       </Stack>
     </Card>
   )
