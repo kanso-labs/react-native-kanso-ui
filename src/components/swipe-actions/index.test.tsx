@@ -431,7 +431,10 @@ describe('SwipeActions', () => {
       })
       expect(screen.queryByText('Delete')).toBeNull()
       expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
-      expect(actionOf('Delete').props.focusable).toBe(false)
+      expect(actionOf('Delete').props).toMatchObject({
+        focusable: false,
+        tabIndex: -1,
+      })
     })
 
     it('offers the actions as no accessibility actions, which the menu holds', async () => {

@@ -291,6 +291,8 @@ function ActionButton({
   return (
     <Pressable
       {...feedback.handlers}
+      // Out of the tab order: `focusable` on a device, and `tabIndex` on the
+      // web, where React Native Web leaves a Pressable focusable otherwise.
       focusable={false}
       onPress={press}
       style={composeStyles<ViewStyle>(
@@ -298,6 +300,7 @@ function ActionButton({
         critical ? styles.critical : styles.neutral,
         maxWidth === undefined ? undefined : { maxWidth },
       )}
+      tabIndex={-1}
     >
       {feedback.layer}
       <View onLayout={measure} style={styles.content}>
