@@ -61,8 +61,9 @@ import { useTypeRole } from '../../typography/roles'
 // the value. The group keeps React Stately's state and hands its buttons,
 // through context, a store of its choice from src/choice, so a choice draws
 // again only the button left and the button chosen. React Native Web presses
-// a radio for Enter alone, so on the web build a button takes Space itself. Each button's row, label and the line under it are src/control's,
-// as Checkbox's are: the label in Kanso's `t-body`, in `ink`, 12dp after the
+// a radio for Enter alone, so on the web build a button takes Space itself.
+// Each button's row, label and the line under it are src/control's, as
+// Checkbox's are: the label in Kanso's `t-body`, in `ink`, 12dp after the
 // ring. A disabled button's reason, as Kanso's page asks for one, is its
 // `description`.
 //

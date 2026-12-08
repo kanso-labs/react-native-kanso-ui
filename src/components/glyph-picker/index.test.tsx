@@ -352,6 +352,32 @@ describe('GlyphPicker', () => {
       expect(onChange).not.toHaveBeenCalled()
     })
 
+    it('hands a key on a cell on to the call site’s own onKeyDown on the web, Space included', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
+      const onChange = jest.fn()
+      const onKeyDown =
+        jest.fn<(event: { nativeEvent: { key: string } }) => void>()
+      await render(
+        <GlyphPicker aria-label="Glyph" onChange={onChange}>
+          <GlyphPicker.Item
+            label="Calendar"
+            onKeyDown={onKeyDown}
+            value="calendar"
+          >
+            <CalendarGlyph />
+          </GlyphPicker.Item>
+        </GlyphPicker>,
+      )
+
+      await keyDown(cell('Calendar'), 'Tab').fired
+      await keyDown(cell('Calendar'), ' ').fired
+
+      expect(
+        onKeyDown.mock.calls.map(([event]) => event.nativeEvent.key),
+      ).toEqual(['Tab', ' '])
+      expect(onChange).toHaveBeenCalledWith('calendar')
+    })
+
     it('chooses nothing with Space in a read-only group', async () => {
       jest.replaceProperty(Platform, 'OS', 'web')
       const onChange = jest.fn()
