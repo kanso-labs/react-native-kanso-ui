@@ -827,7 +827,8 @@ describe('Timeline', () => {
           borderRadius: light.radii.kansoPill,
           maxWidth: '100%',
           minHeight: 24,
-          paddingHorizontal: light.spacing.kansoSm,
+          paddingHorizontal: 6,
+          paddingVertical: light.spacing.kansoXs,
         }),
       )
       expect(look(pillText)).toEqual(

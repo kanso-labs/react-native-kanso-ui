@@ -58,8 +58,9 @@ import { StatusMark } from '../status-mark'
 // the StatusMark in its middle. 72dp holds "12:45 PM" and every shorter time
 // a locale writes; a longer one wraps inside the column rather than pushing
 // the marks out of line. The 72dp and 16dp columns, the 32dp now row, its
-// 24dp pill, the 10dp dot and the 2dp line are the pattern's own sizes, which
-// no token matches, so they are literals here, as on web.
+// 24dp pill and its 6dp sides, the 10dp dot and the 2dp line are the
+// pattern's own sizes, which no token matches, so they are literals here, as
+// on web.
 //
 // The mark for now is a row on the same columns, 32dp tall: in the time
 // column, the time in a 24dp pill of `accent` with `on-accent` text, mono at
@@ -136,6 +137,9 @@ const TIME_COLUMN = 72
 const MARK_COLUMN = 16
 const NOW_ROW = 32
 const PILL = 24
+// The pill's sides: 6dp rather than the 8dp a Kanso pill takes, which is
+// what holds "12:45 PM" on one line inside the 72dp column, as on web.
+const PILL_INSET = 6
 const DOT = 10
 const LINE = 2
 // The clock in the fold's mark column, a large mark's size.
@@ -232,8 +236,9 @@ const stylesOf = themedStyles(({ colors, radii, spacing, typography }) =>
       minHeight: NOW_ROW,
       paddingHorizontal: spacing.kansoLg,
     },
-    // The pill the now mark's time sits in, `accent`, 24dp tall with 8dp
-    // either side.
+    // The pill the now mark's time sits in, `accent`, at least 24dp tall with
+    // 6dp either side and 4dp above and below, so a time that wraps keeps
+    // clear of its round ends.
     pill: {
       alignItems: 'center',
       backgroundColor: colors.accent,
@@ -241,7 +246,8 @@ const stylesOf = themedStyles(({ colors, radii, spacing, typography }) =>
       justifyContent: 'center',
       maxWidth: '100%',
       minHeight: PILL,
-      paddingHorizontal: spacing.kansoSm,
+      paddingHorizontal: PILL_INSET,
+      paddingVertical: spacing.kansoXs,
     },
     // The time in the pill: Kanso's mono at 12/16 and 600, in `on-accent`.
     pillText: {
@@ -250,6 +256,7 @@ const stylesOf = themedStyles(({ colors, radii, spacing, typography }) =>
       fontVariant: ['tabular-nums'],
       fontWeight: '600',
       lineHeight: typography.tCaptionLineHeight,
+      textAlign: 'center',
     },
     // The time as a row draws it, in `ink-muted` at the end of its column.
     time: {
