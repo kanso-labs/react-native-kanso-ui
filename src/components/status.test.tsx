@@ -15,7 +15,9 @@ import { Platform, StyleSheet } from 'react-native'
 import { getAnimatedStyle } from 'react-native-reanimated'
 
 import type { KuiTheme, ProductTheme, Scheme } from '../tokens/defaults'
+import type { StatusMarkSize, StatusMarkState } from './status-mark'
 
+import { CheckGlyph } from '../glyphs'
 import { ThemeScope } from '../theme-scope'
 import { withOpacity } from '../theme/color'
 import { scopeFor } from '../theme/scope'
@@ -62,6 +64,7 @@ jest.mock('react-native-svg', () => {
     __esModule: true,
     ...jest.requireActual<object>('react-native-svg'),
     Circle: plain('Circle'),
+    Line: plain('Line'),
     Path: plain('Path'),
     Rect: plain('Rect'),
   }
@@ -88,6 +91,19 @@ const SCHEMES: readonly (readonly [
 ]
 
 const TONES = ['caution', 'critical', 'info', 'positive'] as const
+
+// A glyph of the call site's, for a mark with none of its own.
+const CHECK = <CheckGlyph />
+
+const MARK_STATES = [
+  'caution',
+  'done',
+  'late',
+  'missed',
+  'next',
+  'now',
+  'skipped',
+] as const
 
 const RETRY = { label: 'Try again' }
 
@@ -241,6 +257,26 @@ function luminanceOf(colour: string) {
   })
 
   return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb
+}
+
+// The status mark's own colour, as drawn: its fill, its border, or the
+// stroke of the outline an svg draws inside it.
+function markColour(): unknown {
+  const style = markOf()
+  const drawnOutline = hosts(screen.getByTestId('status')).find(
+    (node) => node.type === 'Rect' && node.props.fill === 'none',
+  )
+  return (
+    style.backgroundColor ?? style.borderColor ?? drawnOutline?.props.stroke
+  )
+}
+
+// The look of the status mark, the hidden view inside the row.
+function markOf(): TextStyle & ViewStyle {
+  const mark = hosts(screen.getByTestId('status')).find(
+    (node) => node.props['aria-hidden'] === true,
+  )
+  return look(mark ?? { props: {} })
 }
 
 // The fill of each of a segmented meter's segments, in order: the track's
@@ -646,25 +682,57 @@ describe.each(SCHEMES)(
         )
       })
 
-      it.each(['done', 'late', 'next', 'now'] as const)(
-        'draws a %s status mark on the paper',
+      // Read off what is drawn: a fill, a border, or the outline an svg
+      // draws, for every state at a row's size and at the glyph's.
+      it.each(
+        (['md', 'xl'] as const).flatMap((size) =>
+          MARK_STATES.map((state) => [state, size] as const),
+        ),
+      )('draws a %s status mark at %s on the paper', async (state, size) => {
+        await drawn(
+          scheme,
+          product,
+          theme,
+          <StatusMark size={size} state={state} testID="status">
+            First item
+          </StatusMark>,
+        )
+
+        expect(contrastOf(markColour(), page)).toBeGreaterThanOrEqual(3)
+      })
+
+      // Each glyph against what it sits on: the fill of a filled mark, and
+      // the paper inside an outline. `now` and `caution` have none of their
+      // own, so a call site's stands in, as it does for next.
+      it.each(MARK_STATES.filter((state) => state !== 'late'))(
+        "draws a %s status mark's glyph at xl on what it sits on",
         async (state) => {
           await drawn(
             scheme,
             product,
             theme,
-            <StatusMark state={state} testID="status">
+            <StatusMark
+              glyph={
+                state === 'now' || state === 'caution' || state === 'next'
+                  ? CHECK
+                  : undefined
+              }
+              size="xl"
+              state={state}
+              testID="status"
+            >
               First item
             </StatusMark>,
           )
-          const mark = hosts(screen.getByTestId('status')).find(
-            (node) => node.props['aria-hidden'] === true,
+          const ground = markOf().backgroundColor ?? page
+          const glyphs = glyphColours(screen.getByTestId('status')).filter(
+            (colour) => colour !== undefined,
           )
-          const style = look(mark ?? { props: {} })
 
-          expect(
-            contrastOf(style.backgroundColor ?? style.borderColor, page),
-          ).toBeGreaterThanOrEqual(3)
+          expect(glyphs).toHaveLength(1)
+          for (const colour of glyphs) {
+            expect(contrastOf(colour, ground)).toBeGreaterThanOrEqual(3)
+          }
         },
       )
     })
@@ -703,9 +771,79 @@ describe('the status family under forced colours on the web', () => {
       (node) => node.props['aria-hidden'] === true,
     ) ?? { props: {} }
 
-    expect(look(mark)).toMatchObject({ borderWidth: 5, height: 10 })
+    expect(look(mark)).toMatchObject({
+      borderColor: 'Highlight',
+      borderWidth: 5,
+      height: 10,
+    })
     expect(look(mark).backgroundColor).toBeUndefined()
   })
+
+  it.each(['done', 'caution'] satisfies StatusMarkState[])(
+    'leaves a filled %s status mark to the mode, not in Highlight',
+    async (state) => {
+      await render(<StatusMark state={state} testID="status" />)
+      await advance()
+      const mark = hosts(screen.getByTestId('status')).find(
+        (node) => node.props['aria-hidden'] === true,
+      ) ?? { props: {} }
+
+      expect(look(mark).borderColor).not.toBe('Highlight')
+      expect(look(mark).borderWidth).toBe(5)
+    },
+  )
+
+  it.each([
+    ['late', 'md', 'CanvasText', ['Canvas', 'CanvasText']],
+    ['missed', 'md', 'CanvasText', []],
+    ['skipped', 'md', 'GrayText', []],
+    ['late', 'xl', 'CanvasText', ['Canvas', 'CanvasText']],
+    ['missed', 'xl', 'CanvasText', []],
+    ['skipped', 'xl', 'GrayText', []],
+  ] satisfies [StatusMarkState, StatusMarkSize, string, string[]][])(
+    "draws a %s status mark's outline, stroke and hatch at %s in the mode's own colours",
+    async (state, size, edge, stripes) => {
+      await render(<StatusMark size={size} state={state} testID="status" />)
+      await advance()
+
+      expect(
+        shapes('Rect', 'fill').filter(
+          (fill) =>
+            typeof fill === 'string' &&
+            !fill.startsWith('url(') &&
+            fill !== 'none',
+        ),
+      ).toEqual(stripes)
+      expect(
+        [...shapes('Rect', 'stroke'), ...shapes('Line', 'stroke')].filter(
+          (stroke) => stroke !== undefined,
+        ),
+      ).toEqual(state === 'late' || size === 'xl' ? [edge] : [edge, edge])
+    },
+  )
+
+  it.each([
+    ['done', 'Canvas'],
+    ['caution', 'Canvas'],
+    ['now', 'HighlightText'],
+    ['next', 'CanvasText'],
+    ['missed', 'CanvasText'],
+    ['skipped', 'GrayText'],
+  ] satisfies [StatusMarkState, string][])(
+    "draws a %s status mark's glyph in the mode's own %s",
+    async (state, colour) => {
+      await render(
+        <StatusMark glyph={CHECK} size="xl" state={state} testID="status" />,
+      )
+      await advance()
+
+      expect(
+        glyphColours(screen.getByTestId('status')).filter(
+          (each) => each !== undefined,
+        ),
+      ).toEqual([colour])
+    },
+  )
 
   it("redraws a late segment's hatch in the mode's own colours", async () => {
     await render(

@@ -1068,6 +1068,46 @@ that sets them reaches it.
 - **The status is a caution `Tag`**, so it takes Tag's look and its forced
   colours edge on the web.
 
+### Upgrading to StatusMark's late hatch, three new states and a glyph
+
+**A late mark is drawn hatched at every size.** `state="late"` at `md` and `lg`
+was a plain `caution` fill; it is now a `caution` outline over Kanso's hatch,
+stripes of `caution` and `caution-stripe` at 135°, as the canvas draws every
+late mark and as the web library draws it, so late reads by its pattern and not
+by its colour alone. Nothing to change at a call site, but a snapshot of a late
+mark changes, and a test that read its `backgroundColor` finds none: the hatch
+is an svg inside the mark.
+
+- **Three states are new**: `missed`, an `ink` outline crossed by one stroke
+  from its top right to its bottom left, or upright from the top corner to the
+  bottom one on the diamond; `skipped`, an `ink-muted` outline with a bar across
+  its middle; and `caution`, filled `caution`, for something that needs
+  attention but is not late. Shape and state stay independent, so a product
+  pairs them in its own code. `Timeline.Item` takes them too, and only its
+  `done` rows fold.
+- **`size="xl"` is new**: a 24dp box that holds a glyph, with each shape inside
+  it so a row of mixed shapes lines up. `done` draws a check, `missed` a cross
+  and `skipped` a minus; `glyph` replaces the state's own with an icon of the
+  product's, which reads the slot's colour and size through `useIconStyle()`,
+  and `null`, `false` or `''` draws none. Replacing or removing the glyph on
+  `missed` or `skipped` leaves an outline that reads like `next`, and the words
+  beside the mark tell them apart. The pill and the diamond fit their glyph with
+  some inset, so a glyph whose ink runs to the edge of its square can cross
+  their outline. `glyph` is ignored with `late`, whose hatch leaves no room, and
+  at `md` and `lg`.
+- **The glyphs are svg**, kanso-ui-core's check, close and minus paths thickened
+  to about weight 700, the same glyphs the web draws, so no icon font has to
+  load. A string cannot stand directly in a `View` on iOS and Android, so an
+  icon of the product's drawn as text goes inside a `Text` with
+  `allowFontScaling={false}`, and keeps the mark's size at a large text size, as
+  the mark does.
+- **The mark is hidden from screen readers at every size, glyph included**, so
+  the label still says the state in words.
+- **Forced colours, on the web build only**, draw the outlines, the stroke, the
+  bar and the hatch in the mode's own `CanvasText`, `GrayText` and `Canvas`,
+  `now` in `Highlight` with its glyph in `HighlightText`, as the web does, and a
+  glyph on the other filled marks in `Canvas`.
+
 ### Upgrading to a product's own colour
 
 From 0.20.0 the library carries no product's colours. `ThemeScope`'s `product`
