@@ -907,9 +907,10 @@ Tag is Kanso's status pill, as kanso-ui's is. Every name and prop still
 compiles, but these change what a call site draws:
 
 - **A tag is a 26dp pill**, 10dp either side of its words at 12/16 and weight
-  700 in `t-caption`'s face, where it was a label small tag on the 8dp corner
-  inside a 1dp rule. It has no rule outside forced colours on the web, where it
-  draws a 1dp border in `ink`, which the mode recolours.
+  700 in `t-caption`'s face, and 5dp above and below them, where it was a label
+  small tag on the 8dp corner with a 1dp border, a visible rule when outlined.
+  It has no rule outside forced colours on the web, where it draws a 1dp border
+  in `ink`, which the mode recolours.
 - **The tones are Kanso's**: `neutral` is `ink` on `container`, where it was on
   surface variant on surface container highest, and `positive` and `negative`
   their soft fills under their own on-colours, where they took their containers.
@@ -932,13 +933,14 @@ compiles, but these change what a call site draws:
 
 **`--kui-*` overrides aimed at Tag need Kanso's names:**
 
-| No longer reaches Tag                                                                                    | Override instead                                                                              |
-| -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `--kui-color-surface-container-highest`, `--kui-color-on-surface-variant`, `--kui-color-outline-variant` | `--kui-color-container`, `--kui-color-ink`                                                    |
-| `--kui-color-primary-container`, `--kui-color-on-primary-container`, `--kui-color-primary`               | `--kui-color-accent-soft`, `--kui-color-on-accent-soft`                                       |
-| `--kui-color-positive-container`, `--kui-color-negative-container` and their on-colours                  | `--kui-color-positive-soft`, `--kui-color-negative-soft` and their on-colours                 |
-| `--kui-radius-sm`, `--kui-spacing-xs`, `--kui-spacing-sm`, `--kui-spacing-xxs`                           | `--kui-radius-kanso-pill`, `--kui-spacing-kanso-xs`; the 26dp height and 10dp sides are fixed |
-| `--kui-typography-label-small-*`                                                                         | `--kui-typography-t-caption-*`, at `--kui-typography-weight-bold`                             |
+| No longer reaches Tag                                                                                    | Override instead                                                                                        |
+| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `--kui-color-surface-container-highest`, `--kui-color-on-surface-variant`, `--kui-color-outline-variant` | `--kui-color-container`, `--kui-color-ink`                                                              |
+| `--kui-color-primary-container`, `--kui-color-on-primary-container`, `--kui-color-primary`               | `--kui-color-accent-soft`, `--kui-color-on-accent-soft`                                                 |
+| `--kui-color-positive-container`, `--kui-color-negative-container` and their on-colours                  | `--kui-color-positive-soft`, `--kui-color-negative-soft` and their on-colours                           |
+| `--kui-color-positive`, `--kui-color-negative`, for the outlined tag's rule and words                    | `--kui-color-on-positive-soft`, `--kui-color-on-negative-soft`                                          |
+| `--kui-radius-sm`, `--kui-spacing-xs`, `--kui-spacing-sm`, `--kui-spacing-xxs`                           | `--kui-radius-kanso-pill`, `--kui-spacing-kanso-xs`; the 26dp height, 10dp sides and 5dp ends are fixed |
+| `--kui-typography-label-small-*`                                                                         | `--kui-typography-t-caption-*`, at `--kui-typography-weight-bold`                                       |
 
 ### Upgrading to a product's own colour
 

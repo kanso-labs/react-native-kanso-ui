@@ -48,26 +48,24 @@ import { useTypeRole, useWeightFace } from '../../typography/roles'
 // never read in part.
 //
 // Under forced colours on the web the fill is painted over, so the pill draws
-// a 1dp border in `ink`, which the mode recolours, and gives its width back
-// out of the padding, as web's draws one in `CanvasText`. iOS and Android
-// have no such mode.
+// a 1dp border in `ink`, which the mode recolours, as web's draws one in
+// `CanvasText`. Unlike web's, which keeps its padding beside the border and
+// grows 2dp wider, it gives the border's width back out of the padding, so a
+// tag keeps its size whatever the mode. iOS and Android have no such mode.
+//
+// A line of `t-caption` is 16dp, so 5dp above and below it makes the 26dp
+// pill: one line is exactly 26dp, and words that wrap or a large text size
+// keep the same 5dp between them and the fill's edge.
 
 // Kanso's pill, its own measures between the scales' steps; see the header.
 const HEIGHT = 26
+const BLOCK_PADDING = 5
 const INLINE_PADDING = 10
 // How far the icon is tucked into the padding before it.
 const ICON_TUCK = 2
 const FORCED_BORDER = 1
 
 const styles = StyleSheet.create({
-  // Its own slot, so the icon lines up on the label's middle whatever it
-  // draws, tucked into the padding before it.
-  icon: {
-    alignItems: 'center',
-    flexShrink: 0,
-    justifyContent: 'center',
-    marginStart: -ICON_TUCK,
-  },
   label: {
     flexShrink: 1,
     fontVariant: ['tabular-nums'],
@@ -75,7 +73,7 @@ const styles = StyleSheet.create({
   },
 })
 
-const stylesOf = themedStyles(({ colors, radii, spacing }) =>
+const stylesOf = themedStyles(({ colors, radii, sizing, spacing }) =>
   StyleSheet.create({
     base: {
       alignItems: 'center',
@@ -86,11 +84,23 @@ const stylesOf = themedStyles(({ colors, radii, spacing }) =>
       maxWidth: '100%',
       minHeight: HEIGHT,
       paddingHorizontal: INLINE_PADDING,
+      paddingVertical: BLOCK_PADDING,
     },
     forced: {
       borderColor: colors.ink,
       borderWidth: FORCED_BORDER,
       paddingHorizontal: INLINE_PADDING - FORCED_BORDER,
+    },
+    // Its own slot, Kanso's small icon square as web's 16 by 16 box is, so
+    // an icon of any size lines up on the label's middle, tucked into the
+    // padding before it.
+    icon: {
+      alignItems: 'center',
+      flexShrink: 0,
+      height: sizing.kansoIconSm,
+      justifyContent: 'center',
+      marginStart: -ICON_TUCK,
+      width: sizing.kansoIconSm,
     },
   }),
 )
@@ -296,7 +306,7 @@ function Tag({
             accessibilityElementsHidden
             aria-hidden
             importantForAccessibility="no-hide-descendants"
-            style={styles.icon}
+            style={own.icon}
           >
             {icon}
           </View>

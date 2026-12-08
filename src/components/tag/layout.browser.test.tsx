@@ -142,9 +142,13 @@ describe("the tag's layout", () => {
         NARROW,
       )
       const { tag, words } = partsOf(container)
+      const box = words.getBoundingClientRect()
 
       expect(tag.width).toBeLessThanOrEqual(NARROW)
       expect(tag.height).toBeGreaterThan(26)
+      // 5dp between the words and the fill's top and bottom edges.
+      expect(Math.round(box.top - tag.top)).toBe(5)
+      expect(Math.round(tag.bottom - box.bottom)).toBe(5)
       expect(words.scrollWidth).toBeLessThanOrEqual(words.clientWidth)
       expect(words.textContent).toBe(LONG)
     },

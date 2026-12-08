@@ -173,7 +173,9 @@ describe('Tag', () => {
 })
 
 describe('the pill', () => {
-  it("is Kanso's 26dp pill, 10dp either side", async () => {
+  // 5dp above and below a 16dp line makes the 26dp, and keeps 5dp around
+  // words that wrap.
+  it("is Kanso's 26dp pill, 10dp either side and 5dp above and below", async () => {
     await setup()
 
     expect(styleOf(tag())).toMatchObject({
@@ -183,6 +185,7 @@ describe('the pill', () => {
       gap: spacing.kansoXs,
       minHeight: 26,
       paddingHorizontal: 10,
+      paddingVertical: 5,
     })
     expect(styleOf(tag()).borderWidth).toBeUndefined()
   })
@@ -313,6 +316,22 @@ describe('the icon', () => {
     }
 
     expect(styleOf(slot)).toMatchObject({ marginStart: -2 })
+  })
+
+  // Kanso's small icon square, as web's 16 by 16 box, so an icon that sets no
+  // size of its own from the tag still lines up on the words.
+  it("holds the icon in Kanso's 16dp square", async () => {
+    await setup({ icon: PROBE })
+
+    const slot = tag().children.at(0)
+    if (slot === undefined || typeof slot === 'string') {
+      throw new TypeError('expected the icon slot')
+    }
+
+    expect(styleOf(slot)).toMatchObject({
+      height: sizing.kansoIconSm,
+      width: sizing.kansoIconSm,
+    })
     expect(styleOf(slot).marginLeft).toBeUndefined()
   })
 
