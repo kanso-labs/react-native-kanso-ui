@@ -981,12 +981,20 @@ describe('Timeline', () => {
         expect(columns()).toEqual([72, 72])
       })
 
-      it("grows with the device's font scale while it stays under a third of the timeline", async () => {
+      it("grows with the device's font scale while it stays under a quarter of the timeline", async () => {
         atFontScale(1.3)
+        await drawn()
+        await laidOut(768)
+
+        expect(columns()).toEqual([72 * 1.3, 72 * 1.3])
+      })
+
+      it('stacks at 1.5 times the text in a 360dp timeline, where the column would take more than a quarter', async () => {
+        atFontScale(1.5)
         await drawn()
         await laidOut(360)
 
-        expect(columns()).toEqual([72 * 1.3, 72 * 1.3])
+        expect(columns()).toEqual([undefined, undefined])
       })
 
       it('grows with the size the theme sets the time in', async () => {
@@ -1014,12 +1022,12 @@ describe('Timeline', () => {
         expect(columns()).toEqual([undefined, undefined])
       })
 
-      it('stacks a timeline narrower than three columns, even at the default text size', async () => {
+      it('stacks a timeline narrower than four columns, even at the default text size', async () => {
         await drawn()
-        await laidOut(216)
+        await laidOut(288)
 
         expect(columns()).toEqual([72, 72])
-        await laidOut(215)
+        await laidOut(287)
 
         expect(columns()).toEqual([undefined, undefined])
       })

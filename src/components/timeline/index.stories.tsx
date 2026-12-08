@@ -201,7 +201,7 @@ const LongWords: Story = {
   ],
 }
 
-// Twice the text on a phone: the time column would take more than a third
+// Twice the text on a phone: the time column would take more than a quarter
 // of the width, so the timeline stacks, each time above its title and the
 // now mark's pill on its line at the start of the titles.
 const LargeText: Story = {
@@ -212,7 +212,7 @@ const LargeText: Story = {
 }
 
 // Twice the text on a tablet, where the grown time column still takes less
-// than a third of the width, so the rows stay side by side.
+// than a quarter of the width, so the rows stay side by side.
 const LargeTextTablet: Story = {
   args: {
     defaultEarlierExpanded: true,

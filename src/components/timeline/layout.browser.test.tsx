@@ -379,10 +379,8 @@ describe("a timeline's layout", () => {
   })
 
   it.each([
-    ['1.3 times the text, 360', 1.3, PHONE],
-    ['1.3 times the text, 412', 1.3, WIDE_PHONE],
-    ['1.5 times the text, 360', 1.5, PHONE],
-    ['1.5 times the text, 412', 1.5, WIDE_PHONE],
+    ['1.3 times the text, 768', 1.3, TABLET],
+    ['1.5 times the text, 768', 1.5, TABLET],
     ['twice the text, 768', 2, TABLET],
   ])(
     'keeps the rows side by side at %s wide, the column grown, a time breaking only between its words',

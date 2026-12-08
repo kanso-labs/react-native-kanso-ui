@@ -77,15 +77,16 @@ import { StatusMark } from '../status-mark'
 // 72dp. The library puts no cap on font scaling, so the column follows the
 // device's whole setting.
 //
-// **Once that column would be wider than a third of the timeline, the whole
+// **Once that column would be wider than a quarter of the timeline, the whole
 // timeline stacks**, as content that no longer fits side by side does at a
 // large text size, so the title keeps its room rather than breaking inside a
-// word. Every row stacks the same way: there is no time column, the leading
+// word: a quarter keeps about ten times the title's size beside the
+// column. Every row stacks the same way: there is no time column, the leading
 // slot keeps the mark column alone, and each time moves above its title as
 // the row's first line, start-aligned, in the same role and colour. The
 // timeline decides from its own width, which it measures, and from the
 // window's until then, so the first frame is usually right. A timeline
-// narrower than three columns, 216dp at the default text size, stacks there
+// narrower than four columns, 288dp at the default text size, stacks there
 // too. In either layout a time breaks only between its words, and only a
 // single word wider than its room, such as a day period written out, breaks
 // inside itself. The reading order and every name stay as they are.
@@ -182,7 +183,7 @@ const UNSEEN = {
 const TIME_COLUMN = 72
 // How many time columns wide a timeline has to be to draw one; narrower, it
 // stacks.
-const STACK_AT = 3
+const STACK_AT = 4
 const MARK_COLUMN = 16
 const NOW_ROW = 32
 const PILL = 24
