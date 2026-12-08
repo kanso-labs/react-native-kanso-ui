@@ -90,6 +90,7 @@ const stylesOf = themedStyles(({ colors, radii, sizing, spacing }) =>
       borderColor: colors.ink,
       borderWidth: FORCED_BORDER,
       paddingHorizontal: INLINE_PADDING - FORCED_BORDER,
+      paddingVertical: BLOCK_PADDING - FORCED_BORDER,
     },
     // Its own slot, Kanso's small icon square as web's 16 by 16 box is, so
     // an icon of any size lines up on the label's middle, tucked into the

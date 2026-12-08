@@ -411,7 +411,7 @@ describe('a tag under forced colours on the web', () => {
   })
 
   // The fill is painted over, so the pill keeps its edge as a border, and
-  // gives its width back out of the padding.
+  // gives its width back out of the padding, at the sides and the ends.
   it('draws a border where its fill is painted over', async () => {
     await setup({ tone: 'caution' })
     await act(async () => {})
@@ -420,7 +420,22 @@ describe('a tag under forced colours on the web', () => {
       borderColor: colors.ink,
       borderWidth: 1,
       paddingHorizontal: 9,
+      paddingVertical: 4,
     })
+  })
+
+  // Yoga counts the border inside the height, so a line of `t-caption`
+  // between the border and padding at each end is still Kanso's 26dp.
+  it('keeps one line at 26dp with its border', async () => {
+    await setup({ tone: 'caution' })
+    await act(async () => {})
+    const { borderWidth, minHeight, paddingVertical } = styleOf(tag())
+    const { lineHeight } = styleOf(screen.getByText('Label'))
+
+    expect(minHeight).toBe(26)
+    expect(
+      Number(lineHeight) + 2 * (Number(paddingVertical) + Number(borderWidth)),
+    ).toBe(26)
   })
 })
 
