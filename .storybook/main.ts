@@ -3,7 +3,7 @@ import type { StorybookConfig } from '@storybook/react-native-web-vite'
 import path from 'node:path'
 import { mergeConfig } from 'vite'
 
-import { storyOrder } from '../src/story-groups'
+import { STORY_SECTIONS } from '../src/story-groups.ts'
 
 // The web Storybook: the library rendered by React Native Web, which is what
 // the published Storybook, the a11y checks and Chromatic all read. It is a
@@ -78,8 +78,9 @@ const config: StorybookConfig = {
   // The sidebar's sections in the order src/story-groups.ts lists them, the
   // on-device Storybook's too, and each section's entries by name. Storybook
   // would otherwise list them as it finds the files, which puts ButtonGroup
-  // before Button, since its folder sorts first.
-  storySorts: [{ method: 'alphabetical', order: [...storyOrder] }],
+  // before Button, since its folder sorts first. The import names the file's
+  // extension, which Storybook asks of a module main.ts reads.
+  storySorts: [{ method: 'alphabetical', order: [...STORY_SECTIONS] }],
   // The built page's title, which Storybook writes as "<title> - Storybook"
   // and otherwise takes from the package's name. manager.ts rewrites it to
   // "Kanso UI for React Native" once the manager loads; this is the title

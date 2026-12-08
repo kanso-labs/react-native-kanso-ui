@@ -31,7 +31,7 @@ const meta = {
   },
   component: BarChart,
   decorators: [atWidth('tablet')],
-  title: 'Components/BarChart',
+  title: 'Content/BarChart',
 } satisfies Meta<typeof BarChart>
 
 type Story = StoryObj<typeof meta>

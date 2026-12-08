@@ -13,6 +13,7 @@ import { Platform } from 'react-native'
 
 import type { DemoThemeName } from './themes'
 
+import { COMPONENT_GROUP, COMPONENT_GROUPS } from '../story-groups'
 import { ThemeScope } from '../theme-scope'
 import Showcase from './showcase'
 
@@ -69,13 +70,14 @@ function filled() {
     .filter((section) => section.children.length > 2).length
 }
 
-// Runs a pause at a time until the page mounts no more, each pause an act of
-// its own, since the next is set only once the section before has committed.
-async function mountAll(): Promise<void> {
-  const before = filled()
-  await advance(PAUSE)
-  if (filled() > before) {
-    await mountAll()
+// Runs a pause for every section still to come, each pause an act of its
+// own, since the next is set only once the section before has committed. A
+// count rather than a wait for the page to stop growing, because AppBar's
+// section, partway down, mounts and draws nothing.
+async function mountAll(remaining = EXPECTED.length): Promise<void> {
+  if (remaining > 0) {
+    await advance(PAUSE)
+    await mountAll(remaining - 1)
   }
 }
 
@@ -120,29 +122,74 @@ describe('the showcase', () => {
   it('mounts the sections a few at a time on a device, a pause after each, and every one in the end', async () => {
     await renderPage('editorial')
 
-    // Every headline at once, and the content of the first three, the first
-    // of which is AppBar's and draws none.
+    // Every headline at once, and the content of the first three, which
+    // open the Actions group and each draw something.
     expect(screen.getAllByTestId('showcase-section')).toHaveLength(
       EXPECTED.length,
     )
-    expect(filled()).toBe(2)
+    expect(filled()).toBe(3)
 
     // Nothing more until the pause has run, so the device has frames free
-    // to answer a scroll between two sections.
+    // to answer a scroll between two sections. A group's heading between two
+    // sections takes no turn of its own.
     await advance(PAUSE - 1)
-
-    expect(filled()).toBe(2)
-
-    await advance(1)
 
     expect(filled()).toBe(3)
 
-    // AppBar's section draws nothing under its headline, since the bar it
-    // describes is the page's own.
+    await advance(1)
+
+    expect(filled()).toBe(4)
+
+    // AppBar's section, under Navigation, draws nothing under its headline,
+    // since the bar it describes is the page's own.
     await mountAll()
 
     expect(filled()).toBe(EXPECTED.length - 1)
   }, 30_000)
+
+  // The page follows the sidebar: each group's heading, then its components
+  // by name, the groups in the order src/story-groups.ts gives them. A
+  // section out of place reads as a member of the group above it.
+  it("lists the components under the sidebar's groups", async () => {
+    Platform.OS = 'web'
+    await renderPage('editorial')
+
+    // Every heading in page order, each marked as a group's or a section's
+    // by whether a section holds it, and only a section's own headline,
+    // since a component drawn inside one may carry headings of its own.
+    const sections = screen.getAllByTestId('showcase-section')
+    const openers = new Set(
+      sections.map((section) => within(section).getAllByRole('heading')[0]),
+    )
+    const outline = screen
+      .getAllByRole('heading')
+      .filter(
+        (heading) =>
+          openers.has(heading) ||
+          !sections.some((section) =>
+            within(section).queryAllByRole('heading').includes(heading),
+          ),
+      )
+      .map(
+        (heading) =>
+          `${openers.has(heading) ? 'section' : 'group'} ${String(heading.props.children)}`,
+      )
+
+    // By name as Storybook's sidebar sorts, whatever the case.
+    const expected: string[] = []
+    for (const group of COMPONENT_GROUPS) {
+      expected.push(`group ${group}`)
+      for (const name of EXPECTED.filter(
+        (component) => COMPONENT_GROUP[component] === group,
+      ).sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'accent' }))) {
+        expected.push(`section ${name}`)
+      }
+    }
+
+    // The app bar's headline and the page's own scheme label come first,
+    // ahead of every group.
+    expect(outline.slice(2)).toEqual(expected)
+  })
 
   it('mounts the whole page at once on the web', async () => {
     Platform.OS = 'web'

@@ -1,6 +1,6 @@
 import type { StorybookConfig } from '@storybook/react-native'
 
-import { storyOrder } from '../../src/story-groups'
+import { STORY_SECTIONS } from '../../src/story-groups'
 
 // The story files the web Storybook reads, in the repository's src, in the
 // order its sidebar lists them: the generator Metro runs evaluates this file
@@ -8,7 +8,7 @@ import { storyOrder } from '../../src/story-groups'
 // the same list.
 const main: StorybookConfig = {
   stories: ['../../src/**/*.stories.tsx'],
-  storySorts: [{ method: 'alphabetical', order: [...storyOrder] }],
+  storySorts: [{ method: 'alphabetical', order: [...STORY_SECTIONS] }],
 }
 
 export default main
