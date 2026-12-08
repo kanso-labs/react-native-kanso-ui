@@ -1,3 +1,4 @@
+import type { ComponentRef } from 'react'
 import type { StyleProp, TextStyle, ViewStyle } from 'react-native'
 import type { TestInstance, TestNode } from 'test-renderer'
 
@@ -16,7 +17,8 @@ import {
   screen,
   within,
 } from '@testing-library/react-native'
-import { Dimensions, Platform, Pressable, StyleSheet } from 'react-native'
+import { createRef } from 'react'
+import { Dimensions, Platform, Pressable, StyleSheet, View } from 'react-native'
 import { getAnimatedStyle } from 'react-native-reanimated'
 
 import type { TimelineProps } from '.'
@@ -26,9 +28,18 @@ import { Timeline } from '.'
 import { I18nProvider } from '../../i18n/provider'
 import { ThemeScope } from '../../theme-scope'
 import { withOpacity } from '../../theme/color'
+import { resolveTheme } from '../../theme/resolve'
 import { scopeFor } from '../../theme/scope'
 import { LARGE_TEXT } from '../../theming/samples'
 import { demoProductThemes, demoThemes } from '../../theming/themes'
+
+// The resolver, watched, so a test can say how often the theme is resolved.
+jest.mock('../../theme/resolve', () => {
+  const actual = jest.requireActual<typeof import('../../theme/resolve')>(
+    '../../theme/resolve',
+  )
+  return { ...actual, resolveTheme: jest.fn(actual.resolveTheme) }
+})
 
 // What the next timeline the device draws is told about reduced motion.
 let mockReducedMotion = false
@@ -153,6 +164,19 @@ const DAY = [
     Fifth item
   </Timeline.Item>,
 ]
+
+// How Intl.DateTimeFormat writes a time, kept to put back after a test that
+// writes every time another way.
+const FORMAT = Object.getOwnPropertyDescriptor(
+  Intl.DateTimeFormat.prototype,
+  'format',
+) ?? { configurable: true }
+
+// What a ref to a view receives under React Native's Jest preset: its mock
+// of View, which has no getBoundingClientRect, so a timeline reads no width
+// from it unless a test gives it one.
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the preset's View is a class
+const STAND_IN = (View as unknown as { prototype: object }).prototype
 
 async function advance(milliseconds = 1000) {
   await act(() => {
@@ -342,6 +366,15 @@ function luminanceOf(colour: string) {
   return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb
 }
 
+// Every view `width` wide as it is read before the first frame is drawn, as
+// a device's views are, the timeline's being the one that reads it.
+function measuresAs(width: number) {
+  Object.defineProperty(STAND_IN, 'getBoundingClientRect', {
+    configurable: true,
+    value: () => ({ height: 400, width, x: 0, y: 0 }),
+  })
+}
+
 // What a node is named, on whichever prop its host carries it.
 function nameOf(node: TestInstance): string | undefined {
   const { accessibilityLabel, 'aria-label': ariaLabel } = node.props as {
@@ -425,6 +458,15 @@ function textOf(node: TestInstance): string {
   return parts.join(' ')
 }
 
+// Every time written as `text`, as a platform's formatter might write it.
+// afterEach puts the formatter back.
+function writesAs(text: string) {
+  Object.defineProperty(Intl.DateTimeFormat.prototype, 'format', {
+    configurable: true,
+    get: () => () => text,
+  })
+}
+
 beforeEach(() => {
   // The default text size, which the time column's 72dp is drawn for.
   atFontScale(1)
@@ -433,6 +475,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  Reflect.deleteProperty(STAND_IN, 'getBoundingClientRect')
+  Object.defineProperty(Intl.DateTimeFormat.prototype, 'format', FORMAT)
   Dimensions.set(INITIAL)
   jest.restoreAllMocks()
   jest.useRealTimers()
@@ -749,6 +793,41 @@ describe('Timeline', () => {
       },
     )
 
+    it.each([
+      ['a narrow no-break space', '\u202F'],
+      ['a no-break space', '\u00A0'],
+    ])(
+      'writes a plain space where the platform writes %s before the day period, so the time can break there',
+      async (_name, space) => {
+        writesAs(`11:20${space}AM`)
+        await drawn({
+          children: [
+            <Timeline.Item key="row" time={at(15)}>
+              Headline
+            </Timeline.Item>,
+            <Timeline.Item
+              key="own"
+              time={at(16)}
+              timeLabel={`Label${space}text`}
+            >
+              Headline
+            </Timeline.Item>,
+          ],
+        })
+
+        expect(readingOrder()).toEqual([
+          'Now, 11:20 AM',
+          '11:20 AM Headline',
+          `Label${space}text Headline`,
+        ])
+        expect(
+          within(nowMark()).getByText('11:20 AM', {
+            includeHiddenElements: true,
+          }),
+        ).toBeTruthy()
+      },
+    )
+
     it('replaces the hour and minute with a field of its own', async () => {
       await drawn({ formatOptions: { weekday: 'long' } })
 
@@ -904,6 +983,7 @@ describe('Timeline', () => {
       expect(look(nowMark())).toEqual(
         expect.objectContaining({
           minHeight: 32,
+          paddingHorizontal: light.spacing.kansoLg,
           paddingVertical: light.spacing.kansoXs,
         }),
       )
@@ -1032,11 +1112,44 @@ describe('Timeline', () => {
         expect(columns()).toEqual([undefined, undefined])
       })
 
+      it.each<[string, number, number, number]>([
+        ['a 412dp Android window at 1.3 times the text', 412, 1.3, 372],
+        ["a 390pt iPhone at iOS's largest standard size", 390, 1.353, 358],
+        ['a 393pt iPhone at the same size', 393, 1.353, 361],
+      ])(
+        'draws its first frame stacked when it is narrower than the window: %s, %ipt wide at %f, the timeline %i wide',
+        async (_name, window, fontScale, width) => {
+          Dimensions.set({
+            screen: { ...INITIAL.screen, fontScale, width: window },
+            window: { ...INITIAL.window, fontScale, width: window },
+          })
+          measuresAs(width)
+          await drawn()
+
+          // No layout event has come: the width was read before the frame.
+          expect(columns()).toEqual([undefined, undefined])
+          await laidOut(width)
+
+          expect(columns()).toEqual([undefined, undefined])
+        },
+      )
+
+      it('draws its first frame side by side when its own width has room, whatever the window', async () => {
+        Dimensions.set({
+          screen: { ...INITIAL.screen, fontScale: 2, width: 360 },
+          window: { ...INITIAL.window, fontScale: 2, width: 360 },
+        })
+        measuresAs(768)
+        await drawn()
+
+        expect(columns()).toEqual([144, 144])
+      })
+
       it.each([
         [360, [undefined, undefined]],
         [768, [144, 144]],
       ])(
-        "starts from the window's width, %idp, before the timeline is laid out",
+        "starts from the window's width, %idp, where it can read none of its own",
         async (width, expected) => {
           Dimensions.set({
             screen: { ...INITIAL.screen, fontScale: 2, width },
@@ -1047,6 +1160,27 @@ describe('Timeline', () => {
           expect(columns()).toEqual(expected)
         },
       )
+
+      it("hands its view to the call site's ref", async () => {
+        const ref = createRef<ComponentRef<typeof View>>()
+        await drawn({ ref })
+
+        expect(ref.current).toEqual(
+          expect.objectContaining({
+            props: expect.objectContaining({ testID: 'timeline' }),
+          }),
+        )
+      })
+
+      it('resolves the default theme no more than once, however often it renders', async () => {
+        await drawn()
+        jest.mocked(resolveTheme).mockClear()
+        await laidOut(768)
+        await laidOut(360)
+        await laidOut(768)
+
+        expect(resolveTheme).not.toHaveBeenCalled()
+      })
 
       it("hands a layout on to the call site's own handler", async () => {
         const onLayout = jest.fn()

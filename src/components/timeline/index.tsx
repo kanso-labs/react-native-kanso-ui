@@ -1,5 +1,12 @@
-import type { ComponentRef, ReactElement, ReactNode, Ref } from 'react'
 import type {
+  ComponentRef,
+  ReactElement,
+  ReactNode,
+  Ref,
+  RefObject,
+} from 'react'
+import type {
+  HostInstance,
   LayoutChangeEvent,
   StyleProp,
   TextStyle,
@@ -15,7 +22,9 @@ import {
   Fragment,
   isValidElement,
   use,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react'
 import {
@@ -84,12 +93,19 @@ import { StatusMark } from '../status-mark'
 // column. Every row stacks the same way: there is no time column, the leading
 // slot keeps the mark column alone, and each time moves above its title as
 // the row's first line, start-aligned, in the same role and colour. The
-// timeline decides from its own width, which it measures, and from the
-// window's until then, so the first frame is usually right. A timeline
-// narrower than four columns, 288dp at the default text size, stacks there
-// too. In either layout a time breaks only between its words, and only a
-// single word wider than its room, such as a day period written out, breaks
-// inside itself. The reading order and every name stay as they are.
+// timeline decides from its own width. It reads that width in a layout
+// effect, from its view's `getBoundingClientRect()`, which React Native's
+// New Architecture, the only one from 0.82, answers with the laid-out width
+// before the frame is drawn, as a browser does, and the update it sets is
+// drawn in that same frame; so the first frame a reader sees is already in
+// its final layout. `onLayout` then keeps it in step through a rotation, a
+// split view or a change of text size. The window's width stands in only
+// where no width can be read. A timeline narrower than four columns, 288dp
+// at the default text size, stacks there too. In either layout a time breaks
+// only between its words, where a platform's no-break space before the day
+// period is written as a plain one, and only a single word wider than its
+// room, such as a day period written out, breaks inside itself. The reading
+// order and every name stay as they are.
 //
 // The mark for now is a row on the same columns, 32dp tall: in the time
 // column, the time in a 24dp pill of `accent` with `on-accent` text, mono at
@@ -184,6 +200,11 @@ const TIME_COLUMN = 72
 // How many time columns wide a timeline has to be to draw one; narrower, it
 // stacks.
 const STACK_AT = 4
+
+// No overrides, as one object for good, so the default theme is resolved
+// once; see defaultFigureSize.
+const DEFAULT_OVERRIDES = {}
+
 const MARK_COLUMN = 16
 const NOW_ROW = 32
 const PILL = 24
@@ -350,6 +371,13 @@ const stylesOf = themedStyles(({ colors, radii, spacing, typography }) =>
   }),
 )
 
+/**
+ * The timeline's view as its width is read from it: a `HostInstance` on iOS,
+ * Android and the web alike, though a test renderer's stand-in has no
+ * `getBoundingClientRect`, so the timeline reads it only where it is there.
+ */
+type Measurable = Partial<Pick<HostInstance, 'getBoundingClientRect'>>
+
 type TimelineItemProps = {
   /**
    * One control at the end of the row, such as an IconButton for what the
@@ -464,6 +492,33 @@ const TimeColumnContext = createContext<number | undefined>(TIME_COLUMN)
 // the timeline's first row and the row after the now mark do not.
 const FirstInRunContext = createContext(false)
 
+// Hands the timeline's view to its own ref, which its width is read from, and
+// to the call site's, and takes both back as the view goes. Built by a call,
+// as `measured` is.
+function bothRefs(
+  own: RefObject<Measurable | null>,
+  theirs: Ref<HostInstance> | undefined,
+) {
+  return (node: HostInstance) => {
+    own.current = node
+    const cleanup = typeof theirs === 'function' ? theirs(node) : undefined
+    if (theirs != null && typeof theirs !== 'function') {
+      theirs.current = node
+    }
+
+    return () => {
+      own.current = null
+      if (typeof cleanup === 'function') {
+        cleanup()
+      } else if (typeof theirs === 'function') {
+        theirs(null)
+      } else if (theirs != null) {
+        theirs.current = null
+      }
+    }
+  }
+}
+
 // The fold's chevron, turned or not, in `ink-muted`. A call rather than JSX
 // written at the prop, which is what react-perf's jsx-no-jsx-as-prop is
 // after; the React Compiler memoises the result on its inputs.
@@ -483,9 +538,12 @@ function columnOf(fontScale: number, figureSize: number, width: number) {
 }
 
 // The size `t-figure-small` is at by default, which the time column's 72dp
-// is drawn for. The type is the same in both schemes.
+// is drawn for. The type is the same in both schemes and under every product
+// theme, so it is read once, from the light defaults, through an overrides
+// object that is always the same one, which scopeFor keeps its resolved
+// theme for, rather than resolving the whole theme on every render.
 function defaultFigureSize() {
-  return scopeFor('light', {}).theme.typography.tFigureSmallSize
+  return scopeFor('light', DEFAULT_OVERRIDES).theme.typography.tFigureSmallSize
 }
 
 // The fold over the rows before now that are done; see the comment at the
@@ -677,6 +735,16 @@ function NowMark({
   )
 }
 
+// A written time with a plain space wherever the formatter put a no-break
+// one, U+202F or U+00A0, as Android's ICU does before the day period, "11:20
+// AM". A no-break space gives Android's line breaker no place to break, so
+// a time too long for its room would break inside a number; a plain one
+// breaks between the words, as web writes it. A product's own `timeLabel` is
+// drawn as it is given.
+function plainSpaced(written: string) {
+  return written.replaceAll(/[\u00A0\u202F]/gu, ' ')
+}
+
 // A row's two leading columns: its time, written, and its StatusMark.
 function rowLead(
   shape: StatusMarkShape,
@@ -770,15 +838,18 @@ function Timeline({
   nowLabel,
   onEarlierExpandedChange,
   onLayout,
+  ref,
   ...props
 }: TimelineProps) {
   const locale = useLocaleOf(undefined)
   const messages = useMessages()
   const dimensions = useWindowDimensions()
   const figureSize = useTheme().typography.tFigureSmallSize
-  // The timeline's width once it is laid out, which decides whether it
-  // stacks; the window's until then.
+  // The timeline's width, which decides whether it stacks: read before the
+  // first frame is drawn and kept as it is laid out, and the window's only
+  // where none can be read; see the comment at the top.
   const [width, setWidth] = useState<number | undefined>(undefined)
+  const own = useRef<Measurable>(null)
   const column = columnOf(
     dimensions.fontScale,
     figureSize,
@@ -789,8 +860,15 @@ function Timeline({
       locale,
       timeOptionsOf(formatOptions),
     )
-    return (time) => formatter.format(time)
+    return (time) => plainSpaced(formatter.format(time))
   }, [formatOptions, locale])
+
+  useLayoutEffect(() => {
+    const read = own.current?.getBoundingClientRect?.().width
+    if (read !== undefined && read > 0) {
+      setWidth(read)
+    }
+  }, [])
 
   // Where each row goes; see the comment at the top.
   const items = rowsOf(children)
@@ -808,7 +886,11 @@ function Timeline({
   return (
     <TimeWriterContext value={write}>
       <TimeColumnContext value={column}>
-        <View {...props} onLayout={measured(setWidth, onLayout)}>
+        <View
+          {...props}
+          onLayout={measured(setWidth, onLayout)}
+          ref={bothRefs(own, ref)}
+        >
           {earlier.length === 0 ? null : (
             <EarlierPart
               defaultExpanded={defaultEarlierExpanded}
