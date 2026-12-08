@@ -1819,7 +1819,9 @@ function Showcase({ name }: ShowcaseProps) {
           meta="Supporting line"
           status="Late"
           style={styles.spotlight}
-          title="Headline"
+          // Not "Headline", which names the Table's region further down: two
+          // regions under one name are one landmark too many to tell apart.
+          title="Title"
         >
           <SpotlightCard.Action>First action</SpotlightCard.Action>
           <SpotlightCard.Action variant="tonal">

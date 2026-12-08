@@ -24,6 +24,10 @@ const containers: HTMLElement[] = []
 const ITEM = <CheckCircleGlyph />
 const CLOCK = <ClockGlyph />
 
+// An eyebrow that leaves the status no room beside it on a phone at a large
+// text size, where "1 of 3" and the status still share a row.
+const LONG_EYEBROW = 'Supporting line, a longer one'
+
 // Kanso's widest card, and a phone's column.
 const WIDE = 400
 const PHONE = 360
@@ -44,11 +48,11 @@ function boxOf(container: HTMLElement, name: string) {
   return found.getBoundingClientRect()
 }
 
-function card(theme = {}) {
+function card(theme = {}, eyebrow = '1 of 3') {
   return (
     <ThemeScope theme={theme}>
       <SpotlightCard
-        eyebrow="1 of 3"
+        eyebrow={eyebrow}
         icon={ITEM}
         meta="Supporting line"
         status="Late"
@@ -111,7 +115,9 @@ async function settled() {
 }
 
 function textBox(container: HTMLElement, text: string) {
-  const found = [...container.querySelectorAll('div, span')].find(
+  const found = [
+    ...container.querySelectorAll('div, span, h1, h2, h3, h4, h5, h6'),
+  ].find(
     (node) =>
       node.textContent === text &&
       node.children.length === 0 &&
@@ -157,10 +163,10 @@ describe("the spotlight card's layout", () => {
   it('drops the status under the eyebrow where their row is full', async () => {
     const container = await mounted(
       'spotlight-large-top',
-      card(LARGE_TEXT),
+      card(LARGE_TEXT, LONG_EYEBROW),
       PHONE,
     )
-    const eyebrow = textBox(container, '1 of 3')
+    const eyebrow = textBox(container, LONG_EYEBROW)
     const status = textBox(container, 'Late')
 
     expect(status.top).toBeGreaterThanOrEqual(eyebrow.bottom)
