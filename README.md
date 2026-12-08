@@ -999,11 +999,22 @@ the timeline keeps no clock.
 - **Past a quarter of the timeline's width, the timeline stacks**: no time
   column, each time above its title, and the now mark's pill on its line at the
   start of the titles, so a title keeps its room rather than breaking inside a
-  word. The timeline decides from its measured width, and from the window's
-  until it is laid out, so one narrower than 288dp stacks at the default size
-  too. A time breaks only between its words, and only a word wider than its room
-  breaks inside itself. The earlier part opens to its own height and snaps open
-  under reduced motion.
+  word. The timeline reads its own width before its first frame is drawn, so it
+  opens in its final layout in a card or a split view narrower than the window
+  too, and keeps it in step through a rotation or a change of text size. One
+  narrower than 288dp stacks at the default size too.
+- **A timeline sized to its content stacks below four columns**: one placed with
+  `alignSelf: 'flex-start'`, or in a row without `flex`, is as wide as its
+  content, so with short titles it stacks once that is under 288dp at the
+  default size. The web gives such a timeline five columns, 360px at the default
+  size and never wider than its container, so the same layout stays side by side
+  there.
+- **A time breaks only between its words**, and only a word wider than its room
+  breaks inside itself. Where the platform writes a no-break space before the
+  day period, as Android's "11:20 AM" does, the timeline writes a plain space,
+  as the web does, so the time can break there. A `timeLabel` is drawn as it is
+  given. The earlier part opens to its own height and snaps open under reduced
+  motion.
 - **No forced colours**: iOS and Android draw none, and React Native Web has no
   mode of its own to keep the now mark's fills in.
 
