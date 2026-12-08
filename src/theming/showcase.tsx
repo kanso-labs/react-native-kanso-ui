@@ -55,6 +55,7 @@ import { Fab } from '../components/fab'
 import { FabMenu } from '../components/fab-menu'
 import { Feed } from '../components/feed'
 import { Form } from '../components/form'
+import { GlyphPicker } from '../components/glyph-picker'
 import { IconButton } from '../components/icon-button'
 import { InlineAlert } from '../components/inline-alert'
 import { Keycap } from '../components/keycap'
@@ -107,6 +108,7 @@ import { Tooltip } from '../components/tooltip'
 import { Tree } from '../components/tree'
 import {
   ArrowBackGlyph,
+  CalendarGlyph,
   ClockGlyph,
   CloseGlyph,
   PersonGlyph,
@@ -1225,6 +1227,26 @@ function Showcase({ name }: ShowcaseProps) {
             />
           </Stack>
         </Form>
+      </Section>
+
+      <Section
+        description="Glyphs to choose one from, in rows of 48dp cells: the chosen one carries an ink ring inside its edge, a disabled one fades, and a focused one takes the focus ring outside it."
+        title="GlyphPicker"
+      >
+        <GlyphPicker aria-label="Glyph" defaultValue="person">
+          <GlyphPicker.Item label="Person" value="person">
+            <PersonGlyph />
+          </GlyphPicker.Item>
+          <GlyphPicker.Item label="Plus" value="plus">
+            <PlusGlyph />
+          </GlyphPicker.Item>
+          <GlyphPicker.Item label="Calendar" value="calendar">
+            <CalendarGlyph />
+          </GlyphPicker.Item>
+          <GlyphPicker.Item isDisabled label="Clock" value="clock">
+            <ClockGlyph />
+          </GlyphPicker.Item>
+        </GlyphPicker>
       </Section>
 
       <Section

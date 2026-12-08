@@ -1172,6 +1172,43 @@ is here too for a screen reader or a keyboard.
   `touch-action: pan-y`, so a finger dragging up or down on it scrolls the page,
   and an open row's cover takes no focus.
 
+### Kanso's GlyphPicker
+
+`GlyphPicker` is new, kanso-ui's choice of one glyph from a few in view, drawn
+as rows of cells. It is a radio group, as on the web.
+
+```tsx
+<GlyphPicker aria-label="Glyph" defaultValue="book">
+  <GlyphPicker.Item label="Book" value="book">
+    <BookIcon />
+  </GlyphPicker.Item>
+  <GlyphPicker.Item label="Flag" value="flag">
+    <FlagIcon />
+  </GlyphPicker.Item>
+</GlyphPicker>
+```
+
+- **The group** takes `value`, `defaultValue` and `onChange`, `isDisabled`,
+  `isReadOnly`, and `aria-label` or `aria-labelledby`, one of which it needs.
+  Its `style`, `ref` and `testID` land on the group.
+- **Each item** takes a `value`, a `label` in the product's words ("Book", never
+  the glyph's file name) and the glyph as its children, and `isDisabled`. Its
+  `style`, `ref` and `testID` land on the view around the cell, the box a layout
+  positions; the rest land on the cell.
+- **The choice is a ring, not a colour**: the chosen cell carries a 2dp `ink`
+  ring inside its edge, and its glyph and fill do not change. A focused cell
+  takes Kanso's `focus-ring` outline 2dp outside, so a cell chosen and focused
+  shows both. A cell is 48dp square with `kanso-md` corners, its glyph at 24dp
+  in `ink`, read through `useIconStyle`, and a disabled cell fades its glyph.
+- **A screen reader hears a radio group**, and each cell as a radio named by its
+  `label`, checked or not. The glyph is hidden from it.
+- **There are no arrow keys on a device**: with a hardware keyboard each cell is
+  a stop of its own, and Space or Enter chooses it. The web's Left, Right, Up,
+  Down, Home and End are not offered.
+- **The picker draws no description and no error message.** A form puts its own
+  beside it and ties them to the group, through `accessibilityHint` or a
+  labelled neighbour, as on the web.
+
 ### Upgrading to a product's own colour
 
 From 0.20.0 the library carries no product's colours. `ThemeScope`'s `product`
