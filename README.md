@@ -992,9 +992,13 @@ the timeline keeps no clock.
 - **The rows are Views, not a list**: React Native has no `<ul>`, `<li>` or
   `<time>`, so only the web's rows carry the list roles, where a screen reader
   announces them.
-- **A long time wraps inside its 72dp column**, in the row and in the now mark's
-  pill, rather than pushing the marks out of line. The earlier part opens to its
-  own height and snaps open under reduced motion.
+- **The time column grows with the text size**: 72dp at the default size, times
+  the device's font scale on iOS and Android and times how far the theme sets
+  `t-figure-small` above its default, up to half the timeline's width, as web's
+  column sized in `em` does. Past that a time wraps between its words, in the
+  row and in the now mark's pill, and only a word wider than the column breaks
+  inside itself, rather than pushing the marks out of line. The earlier part
+  opens to its own height and snaps open under reduced motion.
 - **No forced colours**: iOS and Android draw none, and React Native Web has no
   mode of its own to keep the now mark's fills in.
 
