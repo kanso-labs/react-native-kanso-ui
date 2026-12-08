@@ -16,7 +16,8 @@ import { LARGE_TEXT, RIGHT_TO_LEFT } from '../../theming/samples'
 // lined up down every row and the disclosure, the now mark's pill inside the
 // time column with its dot and line centred on it, a long time wrapping
 // inside the column at a large text size rather than past the timeline's
-// edge, and all of it mirrored right to left. Jest lays nothing out, so this
+// edge, a time breaking only between its words when the column grows with
+// the text size, and all of it mirrored right to left. Jest lays nothing out, so this
 // is pinned here, in Chromium through `npm run test:storybook`. So is the
 // disclosure's name on the web, as Chromium computes it from what the button
 // holds, which no other run reads.
@@ -147,6 +148,34 @@ function findNode(root: DomNode, test: (node: DomNode) => boolean): DomNode {
     )
   }
   throw new Error('expected the node')
+}
+
+// The lines a text element is drawn on, each as the text it holds, read from
+// where the browser lays out each character.
+function linesOf(element: HTMLElement) {
+  const lines: { text: string; top: number }[] = []
+  const range = document.createRange()
+  for (const node of element.childNodes) {
+    if (node.nodeType !== Node.TEXT_NODE) {
+      continue
+    }
+    const text = node.nodeValue ?? ''
+    for (let index = 0; index < text.length; index += 1) {
+      range.setStart(node, index)
+      range.setEnd(node, index + 1)
+      const rect = range.getClientRects().item(0)
+      if (rect === null) {
+        continue
+      }
+      const last = lines.at(-1)
+      if (last === undefined || Math.abs(rect.top - last.top) > 1) {
+        lines.push({ text: text.charAt(index), top: rect.top })
+      } else {
+        last.text += text.charAt(index)
+      }
+    }
+  }
+  return lines.map((line) => line.text.trim()).filter((line) => line !== '')
 }
 
 // The height a box's middle sits at.
@@ -286,6 +315,98 @@ describe("a timeline's layout", () => {
     expect(line.right).toBeCloseTo(mark.right - INSET, 0)
   })
 
+  it.each([
+    ['a phone', PHONE, 2 * TIME_COLUMN],
+    // Half the timeline, past which a time wraps between its words.
+    ['a narrow timeline', 200, 100],
+  ])(
+    'grows the column with the text size in %s, breaking a time only between its words',
+    async (_name, width, column) => {
+      const container = await mounted(
+        `timeline-twice-${String(width)}`,
+        <ThemeScope theme={LARGE_TEXT}>
+          <Timeline now={at(11, 20)} testID="timeline">
+            {DAY}
+          </Timeline>
+        </ThemeScope>,
+        width,
+      )
+      const whole = boxOf(timelineOf(container))
+      const time = written(at(11, 20))
+      const row = textOf(
+        container.querySelector('[role="list"]') ?? container,
+        time,
+      )
+      const { pill } = nowParts(container, time)
+      const pillText = textOf(
+        container.querySelector('[aria-label]:not([role="button"])') ??
+          container,
+        time,
+      )
+      const words = time.split(/\s+/u)
+
+      expect(boxOf(row).right).toBeCloseTo(whole.left + INSET + column, 0)
+      expect(pill.right).toBeCloseTo(whole.left + INSET + column, 0)
+      for (const text of [row, pillText]) {
+        const lines = linesOf(text)
+        expect(lines.join(' ')).toBe(time)
+        for (const line of lines) {
+          expect(words).toEqual(expect.arrayContaining(line.split(' ')))
+        }
+      }
+    },
+  )
+
+  it('takes no focus at the now mark', async () => {
+    const container = await mounted(
+      'timeline-focus',
+      <Timeline now={NOW} testID="timeline">
+        {DAY}
+      </Timeline>,
+    )
+    const mark = container.querySelector('[aria-label]:not([role="button"])')
+    if (!(mark instanceof HTMLElement)) {
+      throw new TypeError('expected the now mark')
+    }
+    const before = document.activeElement
+    mark.focus()
+
+    expect(mark.hasAttribute('tabindex')).toBe(false)
+    expect(mark.tabIndex).toBe(-1)
+    expect(document.activeElement).toBe(before)
+  })
+
+  it("keeps an Arabic disclosure's title to its lines when it ends near the edge", async () => {
+    const label = 'سابقًا في هذا اليوم'
+    const container = await mounted(
+      'timeline-arabic-edge',
+      <View {...RIGHT_TO_LEFT}>
+        <I18nProvider locale="ar-AE">
+          <Timeline earlierLabel={label} now={NOW} testID="timeline">
+            {TWO_DONE}
+          </Timeline>
+        </I18nProvider>
+      </View>,
+    )
+    const title = textOf(container, label)
+    const lineHeight = Number.parseFloat(getComputedStyle(title).lineHeight)
+    const range = document.createRange()
+    range.selectNodeContents(title.firstChild ?? title)
+    // How much room the title has beside how wide its words are drawn, so
+    // the container can be narrowed until the words end at the edge.
+    const spare = boxOf(title).width - range.getBoundingClientRect().width
+
+    for (let step = 0; step <= 24; step += 1) {
+      container.style.width = `${String(PHONE - spare + step / 4)}px`
+      // Each width is laid out and read before the next is set.
+      // oxlint-disable-next-line eslint/no-await-in-loop -- see above
+      await settled()
+
+      expect(linesOf(title)).toEqual([label])
+      expect(boxOf(title).height).toBe(lineHeight)
+    }
+  })
+
   it('wraps a long time inside the column at a large text size', async () => {
     const container = await mounted(
       'timeline-large',
@@ -306,12 +427,12 @@ describe("a timeline's layout", () => {
     expect(pill.height).toBeGreaterThan(24)
     expect(pill.left).toBeGreaterThanOrEqual(mark.left + INSET)
     expect(pill.right).toBeLessThanOrEqual(
-      mark.left + INSET + TIME_COLUMN + 0.5,
+      mark.left + INSET + 2 * TIME_COLUMN + 0.5,
     )
     expect(mark.right).toBeLessThanOrEqual(PHONE)
     expect(middle(dot)).toBeCloseTo(middle(pill), 0)
     expect(time.scrollWidth).toBeLessThanOrEqual(time.clientWidth)
-    expect(boxOf(time).width).toBeLessThanOrEqual(TIME_COLUMN)
+    expect(boxOf(time).width).toBeLessThanOrEqual(2 * TIME_COLUMN)
   })
 
   it('mirrors right to left: the times at the right, the line running leftward', async () => {

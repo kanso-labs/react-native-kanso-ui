@@ -1,5 +1,11 @@
 import type { ComponentRef, ReactElement, ReactNode, Ref } from 'react'
-import type { StyleProp, TextStyle, ViewProps, ViewStyle } from 'react-native'
+import type {
+  LayoutChangeEvent,
+  StyleProp,
+  TextStyle,
+  ViewProps,
+  ViewStyle,
+} from 'react-native'
 import type { DisclosureState } from 'react-stately/useDisclosureState'
 
 import {
@@ -10,12 +16,14 @@ import {
   isValidElement,
   use,
   useMemo,
+  useState,
 } from 'react'
 import {
   Text as NativeText,
   Platform,
   Pressable,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from 'react-native'
 import { useDisclosureState } from 'react-stately/useDisclosureState'
@@ -36,7 +44,7 @@ import {
   rowStyleOf,
   rowStyles,
 } from '../../row'
-import { useTheme } from '../../theme/scope'
+import { scopeFor, useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 import { useFontFamily } from '../../typography/fonts'
 import { familyStyle, useTypeRole } from '../../typography/roles'
@@ -56,11 +64,24 @@ import { StatusMark } from '../status-mark'
 // `t-figure-small`, Kanso's mono at 13/18 with tabular digits, in `ink-muted`
 // at the end of a 72dp column, so the minutes align; then a 16dp column with
 // the StatusMark in its middle. 72dp holds "12:45 PM" and every shorter time
-// a locale writes; a longer one wraps inside the column rather than pushing
-// the marks out of line. The 72dp and 16dp columns, the 32dp now row, its
+// a locale writes at the default text size; a longer one wraps inside the
+// column rather than pushing the marks out of line. The 72dp and 16dp columns,
+// the 32dp now row, its
 // 24dp pill and its 6dp sides, the 10dp dot and the 2dp line are the
 // pattern's own sizes, which no token matches, so they are literals here, as
 // on web.
+//
+// The time column grows with the time's text, as web's, sized in `em`, does:
+// 72dp at the default text size, times the device's font scale on iOS and
+// Android and times how far the theme sets `t-figure-small` above its
+// default, as the large-text story's theme does. The library puts no cap on
+// font scaling, so the column follows the device's whole setting. It grows
+// up to half the timeline's width, which the timeline measures; past that a
+// time wraps between its words, "11:20" over "AM", and only a single word
+// wider than the column, such as a day period written out, breaks inside
+// itself. The pill sits in the same column, so its widest size follows it.
+// At the default text size nothing drawn changes, however narrow the
+// timeline.
 //
 // The mark for now is a row on the same columns, 32dp tall: in the time
 // column, the time in a 24dp pill of `accent` with `on-accent` text, mono at
@@ -147,7 +168,8 @@ const UNSEEN = {
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see above
 } as TextStyle
 
-// The pattern's own sizes; see the comment at the top.
+// The pattern's own sizes; see the comment at the top. The time column is
+// its width at the default text size.
 const TIME_COLUMN = 72
 const MARK_COLUMN = 16
 const NOW_ROW = 32
@@ -209,11 +231,11 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     minWidth: 0,
   },
-  // The time column, its time at the end so the minutes align.
+  // The time column, its time at the end so the minutes align. Its width is
+  // the timeline's; see `columnOf`.
   timeColumn: {
     alignItems: 'flex-end',
     flexShrink: 0,
-    width: TIME_COLUMN,
   },
 })
 
@@ -395,6 +417,10 @@ type TimeWriter = (time: Date) => string
 // From the timeline to its rows: how a time is written.
 const TimeWriterContext = createContext<null | TimeWriter>(null)
 
+// From the timeline to its rows, its fold and its now mark: how wide the
+// time column is.
+const TimeColumnContext = createContext(TIME_COLUMN)
+
 // From the timeline to each row: whether it draws no hairline above it, as
 // the timeline's first row and the row after the now mark do not.
 const FirstInRunContext = createContext(false)
@@ -404,6 +430,26 @@ const FirstInRunContext = createContext(false)
 // after; the React Compiler memoises the result on its inputs.
 function chevronFor(isExpanded: boolean, color: string) {
   return <ExpandChevron color={color} isExpanded={isExpanded} />
+}
+
+// How wide the time column is; see the comment at the top. `fontScale` is
+// the device's, `figureSize` the size the theme sets the time in and `width`
+// the timeline's, once it is laid out.
+function columnOf(
+  fontScale: number,
+  figureSize: number,
+  width: number | undefined,
+) {
+  const grown = TIME_COLUMN * fontScale * (figureSize / defaultFigureSize())
+  return width === undefined
+    ? grown
+    : Math.min(grown, Math.max(TIME_COLUMN, width / 2))
+}
+
+// The size `t-figure-small` is at by default, which the time column's 72dp
+// is drawn for. The type is the same in both schemes.
+function defaultFigureSize() {
+  return scopeFor('light', {}).theme.typography.tFigureSmallSize
 }
 
 // The fold over the rows before now that are done; see the comment at the
@@ -507,10 +553,11 @@ function Lead({
 }) {
   const own = stylesOf(useTheme())
   const figure = useTypeRole('tFigureSmall')
+  const column = use(TimeColumnContext)
 
   return (
     <View style={composeStyles<ViewStyle>(styles.lead, own.lead)}>
-      <View style={styles.timeColumn}>
+      <View style={timeColumnOf(column)}>
         {time === undefined ? null : (
           <NativeText style={composeStyles<TextStyle>(figure, own.time)}>
             {time}
@@ -520,6 +567,20 @@ function Lead({
       <View style={styles.markColumn}>{children}</View>
     </View>
   )
+}
+
+// Keeps the timeline's width as it is laid out, and hands the event on to the
+// call site. Built by a call rather than declared in the component, which is
+// what react-perf's jsx-no-new-function-as-prop is after; the React Compiler
+// memoises the result on its inputs.
+function measured(
+  set: (width: number) => void,
+  then: ((event: LayoutChangeEvent) => void) | undefined,
+) {
+  return (event: LayoutChangeEvent) => {
+    set(event.nativeEvent.layout.width)
+    then?.(event)
+  }
 }
 
 // The mark for now, in its place among the rows; see the comment at the top.
@@ -533,6 +594,7 @@ function NowMark({
   const theme = useTheme()
   const own = stylesOf(theme)
   const mono = familyStyle(useFontFamily(theme.typography.fontFamilyMono, 600))
+  const column = use(TimeColumnContext)
 
   return (
     <View
@@ -542,7 +604,7 @@ function NowMark({
       role={listItemRole()}
       style={own.now}
     >
-      <View {...HIDDEN} style={styles.timeColumn}>
+      <View {...HIDDEN} style={timeColumnOf(column)}>
         <View style={own.pill}>
           <NativeText style={composeStyles<TextStyle>(mono, own.pillText)}>
             {time}
@@ -611,6 +673,12 @@ function runOf(
   ))
 }
 
+// The time column at `width`, its time at the end. Built by a call, which
+// the React Compiler memoises on its input.
+function timeColumnOf(width: number) {
+  return composeStyles<ViewStyle>(styles.timeColumn, { width })
+}
+
 /**
  * The day in time order: rows with a time, a status mark and a title, a mark
  * for now between them, and the done rows before now folded behind a
@@ -643,10 +711,16 @@ function Timeline({
   now,
   nowLabel,
   onEarlierExpandedChange,
+  onLayout,
   ...props
 }: TimelineProps) {
   const locale = useLocaleOf(undefined)
   const messages = useMessages()
+  const { fontScale } = useWindowDimensions()
+  const figureSize = useTheme().typography.tFigureSmallSize
+  // The timeline's width once it is laid out, which caps the time column.
+  const [width, setWidth] = useState<number | undefined>(undefined)
+  const column = columnOf(fontScale, figureSize, width)
   const write = useMemo<TimeWriter>(() => {
     const formatter = new Intl.DateTimeFormat(
       locale,
@@ -670,28 +744,33 @@ function Timeline({
 
   return (
     <TimeWriterContext value={write}>
-      <View {...props}>
-        {earlier.length === 0 ? null : (
-          <EarlierPart
-            defaultExpanded={defaultEarlierExpanded}
-            isExpanded={isEarlierExpanded}
-            label={earlierLabel ?? messages.earlier}
-            onExpandedChange={onEarlierExpandedChange}
-            supporting={
-              earlierCount === undefined
-                ? doneCountFor(earlier.length, locale)
-                : earlierCount(earlier.length)
-            }
-          >
-            {runOf(earlier, false)}
-          </EarlierPart>
-        )}
-        <View role={listRole()}>
-          {runOf(inView.slice(0, markAt), earlier.length === 0)}
-          <NowMark label={nowLabel ?? nowFor(nowTime, locale)} time={nowTime} />
-          {runOf(inView.slice(markAt), true)}
+      <TimeColumnContext value={column}>
+        <View {...props} onLayout={measured(setWidth, onLayout)}>
+          {earlier.length === 0 ? null : (
+            <EarlierPart
+              defaultExpanded={defaultEarlierExpanded}
+              isExpanded={isEarlierExpanded}
+              label={earlierLabel ?? messages.earlier}
+              onExpandedChange={onEarlierExpandedChange}
+              supporting={
+                earlierCount === undefined
+                  ? doneCountFor(earlier.length, locale)
+                  : earlierCount(earlier.length)
+              }
+            >
+              {runOf(earlier, false)}
+            </EarlierPart>
+          )}
+          <View role={listRole()}>
+            {runOf(inView.slice(0, markAt), earlier.length === 0)}
+            <NowMark
+              label={nowLabel ?? nowFor(nowTime, locale)}
+              time={nowTime}
+            />
+            {runOf(inView.slice(markAt), true)}
+          </View>
         </View>
-      </View>
+      </TimeColumnContext>
     </TimeWriterContext>
   )
 }
@@ -775,16 +854,18 @@ function triggerNameOf(label: string, count: string, locale: string) {
 }
 
 // The list comma between the disclosure's two lines on the web, where the
-// trigger is named by its content: the comma itself unseen, and any space
-// around it, such as the one after ", " or before Arabic's " و", as plain
-// text, so the name keeps the space where the comma has one.
+// trigger is named by its content: the comma unseen, with any space before
+// it, such as Arabic's " و" starts with, since a plain space there is a
+// place to break the line, which leaves an empty line under a title that
+// ends near its edge. A space after it, such as the one after ", ", stays
+// plain text, which collapses at the end of the line, so the name keeps the
+// space where the comma has one.
 function unseenSeparator(locale: string) {
-  const [, before = '', comma = '', after = ''] =
-    /^(\s*)(.*?)(\s*)$/su.exec(listSeparatorFor(locale)) ?? []
+  const [, comma = '', after = ''] =
+    /^(.*?)(\s*)$/su.exec(listSeparatorFor(locale)) ?? []
 
   return (
     <>
-      {before}
       <NativeText style={UNSEEN}>{comma}</NativeText>
       {after}
     </>

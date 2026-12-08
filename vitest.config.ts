@@ -37,17 +37,50 @@ const browserTests = {
   name: 'browser-tests',
 }
 
+// The API's write and exec permissions, which the DevTools protocol that
+// src/components/timeline's browser test reads Chromium's own accessibility
+// tree through needs, on a server no host is set for, which binds to
+// localhost. Vitest allows both there, but Storybook's plugin turns them off
+// unless the config sets them, and a config that sets them sets them
+// whatever host a later setting, such as `--browser.api.host`, binds the
+// server to, which would bypass Vitest's own refusal of both on a server
+// open to the network. So they are set here, after Storybook's plugin, on
+// the resolved config, and only while no host is set; with one, Storybook's
+// refusal stands.
+const localApi = {
+  configureVitest: ({
+    project,
+  }: {
+    project: {
+      config: {
+        api?: ApiPermissions
+        browser: { api?: ApiPermissions }
+      }
+    }
+  }) => {
+    for (const api of [project.config.api, project.config.browser.api]) {
+      if (api !== undefined && api.host === undefined) {
+        api.allowExec = true
+        api.allowWrite = true
+      }
+    }
+  },
+  name: 'local-api',
+}
+
+type ApiPermissions = {
+  allowExec?: boolean
+  allowWrite?: boolean
+  host?: boolean | string
+}
+
 export default defineConfig({
   plugins: [
     storybookTest({ configDir: path.join(import.meta.dirname, '.storybook') }),
     browserTests,
+    localApi,
   ],
   test: {
-    // The DevTools protocol, which src/components/timeline's browser test
-    // reads Chromium's own accessibility tree through, needs both. Vitest
-    // allows them on a server bound to localhost, as this one is, but
-    // Storybook's plugin turns them off unless they are set here.
-    api: { allowExec: true, allowWrite: true },
     browser: {
       enabled: true,
       headless: true,

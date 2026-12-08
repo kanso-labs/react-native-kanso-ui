@@ -16,7 +16,7 @@ import {
   screen,
   within,
 } from '@testing-library/react-native'
-import { Platform, Pressable, StyleSheet } from 'react-native'
+import { Dimensions, Platform, Pressable, StyleSheet } from 'react-native'
 import { getAnimatedStyle } from 'react-native-reanimated'
 
 import type { TimelineProps } from '.'
@@ -27,6 +27,7 @@ import { I18nProvider } from '../../i18n/provider'
 import { ThemeScope } from '../../theme-scope'
 import { withOpacity } from '../../theme/color'
 import { scopeFor } from '../../theme/scope'
+import { LARGE_TEXT } from '../../theming/samples'
 import { demoProductThemes, demoThemes } from '../../theming/themes'
 
 // What the next timeline the device draws is told about reduced motion.
@@ -66,6 +67,20 @@ const PRESS = {
 }
 
 const { theme: light } = scopeFor('light', {})
+
+// The window as Jest sets it, with a font scale of 2, twice the default.
+const INITIAL = {
+  screen: Dimensions.get('screen'),
+  window: Dimensions.get('window'),
+}
+
+// The device's text size, as the platform reports it.
+function atFontScale(fontScale: number) {
+  Dimensions.set({
+    screen: { ...INITIAL.screen, fontScale },
+    window: { ...INITIAL.window, fontScale },
+  })
+}
 
 // An action a row holds, standing in for an IconButton.
 const ACTION = <Pressable aria-label="Label" role="button" testID="action" />
@@ -172,6 +187,16 @@ function channelsOf(colour: unknown): Channels {
   throw new Error(`expected an rgba() or #rrggbb colour, got ${colour}`)
 }
 
+// How wide the time column is, around a row's time and around the
+// pill.
+function columns() {
+  const row = screen.getByText(written(at(15, 0))).parent
+  const pill = pillTime().parent?.parent
+  return [row, pill].map((column) =>
+    column === null || column === undefined ? undefined : look(column).width,
+  )
+}
+
 /** A colour laid over an opaque ground at its own alpha, as seen. */
 function composite(colour: unknown, ground: unknown): string {
   const top = channelsOf(colour)
@@ -274,6 +299,13 @@ function isHidden(node: TestInstance) {
     }
   }
   return false
+}
+
+// The timeline laid out `width` wide.
+async function laidOut(width: number) {
+  await fireEvent(screen.getByTestId('timeline'), 'layout', {
+    nativeEvent: { layout: { height: 400, width, x: 0, y: 0 } },
+  })
 }
 
 // The state layer a pressable draws: the first host under it with a
@@ -387,11 +419,14 @@ function textOf(node: TestInstance): string {
 }
 
 beforeEach(() => {
+  // The default text size, which the time column's 72dp is drawn for.
+  atFontScale(1)
   jest.useFakeTimers()
   mockReducedMotion = false
 })
 
 afterEach(() => {
+  Dimensions.set(INITIAL)
   jest.restoreAllMocks()
   jest.useRealTimers()
 })
@@ -585,6 +620,17 @@ describe('Timeline', () => {
         expect.objectContaining({ clipPath: 'inset(50%)', fontSize: 0 }),
       )
       expect(look(comma)).not.toHaveProperty('position')
+    })
+
+    it("hides the space before Arabic's list comma with it on the web, where a plain one could break the line", async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
+      await drawn({}, { locale: 'ar-AE' })
+      const comma = screen.getByText(' و', { normalizer: (text) => text })
+
+      expect(look(comma)).toEqual(
+        expect.objectContaining({ clipPath: 'inset(50%)', fontSize: 0 }),
+      )
+      expect(textOf(disclosure())).toBe('سابقًا  و تم إنجاز اثنين')
     })
 
     it.each([
@@ -849,7 +895,10 @@ describe('Timeline', () => {
       const shapes = hosts(nowMark()).map((node) => look(node))
 
       expect(look(nowMark())).toEqual(
-        expect.objectContaining({ minHeight: 32 }),
+        expect.objectContaining({
+          minHeight: 32,
+          paddingVertical: light.spacing.kansoXs,
+        }),
       )
       expect(pill === null ? {} : look(pill)).toEqual(
         expect.objectContaining({
@@ -904,6 +953,45 @@ describe('Timeline', () => {
 
       expect(text.props.numberOfLines).toBeUndefined()
       expect(look(nowMark()).alignItems).toBe('center')
+    })
+
+    describe('the time column', () => {
+      it('is 72dp at the default text size, however narrow the timeline', async () => {
+        await drawn()
+
+        expect(columns()).toEqual([72, 72])
+        await laidOut(100)
+
+        expect(columns()).toEqual([72, 72])
+      })
+
+      it("grows with the device's font scale, up to half the timeline's width", async () => {
+        atFontScale(2)
+        await drawn()
+
+        expect(columns()).toEqual([144, 144])
+        await laidOut(360)
+
+        expect(columns()).toEqual([144, 144])
+        await laidOut(240)
+
+        expect(columns()).toEqual([120, 120])
+      })
+
+      it('grows with the size the theme sets the time in', async () => {
+        await drawn({}, { theme: LARGE_TEXT })
+        await laidOut(360)
+
+        expect(columns()).toEqual([144, 144])
+      })
+
+      it("hands a layout on to the call site's own handler", async () => {
+        const onLayout = jest.fn()
+        await drawn({ onLayout })
+        await laidOut(360)
+
+        expect(onLayout).toHaveBeenCalledTimes(1)
+      })
     })
 
     it('lays nothing out by one side alone, so it mirrors right to left', async () => {
