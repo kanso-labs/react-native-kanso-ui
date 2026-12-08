@@ -1019,14 +1019,21 @@ that sets them reaches it.
   phone, and the disc moves below it, as on the web. A run is a stretch no line
   break falls inside, split as the platforms and the web split a line: at
   breaking whitespace but never at a no-break space (U+00A0, U+2007, U+202F),
-  after a hyphen but not a slash, between two Han, Hiragana, Katakana or Hangul
-  characters, and in Thai, Lao, Khmer and Myanmar at `Intl.Segmenter`'s word
-  boundaries. So a title that wraps between runs, a Japanese one or a long
-  Korean word among them, stays beside the disc. Hermes has no `Intl.Segmenter`,
-  so there a title in one of those four scripts is not measured and stays beside
-  the disc. A run wider than the whole row still breaks: with a hyphen on
-  Android, as on the web, and between two letters with none on iOS, which has no
-  hyphenation setting for a text.
+  after a hyphen or an en dash but not a slash, on either side of an em dash but
+  never between two, at a soft hyphen, between two Han, Hiragana, Katakana or
+  Hangul characters and between one and a Latin letter or a digit, before an
+  opening bracket such as 「, after a character a line may not start with, such
+  as 」, 。, a small kana or ー, and in Thai, Lao, Khmer and Myanmar at
+  `Intl.Segmenter`'s word boundaries. So a title that wraps between runs, a
+  Japanese one, a long Korean word or "Settings—notifications" among them, stays
+  beside the disc. Hermes has no `Intl.Segmenter`, so there a title with any
+  character in one of those four scripts is not measured, its Latin words
+  included, and stays beside the disc. Android breaks at no soft hyphen while
+  the title's hyphenation is off, so there a word with soft hyphens is one run,
+  and moves the disc below it where the web and iOS break it beside the disc. A
+  run wider than the whole row still breaks: with a hyphen on Android, as on the
+  web, and between two letters with none on iOS, which has no hyphenation
+  setting for a text.
 - **A title given as an element stays beside the disc**, since React Native
   cannot measure an element's runs. The web moves it below the disc by CSS.
 - **A card with no icon does not hyphenate** a word wider than its row, since it

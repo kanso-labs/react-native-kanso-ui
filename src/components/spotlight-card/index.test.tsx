@@ -522,6 +522,12 @@ describe('SpotlightCard', () => {
         ['never after a slash', 'Read/write', 'Read/write'],
         ['after a hyphen', 'Sign-in line', 'Sign-\nin\nline'],
         ['never at a no-break space', '10\u00A0km', '10\u00A0km'],
+        [
+          'either side of an em dash',
+          'Settings\u2014notifications',
+          'Settings\n\u2014\nnotifications',
+        ],
+        ['at a soft hyphen', 'Head\u00ADline', 'Head-\nline'],
       ])('splits the runs %s', async (_, title, runs) => {
         await drawn(
           'light',
@@ -531,6 +537,18 @@ describe('SpotlightCard', () => {
         )
 
         expect(runsMeasure().text.props.children).toBe(runs)
+      })
+
+      it('never splits a run at a soft hyphen on Android', async () => {
+        jest.replaceProperty(Platform, 'OS', 'android')
+        await drawn(
+          'light',
+          undefined,
+          {},
+          <SpotlightCard icon={ITEM} title={'Head\u00ADline'} />,
+        )
+
+        expect(runsMeasure().text.props.children).toBe('Head\u00ADline')
       })
 
       it('hides the measure from a screen reader, so the title is read once', async () => {
@@ -600,6 +618,14 @@ describe('SpotlightCard', () => {
           expect(mainRow().main.flexDirection).toBe('column-reverse')
         },
       )
+
+      it('draws nothing by the row alone, before the runs are measured', async () => {
+        await drawn('light', undefined, {})
+        await fireEvent(runsMeasure().row, 'layout', layoutOf(ROW))
+
+        expect(mainRow().text.opacity).toBe(0)
+        expect(look(discOf()).opacity).toBe(0)
+      })
 
       it("never lays the next item out by the last one's measure", async () => {
         mockReducedMotion = true
