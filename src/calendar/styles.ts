@@ -20,6 +20,27 @@ const WEEKS_HELD = 6
 const SLIDE_DISTANCE = 30
 
 /**
+ * The date's height and its row's at the text size the calendar is drawn at.
+ * The page's 40dp date in a 48dp row, until the number's line, at the body
+ * large role scaled by the device's font scale, no longer leaves room under
+ * it for a day's marks: `markRoom`, the tallest mark, and the 4dp it sits
+ * above the date's foot, on either side so the number stays centred. Past
+ * that the date grows taller, a capsule rather than a circle, since its
+ * column cannot widen, and its row grows with it, 4dp clear above and below,
+ * so the marks always sit under the number. Every date grows alike, marked
+ * or not, so the grid keeps one row height.
+ */
+function dateSizesOf(
+  { sizing, spacing, typography }: ResolvedTheme,
+  fontScale: number,
+  markRoom: number,
+) {
+  const line = typography.bodyLargeLineHeight * fontScale
+  const date = Math.max(sizing.controlSm, line + 2 * (spacing.xs + markRoom))
+  return { date, row: date + sizing.controlMd - sizing.controlSm }
+}
+
+/**
  * The container's width for the months it holds side by side: the page's
  * 360dp for one, which is seven 48dp columns inside its padding, and for more
  * each month's seven columns with the room between them.
@@ -91,7 +112,9 @@ const stylesOf = themedStyles(
       },
       // The date itself: the page's 40dp state layer, which is the circle a
       // selected date fills and the shape a press tints, 4dp clear of the
-      // row above and below. Across, the column centres it.
+      // row above and below. Across, the column centres it. Its height is
+      // set where it is drawn, from dateSizesOf, which grows it with the
+      // text size.
       date: {
         alignItems: 'center',
         borderRadius: radii.circle,
@@ -163,13 +186,6 @@ const stylesOf = themedStyles(
         borderColor: colors.primary,
         borderWidth: 1,
       },
-      // The room a month's grid is held at: the weekday row and six weeks,
-      // so a calendar keeps its height from month to month. Months stacked
-      // one under another take the height of their own weeks instead, so a
-      // short month leaves no gap before the next one's name.
-      grid: {
-        height: row * (WEEKS_HELD + 1),
-      },
       // The row the chevrons and the month sit in, at the page's 40dp
       // button height.
       header: {
@@ -191,15 +207,14 @@ const stylesOf = themedStyles(
         textAlign: 'center',
       },
       // The open list, in the place the grid was. It takes the grid's
-      // height, so opening it moves nothing under the calendar, and scrolls
-      // inside it. The negative margin runs its rows to the container's
+      // height, which the list sets as the text size gives it, so opening it
+      // moves nothing under the calendar, and scrolls inside it. The negative margin runs its rows to the container's
       // edges, as the page draws them, under the page's outline variant
       // divider.
       list: {
         borderTopColor: colors.outlineVariant,
         borderTopWidth: 1,
         flexGrow: 0,
-        height: row * (WEEKS_HELD + 1),
         marginHorizontal: -spacing.md,
       },
       // The check before the entry the calendar shows, at the page's 24dp,
@@ -295,9 +310,6 @@ const stylesOf = themedStyles(
         width: rootWidthOf({ sizing, spacing }, 1),
       },
       // A row of the grid, the page's 48dp.
-      rowHeight: {
-        height: row,
-      },
       // The weekday row, in the full content role the page gives it.
       weekday: {
         color: colors.onSurface,
@@ -307,4 +319,11 @@ const stylesOf = themedStyles(
   },
 )
 
-export { rootWidthOf, SLIDE_DISTANCE, styles, stylesOf, WEEKS_HELD }
+export {
+  dateSizesOf,
+  rootWidthOf,
+  SLIDE_DISTANCE,
+  styles,
+  stylesOf,
+  WEEKS_HELD,
+}

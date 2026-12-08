@@ -16,6 +16,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { createRef } from 'react'
 import {
   AccessibilityInfo,
+  Dimensions,
   I18nManager,
   Platform,
   ScrollView,
@@ -249,11 +250,28 @@ async function weeksAt() {
   }
 }
 
+const WINDOW = {
+  screen: Dimensions.get('screen'),
+  window: Dimensions.get('window'),
+}
+
+// The device's text size, as the platform reports it. Jest's own window sets
+// it at twice the default, so the calendar is drawn at the default unless a
+// test asks for another.
+function atFontScale(fontScale: number) {
+  Dimensions.set({
+    screen: { ...WINDOW.screen, fontScale },
+    window: { ...WINDOW.window, fontScale },
+  })
+}
+
 beforeEach(() => {
   jest.useFakeTimers({ now: NOW })
+  atFontScale(1)
 })
 
 afterEach(() => {
+  Dimensions.set(WINDOW)
   mockHeld.length = 0
   mockHolding = false
   mockReducedMotion = false
