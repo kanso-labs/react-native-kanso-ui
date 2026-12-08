@@ -998,6 +998,56 @@ the timeline keeps no clock.
 - **No forced colours**: iOS and Android draw none, and React Native Web has no
   mode of its own to keep the now mark's fills in.
 
+### Kanso's SpotlightCard
+
+`SpotlightCard` is new, kanso-ui's card for the one thing that needs the person
+now, with `SpotlightCard.Action` for the actions that resolve it. It takes the
+web's props but `headingLevel`, since React Native has no heading levels, and
+draws in the `spotlight` roles kanso-ui-core 0.9.0 added, so a product theme
+that sets them reaches it.
+
+- **A badge on the card inverts**: its mark is `on-spotlight` with its count in
+  `spotlight`, ringed in the card's fill, since an `ink` mark would sink into a
+  spotlight that is `ink` itself in the light scheme. A Card, a Toolbar, a
+  selected row or an overlay drawn on the card sets the `ink` mark back on its
+  own fill, and so does a `ThemeScope` with a scheme of its own.
+- **The two-up actions stack** where a label has no room in half the row, as a
+  large text size makes it on a phone, rather than breaking the label word by
+  word. The web lets the label wrap instead.
+- **The title takes the whole row** where a run of a title given as text has no
+  room beside the disc, as a large text size or one long word makes it on a
+  phone, and the disc moves below it, as on the web. A run is a stretch no line
+  break falls inside, split as the platforms and the web split a line: at
+  breaking whitespace but never at a no-break space (U+00A0, U+2007, U+202F),
+  after a hyphen or an en dash but not a slash, on either side of an em dash but
+  never between two, at a soft hyphen, between two Han, Hiragana, Katakana or
+  Hangul characters and between one and a Latin letter or a digit, before an
+  opening bracket such as 「, after a character a line may not start with, such
+  as 」, 。, a small kana or ー, and in Thai, Lao, Khmer and Myanmar at
+  `Intl.Segmenter`'s word boundaries. So a title that wraps between runs, a
+  Japanese one, a long Korean word or "Settings—notifications" among them, stays
+  beside the disc. Hermes has no `Intl.Segmenter`, so there a title with any
+  character in one of those four scripts is not measured, its Latin words
+  included, and stays beside the disc. Android breaks at no soft hyphen while
+  the title's hyphenation is off, so there a word with soft hyphens is one run,
+  and moves the disc below it where the web and iOS break it beside the disc. A
+  run wider than the whole row still breaks: with a hyphen on Android, as on the
+  web, and between two letters with none on iOS, which has no hyphenation
+  setting for a text.
+- **A title given as an element stays beside the disc**, since React Native
+  cannot measure an element's runs. The web moves it below the disc by CSS.
+- **A card with no icon does not hyphenate** a word wider than its row, since it
+  measures nothing; the web does.
+- **The first frame draws neither the disc nor the title** until the title is
+  measured, so no frame shows them in the wrong arrangement. The web lays them
+  out right from the first frame.
+- **The status drops under the eyebrow** where their row has no room for both,
+  as a large text size makes it on a phone. The web's top row does not wrap.
+- **The top row is one stop for a screen reader**, read as "1 of 3, Late", where
+  the web reads the eyebrow and the status apart.
+- **The status is a caution `Tag`**, so it takes Tag's look and its forced
+  colours edge on the web.
+
 ### Upgrading to a product's own colour
 
 From 0.20.0 the library carries no product's colours. `ThemeScope`'s `product`
