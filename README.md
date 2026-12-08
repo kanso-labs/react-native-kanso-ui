@@ -1215,6 +1215,34 @@ is here too for a screen reader or a keyboard.
   `touch-action: pan-y`, so a finger dragging up or down on it scrolls the page,
   and an open row's cover takes no focus.
 
+### Highlight
+
+`Highlight` is new, kanso-ui's text part for the term a person searched for,
+marked wherever it falls in a result's text. It is a nested text run, so it goes
+inside the text that holds the result: the library's `Text`, a `ListItem`'s
+headline or supporting line, or React Native's own `Text`.
+
+```tsx
+<ListItem supporting={<Highlight query={query}>{note}</Highlight>}>
+  <Highlight query={query}>{title}</Highlight>
+</ListItem>
+```
+
+- **Matching follows the locale**, through `Intl.Collator` in the
+  `I18nProvider`'s locale, so case and accents are ignored: "cafe" marks "Café".
+  The query is split at white space, a term's own overlapping repeats are marked
+  at the first, and terms that meet or overlap are drawn as one mark. A
+  character a person reads as one, an emoji with a skin tone, a flag or a
+  keycap, is never split by a mark. It needs nothing Hermes lacks.
+- **Each mark is the soft accent fill** (`accent-soft`) with its text in
+  `on-accent-soft`, underlined, at the weight of the text around it. The
+  underline is the platform's own, since React Native sets no thickness or
+  offset for it.
+- **iOS and Android draw the mark square**, since a nested run takes no corner
+  radius or padding there. The web build takes the 4dp `kanso-xs` corners.
+- **Nothing is read around the mark**: a screen reader reads the text once, as
+  it would without the part.
+
 ### Upgrading to a product's own colour
 
 From 0.20.0 the library carries no product's colours. `ThemeScope`'s `product`
