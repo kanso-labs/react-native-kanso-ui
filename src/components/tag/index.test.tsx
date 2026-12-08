@@ -1,72 +1,66 @@
 import type { ComponentRef } from 'react'
 import type { StyleProp, TextStyle, ViewStyle } from 'react-native'
 
-import { describe, expect, it } from '@jest/globals'
-import { render, screen } from '@testing-library/react-native'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals'
+import { act, render, screen } from '@testing-library/react-native'
 import { createRef } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Platform, StyleSheet, View } from 'react-native'
 
-import type { TagProps, TagTone, TagVariant } from '.'
+import type { TagProps, TagTone } from '.'
+import type { KuiTheme, ProductTheme, Scheme } from '../../tokens/defaults'
 
 import { Tag } from '.'
 import { useIconStyle } from '../../glyphs/icon-style'
+import { ThemeScope } from '../../theme-scope'
 import { scopeFor } from '../../theme/scope'
+import { demoProductThemes, demoThemes } from '../../theming/themes'
+import { nativeWeight } from '../../typography/roles'
 
 const { theme } = scopeFor('light', {})
-const { colors, radii, spacing, typography } = theme
+const { colors, radii, sizing, spacing, typography } = theme
 
 const CALL_SITE = { marginTop: 4 }
 
-// Each tone and variant's container fill, its rule, and the colour its label
-// and icon are drawn in. Filled is a container under its own on-colour, and
-// neutral the surface pairing; outlined is the tone at full strength, and
-// neutral the outline-variant rule every border draws from.
-const TONES: readonly (readonly [
-  TagVariant,
-  TagTone,
+const PRODUCT = demoProductThemes.violet.productTheme
+
+// The library's own light and dark, the sample product theme over each, and
+// the seven demo schemes, each the `--kui-*` map the Storybook draws.
+const SCHEMES: readonly (readonly [
   string,
-  string,
-  string,
+  Scheme,
+  ProductTheme | undefined,
+  KuiTheme,
 ])[] = [
-  [
-    'filled',
-    'negative',
-    colors.negativeContainer,
-    'transparent',
-    colors.onNegativeContainer,
-  ],
-  [
-    'filled',
-    'neutral',
-    colors.surfaceContainerHighest,
-    'transparent',
-    colors.onSurfaceVariant,
-  ],
-  [
-    'filled',
-    'positive',
-    colors.positiveContainer,
-    'transparent',
-    colors.onPositiveContainer,
-  ],
-  [
-    'filled',
-    'primary',
-    colors.primaryContainer,
-    'transparent',
-    colors.onPrimaryContainer,
-  ],
-  ['outlined', 'negative', 'transparent', colors.negative, colors.negative],
-  [
-    'outlined',
-    'neutral',
-    'transparent',
-    colors.outlineVariant,
-    colors.onSurfaceVariant,
-  ],
-  ['outlined', 'positive', 'transparent', colors.positive, colors.positive],
-  ['outlined', 'primary', 'transparent', colors.primary, colors.primary],
+  ['light', 'light', undefined, {}],
+  ['dark', 'dark', undefined, {}],
+  ['a product theme in light', 'light', PRODUCT, {}],
+  ['a product theme in dark', 'dark', PRODUCT, {}],
+  ...Object.entries(demoThemes).map(
+    ([name, { theme: map }]) =>
+      [`the ${name} demo scheme`, 'light', undefined, map] as const,
+  ),
 ]
+
+// Each tone's fill and the colour its words and icon are drawn in, Kanso's
+// pairs as web's Tag draws them.
+const TONES: readonly (readonly [TagTone, string, string])[] = [
+  ['accent', colors.accent, colors.onAccent],
+  ['accent-soft', colors.accentSoft, colors.onAccentSoft],
+  ['caution', colors.cautionSoft, colors.onCautionSoft],
+  ['critical', colors.criticalSoft, colors.onCriticalSoft],
+  ['negative', colors.negativeSoft, colors.onNegativeSoft],
+  ['neutral', colors.container, colors.ink],
+  ['positive', colors.positiveSoft, colors.onPositiveSoft],
+]
+
+const DRAWN_TONES = TONES.map(([tone]) => tone)
 
 // Draws what the slot it sits in hands an icon, as an icon of the app's own
 // reads it.
@@ -78,6 +72,10 @@ function Probe() {
 
 const PROBE = <Probe />
 
+afterEach(() => {
+  jest.restoreAllMocks()
+})
+
 // What the tag holds, by host type: `Text` for each label, and whatever an
 // icon draws for an icon.
 function contents() {
@@ -86,12 +84,40 @@ function contents() {
   )
 }
 
+/** WCAG's contrast ratio between two opaque colours. */
+function contrastOf(one: unknown, two: unknown) {
+  const a = luminanceOf(one)
+  const b = luminanceOf(two)
+
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+}
+
 function labels() {
   return tag().children.flatMap((child) =>
     typeof child !== 'string' && child.type === 'Text'
       ? [String(child.props.children)]
       : [],
   )
+}
+
+function luminanceOf(colour: unknown) {
+  const hex =
+    typeof colour === 'string'
+      ? /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/iu.exec(colour)
+      : null
+  if (hex === null) {
+    throw new Error(`expected a #rrggbb colour, got ${String(colour)}`)
+  }
+  const [lr = 0, lg = 0, lb = 0] = hex
+    .slice(1)
+    .map((part) => Number.parseInt(part, 16) / 255)
+    .map((channel) =>
+      channel <= 0.039_28
+        ? channel / 12.92
+        : ((channel + 0.055) / 1.055) ** 2.4,
+    )
+
+  return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb
 }
 
 async function setup(props: Partial<TagProps> = {}) {
@@ -113,14 +139,15 @@ function tag() {
 }
 
 describe('Tag', () => {
-  it('draws its label as text', async () => {
+  it('draws its words as text', async () => {
     await setup()
 
     expect(screen.getByText('Label')).toBeTruthy()
   })
 
   // A tag states something and is never the thing you press, so it carries
-  // no role a screen reader would announce as a control.
+  // no role a screen reader would announce as a control, and its words are
+  // read where it sits.
   it('takes no role and no press', async () => {
     await setup()
 
@@ -145,125 +172,243 @@ describe('Tag', () => {
   })
 })
 
-describe('the container', () => {
-  it('is a row on the small corner, holding its padding and gap', async () => {
+describe('the pill', () => {
+  it("is Kanso's 26dp pill, 10dp either side", async () => {
     await setup()
 
     expect(styleOf(tag())).toMatchObject({
       alignItems: 'center',
-      borderRadius: radii.sm,
+      borderRadius: radii.kansoPill,
       flexDirection: 'row',
-      gap: spacing.xs,
-      paddingHorizontal: spacing.sm,
-      paddingVertical: spacing.xxs,
+      gap: spacing.kansoXs,
+      minHeight: 26,
+      paddingHorizontal: 10,
     })
+    expect(styleOf(tag()).borderWidth).toBeUndefined()
   })
 
   // A tag labels something else, so a row short of room gives way somewhere
-  // other than the tag.
-  it('never shrinks', async () => {
+  // other than the tag, and a tag never runs past what holds it.
+  it('never shrinks, and is never wider than what holds it', async () => {
     await setup()
 
-    expect(styleOf(tag()).flexShrink).toBe(0)
+    expect(styleOf(tag())).toMatchObject({ flexShrink: 0, maxWidth: '100%' })
   })
 
-  // Filled keeps its rule and makes it transparent, so emphasising one tag
-  // does not nudge its neighbours.
-  it.each(['filled', 'outlined'] as const)(
-    'carries a 1dp rule when %s',
-    async (variant) => {
-      await setup({ variant })
-
-      expect(styleOf(tag()).borderWidth).toBe(1)
-    },
-  )
-
-  it('is filled and neutral by default', async () => {
+  it('is neutral by default', async () => {
     await setup()
 
-    expect(styleOf(tag())).toMatchObject({
-      backgroundColor: colors.surfaceContainerHighest,
-      borderColor: 'transparent',
-    })
+    expect(styleOf(tag()).backgroundColor).toBe(colors.container)
+    expect(styleOf(screen.getByText('Label')).color).toBe(colors.ink)
   })
 
-  it.each(TONES)(
-    'draws %s %s in its roles',
-    async (variant, tone, background, border, content) => {
-      await setup({ tone, variant })
+  it.each(TONES)('draws %s in its pair', async (tone, fill, content) => {
+    await setup({ tone })
 
-      expect(styleOf(tag())).toMatchObject({
-        backgroundColor: background,
-        borderColor: border,
-      })
-      expect(styleOf(screen.getByText('Label')).color).toBe(content)
+    expect(styleOf(tag()).backgroundColor).toBe(fill)
+    expect(styleOf(screen.getByText('Label')).color).toBe(content)
+  })
+})
+
+describe.each(SCHEMES)('a tag in %s', (_name, scheme, product, map) => {
+  // Read off what is drawn: the words' colour against the pill's fill, which
+  // is the only thing under them, since a tag has no state layer.
+  it.each(DRAWN_TONES)(
+    'holds its words at 4.5:1 on its fill, %s',
+    async (tone) => {
+      await render(
+        <ThemeScope productTheme={product} scheme={scheme} theme={map}>
+          <Tag testID="tag" tone={tone}>
+            Label
+          </Tag>
+        </ThemeScope>,
+      )
+
+      expect(
+        contrastOf(
+          styleOf(screen.getByText('Label')).color,
+          styleOf(tag()).backgroundColor,
+        ),
+      ).toBeGreaterThanOrEqual(4.5)
     },
   )
 })
 
-describe('the label', () => {
-  it('is label small, in tabular figures, on one line', async () => {
+describe('the words', () => {
+  it('are 12/16 at weight 700, in tabular figures', async () => {
+    await setup()
+
+    expect(styleOf(screen.getByText('Label'))).toMatchObject({
+      fontSize: typography.tCaptionSize,
+      fontVariant: ['tabular-nums'],
+      fontWeight: nativeWeight(typography.weightBold),
+      letterSpacing: 0,
+      lineHeight: typography.tCaptionLineHeight,
+    })
+  })
+
+  // Web keeps them on one line whatever happens. A device's text size can
+  // make a tag wider than a phone's column, and then the words wrap inside
+  // the pill rather than being cut off.
+  it('are never cut off, and give way inside the pill', async () => {
     await setup()
 
     const label = screen.getByText('Label')
 
-    expect(styleOf(label)).toMatchObject({
-      fontSize: typography.labelSmallSize,
-      fontVariant: ['tabular-nums'],
-      lineHeight: typography.labelSmallLineHeight,
-    })
-    expect(label.props.numberOfLines).toBe(1)
+    expect(label.props.numberOfLines).toBeUndefined()
+    expect(styleOf(label).flexShrink).toBe(1)
   })
 
   // A number and the words around it are one label, so they are read and
   // laid out as one run rather than as three.
-  it('joins a run of strings and numbers into one text', async () => {
+  it('join a run of strings and numbers into one text', async () => {
     await setup({ children: [3, ' of ', 12n] })
 
     expect(contents()).toEqual(['Text'])
     expect(labels()).toEqual(['3 of 12'])
   })
 
-  it('draws a number on its own', async () => {
+  it('draw a number on its own', async () => {
     await setup({ children: 7 })
 
     expect(labels()).toEqual(['7'])
   })
 
-  it('draws nothing for an empty tag', async () => {
+  it('draw nothing for an empty tag', async () => {
     await setup({ children: [null, false] })
 
     expect(contents()).toEqual([])
   })
 })
 
-describe('an icon', () => {
-  it('is drawn as given, before the label', async () => {
-    await setup({ children: [PROBE, 'Label'] })
+describe('the icon', () => {
+  it('is drawn before the words, hidden from a screen reader', async () => {
+    await setup({ icon: PROBE })
+
+    const slot = tag().children.at(0)
+    if (slot === undefined || typeof slot === 'string') {
+      throw new TypeError('expected the icon slot')
+    }
 
     expect(contents()).toEqual(['View', 'Text'])
-    expect(tag().children[0]).toBe(screen.getByTestId('probe'))
-    expect(labels()).toEqual(['Label'])
+    expect(slot.props).toMatchObject({
+      accessibilityElementsHidden: true,
+      'aria-hidden': true,
+      importantForAccessibility: 'no-hide-descendants',
+    })
+    expect(screen.queryByTestId('probe')).toBeNull()
+    expect(
+      screen.getByTestId('probe', { includeHiddenElements: true }),
+    ).toBeTruthy()
   })
 
-  // At the label's line height, so a tag with an icon is the same height as
-  // one without.
-  it.each(TONES)(
-    'is handed the label colour and line height of %s %s',
-    async (variant, tone, _background, _border, content) => {
-      await setup({ children: [PROBE, 'Label'], tone, variant })
+  // Tucked into the padding at the start edge, which a right-to-left layout
+  // puts on the right.
+  it('is tucked 2dp into the padding at the start edge', async () => {
+    await setup({ icon: PROBE })
 
-      expect(screen.getByTestId('probe').props).toMatchObject({
-        color: content,
-        size: typography.labelSmallLineHeight,
-      })
+    const slot = tag().children.at(0)
+    if (slot === undefined || typeof slot === 'string') {
+      throw new TypeError('expected the icon slot')
+    }
+
+    expect(styleOf(slot)).toMatchObject({ marginStart: -2 })
+    expect(styleOf(slot).marginLeft).toBeUndefined()
+  })
+
+  it.each(TONES)(
+    "is handed the words' colour at Kanso's 16dp in %s",
+    async (tone, _fill, content) => {
+      await setup({ icon: PROBE, tone })
+
+      expect(
+        screen.getByTestId('probe', { includeHiddenElements: true }).props,
+      ).toMatchObject({ color: content, size: sizing.kansoIconSm })
     },
   )
 
-  it('splits the label into the runs either side of it', async () => {
+  it('draws no slot when left out', async () => {
+    await setup({ icon: null })
+
+    expect(contents()).toEqual(['Text'])
+  })
+
+  it('is drawn as given among the children too', async () => {
     await setup({ children: ['First', PROBE, 'Second'] })
 
     expect(contents()).toEqual(['Text', 'View', 'Text'])
     expect(labels()).toEqual(['First', 'Second'])
+  })
+})
+
+describe('the deprecated values', () => {
+  it('draws primary as accent-soft, and warns once in development', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    // oxlint-disable-next-line typescript/no-deprecated -- pins what the deprecated value draws
+    await setup({ tone: 'primary' })
+    await setup({ tone: 'primary' })
+
+    expect(styleOf(tag()).backgroundColor).toBe(colors.accentSoft)
+    expect(styleOf(screen.getByText('Label')).color).toBe(colors.onAccentSoft)
+    expect(
+      warn.mock.calls.filter(([message]) =>
+        String(message).includes('tone="primary"'),
+      ),
+    ).toHaveLength(1)
+  })
+
+  it('draws outlined as the filled tag, and warns once in development', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    // oxlint-disable-next-line typescript/no-deprecated -- pins what the deprecated value draws
+    await setup({ variant: 'outlined' })
+    // oxlint-disable-next-line typescript/no-deprecated -- pins what the deprecated value draws
+    await setup({ variant: 'outlined' })
+
+    expect(styleOf(tag()).backgroundColor).toBe(colors.container)
+    expect(styleOf(tag()).borderWidth).toBeUndefined()
+    expect(
+      warn.mock.calls.filter(([message]) =>
+        String(message).includes('variant="outlined"'),
+      ),
+    ).toHaveLength(1)
+  })
+})
+
+describe('a tag under forced colours on the web', () => {
+  beforeEach(() => {
+    jest.replaceProperty(Platform, 'OS', 'web')
+    Object.defineProperty(globalThis, 'matchMedia', {
+      configurable: true,
+      value: () => ({
+        addEventListener: () => undefined,
+        matches: true,
+        removeEventListener: () => undefined,
+      }),
+    })
+  })
+
+  afterEach(() => {
+    Reflect.deleteProperty(globalThis, 'matchMedia')
+  })
+
+  // The fill is painted over, so the pill keeps its edge as a border, and
+  // gives its width back out of the padding.
+  it('draws a border where its fill is painted over', async () => {
+    await setup({ tone: 'caution' })
+    await act(async () => {})
+
+    expect(styleOf(tag())).toMatchObject({
+      borderColor: colors.ink,
+      borderWidth: 1,
+      paddingHorizontal: 9,
+    })
+  })
+})
+
+describe('a tag on iOS and Android', () => {
+  it('draws no border, which only the web forces', async () => {
+    await setup({ tone: 'caution' })
+
+    expect(styleOf(tag()).borderWidth).toBeUndefined()
   })
 })

@@ -187,7 +187,29 @@ const CHIP_SELECTION = ['second']
 const DISCLOSURE_GROUP_SELECTION = ['first']
 
 const TABS = ['First item', 'Second item', 'Third item'] as const
-const TAG_TONES = ['primary', 'positive', 'negative', 'neutral'] as const
+// Each tone, in the order a status moves through them, after the default and
+// the product's accent.
+const TAG_TONES = [
+  'neutral',
+  'accent',
+  'accent-soft',
+  'positive',
+  'caution',
+  'negative',
+  'critical',
+] as const
+
+// A different word for each tone, so the words, not the colour, tell them
+// apart, as Kanso's Badge page asks.
+const TAG_WORDS = {
+  accent: 'Now',
+  'accent-soft': 'Next',
+  caution: 'Late',
+  critical: 'Not saved',
+  negative: 'Over limit',
+  neutral: 'Label',
+  positive: 'Done',
+} as const satisfies Record<(typeof TAG_TONES)[number], string>
 
 // The time field's value, fixed so every scheme's page reads the same.
 const TIME = new Time(9, 30)
@@ -1908,18 +1930,13 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="Filled and outlined at each tone, the filled one off a container pair and the outlined one off the rule the borders take."
+        description="Kanso's status pill at each tone: the plain container under ink, the solid accent kept for “Now”, then the soft accent, positive, caution, negative and critical containers under their own on-colours, so a scheme that sets the accent moves the two accent tags and nothing else."
         title="Tag"
       >
         <View style={styles.row}>
           {TAG_TONES.map((tone) => (
             <Tag key={tone} tone={tone}>
-              Label
-            </Tag>
-          ))}
-          {TAG_TONES.map((tone) => (
-            <Tag key={`${tone}-outlined`} tone={tone} variant="outlined">
-              Label
+              {TAG_WORDS[tone]}
             </Tag>
           ))}
         </View>
