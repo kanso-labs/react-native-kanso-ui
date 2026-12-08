@@ -52,12 +52,13 @@ import Animated, {
 
 import type { IconStep } from '../glyphs/icon-style'
 import type { ResolvedTheme } from '../theme/scope'
+import type { CalendarMarkerKind, MarkedDays } from './markers'
 
 import { IconButton } from '../components/icon-button'
 import { ArrowDropDownGlyph, CheckGlyph, ChevronEndGlyph } from '../glyphs'
 import { scrollNameOf } from '../group'
 import { useWindowSizeClass } from '../hooks/useWindowSizeClass'
-import { directionOf, messagesFor } from '../i18n'
+import { directionOf, listSeparatorFor, messagesFor } from '../i18n'
 import { useFocusOnPlaced, useReturnFocus } from '../overlay/panel'
 import { hitSlop, usePressFeedback } from '../press'
 import { refsOf } from '../ref'
@@ -65,6 +66,7 @@ import { withOpacity } from '../theme/color'
 import { useTheme } from '../theme/scope'
 import { composeStyles } from '../theme/styles'
 import { useTypeRole } from '../typography/roles'
+import { kindsOf, MarkedDaysContext, Marks, NO_KINDS } from './markers'
 import {
   rootWidthOf,
   SLIDE_DISTANCE,
@@ -119,8 +121,13 @@ type CellState = {
   readonly isRangeEnd: boolean
   readonly isRangeStart: boolean
   readonly isUnavailable: boolean
-  /** The date's name, in full. */
+  /**
+   * The date's name, in full, followed by the words of each kind of mark it
+   * carries.
+   */
   readonly label: string
+  /** The kinds of mark the date carries, in `markerKinds` order. */
+  readonly marks: readonly CalendarMarkerKind[]
   /** The date's number, in the locale's digits. */
   readonly number: string
   /**
@@ -356,15 +363,20 @@ function cellOf(
   date: CalendarDate,
   month: CalendarDate,
   locale: string,
+  marked: MarkedDays,
 ): CellState {
-  const isDisabled = state.isCellDisabled(date) || !isSameMonth(date, month)
+  const isOutsideMonth = !isSameMonth(date, month)
+  const isDisabled = state.isCellDisabled(date) || isOutsideMonth
   const isUnavailable = state.isCellUnavailable(date)
   const selectable = !isDisabled && !isUnavailable
   const isSelected = selectable && state.isSelected(date)
   const isCurrent = isToday(date, state.timeZone)
   const range = rangeOf(state, date, isSelected)
-  const isFocused =
-    isSameMonth(date, month) && isSameDay(date, state.focusedDate)
+  const isFocused = !isOutsideMonth && isSameDay(date, state.focusedDate)
+  // A copy of a neighbouring month's date carries no marks: its own month's
+  // grid draws them.
+  const marks = isOutsideMonth ? NO_KINDS : kindsOf(marked, date)
+  const label = dateLabelOf(date, state, locale, isCurrent, isSelected)
 
   return {
     highlights: 'highlightDate' in state,
@@ -377,7 +389,13 @@ function cellOf(
     isRangeEnd: range?.isLast === true,
     isRangeStart: range?.isFirst === true,
     isUnavailable,
-    label: dateLabelOf(date, state, locale, isCurrent, isSelected),
+    label:
+      marks.length === 0
+        ? label
+        : [label, ...marks.map((kind) => kind.label)].join(
+            listSeparatorFor(locale),
+          ),
+    marks,
     number: dayOf(date, state, locale),
     takesFocus: Platform.OS === 'web' && isFocused && state.isFocused,
   }
@@ -454,6 +472,9 @@ function cornersOf(shape: StyleProp<ViewStyle>) {
  * reports itself disabled where it cannot be picked, as a date of the months
  * either side of its grid's is.
  *
+ * A date a Calendar marks draws its kinds' marks under its number, inside
+ * the circle, and its name adds each kind's words; see `Marks`.
+ *
  * In a range calendar a selected day is the band instead, as wide as its
  * column, with the two ends filled and round on their outer side, and the
  * state layers follow the ground under them: on primary over an end, on
@@ -491,6 +512,7 @@ const DateCell = memo(function DateCell({
   isRangeStart,
   isUnavailable,
   label,
+  marks,
   number,
   takesFocus,
   week,
@@ -578,6 +600,9 @@ const DateCell = memo(function DateCell({
       >
         {number}
       </NativeText>
+      {marks.length > 0 ? (
+        <Marks isDisabled={isDisabled} isFilled={isFilled} kinds={marks} />
+      ) : null}
     </Pressable>
   )
 })
@@ -900,6 +925,7 @@ function MonthGrid({
   const slide = useMonthSlide(start, theme)
   const rowStyle = composeStyles<ViewStyle>(styles.row, own.rowHeight)
   const weeks = weeksOf(state, start)
+  const marked = use(MarkedDaysContext)
   // The state and the dates a cell's action reaches, the ones the grid last
   // drew. Read only when a cell is pressed or hovered, so they are kept where
   // the cells' values do not change with them.
@@ -966,7 +992,7 @@ function MonthGrid({
               <View key={day.key} style={styles.column}>
                 {day.date === null ? null : (
                   <DateCell
-                    {...cellOf(state, day.date, start, locale)}
+                    {...cellOf(state, day.date, start, locale, marked)}
                     actions={actions}
                     day={dayIndex}
                     week={weekIndex}

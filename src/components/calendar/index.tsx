@@ -7,10 +7,23 @@ import type {
 } from 'react-stately/useCalendarState'
 
 import { createCalendar } from '@internationalized/date'
+import { useMemo } from 'react'
 import { View } from 'react-native'
 import { useCalendarState } from 'react-stately/useCalendarState'
 
+import type {
+  CalendarMarker,
+  CalendarMarkerKind,
+  CalendarMarkerShape,
+  CalendarMarkerTone,
+} from '../../calendar/markers'
+
 import { CalendarFrame, useRootStyle, visibleRangeOf } from '../../calendar'
+import {
+  markedDays,
+  MarkedDaysContext,
+  MarkerLegend,
+} from '../../calendar/markers'
 import { GROUP } from '../../group'
 import { useLocaleOf } from '../../i18n/provider'
 import { composeStyles } from '../../theme/styles'
@@ -82,6 +95,36 @@ import { composeStyles } from '../../theme/styles'
 // new month comes from, Material Design's shared axis transition, and change
 // at once under reduced motion.
 //
+// **Marked days** are the library's own, as on web: the page draws a date
+// only as plain, today, selected or disabled. A product passes the kinds of
+// mark it uses in `markerKinds`, each with its words and a shape, and the
+// days that carry them in `markers`. The shape is what tells kinds apart,
+// never the colour alone, which only supports it.
+//
+// - **Dashes** are a 14 × 3dp run of 3dp dashes with 2dp gaps, rounded at
+//   their ends; a **dot** is a 4dp circle. Both are the component's own
+//   sizes, web's. They sit 4dp above the foot of the date's 40dp circle,
+//   centred, inside it, so they cover neither today's outline, the selected
+//   fill, nor the focus ring, and the cell keeps its 48dp pitch. A day with
+//   both draws them side by side, 2dp apart, in `markerKinds` order.
+// - On a plain date a mark takes its kind's tone: on surface variant, or
+//   the caution role. A selected or disabled date draws it in its own text
+//   colour instead, which keeps it 3:1 on the fill and fades it with the
+//   number. A date `isDateUnavailable` rules out keeps the tone, as its
+//   number keeps its contrast.
+// - A date from the month either side carries no mark, since its own
+//   month's grid draws it.
+// - A marked day's name is the date's followed by each kind's words, joined
+//   by the locale's list comma, ", " where Hermes has no `Intl.ListFormat`:
+//   "Wednesday, September 9, 2026, Was due, Session". The marks themselves
+//   are hidden from assistive technology.
+// - `showMarkerLegend` lists each kind under the months, its mark then its
+//   words, in body small. React Native has no list role, so each entry is
+//   read as its words, after the grid; it takes no focus.
+//
+// Marks change nothing a reader can do: focus, selection and the keys are
+// the same on a marked day as on any other.
+//
 // **The locale is the `I18nProvider`'s**, as web reads it from React Aria's,
 // unless the `locale` prop names another, and the device's under neither. The
 // words the calendar writes, its chevrons' names and its dates', are React
@@ -113,7 +156,27 @@ type CalendarProps<T extends DateValue = DateValue> = Pick<
    * Defaults to the `I18nProvider`'s, or the device's outside one.
    */
   readonly locale?: string
+  /**
+   * The kinds of mark the calendar draws, keyed by the product's own id.
+   * Their order is the legend's, and the order a marked day's words are
+   * said in.
+   * @default {}
+   */
+  readonly markerKinds?: Readonly<Record<string, CalendarMarkerKind>>
+  /**
+   * The marked days. A day may carry several kinds, each drawn and named
+   * once; a kind missing from `markerKinds` is skipped, with a warning in
+   * development. Marks change nothing a reader can do: focus, selection and
+   * the keys are the same on a marked day as on any other.
+   * @default []
+   */
+  readonly markers?: readonly CalendarMarker[]
   readonly ref?: Ref<ComponentRef<typeof View>>
+  /**
+   * Draws the legend under the months: each kind's mark, then its `label`.
+   * @default false
+   */
+  readonly showMarkerLegend?: boolean
   /**
    * Whether the header draws the month and the year as menu buttons, each
    * opening a list of them in the grid's place, as the docked date picker's
@@ -155,7 +218,10 @@ type CalendarProps<T extends DateValue = DateValue> = Pick<
 function Calendar<T extends DateValue = DateValue>({
   'aria-label': ariaLabel,
   locale,
+  markerKinds,
+  markers,
   ref,
+  showMarkerLegend = false,
   showMonthYearMenus = false,
   style,
   testID,
@@ -172,6 +238,10 @@ function Calendar<T extends DateValue = DateValue>({
     visibleDuration: { months },
   })
   const month = visibleRangeOf(state, writtenIn, true)
+  const marked = useMemo(
+    () => markedDays(markerKinds, markers),
+    [markerKinds, markers],
+  )
 
   return (
     <View
@@ -182,17 +252,30 @@ function Calendar<T extends DateValue = DateValue>({
       style={composeStyles<ViewStyle>(rootStyle, style)}
       testID={testID}
     >
-      <CalendarFrame
-        firstDayOfWeek={props.firstDayOfWeek}
-        locale={writtenIn}
-        months={months}
-        showMonthYearMenus={showMonthYearMenus}
-        state={state}
-      />
+      <MarkedDaysContext value={marked}>
+        <CalendarFrame
+          firstDayOfWeek={props.firstDayOfWeek}
+          locale={writtenIn}
+          months={months}
+          showMonthYearMenus={showMonthYearMenus}
+          state={state}
+        />
+      </MarkedDaysContext>
+      {showMarkerLegend &&
+      markerKinds !== undefined &&
+      Object.keys(markerKinds).length > 0 ? (
+        <MarkerLegend kinds={markerKinds} />
+      ) : null}
     </View>
   )
 }
 
-export type { CalendarProps }
+export type {
+  CalendarMarker,
+  CalendarMarkerKind,
+  CalendarMarkerShape,
+  CalendarMarkerTone,
+  CalendarProps,
+}
 
 export { Calendar }

@@ -964,6 +964,49 @@ A test that read a segmented meter's value as `'2/4'` reads `'2 of 4'` now. On
 iOS and Android a caption of the call site's is still read after the value, as
 part of it: "2 of 4, Target 3".
 
+### Calendar's marked days
+
+`Calendar` can mark days, as kanso-ui's does, with the same props: `markerKinds`
+names the kinds of mark a product uses, each with a `label`, a `shape`
+(`'dashes'` or `'dot'`) and a `tone` (`'neutral'` or `'caution'`); `markers`
+lists the marked days as `{ date, kind }`; and `showMarkerLegend` draws a legend
+under the months. The types are exported as `CalendarMarker`,
+`CalendarMarkerKind`, `CalendarMarkerShape` and `CalendarMarkerTone`.
+
+```tsx
+<Calendar
+  aria-label="Reading plan"
+  markerKinds={{
+    late: { label: 'Was due', shape: 'dashes', tone: 'caution' },
+    session: { label: 'Session', shape: 'dot' },
+  }}
+  markers={[
+    { date: new CalendarDate(2026, 12, 3), kind: 'late' },
+    { date: new CalendarDate(2026, 12, 9), kind: 'session' },
+  ]}
+  showMarkerLegend
+/>
+```
+
+- **The shape tells kinds apart**, and the tone only supports it, so two kinds
+  in one calendar take two shapes. Dashes are a 14 × 3dp run, a dot 4dp, both
+  inside the date's circle 4dp above its foot, so the cell keeps its size and
+  today's outline and the selected fill stay whole.
+- **A selected or disabled date draws its marks in its own text colour**,
+  whatever the tone. A date from the month either side draws none.
+- **A marked day's name adds each kind's `label`**, in `markerKinds` order,
+  joined by the locale's list comma: "Wednesday, September 9, 2026, Was due,
+  Session". Hermes has no `Intl.ListFormat`, so on a device the comma is ", ".
+  The marks are hidden from assistive technology.
+- **The legend is a row of entries**, each the kind's mark and its words in body
+  small. React Native has no list role, so each entry is read as its words,
+  where the web reads a list.
+- **Marks change nothing a reader can do**: a marked day is picked, skipped or
+  ruled out as any other.
+- **The dashes are drawn as three views**, since React Native has no gradient,
+  and there are no forced colours outside the web; the shapes carry the meaning
+  under iOS's Differentiate Without Color as they do everywhere.
+
 ### Kanso's Timeline
 
 `Timeline` is new, kanso-ui's day in time order: `Timeline.Item` rows with a

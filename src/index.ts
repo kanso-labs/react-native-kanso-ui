@@ -29,7 +29,13 @@ export type {
   ButtonGroupVariant,
 } from './components/button-group'
 export { Calendar } from './components/calendar'
-export type { CalendarProps } from './components/calendar'
+export type {
+  CalendarMarker,
+  CalendarMarkerKind,
+  CalendarMarkerShape,
+  CalendarMarkerTone,
+  CalendarProps,
+} from './components/calendar'
 export { Card } from './components/card'
 export type { CardProps, CardVariant } from './components/card'
 export { Carousel, CarouselItem } from './components/carousel'
