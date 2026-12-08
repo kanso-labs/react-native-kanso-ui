@@ -132,8 +132,14 @@ async function settled() {
 }
 
 function textOf(container: HTMLElement, text: string) {
+  // The element whose own text is `text`, whatever it holds besides: the
+  // disclosure's title also holds its unseen comma.
   const found = [...container.querySelectorAll('div, span')].find(
-    (node) => node.textContent === text && node.children.length === 0,
+    (node) =>
+      [...node.childNodes]
+        .filter((child) => child.nodeType === Node.TEXT_NODE)
+        .map((child) => child.nodeValue)
+        .join('') === text,
   )
   if (!(found instanceof HTMLElement)) {
     throw new TypeError(`expected ${text}`)
@@ -245,7 +251,7 @@ describe("a timeline's layout", () => {
     const time = boxOf(textOf(container, written(at(15, 0), 'ar-AE')))
     const title = boxOf(textOf(container, 'Third item'))
 
-    expect(pill.right).toBeCloseTo(mark.right - INSET, 0)
+    expect(pill.left).toBeCloseTo(mark.right - INSET - TIME_COLUMN, 0)
     expect(time.left).toBeCloseTo(mark.right - INSET - TIME_COLUMN, 0)
     expect(title.right).toBeLessThan(time.left)
     expect(line.right).toBeLessThanOrEqual(dot.right)

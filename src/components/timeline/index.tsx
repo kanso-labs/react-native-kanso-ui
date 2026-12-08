@@ -267,10 +267,15 @@ const stylesOf = themedStyles(({ colors, radii, spacing, typography }) =>
       lineHeight: typography.tCaptionLineHeight,
       textAlign: 'center',
     },
-    // The time as a row draws it, in `ink-muted` at the end of its column.
+    // The time as a row draws it, in `ink-muted` at the end of its column and
+    // no wider than it, so a word longer than the column, such as a day
+    // period written out at a large text size, breaks inside itself there,
+    // as web's `overflow-wrap: anywhere` breaks it, rather than reaching
+    // under the mark.
     time: {
       color: colors.inkMuted,
       fontVariant: ['tabular-nums'],
+      maxWidth: '100%',
       textAlign: 'right',
     },
   }),

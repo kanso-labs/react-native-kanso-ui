@@ -820,6 +820,7 @@ describe('Timeline', () => {
           fontSize: light.typography.tFigureSmallSize,
           fontVariant: ['tabular-nums'],
           lineHeight: light.typography.tFigureSmallLineHeight,
+          maxWidth: '100%',
           textAlign: 'right',
         }),
       )
