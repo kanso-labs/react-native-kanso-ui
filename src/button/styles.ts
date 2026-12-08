@@ -3,8 +3,8 @@ import type { ViewStyle } from 'react-native'
 import type { Palette } from './palettes'
 import type { ButtonStyles } from './slots'
 
-import { palette } from './palettes'
 import { OUTLINE_WIDTH } from '.'
+import { palette } from './palettes'
 
 /**
  * A button's palette with what a `ButtonStylesContext` gives it laid over the
