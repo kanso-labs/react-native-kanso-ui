@@ -21,6 +21,7 @@ import { AppBar } from '../components/app-bar'
 import { Autocomplete } from '../components/autocomplete'
 import { Avatar } from '../components/avatar'
 import { Badge } from '../components/badge'
+import { BarChart } from '../components/bar-chart'
 import { Breadcrumbs } from '../components/breadcrumbs'
 import { Button } from '../components/button'
 import { ButtonGroup } from '../components/button-group'
@@ -282,6 +283,20 @@ const BADGED_COUNT = (
 )
 
 // The empty state's row icon and its one button, one stable value per render.
+// The bar chart's series and goal: plain sequence numbers, the last item the
+// current one, and three that met the goal.
+const SHOWCASE_SERIES = [
+  { label: '01', value: 0 },
+  { label: '02', value: 4 },
+  { label: '03', value: 5 },
+  { label: '04', value: 3 },
+  { label: '05', value: 4 },
+  { label: '06', value: 2 },
+  { isCurrent: true, label: '07', value: 3 },
+]
+
+const SHOWCASE_GOAL = { label: 'Goal', metLabel: 'Goal met', value: 4 }
+
 const EMPTY_ICON = <PlusGlyph />
 const EMPTY_ACTION = { label: 'Label', onPress: () => {} }
 
@@ -747,6 +762,13 @@ function Showcase({ name }: ShowcaseProps) {
           <IconButton aria-label="Label, new">{BADGED}</IconButton>
           <IconButton aria-label="Label, 3 new">{BADGED_COUNT}</IconButton>
         </View>
+      </Section>
+
+      <Section
+        description="A week of values in ink with the current one in the accent and its label bold in ink, a check in ink over each bar that met the dashed goal rule in the outline role, and the values and labels in ink and ink-muted, so a scheme that moves ink, accent or outline moves the chart."
+        title="BarChart"
+      >
+        <BarChart goal={SHOWCASE_GOAL} items={SHOWCASE_SERIES} label="Label" />
       </Section>
 
       <Section
