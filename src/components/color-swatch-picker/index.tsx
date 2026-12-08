@@ -98,6 +98,12 @@ type ColorSwatchPickerItemProps = Omit<
    * @default false
    */
   readonly isDisabled?: boolean
+  /**
+   * The call site's own key handler. On the web it hears every key on the
+   * swatch first, Space included, and calling `event.preventDefault()` on
+   * Space keeps the swatch from being chosen.
+   */
+  readonly onKeyDown?: PressableProps['onKeyDown']
   readonly ref?: Ref<ComponentRef<typeof View>>
   readonly style?: StyleProp<ViewStyle>
 }
