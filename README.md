@@ -964,6 +964,40 @@ A test that read a segmented meter's value as `'2/4'` reads `'2 of 4'` now. On
 iOS and Android a caption of the call site's is still read after the value, as
 part of it: "2 of 4, Target 3".
 
+### Kanso's Timeline
+
+`Timeline` is new, kanso-ui's day in time order: `Timeline.Item` rows with a
+time, a `StatusMark` and a title on Kanso's list row, a mark for now between
+them, and the rows before now that are done folded behind a disclosure that says
+how many it holds. It takes the web's props, and `now` is the product's, since
+the timeline keeps no clock.
+
+- **Every time is written with `Intl.DateTimeFormat`** in the `I18nProvider`'s
+  locale and `formatOptions`. Options that pick no field, such as `timeZone`
+  alone, keep the default hour and minute. On iOS and Android, Hermes writes
+  `timeZone`, `hourCycle`, `hour12` and `timeStyle` as a browser does, but not
+  `dayPeriod`: give it an `hour` beside it, and expect Android to ignore it and
+  iOS to draw no "in the morning" forms.
+- **A row is one element to a screen reader**, its time, title and supporting
+  line, with its action an element of its own. The now mark is read in its place
+  as "Now, 2:15 pm" and takes no focus. The disclosure is a button named
+  "Earlier, 5 done" that says whether it is open, its two lines joined by the
+  locale's list comma. On the web it is named by what it draws, with the comma
+  drawn unseen.
+- **On iOS and Android the name joins with ", " and the count takes `one` for 1
+  and `other` otherwise**, since Hermes has no `Intl.ListFormat` and no
+  `Intl.PluralRules`. So Japanese reads "これより前, 2件完了" there rather than
+  the web's "、", and Arabic takes its `other` form. The library-wide fix is
+  [#1020](https://github.com/kanso-labs/react-native-kanso-ui/issues/1020).
+- **The rows are Views, not a list**: React Native has no `<ul>`, `<li>` or
+  `<time>`, so only the web's rows carry the list roles, where a screen reader
+  announces them.
+- **A long time wraps inside its 72dp column**, in the row and in the now mark's
+  pill, rather than pushing the marks out of line. The earlier part opens to its
+  own height and snaps open under reduced motion.
+- **No forced colours**: iOS and Android draw none, and React Native Web has no
+  mode of its own to keep the now mark's fills in.
+
 ### Upgrading to a product's own colour
 
 From 0.20.0 the library carries no product's colours. `ThemeScope`'s `product`

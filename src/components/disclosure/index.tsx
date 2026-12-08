@@ -1,33 +1,18 @@
 import type { ComponentRef, ReactNode, Ref } from 'react'
-import type { LayoutChangeEvent, StyleProp, ViewStyle } from 'react-native'
-import type { AnimatedStyle } from 'react-native-reanimated'
+import type { StyleProp, ViewStyle } from 'react-native'
 import type { Key } from 'react-stately'
 import type { DisclosureGroupState } from 'react-stately/useDisclosureGroupState'
 import type { DisclosureState } from 'react-stately/useDisclosureState'
 
-import {
-  createContext,
-  use,
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useState,
-} from 'react'
+import { createContext, use, useId, useMemo, useState } from 'react'
 import { Platform, Pressable, StyleSheet, View } from 'react-native'
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated'
 import { useDisclosureState } from 'react-stately/useDisclosureState'
 
 import type { ResolvedTheme } from '../../theme/scope'
 
 import { DisclosureGroupStateContext } from '../../disclosure'
 import { ExpandChevron } from '../../disclosure/chevron'
+import { OpeningPanel } from '../../disclosure/panel'
 import { useTitleName } from '../../modal'
 import { usePressFeedback } from '../../press'
 import { RowContent, rowContentColor, rowStyleOf, rowStyles } from '../../row'
@@ -49,20 +34,11 @@ import { composeStyles, themedStyles } from '../../theme/styles'
 // heading levels, so the prop is dropped, as AppBar drops it. The button
 // reports whether the section is expanded.
 //
-// **The panel moves its height on Reanimated**, from nothing to the height
-// its content reports through `onLayout`, over the medium2 duration on the
-// emphasised curve, web's. Whenever the clip holds a height of its own, the
-// content lies across the clip's width out of its flow: Yoga lays a child of
-// a clip that hides its overflow out no taller than the clip, so content in
-// the flow of a clip that is opening from nothing measures nothing but its
-// padding on Android, and the panel opens to that. React Native Web lays it
-// out at its own height either way. Under reduced motion it opens and closes at once.
-// It closes the same way it opens, which web does not: there the collapsed
-// panel takes React Aria's `hidden="until-found"`, which stops its content
-// being laid out at once and leaves nothing to shrink, and native has no
-// counterpart to it. Once closed, its content is laid out no longer, so
-// nothing in it is reached by a press, a key or a screen reader, and it is
-// hidden from a screen reader while it closes.
+// **The panel moves its height on Reanimated**, src/disclosure/panel's,
+// from nothing to its content's own height and back, over the medium2
+// duration on the emphasised curve, web's, and at once under reduced motion.
+// Once closed, its content is laid out no longer, so nothing in it is reached
+// by a press, a key or a screen reader.
 //
 // The state is React Stately's `useDisclosureState`, the one web's React Aria
 // keeps, handed to the two parts through context. Inside a DisclosureGroup
@@ -77,27 +53,6 @@ const stylesOf = themedStyles(({ spacing }: ResolvedTheme) =>
     },
   }),
 )
-
-const styles = StyleSheet.create({
-  // What the panel's height moves inside.
-  clip: {
-    overflow: 'hidden',
-  },
-  // A closed panel's content, which takes no part in layout, presses, keys
-  // or a screen reader once its close has run.
-  closed: {
-    display: 'none',
-  },
-  // The content while the clip holds a height: across the clip's width and
-  // out of its flow, so it lays out at its own height whatever the clip's is,
-  // which is what `onLayout` measures.
-  measured: {
-    left: 0,
-    position: 'absolute',
-    right: 0,
-    top: 0,
-  },
-})
 
 type DisclosureContextValue = {
   readonly header: string
@@ -298,106 +253,21 @@ function DisclosurePanel({
   testID,
 }: DisclosurePanelProps) {
   const { header, name, state } = useDisclosure('Disclosure.Panel')
-  const { isExpanded } = state
-  const theme = useTheme()
-  const own = stylesOf(theme)
-  const { motion } = theme
-  const reduceMotion = useReducedMotion()
-  // Whether the content is laid out: from the moment the section opens until
-  // its close has run.
-  const [shown, setShown] = useState(isExpanded)
-  const openness = useSharedValue(isExpanded ? 1 : 0)
-  // The content's own height, once it has reported one while laid out. A
-  // closed panel's content reports nothing worth keeping, and the handler is
-  // there from the start all the same: React Native Web watches a view's size
-  // only if it had a handler when it mounted.
-  const height = useSharedValue(-1)
-  const measure = useCallback(
-    (event: LayoutChangeEvent) => {
-      if (shown) {
-        height.set(event.nativeEvent.layout.height)
-      }
-    },
-    [height, shown],
-  )
-
-  // Laid out the moment it opens, and at once no longer when it closes with
-  // no motion to run.
-  if (isExpanded && !shown) {
-    setShown(true)
-  } else if (!isExpanded && shown && reduceMotion) {
-    setShown(false)
-  }
-
-  useEffect(() => {
-    const target = isExpanded ? 1 : 0
-
-    if (reduceMotion) {
-      openness.set(target)
-      return undefined
-    }
-
-    openness.set(
-      withTiming(target, {
-        duration: motion.durationMedium2,
-        easing: Easing.bezier(...motion.easingEmphasized),
-      }),
-    )
-    if (isExpanded) {
-      return undefined
-    }
-
-    const timer = setTimeout(() => {
-      setShown(false)
-    }, motion.durationMedium2)
-
-    return () => {
-      clearTimeout(timer)
-    }
-  }, [isExpanded, motion, openness, reduceMotion])
-
-  // Open before the content has reported a height, the panel takes the
-  // content's own, so a section that starts open draws it on the first
-  // frame; otherwise it is the share of that height the motion has reached.
-  const clip = useAnimatedStyle(() => {
-    'worklet'
-    const measured = height.get()
-    const progress = openness.get()
-
-    if (measured < 0) {
-      return progress === 1 ? {} : { height: 0 }
-    }
-
-    return { height: measured * progress }
-  })
-  // The content stays in the clip's flow only while the clip takes the
-  // content's own height, which is when it holds none to bound it by.
-  const flow = useAnimatedStyle(() => {
-    'worklet'
-    return height.get() < 0 && openness.get() === 1 ? {} : styles.measured
-  })
+  const own = stylesOf(useTheme())
 
   return (
-    <Animated.View
-      aria-hidden={!isExpanded}
-      aria-label={Platform.OS === 'web' ? undefined : name}
-      aria-labelledby={header}
+    <OpeningPanel
+      contentStyle={own.inner}
+      isExpanded={state.isExpanded}
+      label={Platform.OS === 'web' ? undefined : name}
+      labelledBy={header}
       ref={ref}
       role={role}
-      style={composeStyles<AnimatedStyle<ViewStyle>>(styles.clip, clip, style)}
+      style={style}
       testID={testID}
     >
-      <Animated.View
-        onLayout={measure}
-        style={composeStyles<AnimatedStyle<ViewStyle>>(
-          own.inner,
-          flow,
-          shown ? undefined : styles.closed,
-        )}
-      >
-        {children}
-      </Animated.View>
-    </Animated.View>
+      {children}
+    </OpeningPanel>
   )
 }
 

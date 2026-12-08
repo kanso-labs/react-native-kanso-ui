@@ -97,6 +97,7 @@ import { TextArea } from '../components/text-area'
 import { TextField } from '../components/text-field'
 import { TimeField } from '../components/time-field'
 import { TimePicker } from '../components/time-picker'
+import { Timeline } from '../components/timeline'
 import { TokenField } from '../components/token-field'
 import { Toolbar } from '../components/toolbar'
 import { Tooltip } from '../components/tooltip'
@@ -213,6 +214,11 @@ const TAG_WORDS = {
 
 // The time field's value, fixed so every scheme's page reads the same.
 const TIME = new Time(9, 30)
+// A timeline's now and its rows, fixed so every scheme draws the same day.
+const TIMELINE_NOW = new Date(2026, 8, 8, 14, 15)
+const TIMELINE_EARLIER = new Date(2026, 8, 8, 9, 10)
+const TIMELINE_LATE = new Date(2026, 8, 8, 11, 20)
+const TIMELINE_NEXT = new Date(2026, 8, 8, 15, 0)
 
 // Two tokens with text between them, as web's section holds.
 const TOKENS = new TokenFieldValue([
@@ -2007,6 +2013,36 @@ function Showcase({ name }: ShowcaseProps) {
         title="TimePicker"
       >
         <TimePicker defaultValue={TIME} label="Label" locale="en-US" />
+      </Section>
+
+      <Section
+        description="Rows on Kanso's list row with their times in ink-muted mono and a status mark each; the done row before now folds behind a disclosure, and now is the one place the accent goes, a pill and a line across the day."
+        title="Timeline"
+      >
+        <Timeline defaultEarlierExpanded now={TIMELINE_NOW}>
+          <Timeline.Item
+            state="done"
+            supporting="Supporting line"
+            time={TIMELINE_EARLIER}
+          >
+            First item
+          </Timeline.Item>
+          <Timeline.Item
+            shape="square"
+            state="late"
+            supporting="Supporting line"
+            time={TIMELINE_LATE}
+          >
+            Second item
+          </Timeline.Item>
+          <Timeline.Item
+            shape="pill"
+            supporting="Supporting line"
+            time={TIMELINE_NEXT}
+          >
+            Third item
+          </Timeline.Item>
+        </Timeline>
       </Section>
 
       <Section
