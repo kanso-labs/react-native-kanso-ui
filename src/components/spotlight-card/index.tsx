@@ -77,28 +77,36 @@ import { runsOf } from './runs'
 //   action missing.
 //
 // **The title takes the whole row where a run of it has no room beside the
-// disc**, as a large text size makes it on a phone, and the disc moves below
-// it, where web keeps the two side by side and breaks the run inside itself
-// with `overflow-wrap: anywhere`. A run is a stretch of the title no line
-// break falls inside, split as the platforms' line breakers split it, which
-// ./runs.ts sets out: at breaking whitespace but never at a no-break space,
-// after a hyphen or a slash, between two Han, Hiragana or Katakana
-// characters, and in Thai, Lao, Khmer and Myanmar at `Intl.Segmenter`'s word
-// boundaries where the engine has it. So a title that only wraps between runs,
-// a Japanese one among them, stays beside the disc. A title given as text is
-// measured in one text, out of sight, each run on a line of its own and the
-// text as wide as its widest line, against the row less the disc and its gap.
-// Where a run is wider than the whole row too, the measure breaks it, and
-// Android breaks the title's with a hyphen, through
-// `android_hyphenationFrequency`; iOS has no such setting for a text, and
-// breaks it between two letters with no hyphen. A title given as anything but
-// text is not measured and stays beside the disc, and so is one in a script
-// the engine finds no words in, as Hermes does in Thai, Lao, Khmer and Myanmar.
+// disc**, as a large text size or one long word makes it on a phone, and the
+// disc moves below it, as on web. A run is a stretch of the title no line
+// break falls inside, split as the platforms' line breakers and Chromium's
+// split it, which ./runs.ts sets out: at breaking whitespace but never at a
+// no-break space, after a hyphen but not a slash, between two Han, Hiragana,
+// Katakana or Hangul characters, and in Thai, Lao, Khmer and Myanmar at
+// `Intl.Segmenter`'s word boundaries where the engine has it. So a title that
+// only wraps between runs, a Japanese one or a long Korean word among them,
+// stays beside the disc. A title given as text is measured in one text, out
+// of sight, each run on a line of its own and the text as wide as its widest
+// line, against the row less the disc and its gap. Where a run is wider than
+// the whole row too, the measure breaks it, and Android breaks the title's
+// with a hyphen, through `android_hyphenationFrequency`, as web hyphenates
+// it; iOS has no such setting for a text, and breaks it between two letters
+// with no hyphen. A title in a script the engine finds no words in, as Hermes
+// does in Thai, Lao, Khmer and Myanmar, is not measured and stays beside the
+// disc.
 //
-// The disc and the title are laid out but not drawn until the title's first
-// measure arrives, so no frame draws them beside each other and then apart,
-// under reduced motion too, where nothing fades them in. The measure lives
-// with the item, so the next item is never laid out by the last one's.
+// Where this differs from web:
+//
+// - a title given as anything but text is not measured and stays beside the
+//   disc, where web's CSS moves it below the disc all the same, since React
+//   Native has no way to measure an element's widest run;
+// - a card with no icon measures nothing, so a word wider than its row breaks
+//   with no hyphen on Android too, where web hyphenates it;
+// - and the disc and the title are laid out but not drawn until the title's
+//   first measure arrives, so no frame draws them beside each other and then
+//   apart, under reduced motion too, where nothing fades them in. Web lays
+//   them out right from the first frame. The measure lives with the item, so
+//   the next item is never laid out by the last one's.
 //
 // **The two-up actions stack where a label has no room in its half**, which
 // web leaves to the label wrapping inside it. Each measures its label on one

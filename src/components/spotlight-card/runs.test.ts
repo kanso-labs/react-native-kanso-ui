@@ -22,22 +22,28 @@ describe("a title's runs", () => {
     expect(runsOf('Head\u200Bline')).toEqual(['Head', 'line'])
   })
 
-  it('splits after a hyphen or a slash', () => {
-    expect(runsOf('Sign-in to read-only A/B')).toEqual([
+  it('splits after a hyphen', () => {
+    expect(runsOf('Sign-in to read-only')).toEqual([
       'Sign-',
       'in',
       'to',
       'read-',
       'only',
-      'A/',
-      'B',
     ])
     expect(runsOf('Head\u2010line')).toEqual(['Head\u2010', 'line'])
   })
 
-  it('keeps a hyphen or a slash with a number after it', () => {
+  it('keeps a hyphen with a number after it', () => {
     expect(runsOf('-5 dB')).toEqual(['-5', 'dB'])
     expect(runsOf('1/2 of 3-4')).toEqual(['1/2', 'of', '3-4'])
+  })
+
+  it('never splits after a slash', () => {
+    expect(runsOf('Read/write')).toEqual(['Read/write'])
+  })
+
+  it('splits between Hangul syllables', () => {
+    expect(runsOf('표제줄')).toEqual(['표', '제', '줄'])
   })
 
   it('splits between Han, Hiragana and Katakana characters', () => {

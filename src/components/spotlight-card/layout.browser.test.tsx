@@ -17,10 +17,10 @@ import { LARGE_TEXT, RIGHT_TO_LEFT } from '../../theming/samples'
 // side again once it fits; the status under the eyebrow where their row is
 // full; the title beside the disc, and across the whole row with the disc
 // below it where a run of it has no room beside the disc, as a large text
-// size makes it on a phone, or as one long word makes it, while a title of
-// several words, or a Japanese one, wraps beside the disc; a lone status at
-// the end of its row; and the lead disc at the start edge either way round.
-// Jest lays nothing out, so this is pinned here, in Chromium through
+// size or one long word makes it on a phone, while a title of several words,
+// a Japanese one or a long Korean word wraps beside the disc; a lone status
+// at the end of its row; and the lead disc at the start edge either way
+// round. Jest lays nothing out, so this is pinned here, in Chromium through
 // `npm run test:storybook`.
 
 const containers: HTMLElement[] = []
@@ -35,6 +35,10 @@ const WRAPPING = 'Headline that runs onto a second line'
 // breaks between its characters. Long enough to wrap in any font, since a
 // machine with no Japanese font draws each character narrower.
 const JAPANESE = '二行目まで続く長い見出しは三行目まで続く'
+
+// A long Korean word, which breaks between its syllables, long enough to wrap
+// in any font.
+const KOREAN = '표제줄길이시험용긴낱말입니다'
 
 // One word wider than the room beside the disc on a phone.
 const LONG_WORD = 'Internationalization'
@@ -233,6 +237,7 @@ describe("the spotlight card's layout", () => {
   it.each([
     ['of several words', WRAPPING],
     ['in Japanese', JAPANESE],
+    ['of one long Korean word', KOREAN],
   ])(
     'keeps a title %s beside the disc as it wraps on a phone',
     async (_, title) => {

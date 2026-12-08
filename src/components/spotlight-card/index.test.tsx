@@ -518,6 +518,8 @@ describe('SpotlightCard', () => {
 
       it.each([
         ['between Japanese characters', '見出しの行', '見\n出\nし\nの\n行'],
+        ['between Hangul syllables', '보조설명줄', '보\n조\n설\n명\n줄'],
+        ['never after a slash', 'Read/write', 'Read/write'],
         ['after a hyphen', 'Sign-in line', 'Sign-\nin\nline'],
         ['never at a no-break space', '10\u00A0km', '10\u00A0km'],
       ])('splits the runs %s', async (_, title, runs) => {

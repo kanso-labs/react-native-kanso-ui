@@ -177,7 +177,7 @@ const LongWords: Story = {
 
 // A title of one word longer than the room beside the disc on a phone, at
 // the normal text size: the title takes the whole row, with the disc below
-// it, rather than breaking the word inside itself.
+// it, as on the web.
 const LongWord: Story = {
   args: {
     title: 'Internationalization',

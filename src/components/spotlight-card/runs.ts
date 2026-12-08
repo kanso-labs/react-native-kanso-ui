@@ -1,15 +1,17 @@
 // A title's runs: the stretches of it no line break falls inside, split the
-// way iOS's and Android's line breakers split a text, so the widest of them is
-// the narrowest the title can be laid out.
+// way iOS's and Android's line breakers split a text, and the web's, so the
+// widest of them is the narrowest the title can be laid out.
 //
 // - Breaking whitespace ends a run and is dropped, but a no-break space,
 //   U+00A0, U+2007 or U+202F, is part of one, so "10 km" written with one is a
 //   single run. A zero-width space ends a run too.
-// - A hyphen or a slash ends the run it closes, "sign-in" being "sign-" and
-//   "in", but for one before a number, which stays with it, as in "-5" or
-//   "1/2".
-// - Two Han, Hiragana or Katakana characters side by side are two runs, since
-//   both platforms break between them. A mark such as the prolonged sound
+// - A hyphen ends the run it closes, "sign-in" being "sign-" and "in", but
+//   for one before a number, which stays with it, as in "-5". A slash does
+//   not, since Chromium breaks after none between two letters, so
+//   "Read/write" is one run, as the web's card measures it.
+// - Two Han, Hiragana, Katakana or Hangul characters side by side are two
+//   runs, since the platforms and Chromium break between them, so a long
+//   Korean word wraps between its syllables. A mark such as the prolonged sound
 //   mark, or a closing full stop, is neither, and stays with the character
 //   before it, as the platforms keep it there.
 // - Thai, Lao, Khmer and Myanmar write no space between words, and both
@@ -23,12 +25,13 @@
 // which `\s` leaves out.
 const SPACE = /^(?:[^\S\u00A0\u2007\u202F\uFEFF]|\u200B)$/u
 
-// A hyphen or a slash, after which a line may break, but for before a number.
-const BREAK_AFTER = /^[-/\u2010]$/u
+// A hyphen, after which a line may break, but for before a number.
+const BREAK_AFTER = /^[-\u2010]$/u
 const NUMBER = /^\p{N}$/u
 
 // A character a line may break before and after when its neighbour is one too.
-const IDEOGRAPHIC = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]$/u
+const IDEOGRAPHIC =
+  /^[\p{Script=Han}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}]$/u
 
 // The scripts written with no space between words.
 const UNSPACED =

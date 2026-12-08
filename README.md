@@ -1016,17 +1016,24 @@ that sets them reaches it.
   word. The web lets the label wrap instead.
 - **The title takes the whole row** where a run of a title given as text has no
   room beside the disc, as a large text size or one long word makes it on a
-  phone, and the disc moves below it, rather than breaking the run inside itself
-  as the web does. A run is a stretch no line break falls inside, split as the
-  platforms split a line: at breaking whitespace but never at a no-break space
-  (U+00A0, U+2007, U+202F), after a hyphen or a slash, between two Han, Hiragana
-  or Katakana characters, and in Thai, Lao, Khmer and Myanmar at
-  `Intl.Segmenter`'s word boundaries. So a title that wraps between runs, a
-  Japanese one among them, stays beside the disc. Hermes has no
-  `Intl.Segmenter`, so there a title in one of those four scripts is not
-  measured and stays beside the disc. A run wider than the whole row still
-  breaks: with a hyphen on Android, and between two letters with none on iOS,
-  which has no hyphenation setting for a text.
+  phone, and the disc moves below it, as on the web. A run is a stretch no line
+  break falls inside, split as the platforms and the web split a line: at
+  breaking whitespace but never at a no-break space (U+00A0, U+2007, U+202F),
+  after a hyphen but not a slash, between two Han, Hiragana, Katakana or Hangul
+  characters, and in Thai, Lao, Khmer and Myanmar at `Intl.Segmenter`'s word
+  boundaries. So a title that wraps between runs, a Japanese one or a long
+  Korean word among them, stays beside the disc. Hermes has no `Intl.Segmenter`,
+  so there a title in one of those four scripts is not measured and stays beside
+  the disc. A run wider than the whole row still breaks: with a hyphen on
+  Android, as on the web, and between two letters with none on iOS, which has no
+  hyphenation setting for a text.
+- **A title given as an element stays beside the disc**, since React Native
+  cannot measure an element's runs. The web moves it below the disc by CSS.
+- **A card with no icon does not hyphenate** a word wider than its row, since it
+  measures nothing; the web does.
+- **The first frame draws neither the disc nor the title** until the title is
+  measured, so no frame shows them in the wrong arrangement. The web lays them
+  out right from the first frame.
 - **The status drops under the eyebrow** where their row has no room for both,
   as a large text size makes it on a phone. The web's top row does not wrap.
 - **The top row is one stop for a screen reader**, read as "1 of 3, Late", where
