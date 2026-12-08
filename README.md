@@ -1365,8 +1365,8 @@ clock counting down, or an amount toward a goal. It takes kanso-ui's props.
   said once, in the label and `statusLabel`'s words, and nothing else is. That
   leaves the product three duties: pass a `statusLabel` that says the state,
   since the glyph beside it is hidden; do not announce the same change itself as
-  well, or it is heard twice; and announce anything else it wants said, such as
-  a session ending early, in its own live region or announcement.
+  well, or it is heard twice; and announce anything else it wants said in its
+  own live region or announcement.
 - **The arc moves** to a new value over the short motion duration, and holds
   still under reduced motion. Right to left, nothing is mirrored.
 - **Where it differs from the web:** the arc's colour changes at once with the
