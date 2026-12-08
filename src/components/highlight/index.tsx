@@ -27,11 +27,12 @@ import { themedStyles } from '../../theme/styles'
 // is, and an emoji with a skin tone, a joined family, a flag, a keycap or a
 // decomposed Hangul syllable is one, never split by a mark; one a character
 // longer and one shorter are tried too, which takes in a soft hyphen or
-// another character the collator ignores, and "ß" against "ss". The query is split at white space. A term is
-// marked wherever it occurs, its own overlapping repeats at the first, so
-// "ana" marks "ana" once in "banana", and terms that meet or overlap each
-// other are drawn as one mark. It needs nothing Hermes lacks: `Intl.Collator`,
-// and a RegExp's `u` flag with the `\p{M}` property escape.
+// another character the collator ignores, and "ß" against "ss". The query is
+// split at white space. A term is marked wherever it occurs, its own
+// overlapping repeats at the first, so "ana" marks "ana" once in "banana",
+// and terms that meet or overlap each other are drawn as one mark. It needs
+// nothing Hermes lacks: `Intl.Collator`, and a RegExp's `u` flag with the
+// `\p{M}` property escape.
 //
 // **Each mark is a nested Text run**, the accent's soft fill with its text in
 // on-accent-soft, underlined, at the weight of the text around it. The
