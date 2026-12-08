@@ -31,12 +31,8 @@ import { useLatest } from '../../gesture/latest'
 import { IconStyleContext } from '../../glyphs/icon-style'
 import { GroundContext } from '../../ground'
 import { usePressFeedback } from '../../press'
-import {
-  closeOthers,
-  swipeClosed,
-  swipeOpened,
-  touchedActions,
-} from '../../swipe'
+import { useScreenReader } from '../../screen-reader'
+import { closeOthers, swipeClosed, swipeOpened, touchedRow } from '../../swipe'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 import { useTypeRole } from '../../typography/roles'
@@ -165,12 +161,16 @@ const HIDDEN_PANEL = {
   importantForAccessibility: 'no-hide-descendants',
 } as const
 
-// What hears a touch begin on the actions, on its way up to the screen; see
+// What hears a touch begin on an open row, its actions included, on its way
+// up to the screen, which leaves that touch to the row's own handlers; see
 // src/swipe.
-const PANEL_TOUCH = Platform.select<ViewProps>({
-  default: { onTouchStart: touchedActions },
-  web: { onPointerDown: touchedActions },
+const ROW_TOUCH = Platform.select<ViewProps>({
+  default: { onTouchStart: touchedRow },
+  web: { onPointerDown: touchedRow },
 })
+
+// Nothing to hear on a closed row: a touch on it closes any other open row.
+const NO_TOUCH: ViewProps = {}
 
 const stylesOf = themedStyles(({ colors, sizing, spacing }) =>
   StyleSheet.create({
@@ -339,7 +339,9 @@ function ActionPanel({
     width > 0
       ? Math.max(ACTION_WIDTH, (width - KEEP) / actions.length)
       : undefined
-  const tallest = Math.max(0, ...heights)
+  // Only the actions drawn now: a height kept from one taken away since
+  // leaves the row no taller.
+  const tallest = Math.max(0, ...heights.slice(0, actions.length))
 
   useEffect(() => {
     onMeasure(side, { height: tallest })
@@ -362,7 +364,6 @@ function ActionPanel({
   return (
     <View
       {...HIDDEN_PANEL}
-      {...PANEL_TOUCH}
       onLayout={measure}
       style={side === 'end' ? styles.panelEnd : styles.panelStart}
     >
@@ -380,20 +381,9 @@ function ActionPanel({
   )
 }
 
-/** The actions a side draws: the first `MOST`, saying so of the rest. */
-function drawnOf(
-  actions: readonly SwipeAction[],
-  prop: string,
-): readonly SwipeAction[] {
-  if (actions.length <= MOST) {
-    return actions
-  }
-  if (__DEV__) {
-    console.warn(
-      `SwipeActions draws two ${prop} at most; the ${String(actions.length - MOST)} after them are left out.`,
-    )
-  }
-  return actions.slice(0, MOST)
+/** The actions a side draws: the first `MOST`. */
+function drawnOf(actions: readonly SwipeAction[]): readonly SwipeAction[] {
+  return actions.length <= MOST ? actions : actions.slice(0, MOST)
 }
 
 /**
@@ -457,13 +447,16 @@ function sideOf(
  * `startActions`, two at most on a side, each an icon over a word, the row's
  * height and at least 88dp wide. Past half the actions' width the row settles
  * open, and it closes on a press of an action, a touch anywhere else, which a
- * scroll begins with, or another row's swipe. A mostly vertical drag is left
- * to the scroll view around it.
+ * scroll begins with, or another row's swipe. A touch elsewhere is heard by
+ * the outermost `ThemeScope`, so the screen needs one around it. A mostly
+ * vertical drag is left to the scroll view around it.
  *
  * The revealed buttons are hidden from assistive technology and take no
  * focus, so a screen reader and a keyboard reach the same actions through
  * the row's menu, which is why the row needs one. The row reads as it would
- * without this part, which adds no role, name or stop. On the web the same
+ * without this part, which adds no role, name or stop. While a screen reader
+ * runs, an open row draws nothing over its content, so its own controls stay
+ * reachable. On the web the same
  * drag works with a pointer. `style`, `ref` and `testID` land on the outer
  * view; the drag's gesture takes `testID` with `-swipe` after it.
  */
@@ -484,8 +477,14 @@ function SwipeActions({
   const styles = stylesOf(theme)
   const ground = use(GroundContext)
   const reduceMotion = useReducedMotion()
-  const start = drawnOf(startActions, 'startActions')
-  const end = drawnOf(endActions, 'endActions')
+  const start = drawnOf(startActions)
+  const end = drawnOf(endActions)
+  useTooMany(startActions.length, 'startActions')
+  useTooMany(endActions.length, 'endActions')
+  // A screen reader works the row's own controls by activating them where
+  // they stand, and the cover over an open row would take that, so the row
+  // draws none while one runs.
+  const screenReader = useScreenReader() === true
 
   const [own, setOwn] = useState<null | SwipeSide>(defaultRevealed)
   const wanted = controlled === undefined ? own : controlled
@@ -577,6 +576,14 @@ function SwipeActions({
     [entry],
   )
 
+  // A row disabled while open closes, and says so, so it stays closed when
+  // it is enabled again.
+  useEffect(() => {
+    if (isDisabled && latest.get().wanted !== null) {
+      entry.close()
+    }
+  }, [entry, isDisabled, latest])
+
   const gesture = useSwipeGesture({
     enabled: !isDisabled && (start.length > 0 || end.length > 0),
     entry,
@@ -642,6 +649,7 @@ function SwipeActions({
   return (
     <View
       {...props}
+      {...(revealed === null ? NO_TOUCH : ROW_TOUCH)}
       onLayout={measureRow}
       ref={ref}
       style={composeStyles<ViewStyle>(
@@ -671,7 +679,9 @@ function SwipeActions({
             width={geometry.width}
           />
         ) : null}
-        <GestureDetector gesture={gesture}>
+        {/* pan-y leaves a vertical drag to the browser's own scroll on the
+            web, as Gesture Handler's own swipeable does. */}
+        <GestureDetector gesture={gesture} touchAction="pan-y">
           <Animated.View
             style={composeStyles<AnimatedStyle<ViewStyle>>(
               styles.slide,
@@ -680,12 +690,16 @@ function SwipeActions({
             )}
           >
             {children}
-            {revealed === null ? null : (
+            {revealed === null || screenReader ? null : (
               <Pressable
+                {...HIDDEN_PANEL}
                 accessible={false}
-                importantForAccessibility="no"
+                focusable={false}
                 onPress={entry.close}
                 style={styles.cover}
+                // Out of the tab order on the web, where React Native Web
+                // leaves a Pressable focusable otherwise.
+                tabIndex={-1}
               />
             )}
             {start.length > 0 ? <View style={styles.edgeStart} /> : null}
@@ -727,7 +741,8 @@ function useSwipeGesture({
   readonly testID: string | undefined
 }) {
   // Where the row stood when the drag was recognised. Gesture Handler
-  // measures its translation from there, past the slop.
+  // measures its translation from where the finger first touched, so the row
+  // takes up the slop's 10dp at once as the drag is recognised.
   const origin = useSharedValue(0)
   const { end, rtl, start } = geometry
 
@@ -750,6 +765,7 @@ function useSwipeGesture({
     // while it does.
     // oxlint-disable-next-line react/capitalized-calls, typescript/no-deprecated -- a builder named after its gesture, not a component; see above
     const pan = Gesture.Pan()
+      .maxPointers(1)
       .activeOffsetX([-DRAG_SLOP, DRAG_SLOP])
       .failOffsetY([-DRAG_SLOP, DRAG_SLOP])
       .enabled(enabled)
@@ -776,6 +792,20 @@ function useSwipeGesture({
 
     return testID === undefined ? pan : pan.withTestId(`${testID}-swipe`)
   }, [enabled, end, entry, offset, origin, rtl, start, testID])
+}
+
+/**
+ * Says, in development, that a side was handed more actions than it draws,
+ * once for each row and count rather than on every render.
+ */
+function useTooMany(count: number, prop: string) {
+  useEffect(() => {
+    if (__DEV__ && count > MOST) {
+      console.warn(
+        `SwipeActions draws two ${prop} at most; the ${String(count - MOST)} after them are left out.`,
+      )
+    }
+  }, [count, prop])
 }
 
 export { SwipeActions }

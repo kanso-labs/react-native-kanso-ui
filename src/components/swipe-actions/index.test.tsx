@@ -12,7 +12,13 @@ import {
 } from '@jest/globals'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { useCallback, useMemo, useState } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import {
+  AccessibilityInfo,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native'
 import { State } from 'react-native-gesture-handler'
 import {
   fireGestureHandler,
@@ -26,11 +32,13 @@ import type { KuiTheme, ProductTheme, Scheme } from '../../tokens/defaults'
 import { SwipeActions } from '.'
 import { ClockGlyph, CloseGlyph } from '../../glyphs'
 import { Ground } from '../../ground'
+import { touchedScreen } from '../../swipe'
 import { ThemeScope } from '../../theme-scope'
 import { withOpacity } from '../../theme/color'
 import { scopeFor } from '../../theme/scope'
 import { LARGE_TEXT } from '../../theming/samples'
 import { demoProductThemes, demoThemes } from '../../theming/themes'
+import { Dialog } from '../dialog'
 import { ListItem } from '../list-item'
 
 // What the next row the device draws is told about reduced motion.
@@ -401,9 +409,27 @@ beforeEach(() => {
 
 afterEach(() => {
   mockReducedMotion = false
+  // The timers a touch leaves to clear what it marked, before the next test.
+  jest.runOnlyPendingTimers()
   jest.useRealTimers()
   jest.clearAllMocks()
 })
+
+// More actions than a side draws.
+const THREE: readonly SwipeAction[] = [
+  ...END,
+  { icon: <ClockGlyph />, label: 'Third', onAction: () => {} },
+]
+
+// The cover an open row draws over its content, or `undefined`: the one view
+// hidden from assistive technology and out of the tab order.
+function coverOf() {
+  return hosts(screen.getByTestId('row')).find(
+    (node) =>
+      node.props.importantForAccessibility === 'no-hide-descendants' &&
+      node.props.tabIndex === -1,
+  )
+}
 
 describe('SwipeActions', () => {
   describe('what a screen reader reaches', () => {
@@ -445,13 +471,46 @@ describe('SwipeActions', () => {
       }
     })
 
+    it('draws no cover while a screen reader runs, and draws it again once it stops', async () => {
+      // The preset's own mocks, which a spy hands back, so each is told once.
+      jest
+        .spyOn(AccessibilityInfo, 'isScreenReaderEnabled')
+        .mockResolvedValueOnce(true)
+      let changed: ((running: boolean) => void) | undefined
+      jest
+        .spyOn(AccessibilityInfo, 'addEventListener')
+        .mockImplementationOnce((_event, listener) => {
+          changed = listener
+          return { remove: jest.fn() }
+        })
+      await drawn({ defaultRevealed: 'end' })
+      await advance()
+
+      expect(coverOf()).toBeUndefined()
+
+      await act(() => {
+        changed?.(false)
+      })
+      expect(coverOf()).toBeDefined()
+
+      await act(() => {
+        changed?.(true)
+      })
+      expect(coverOf()).toBeUndefined()
+    })
+
     it('keeps the cover an open row draws over its content from a screen reader', async () => {
       await drawn({ defaultRevealed: 'end' })
-      const cover = hosts(screen.getByTestId('row')).find(
-        (node) => node.props.importantForAccessibility === 'no',
-      )
+      const cover = coverOf()
 
-      expect(cover?.props.accessible).toBe(false)
+      expect(cover?.props).toMatchObject({
+        accessibilityElementsHidden: true,
+        accessible: false,
+        'aria-hidden': true,
+        focusable: false,
+        importantForAccessibility: 'no-hide-descendants',
+        tabIndex: -1,
+      })
     })
   })
 
@@ -557,6 +616,102 @@ describe('SwipeActions', () => {
   })
 
   describe('closing', () => {
+    it('stays open for a touch on its own action inside a dialog, which passes two hosts', async () => {
+      const onRevealedChange = jest.fn()
+      await render(
+        <ThemeScope>
+          <Dialog isOpen>
+            <Dialog.Content>
+              <SwipeActions
+                defaultRevealed="end"
+                endActions={END}
+                onRevealedChange={onRevealedChange}
+                testID="row"
+              >
+                <Row />
+              </SwipeActions>
+            </Dialog.Content>
+          </Dialog>
+        </ThemeScope>,
+      )
+      await laidOut('row')
+      await advance()
+      const screens = hosts().filter(
+        (node) => node.props.onTouchStart === touchedScreen,
+      )
+      expect(screens.length).toBeGreaterThanOrEqual(2)
+
+      // The touch, bubbling up from the action through the row, the dialog's
+      // host and the app's.
+      await fireEvent(actionOf('Delete'), 'touchStart')
+      for (const host of screens.toReversed()) {
+        // oxlint-disable-next-line no-await-in-loop -- one host after another
+        await fireEvent(host, 'touchStart')
+      }
+
+      expect(onRevealedChange).not.toHaveBeenCalled()
+      expect(standing()).toBe(-PANEL)
+    })
+
+    it('leaves a touch on an open row’s content to the row, so a refusing owner hears one close a tap', async () => {
+      const onRevealedChange = jest.fn()
+      await drawn({ onRevealedChange, revealed: 'end' })
+      await advance()
+      const cover = coverOf()
+      if (cover === undefined) {
+        throw new Error('expected the cover')
+      }
+
+      for (let tap = 0; tap < 2; tap += 1) {
+        // The touch passes the row, then reaches the screen's host, then
+        // presses the cover.
+        // oxlint-disable-next-line no-await-in-loop -- one tap after another
+        await fireEvent(cover, 'touchStart')
+        // oxlint-disable-next-line no-await-in-loop -- see above
+        await fireEvent(screen.getByTestId('elsewhere'), 'touchStart')
+        // oxlint-disable-next-line no-await-in-loop -- see above
+        await fireEvent.press(cover)
+        // oxlint-disable-next-line no-await-in-loop -- see above
+        await advance()
+      }
+
+      expect(onRevealedChange.mock.calls).toEqual([[null], [null]])
+    })
+
+    it('closes when it is disabled, says so, and stays closed when enabled again', async () => {
+      const onRevealedChange = jest.fn()
+      const { rerender } = await drawn({
+        defaultRevealed: 'end',
+        onRevealedChange,
+      })
+      await advance()
+      const draw = (isDisabled: boolean) => (
+        <ThemeScope scheme="light" theme={NO_THEME}>
+          <View testID="elsewhere" />
+          <SwipeActions
+            defaultRevealed="end"
+            endActions={END}
+            isDisabled={isDisabled}
+            onRevealedChange={onRevealedChange}
+            testID="row"
+          >
+            <Row />
+          </SwipeActions>
+        </ThemeScope>
+      )
+
+      await rerender(draw(true))
+      await advance()
+      expect(onRevealedChange).toHaveBeenCalledWith(null)
+      expect(standing()).toBe(0)
+
+      await rerender(draw(false))
+      await advance()
+      expect(onRevealedChange).toHaveBeenCalledTimes(1)
+      expect(standing()).toBe(0)
+      expect(coverOf()).toBeUndefined()
+    })
+
     it('closes as an action is pressed, and calls it', async () => {
       const onRevealedChange = jest.fn()
       await drawn({ defaultRevealed: 'end', onRevealedChange })
@@ -600,9 +755,7 @@ describe('SwipeActions', () => {
       const onRevealedChange = jest.fn()
       await drawn({ defaultRevealed: 'end', onRevealedChange })
       await advance()
-      const cover = hosts(screen.getByTestId('row')).find(
-        (node) => node.props.importantForAccessibility === 'no',
-      )
+      const cover = coverOf()
       if (cover === undefined) {
         throw new Error('expected the cover')
       }
@@ -770,6 +923,29 @@ describe('SwipeActions', () => {
       expect(warn).toHaveBeenCalledWith(
         expect.stringContaining('two endActions at most'),
       )
+      warn.mockRestore()
+    })
+
+    it('says so once for a row, however often it draws', async () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      const { rerender } = await drawn({ endActions: THREE })
+      for (const revealed of ['end', null, 'end'] as const) {
+        // oxlint-disable-next-line no-await-in-loop -- one render after another
+        await rerender(
+          <ThemeScope scheme="light" theme={NO_THEME}>
+            <View testID="elsewhere" />
+            <SwipeActions endActions={THREE} revealed={revealed} testID="row">
+              <Row />
+            </SwipeActions>
+          </ThemeScope>,
+        )
+      }
+
+      expect(
+        warn.mock.calls.filter(([message]) =>
+          String(message).includes('two endActions at most'),
+        ),
+      ).toHaveLength(1)
       warn.mockRestore()
     })
 

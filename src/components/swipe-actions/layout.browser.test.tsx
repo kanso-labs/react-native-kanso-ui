@@ -2,7 +2,7 @@
 import type { ReactElement } from 'react'
 import type { RootTag } from 'react-native'
 
-import { AppRegistry, View } from 'react-native'
+import { AppRegistry, Pressable, View } from 'react-native'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type { SwipeAction, SwipeSide } from '.'
@@ -23,6 +23,20 @@ import { ListItem } from '../list-item'
 // a pointer, which runs Gesture Handler's web recogniser.
 
 const containers: HTMLElement[] = []
+
+// The row's own content: a headline and its line.
+const ROW = <ListItem supporting="Supporting line">Headline</ListItem>
+
+// A row's content that holds a control of its own.
+const WITH_CONTROL = (
+  <View>
+    <ListItem supporting="Supporting line">Headline</ListItem>
+    <Pressable accessibilityRole="button" aria-label="Label" />
+  </View>
+)
+
+// Somewhere on the screen outside the row, for a touch to land on.
+const ELSEWHERE = { height: 48 }
 
 // No writing direction of its own: the page's, left to right.
 const LEFT_TO_RIGHT = {}
@@ -60,6 +74,22 @@ function actionsOf(container: HTMLElement) {
     }
     return button
   })
+}
+
+// A drag across the row toward its start, past half the actions' width.
+async function dragged(container: HTMLElement, kind: 'mouse' | 'touch') {
+  const box = container.getBoundingClientRect()
+  const slid = slidOf(container)
+  const y = slid.getBoundingClientRect().top + 30
+
+  slid.dispatchEvent(pointer('pointerdown', box.left + 300, y, kind))
+  for (const x of [290, 270, 240, 200, 160, 120]) {
+    slid.dispatchEvent(pointer('pointermove', box.left + x, y, kind))
+    // oxlint-disable-next-line no-await-in-loop -- one move a frame, as a pointer moves
+    await nextFrame()
+  }
+  slid.dispatchEvent(pointer('pointerup', box.left + 120, y, kind))
+  await settled()
 }
 
 // The lines a text element is drawn on, each as the text it holds.
@@ -109,11 +139,33 @@ async function nextFrame() {
   await new Promise((resolve) => requestAnimationFrame(resolve))
 }
 
+// A pointer event at `x`, `y`, of a mouse's or a finger's.
+function pointer(
+  type: string,
+  x: number,
+  y: number,
+  pointerType: 'mouse' | 'touch' = 'mouse',
+) {
+  return new PointerEvent(type, {
+    bubbles: true,
+    button: 0,
+    buttons: type === 'pointerup' ? 0 : 1,
+    cancelable: true,
+    clientX: x,
+    clientY: y,
+    isPrimary: true,
+    pointerId: 1,
+    pointerType,
+  })
+}
+
 function row({
+  children = ROW,
   open = 'end',
   rtl = false,
   theme = NO_THEME,
 }: {
+  readonly children?: ReactElement
   readonly open?: null | SwipeSide
   readonly rtl?: boolean
   readonly theme?: object
@@ -122,8 +174,9 @@ function row({
     <ThemeScope theme={theme}>
       <View {...(rtl ? RIGHT_TO_LEFT : LEFT_TO_RIGHT)}>
         <SwipeActions defaultRevealed={open} endActions={END} testID="row">
-          <ListItem supporting="Supporting line">Headline</ListItem>
+          {children}
         </SwipeActions>
+        <View style={ELSEWHERE} testID="elsewhere" />
       </View>
     </ThemeScope>
   )
@@ -250,28 +303,78 @@ describe('SwipeActions in Chromium', () => {
   it('opens under a pointer’s drag toward its start, past half the actions’ width', async () => {
     const container = await mounted('swipe-drag', row({ open: null }))
     const box = container.getBoundingClientRect()
-    const slid = slidOf(container)
-    const y = slid.getBoundingClientRect().top + 30
-    const pointer = (type: string, x: number) =>
-      new PointerEvent(type, {
-        bubbles: true,
-        button: 0,
-        buttons: type === 'pointerup' ? 0 : 1,
-        cancelable: true,
-        clientX: x,
-        clientY: y,
-        isPrimary: true,
-        pointerId: 1,
-        pointerType: 'mouse',
-      })
+    await dragged(container, 'mouse')
 
-    slid.dispatchEvent(pointer('pointerdown', box.left + 300))
-    for (const x of [290, 270, 240, 200, 160, 120]) {
-      slid.dispatchEvent(pointer('pointermove', box.left + x))
-      // oxlint-disable-next-line no-await-in-loop -- one move a frame, as a pointer moves
-      await nextFrame()
+    expect(slidOf(container).getBoundingClientRect().left).toBeLessThan(
+      box.left - ACTION,
+    )
+  })
+
+  it('opens under a finger’s drag as under a pointer’s', async () => {
+    const container = await mounted('swipe-touch', row({ open: null }))
+    const box = container.getBoundingClientRect()
+    await dragged(container, 'touch')
+
+    expect(slidOf(container).getBoundingClientRect().left).toBeLessThan(
+      box.left - ACTION,
+    )
+  })
+
+  it('leaves a vertical drag to the browser, with touch-action pan-y on the row', async () => {
+    const container = await mounted('swipe-pan-y', row({ open: null }))
+
+    expect(getComputedStyle(slidOf(container)).touchAction).toBe('pan-y')
+  })
+
+  it('adds no tab stop over an open row beside the row’s own controls', async () => {
+    const container = await mounted(
+      'swipe-stops',
+      row({ children: WITH_CONTROL }),
+    )
+    const stops = [...container.querySelectorAll('*')].filter(
+      (node): node is HTMLElement =>
+        node instanceof HTMLElement && node.tabIndex >= 0,
+    )
+
+    expect(stops.map((node) => node.getAttribute('aria-label'))).toEqual([
+      'Label',
+    ])
+  })
+
+  it('closes on a pointer down anywhere else, heard by the ThemeScope’s host', async () => {
+    const container = await mounted('swipe-elsewhere', row())
+    const box = container.getBoundingClientRect()
+    expect(slidOf(container).getBoundingClientRect().left).toBeLessThan(
+      box.left - ACTION,
+    )
+    const elsewhere = container.querySelector('[data-testid="elsewhere"]')
+    if (!(elsewhere instanceof HTMLElement)) {
+      throw new TypeError('expected somewhere else')
     }
-    slid.dispatchEvent(pointer('pointerup', box.left + 120))
+    const spot = elsewhere.getBoundingClientRect()
+
+    elsewhere.dispatchEvent(
+      pointer('pointerdown', spot.left + 10, spot.top + 10),
+    )
+    elsewhere.dispatchEvent(pointer('pointerup', spot.left + 10, spot.top + 10))
+    await settled()
+
+    expect(slidOf(container).getBoundingClientRect().left).toBeCloseTo(
+      box.left,
+      0,
+    )
+  })
+
+  it('stays open for a pointer down on its own actions', async () => {
+    const container = await mounted('swipe-own', row())
+    const box = container.getBoundingClientRect()
+    const action = actionsOf(container).at(0)
+    if (action === undefined) {
+      throw new Error('expected an action')
+    }
+    const spot = action.getBoundingClientRect()
+
+    action.dispatchEvent(pointer('pointerdown', spot.left + 10, spot.top + 10))
     await settled()
 
     expect(slidOf(container).getBoundingClientRect().left).toBeLessThan(

@@ -3,12 +3,13 @@
 //
 // The outermost ThemeScope's overlay host hears every touch that begins on
 // the screen, which a tap, a scroll and another row's swipe all begin with,
-// and tells this module through `touchedScreen`. A touch on the open row's
-// own actions is heard there too, since it bubbles up through the host, so
-// the actions' panel says so first, through `touchedActions`, as the touch
-// passes it on its way up, and that touch leaves the row open for the
-// action's press to close. Not a part of the library's API, and not
-// exported from the package.
+// and tells this module through `touchedScreen`. A touch on the open row
+// itself is heard there too, since it bubbles up through the host, so the row
+// says so first, through `touchedRow`, as the touch passes it on its way up,
+// and that touch leaves the row to its own handlers: an action's press, the
+// cover's, or the pan. A touch can pass more than one host, as one inside a
+// dialog does, so each host reads that mark without clearing it. Not a part
+// of the library's API, and not exported from the package.
 
 /** A row that can be open, as the module holds it. */
 type SwipeEntry = {
@@ -18,11 +19,10 @@ type SwipeEntry = {
 
 let open: null | SwipeEntry = null
 
-// Whether the touch now bubbling up began on the open row's actions. Set as
-// it passes the actions' panel, read and cleared as it reaches the host, and
-// cleared after the touch's events in any case, so a screen with no host
-// leaves nothing behind for the next touch.
-let onActions = false
+// Whether the touch now bubbling up began on the open row. Set as it passes
+// the row, read by each host it reaches, and cleared once the touch's events
+// have run, so the next touch starts afresh.
+let onRow = false
 
 /** Closes whichever row is open, unless it is `entry`. */
 function closeOthers(entry: SwipeEntry) {
@@ -44,25 +44,23 @@ function swipeOpened(entry: SwipeEntry) {
   open = entry
 }
 
-/** A touch began on an open row's actions, on its way up to the host. */
-function touchedActions() {
-  onActions = true
+/** A touch began on the open row, on its way up to the hosts. */
+function touchedRow() {
+  onRow = true
   setTimeout(() => {
-    onActions = false
+    onRow = false
   }, 0)
 }
 
 /**
  * A touch began on the screen: the open row closes, unless the touch began
- * on its actions.
+ * on the row itself.
  */
 function touchedScreen() {
-  if (onActions) {
-    onActions = false
-    return
+  if (!onRow) {
+    open?.close()
   }
-  open?.close()
 }
 
-export { closeOthers, swipeClosed, swipeOpened, touchedActions, touchedScreen }
+export { closeOthers, swipeClosed, swipeOpened, touchedRow, touchedScreen }
 export type { SwipeEntry }
