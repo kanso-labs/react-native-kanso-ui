@@ -1108,6 +1108,70 @@ is an svg inside the mark.
   `now` in `Highlight` with its glyph in `HighlightText`, as the web does, and a
   glyph on the other filled marks in `Canvas`.
 
+### SwipeActions, on touch alone
+
+`SwipeActions` is new, and this library's alone: a row with actions behind it,
+revealed by a swipe, as a shortcut to actions the row already offers in its own
+⋮ menu. kanso-ui has no swipe, so on the web the menu is the way to them, and it
+is here too for a screen reader or a keyboard.
+
+```tsx
+<SwipeActions
+  endActions={[
+    { icon: <ClockIcon />, label: 'Remind me later', onAction: remind },
+    {
+      icon: <CloseIcon />,
+      label: 'Delete',
+      onAction: remove,
+      tone: 'critical',
+    },
+  ]}
+>
+  <ListItem supporting="Supporting line" trailing={<RowMenu />}>
+    Headline
+  </ListItem>
+</SwipeActions>
+```
+
+- **The row needs a menu with the same actions, in the same words.** The
+  revealed buttons are hidden from assistive technology and take no focus, and
+  the row offers them as no accessibility actions either: a row that holds its
+  own controls is not one element to a screen reader, and the menu already lists
+  them one stop away. The part adds no role, name or stop to the row, and while
+  a screen reader runs, an open row draws nothing over its content, so its own
+  controls stay reachable.
+- **`endActions` come from the row's inline end and `startActions` from its
+  start**, two at most on a side, each an icon over a word, `neutral` (`ink` on
+  `container`) or `critical` (`on-critical` on `critical`) for one that
+  destroys. Right to left the sides swap, so the end's actions come from the
+  left.
+- **The swipe is recognised after 10dp across**; a drag that moves 10dp up or
+  down first is left to the scroll view around the row. Let go past half the
+  actions' width, or flung, the row settles open on Kanso's fast spring, or at
+  once under reduced motion.
+- **One row is open at a time.** A press of an action, a touch anywhere else
+  inside the outermost `ThemeScope` (which a scroll begins with), another row's
+  swipe and `isDisabled` close it, and a tap on the open row's content closes it
+  rather than pressing the row. `revealed`, `defaultRevealed` and
+  `onRevealedChange` give the open side, `'start'`, `'end'` or `null`, and
+  `isDisabled` says the close through `onRevealedChange`, so the row stays
+  closed when it is enabled again.
+- **A recycling list, such as FlashList, gives each row a `key`** of its item,
+  or controls `revealed`, since it otherwise hands one item's open row to
+  another.
+- **Inside a Gesture Handler pager or scroll view, relate the gestures
+  yourself.** The row's swipe sets no relation with the gestures around it, as
+  Gesture Handler's own swipeable sets none, which a React Native `ScrollView`
+  needs; a horizontal pager built on Gesture Handler recognises the same drag.
+- **An action is the row's height and at least 88dp wide.** It grows to fit its
+  word, up to its share of the row less 48dp, then wraps between its words, and
+  the row stands as tall as its tallest action needs, so a word never truncates
+  at a large text size.
+- **On the web the same drag works with a pointer**, a mouse's or a finger's,
+  through Gesture Handler, and the menu is the keyboard's way. The row is set to
+  `touch-action: pan-y`, so a finger dragging up or down on it scrolls the page,
+  and an open row's cover takes no focus.
+
 ### Upgrading to a product's own colour
 
 From 0.20.0 the library carries no product's colours. `ThemeScope`'s `product`
