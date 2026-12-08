@@ -6,7 +6,7 @@ import type { RootTag } from 'react-native'
 import { composeStories } from '@storybook/react'
 import { Children, isValidElement } from 'react'
 import { AppRegistry, View } from 'react-native'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cdp } from 'vitest/browser'
 
 import type { TimelineItemProps } from '.'
@@ -399,11 +399,19 @@ describe("a timeline's layout", () => {
       const whole = boxOf(timelineOf(container))
       const column = TIME_COLUMN * factor
       const time = written(at(11, 20))
+      // The timeline starts from the window's width, which the test page's
+      // narrower window can stack, and lays itself out again once it has
+      // measured its own, which can take a frame more than `settled`.
+      await vi.waitFor(() => {
+        expect(boxOf(rowTimeOf(container, time)).right).toBeCloseTo(
+          whole.left + INSET + column,
+          0,
+        )
+      })
       const row = rowTimeOf(container, time)
       const { pill } = nowParts(container, time)
       const pillText = textOf(nowMarkOf(container), time)
 
-      expect(boxOf(row).right).toBeCloseTo(whole.left + INSET + column, 0)
       expect(pill.right).toBeCloseTo(whole.left + INSET + column, 0)
       for (const text of [row, pillText]) {
         expectWholeWords(text, time)
@@ -412,14 +420,14 @@ describe("a timeline's layout", () => {
   )
 
   it.each([
-    ['1.3 times', 1.3, PHONE],
-    ['1.3 times', 1.3, WIDE_PHONE],
-    ['1.5 times', 1.5, PHONE],
-    ['1.5 times', 1.5, WIDE_PHONE],
-    ['twice', 2, PHONE],
-    ['twice', 2, WIDE_PHONE],
+    ['1.3 times the text, 360', 1.3, PHONE],
+    ['1.3 times the text, 412', 1.3, WIDE_PHONE],
+    ['1.5 times the text, 360', 1.5, PHONE],
+    ['1.5 times the text, 412', 1.5, WIDE_PHONE],
+    ['twice the text, 360', 2, PHONE],
+    ['twice the text, 412', 2, WIDE_PHONE],
   ])(
-    'breaks no title, line or time inside a word at %s the text, %ipx wide',
+    'breaks no title, line or time inside a word at %s wide',
     async (_name, factor, width) => {
       const container = await mounted(
         `timeline-words-${String(factor)}-${String(width)}`,
@@ -475,7 +483,9 @@ describe("a timeline's layout", () => {
       const title = boxOf(textOf(container, 'Fifth item'))
 
       expect(pill.left).toBeCloseTo(title.left, 0)
-      expect(pill.height).toBe(24)
+      expect(linesOf(textOf(nowMarkOf(container), written(NOW)))).toEqual([
+        written(NOW),
+      ])
       expect(pill.right).toBeLessThan(mark.right - INSET)
       expect(middle(dot) * 2).toBeCloseTo(middle(pill) * 2, 0)
       expect(middle(line) * 2).toBeCloseTo(middle(pill) * 2, 0)
