@@ -1,5 +1,39 @@
 # Changelog
 
+## [0.25.0](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.24.0...v0.25.0) (2026-12-08)
+
+
+### ⚠ BREAKING CHANGES
+
+* **status-mark:** missed, skipped and caution states, a large size with a glyph, and late drawn as a hatch ([#1023](https://github.com/kanso-labs/react-native-kanso-ui/issues/1023))
+* **meter:** say a segmented meter's count in words and write its late caption ([#1018](https://github.com/kanso-labs/react-native-kanso-ui/issues/1018))
+* **tag:** move Tag to Kanso and add the caution tone ([#1011](https://github.com/kanso-labs/react-native-kanso-ui/issues/1011))
+
+### Features
+
+* **calendar:** mark days by kind, with their words in each day's name and a legend ([#1025](https://github.com/kanso-labs/react-native-kanso-ui/issues/1025)) ([22afb5c](https://github.com/kanso-labs/react-native-kanso-ui/commit/22afb5cf31a4792765de7832c5a6e0c0ccefc90d))
+* **glyph-picker:** add GlyphPicker, a radio group of glyph cells with an ink ring on the chosen one ([#1027](https://github.com/kanso-labs/react-native-kanso-ui/issues/1027)) ([3229ace](https://github.com/kanso-labs/react-native-kanso-ui/commit/3229ace3b00e919a8c4c0d0264a48acb34a9dda3))
+* **highlight:** add Highlight, the searched-for term marked in a result's text ([#1026](https://github.com/kanso-labs/react-native-kanso-ui/issues/1026)) ([28147b2](https://github.com/kanso-labs/react-native-kanso-ui/commit/28147b260c04d2e367541ae4d4deffa728f7341c))
+* **meter:** say a segmented meter's count in words and write its late caption ([#1018](https://github.com/kanso-labs/react-native-kanso-ui/issues/1018)) ([4eaf2e5](https://github.com/kanso-labs/react-native-kanso-ui/commit/4eaf2e59d19e14e6cabe99caf2f4e7439f5df081))
+* **spotlight-card:** add Kanso's SpotlightCard ([#1017](https://github.com/kanso-labs/react-native-kanso-ui/issues/1017)) ([becc8e2](https://github.com/kanso-labs/react-native-kanso-ui/commit/becc8e2325c543b45436577c32603b0ba491ca15))
+* **status-mark:** missed, skipped and caution states, a large size with a glyph, and late drawn as a hatch ([#1023](https://github.com/kanso-labs/react-native-kanso-ui/issues/1023)) ([2ebc119](https://github.com/kanso-labs/react-native-kanso-ui/commit/2ebc119c6b45b8f9d02674d2d6543781edf6a3ab))
+* **swipe-actions:** add SwipeActions, a swipe that reveals a row's menu actions on touch ([#1024](https://github.com/kanso-labs/react-native-kanso-ui/issues/1024)) ([0ab5c61](https://github.com/kanso-labs/react-native-kanso-ui/commit/0ab5c6125b52d9a510431ae06571ad5bfa2c32d5))
+* **tag:** move Tag to Kanso and add the caution tone ([#1011](https://github.com/kanso-labs/react-native-kanso-ui/issues/1011)) ([933a89d](https://github.com/kanso-labs/react-native-kanso-ui/commit/933a89dd8919c531fed18835a33cccf620661d80))
+* **timeline:** add Timeline, the day in time order with a now mark ([#1019](https://github.com/kanso-labs/react-native-kanso-ui/issues/1019)) ([855e6c2](https://github.com/kanso-labs/react-native-kanso-ui/commit/855e6c20a5d737e76b3d39246b4f55a383f7a933))
+
+
+### Bug Fixes
+
+* **glyph-picker, color-swatch-picker:** keep a call site's onKeyDown on the web, and choose through src/choice ([#1032](https://github.com/kanso-labs/react-native-kanso-ui/issues/1032)) ([94c366a](https://github.com/kanso-labs/react-native-kanso-ui/commit/94c366a36b2dcf649d7cc6f506d11706d305cc07))
+* **radio-group, color-swatch-picker:** choose with Space on the web, keep a call site's handlers, and draw again only what a choice changes ([#1030](https://github.com/kanso-labs/react-native-kanso-ui/issues/1030)) ([cf66d6c](https://github.com/kanso-labs/react-native-kanso-ui/commit/cf66d6cb74d7285232b8824b17a47cdcc1990f9d))
+* **timeline:** grow the time column with the text size, and stack past a quarter of the width ([#1022](https://github.com/kanso-labs/react-native-kanso-ui/issues/1022)) ([3cc1fb3](https://github.com/kanso-labs/react-native-kanso-ui/commit/3cc1fb38d308c73da2647e1a4ca399d8ba656965))
+
+
+### Dependencies
+
+* update dependency @kanso-labs/kanso-ui-core to v0.10.0 ([#1033](https://github.com/kanso-labs/react-native-kanso-ui/issues/1033)) ([fba1d81](https://github.com/kanso-labs/react-native-kanso-ui/commit/fba1d81183f9ccebbd175840f87ca43021344b23))
+* update dependency react-native to v0.88.2 ([#1012](https://github.com/kanso-labs/react-native-kanso-ui/issues/1012)) ([69f9762](https://github.com/kanso-labs/react-native-kanso-ui/commit/69f97624ab2844a878a6d28b2f51a673e133b13a))
+
 ## [0.24.0](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.23.3...v0.24.0) (2026-12-07)
 
 
