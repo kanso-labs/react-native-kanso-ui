@@ -175,6 +175,29 @@ const LongWords: Story = {
   decorators: [atWidth('phone')],
 }
 
+// A title of one word longer than the room beside the disc on a phone, at
+// the normal text size: the title takes the whole row, with the disc below
+// it, and the word, wider than the row too, breaks inside itself.
+const LongWord: Story = {
+  args: {
+    title: 'Internationalization',
+  },
+  decorators: [atWidth('phone')],
+}
+
+// A title in Japanese, wider than the room beside the disc on a phone: it
+// wraps between its characters, as both platforms break it, so it stays
+// beside the disc.
+const Japanese: Story = {
+  args: {
+    eyebrow: '3件中1件目',
+    meta: '補足の行',
+    status: '遅延',
+    title: '二行目まで続く長い見出し',
+  },
+  decorators: [atWidth('phone')],
+}
+
 // Right to left: the disc at the start edge, which is the right, the eyebrow
 // before the status, and the tonal action before the outlined one.
 const RightToLeft: Story = {
@@ -190,7 +213,9 @@ const LargeText: Story = {
 export {
   Default,
   InAQueue,
+  Japanese,
   LargeText,
+  LongWord,
   LongWords,
   OnTime,
   Phone,
