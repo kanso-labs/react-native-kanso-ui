@@ -1010,11 +1010,11 @@ the timeline keeps no clock.
   size and never wider than its container, so the same layout stays side by side
   there.
 - **A time breaks only between its words**, and only a word wider than its room
-  breaks inside itself. Where the platform writes a no-break space before the
-  day period, as Android's "11:20 AM" does, the timeline writes a plain space,
-  as the web does, so the time can break there. A `timeLabel` is drawn as it is
-  given. The earlier part opens to its own height and snaps open under reduced
-  motion.
+  breaks inside itself. Every no-break space in a written time, U+202F or
+  U+00A0, such as the one Android writes before the day period in "11:20 AM", is
+  written as a plain space, as the web does, so the time can break there. A
+  `timeLabel` is drawn as it is given. The earlier part opens to its own height
+  and snaps open under reduced motion.
 - **No forced colours**: iOS and Android draw none, and React Native Web has no
   mode of its own to keep the now mark's fills in.
 
