@@ -3,7 +3,11 @@ import type { ReactElement } from 'react'
 import type { StyleProp, TextStyle, ViewStyle } from 'react-native'
 import type { TestInstance, TestNode } from 'test-renderer'
 
-import { CalendarDate, getDayOfWeek } from '@internationalized/date'
+import {
+  CalendarDate,
+  getDayOfWeek,
+  ZonedDateTime,
+} from '@internationalized/date'
 import {
   afterEach,
   beforeEach,
@@ -332,9 +336,10 @@ describe('Calendar’s marked days', () => {
       ).toBeEnabled()
     })
 
-    it('joins the words with the locale’s list comma', async () => {
+    it('joins the words with the locale’s list joiner, Arabic’s “ و”', async () => {
       await drawn({}, { locale: 'ar-EG' })
       const comma = listSeparatorFor('ar-EG')
+      expect(comma).toBe(' و')
 
       const ninth = screen
         .getAllByRole('button')
@@ -366,6 +371,44 @@ describe('Calendar’s marked days', () => {
       }
     })
 
+    it('joins them with a comma where the locale’s joiner is white space alone, as Thai’s is', async () => {
+      expect(listSeparatorFor('th-TH').trim()).toBe('')
+      await drawn({}, { locale: 'th-TH' })
+
+      const ninth = screen
+        .getAllByRole('button')
+        .find((button) => nameOf(button).endsWith(', Was due, Session'))
+
+      expect(ninth).toBeDefined()
+    })
+
+    it('marks a ZonedDateTime’s date in its own time zone, not the calendar’s', async () => {
+      // 23:30 on the 10th in Tokyo, which is still the 10th there, and the
+      // 10th in UTC too; 08:30 on the 11th in Tokyo is the 10th in UTC, and
+      // marks the 11th.
+      await drawn({
+        markers: [
+          {
+            date: new ZonedDateTime(
+              2026,
+              9,
+              11,
+              'Asia/Tokyo',
+              9 * 3_600_000,
+              8,
+              30,
+            ),
+            kind: 'late',
+          },
+        ],
+      })
+
+      expect(marksOf(dateStartingWith('Friday, September 11'))).toHaveLength(1)
+      expect(marksOf(dateStartingWith('Thursday, September 10'))).toHaveLength(
+        0,
+      )
+    })
+
     it('names no kind on a copy of a neighbouring month’s date', async () => {
       await drawn()
 
@@ -389,6 +432,46 @@ describe('Calendar’s marked days', () => {
       expect(warn).toHaveBeenCalledWith(
         'Calendar: the marker kind "unknown" is not in markerKinds, so its day is drawn without it.',
       )
+    })
+
+    it('warns once for a missing kind, however often the calendar draws', async () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      const markers = [{ date: new CalendarDate(2026, 9, 10), kind: 'unheard' }]
+      await drawn({ markers })
+      await drawn({ markers })
+
+      expect(
+        warn.mock.calls.filter(([message]) =>
+          String(message).includes('"unheard"'),
+        ),
+      ).toHaveLength(1)
+    })
+
+    it('warns, in development, where two kinds share a shape, and draws both', async () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      const error = jest.spyOn(console, 'error')
+      await drawn({
+        markerKinds: {
+          first: { label: 'Label', shape: 'dot' },
+          second: { label: 'Label', shape: 'dot', tone: 'caution' },
+        },
+        markers: [
+          { date: new CalendarDate(2026, 9, 10), kind: 'first' },
+          { date: new CalendarDate(2026, 9, 10), kind: 'second' },
+        ],
+      })
+
+      expect(warn).toHaveBeenCalledWith(
+        'Calendar: the marker kinds "first" and "second" share the shape "dot", and a shape is what tells kinds apart.',
+      )
+      // Each mark is keyed by its kind's key, so two kinds alike in shape and
+      // words are both drawn, with no duplicate key.
+      expect(marksOf(dateStartingWith('Thursday, September 10'))).toHaveLength(
+        2,
+      )
+      expect(
+        error.mock.calls.filter(([message]) => String(message).includes('key')),
+      ).toHaveLength(0)
     })
 
     it('hides the marks from assistive technology', async () => {
@@ -614,6 +697,11 @@ describe.each(SCHEMES)(
       const held = dateStartingWith('Tuesday, September 15')
       const [onFill] = marksOf(held)
 
+      // Counted first, so no ratio is read from a list with nothing in it.
+      expect(marksOf(dateStartingWith('Wednesday, September 9'))).toHaveLength(
+        2,
+      )
+      expect(marksOf(held)).toHaveLength(1)
       expect(container).toBeDefined()
       expect(
         contrastOf(colourOfMark(dashes), container),

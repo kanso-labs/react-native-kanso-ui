@@ -52,13 +52,13 @@ import Animated, {
 
 import type { IconStep } from '../glyphs/icon-style'
 import type { ResolvedTheme } from '../theme/scope'
-import type { CalendarMarkerKind, MarkedDays } from './markers'
+import type { HeldKind, MarkedDays } from './markers'
 
 import { IconButton } from '../components/icon-button'
 import { ArrowDropDownGlyph, CheckGlyph, ChevronEndGlyph } from '../glyphs'
 import { scrollNameOf } from '../group'
 import { useWindowSizeClass } from '../hooks/useWindowSizeClass'
-import { directionOf, listSeparatorFor, messagesFor } from '../i18n'
+import { directionOf, messagesFor } from '../i18n'
 import { useFocusOnPlaced, useReturnFocus } from '../overlay/panel'
 import { hitSlop, usePressFeedback } from '../press'
 import { refsOf } from '../ref'
@@ -66,7 +66,13 @@ import { withOpacity } from '../theme/color'
 import { useTheme } from '../theme/scope'
 import { composeStyles } from '../theme/styles'
 import { useTypeRole } from '../typography/roles'
-import { kindsOf, MarkedDaysContext, Marks, NO_KINDS } from './markers'
+import {
+  joinerFor,
+  kindsOf,
+  MarkedDaysContext,
+  Marks,
+  NO_KINDS,
+} from './markers'
 import {
   rootWidthOf,
   SLIDE_DISTANCE,
@@ -127,7 +133,7 @@ type CellState = {
    */
   readonly label: string
   /** The kinds of mark the date carries, in `markerKinds` order. */
-  readonly marks: readonly CalendarMarkerKind[]
+  readonly marks: readonly HeldKind[]
   /** The date's number, in the locale's digits. */
   readonly number: string
   /**
@@ -392,9 +398,7 @@ function cellOf(
     label:
       marks.length === 0
         ? label
-        : [label, ...marks.map((kind) => kind.label)].join(
-            listSeparatorFor(locale),
-          ),
+        : [label, ...marks.map((kind) => kind.label)].join(joinerFor(locale)),
     marks,
     number: dayOf(date, state, locale),
     takesFocus: Platform.OS === 'web' && isFocused && state.isFocused,

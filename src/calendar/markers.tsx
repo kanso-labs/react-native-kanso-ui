@@ -7,6 +7,7 @@ import { Text as NativeText, StyleSheet, View } from 'react-native'
 
 import type { ResolvedTheme } from '../theme/scope'
 
+import { listSeparatorFor } from '../i18n'
 import { withOpacity } from '../theme/color'
 import { useTheme } from '../theme/scope'
 import { composeStyles, themedStyles } from '../theme/styles'
@@ -22,6 +23,11 @@ import { useTypeRole } from '../typography/roles'
 
 /** A day that carries a kind of mark, named by its key in `markerKinds`. */
 type CalendarMarker = {
+  /**
+   * The day to mark. A `ZonedDateTime` marks the date in its own time zone,
+   * not in the calendar's, so a time late in one zone marks the day it falls
+   * on there.
+   */
   readonly date: DateValue
   readonly kind: string
 }
@@ -56,8 +62,11 @@ type CalendarMarkerShape = 'dashes' | 'dot'
  */
 type CalendarMarkerTone = 'caution' | 'neutral'
 
+/** A kind a day carries, with its key in `markerKinds`. */
+type HeldKind = CalendarMarkerKind & { readonly id: string }
+
 /** The kinds each marked day carries, keyed by its ISO date. */
-type MarkedDays = ReadonlyMap<string, readonly CalendarMarkerKind[]>
+type MarkedDays = ReadonlyMap<string, readonly HeldKind[]>
 
 // The web's sizes, the component's own: the run of dashes and the dot.
 const DASH = 3
@@ -65,7 +74,7 @@ const DASHES_WIDE = 14
 const DOT = 4
 const DASH_ENDS = 2
 
-const NO_KINDS: readonly CalendarMarkerKind[] = []
+const NO_KINDS: readonly HeldKind[] = []
 
 const NO_MARKS: MarkedDays = new Map()
 
@@ -169,12 +178,25 @@ function colourOf(
   return tone === 'caution' ? colors.caution : colors.onSurfaceVariant
 }
 
+/** The kinds' and the shapes' warnings already given, each given once. */
+const warned = new Set<string>()
+
 function dayKey(date: DateValue) {
   return toCalendarDate(date).toString()
 }
 
 function fillOf(color: ColorValue): ViewStyle {
   return { backgroundColor: color }
+}
+
+/**
+ * What joins a day's name and its kinds' words: the locale's list joiner, or
+ * ", " where that is white space alone, as Thai's is, or where Hermes has no
+ * `Intl.ListFormat`. Arabic's is " و".
+ */
+function joinerFor(locale: string) {
+  const joiner = listSeparatorFor(locale)
+  return joiner.trim() === '' ? ', ' : joiner
 }
 
 /** The kinds `date` carries, in `markerKinds` order. */
@@ -216,6 +238,9 @@ function markedDays(
   kinds: Readonly<Record<string, CalendarMarkerKind>> | undefined,
   markers: readonly CalendarMarker[] | undefined,
 ): MarkedDays {
+  if (kinds !== undefined) {
+    warnSharedShapes(kinds)
+  }
   if (kinds === undefined || markers === undefined || markers.length === 0) {
     return NO_MARKS
   }
@@ -224,11 +249,9 @@ function markedDays(
   const byDay = new Map<string, Set<string>>()
   for (const { date, kind } of markers) {
     if (!known.has(kind)) {
-      if (__DEV__) {
-        console.warn(
-          `Calendar: the marker kind "${kind}" is not in markerKinds, so its day is drawn without it.`,
-        )
-      }
+      warnOnce(
+        `Calendar: the marker kind "${kind}" is not in markerKinds, so its day is drawn without it.`,
+      )
       continue
     }
     const day = dayKey(date)
@@ -239,7 +262,9 @@ function markedDays(
   return new Map(
     [...byDay].map(([day, held]) => [
       day,
-      order.filter((key) => held.has(key)).map((key) => kinds[key]),
+      order
+        .filter((key) => held.has(key))
+        .map((key): HeldKind => Object.assign({ id: key }, kinds[key])),
     ]),
   )
 }
@@ -287,7 +312,7 @@ function Marks({
 }: {
   readonly isDisabled: boolean
   readonly isFilled: boolean
-  readonly kinds: readonly CalendarMarkerKind[]
+  readonly kinds: readonly HeldKind[]
 }) {
   const theme = useTheme()
   const own = stylesOf(theme)
@@ -298,7 +323,7 @@ function Marks({
       {kinds.map((kind) => (
         <Mark
           color={colourOf(theme, kind.tone, date)}
-          key={`${kind.shape} ${kind.label}`}
+          key={kind.id}
           shape={kind.shape}
         />
       ))}
@@ -306,14 +331,49 @@ function Marks({
   )
 }
 
+/** Warns, in development, once for each message. */
+function warnOnce(message: string) {
+  if (__DEV__ && !warned.has(message)) {
+    warned.add(message)
+    console.warn(message)
+  }
+}
+
+/**
+ * Warns where two kinds share a shape: kinds are told apart by their shape,
+ * and a tone only adds to it.
+ */
+function warnSharedShapes(kinds: Readonly<Record<string, CalendarMarkerKind>>) {
+  const byShape = new Map<CalendarMarkerShape, string>()
+  for (const [key, { shape }] of Object.entries(kinds)) {
+    const first = byShape.get(shape)
+    if (first === undefined) {
+      byShape.set(shape, key)
+    } else {
+      warnOnce(
+        `Calendar: the marker kinds "${first}" and "${key}" share the shape "${shape}", and a shape is what tells kinds apart.`,
+      )
+    }
+  }
+}
+
 // A legend entry's mark, which takes its kind's tone as a plain date's does.
 const NOT_HELD = { isDisabled: false, isFilled: false }
 
-export { kindsOf, markedDays, MarkedDaysContext, MarkerLegend, Marks, NO_KINDS }
+export {
+  joinerFor,
+  kindsOf,
+  markedDays,
+  MarkedDaysContext,
+  MarkerLegend,
+  Marks,
+  NO_KINDS,
+}
 export type {
   CalendarMarker,
   CalendarMarkerKind,
   CalendarMarkerShape,
   CalendarMarkerTone,
+  HeldKind,
   MarkedDays,
 }
