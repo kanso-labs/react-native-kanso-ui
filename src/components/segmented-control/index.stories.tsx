@@ -72,7 +72,7 @@ const meta = {
     defaultSelectedKeys: FIRST,
   },
   component: SegmentedControl,
-  title: 'Components/SegmentedControl',
+  title: 'Selection/SegmentedControl',
 } satisfies Meta<typeof SegmentedControl>
 
 type Story = StoryObj<typeof meta>

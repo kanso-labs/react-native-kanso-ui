@@ -52,7 +52,7 @@ const meta = {
   },
   component: Breadcrumbs,
   decorators: [Unrouted],
-  title: 'Components/Breadcrumbs',
+  title: 'Navigation/Breadcrumbs',
 } satisfies Meta<typeof Breadcrumbs>
 
 type Story = StoryObj<typeof meta>

@@ -29,7 +29,7 @@ const styles = StyleSheet.create({
 
 const meta = {
   component: Form,
-  title: 'Components/Form',
+  title: 'Inputs/Form',
 } satisfies Meta<typeof Form>
 
 type Story = StoryObj<typeof meta>

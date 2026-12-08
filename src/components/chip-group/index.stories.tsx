@@ -134,7 +134,7 @@ const meta = {
   },
   component: ChipGroup,
   decorators: [Wide],
-  title: 'Components/ChipGroup',
+  title: 'Selection/ChipGroup',
 } satisfies Meta<typeof ChipGroup<object>>
 
 type Story = StoryObj<typeof meta>

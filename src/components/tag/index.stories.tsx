@@ -75,7 +75,7 @@ const meta = {
   },
   component: Tag,
   decorators: [AtOwnWidth],
-  title: 'Components/Tag',
+  title: 'Content/Tag',
 } satisfies Meta<typeof Tag>
 
 type Story = StoryObj<typeof meta>

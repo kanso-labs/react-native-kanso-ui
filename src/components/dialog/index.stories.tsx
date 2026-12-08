@@ -26,7 +26,7 @@ const COMPACT = { viewport: { isRotated: false, value: 'mobile1' } }
 const meta = {
   component: Dialog,
   parameters: FRAMED,
-  title: 'Components/Dialog',
+  title: 'Feedback/Dialog',
 } satisfies Meta<typeof Dialog>
 
 type Story = StoryObj<typeof meta>

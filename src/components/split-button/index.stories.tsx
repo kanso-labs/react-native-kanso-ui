@@ -36,7 +36,7 @@ const meta = {
     children: HALVES,
   },
   component: SplitButton,
-  title: 'Components/SplitButton',
+  title: 'Actions/SplitButton',
 } satisfies Meta<typeof SplitButton>
 
 type Story = StoryObj<typeof meta>

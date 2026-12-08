@@ -16,7 +16,7 @@ const meta = {
     children: 'Label',
   },
   component: Checkbox,
-  title: 'Components/Checkbox',
+  title: 'Selection/Checkbox',
 } satisfies Meta<typeof Checkbox>
 
 type Story = StoryObj<typeof meta>

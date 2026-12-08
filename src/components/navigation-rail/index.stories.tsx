@@ -244,7 +244,7 @@ const meta = {
   // Keyed on the route the Controls panel sets, which starts it again from
   // there.
   render: (args) => <Navigated key={String(args.selectedRoute)} {...args} />,
-  title: 'Components/NavigationRail',
+  title: 'Navigation/NavigationRail',
 } satisfies Meta<typeof NavigationRail>
 
 type Story = StoryObj<typeof meta>

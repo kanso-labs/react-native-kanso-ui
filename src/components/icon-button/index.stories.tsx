@@ -38,7 +38,7 @@ const meta = {
   },
   component: IconButton,
   decorators: [Hugged],
-  title: 'Components/IconButton',
+  title: 'Actions/IconButton',
 } satisfies Meta<typeof IconButton>
 
 type Story = StoryObj<typeof meta>

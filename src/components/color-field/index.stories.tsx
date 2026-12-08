@@ -23,7 +23,7 @@ const meta = {
     label: 'Label',
   },
   component: ColorField,
-  title: 'Components/ColorField',
+  title: 'Inputs/ColorField',
 } satisfies Meta<typeof ColorField>
 
 type Story = StoryObj<typeof meta>

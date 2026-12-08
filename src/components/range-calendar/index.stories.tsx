@@ -34,7 +34,7 @@ const meta = {
     locale: LOCALE,
   },
   component: RangeCalendar,
-  title: 'Components/RangeCalendar',
+  title: 'Inputs/RangeCalendar',
 } satisfies Meta<typeof RangeCalendar>
 
 type Story = StoryObj<typeof meta>

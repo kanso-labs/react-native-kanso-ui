@@ -244,6 +244,22 @@ Native, the library and Storybook's types, and nothing else at runtime. A play
 function reads a DOM the device has none of, so behaviour belongs in a
 `*.test.tsx` instead.
 
+**A component's story is titled `<Group>/<Component>`**, such as
+`Actions/Button` or `Content/Separator`, with the group at the top of the
+sidebar and the component's name as its folder gives it. The groups are the ones
+https://design.kansolabs.org/components sorts the library into, the same names
+in the same order as kanso-ui's Storybook: Actions, Selection, Inputs, Content,
+Status, Feedback, Navigation, and Layout for the components that arrange others.
+`src/story-groups.ts` holds that list once, with `Foundations` before it and
+`Theming` and `Privacy` after, and both Storybooks' `main.ts` hand it to
+Storybook as `storySorts`, which orders the sidebar on the web and on the device
+alike. A new component goes into the group the site lists it under, or the one
+its nearest relative is in; a new group is the owner's decision, made in
+kanso-ui too, and starts in that list. `src/story-groups.test.ts` fails on a
+story filed under a section the list lacks, on a component's story outside a
+group, and on a `main.ts` that stops sorting by the list, and names the groups
+allowed.
+
 The web Storybook's toolbar sets the `theme` global, which the canvas in
 `.storybook/components/Canvas.tsx` hands to a `ThemeScope`: light or dark as its
 scheme, the sample product colour as its `productTheme`, and one of the demo
@@ -320,7 +336,11 @@ them, and coverage leaves them out.
   one drawing the library under a scheme that is not its own, which is the only
   place a literal colour, corner or spacing step differs from the token it
   should have been. `src/theming/showcase.test.tsx` compares its sections with
-  the directories under `src/components` and fails on one that is missing.
+  the directories under `src/components` and fails on one that is missing. It
+  stays alphabetical rather than following the sidebar's groups: it is one long
+  page a reader scans for a name, with no group headings to file a section
+  under, and AppBar's section, which draws nothing because the bar it describes
+  is the page's own, has to come first, where that bar sits.
 
 ### The example app
 

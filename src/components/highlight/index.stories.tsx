@@ -37,7 +37,7 @@ const meta = {
       <Highlight {...args} />
     </Text>
   ),
-  title: 'Components/Highlight',
+  title: 'Content/Highlight',
 } satisfies Meta<typeof Highlight>
 
 type Story = StoryObj<typeof meta>

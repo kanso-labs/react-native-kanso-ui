@@ -53,7 +53,7 @@ const meta = {
     queue: messages,
   },
   component: Snackbar,
-  title: 'Components/Snackbar',
+  title: 'Feedback/Snackbar',
 } satisfies Meta<typeof Snackbar>
 
 type Story = StoryObj<typeof meta>

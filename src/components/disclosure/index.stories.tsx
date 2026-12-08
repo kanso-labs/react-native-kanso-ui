@@ -48,7 +48,7 @@ const meta = {
   },
   component: Disclosure,
   decorators: [OnACard],
-  title: 'Components/Disclosure',
+  title: 'Content/Disclosure',
 } satisfies Meta<typeof Disclosure>
 
 type Story = StoryObj<typeof meta>

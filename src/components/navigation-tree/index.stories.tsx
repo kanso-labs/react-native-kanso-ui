@@ -88,7 +88,7 @@ const meta = {
   // `href` the route, so the pill moves to it. Keyed on the route the
   // Controls panel sets, which starts it again from there.
   render: (args) => <Navigated key={String(args.selectedRoute)} {...args} />,
-  title: 'Components/NavigationTree',
+  title: 'Navigation/NavigationTree',
 } satisfies Meta<typeof NavigationTree<object>>
 
 type Story = StoryObj<typeof meta>

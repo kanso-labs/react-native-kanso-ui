@@ -149,7 +149,7 @@ const meta = {
   },
   component: Tabs,
   decorators: [OnAPhone],
-  title: 'Components/Tabs',
+  title: 'Navigation/Tabs',
 } satisfies Meta<typeof Tabs>
 
 type Story = StoryObj<typeof meta>

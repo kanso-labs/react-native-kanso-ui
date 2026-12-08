@@ -33,7 +33,7 @@ const meta = {
   },
   component: Slider,
   decorators: [OnAPhone],
-  title: 'Components/Slider',
+  title: 'Selection/Slider',
 } satisfies Meta<typeof Slider>
 
 type Story = StoryObj<typeof meta>

@@ -57,7 +57,7 @@ const meta = {
   },
   component: SpotlightCard,
   subcomponents: { 'SpotlightCard.Action': SpotlightCard.Action },
-  title: 'Components/SpotlightCard',
+  title: 'Content/SpotlightCard',
 } satisfies Meta<typeof SpotlightCard>
 
 type Story = StoryObj<typeof meta>

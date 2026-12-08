@@ -159,7 +159,7 @@ const meta = {
     trailing: TRAILING,
   },
   component: AppBar,
-  title: 'Components/AppBar',
+  title: 'Navigation/AppBar',
 } satisfies Meta<typeof AppBar>
 
 type Story = StoryObj<typeof meta>

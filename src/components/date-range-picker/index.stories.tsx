@@ -51,7 +51,7 @@ const meta = {
       <DateRangePicker {...args} />
     </View>
   ),
-  title: 'Components/DateRangePicker',
+  title: 'Inputs/DateRangePicker',
 } satisfies Meta<typeof DateRangePicker>
 
 type Story = StoryObj<typeof meta>

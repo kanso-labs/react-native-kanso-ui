@@ -25,7 +25,7 @@ const meta = {
     color: '#6750A4',
   },
   component: ColorSwatch,
-  title: 'Components/ColorSwatch',
+  title: 'Content/ColorSwatch',
 } satisfies Meta<typeof ColorSwatch>
 
 type Story = StoryObj<typeof meta>

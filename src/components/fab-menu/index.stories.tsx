@@ -85,7 +85,7 @@ const meta = {
       <FabMenu {...args} />
     </View>
   ),
-  title: 'Components/FabMenu',
+  title: 'Actions/FabMenu',
 } satisfies Meta<typeof FabMenu>
 
 type Story = StoryObj<typeof meta>

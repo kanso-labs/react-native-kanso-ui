@@ -60,7 +60,7 @@ const meta = {
       </Autocomplete>
     </Stack>
   ),
-  title: 'Components/Autocomplete',
+  title: 'Inputs/Autocomplete',
 } satisfies Meta<typeof Autocomplete<object>>
 
 type Story = StoryObj<typeof meta>

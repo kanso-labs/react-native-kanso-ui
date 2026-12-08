@@ -19,7 +19,7 @@ const meta = {
     label: 'Label',
   },
   component: TextArea,
-  title: 'Components/TextArea',
+  title: 'Inputs/TextArea',
 } satisfies Meta<typeof TextArea>
 
 type Story = StoryObj<typeof meta>
