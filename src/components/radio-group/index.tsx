@@ -61,11 +61,11 @@ import { useTypeRole } from '../../typography/roles'
 // the value. The group keeps React Stately's state and hands its buttons,
 // through context, a store of its choice from src/choice, so a choice draws
 // again only the button left and the button chosen. React Native Web presses
-// a radio for Enter alone, so on the web build a button takes Space itself.
-// Each button's row, label and the line under it are src/control's, as
-// Checkbox's are: the label in Kanso's `t-body`, in `ink`, 12dp after the
-// ring. A disabled button's reason, as Kanso's page asks for one, is its
-// `description`.
+// a radio for Enter alone, so on the web build a button takes Space itself;
+// a call site's own `onKeyDown` still hears every key first. Each button's
+// row, label and the line under it are src/control's, as Checkbox's are: the
+// label in Kanso's `t-body`, in `ink`, 12dp after the ring. A disabled
+// button's reason, as Kanso's page asks for one, is its `description`.
 //
 // The group is a column: its label, the buttons, and the line under them,
 // 4dp apart, with the line a further 4dp down, as web's field chrome sets
@@ -152,6 +152,12 @@ type RadioProps = Omit<ViewProps, 'children' | 'style'> & {
    * @default false
    */
   readonly isDisabled?: boolean
+  /**
+   * The call site's own key handler. On the web it hears every key on the
+   * button first, Space included, and calling `event.preventDefault()` on
+   * Space keeps the button from being chosen.
+   */
+  readonly onKeyDown?: ViewProps['onKeyDown']
   readonly ref?: Ref<ComponentRef<typeof View>>
   readonly style?: StyleProp<ViewStyle>
   /** The entry this button stands for, which the group reports when chosen. */
@@ -292,6 +298,7 @@ function Radio({
   isDisabled: ownDisabled = false,
   onBlur,
   onFocus,
+  onKeyDown,
   style,
   value,
   ...props
@@ -330,6 +337,7 @@ function Radio({
   return (
     <View
       {...props}
+      onKeyDown={Platform.OS === 'web' ? undefined : onKeyDown}
       style={composeStyles<ViewStyle>(
         horizontal ? styles.shrink : undefined,
         !horizontal && description !== undefined ? own.described : undefined,
@@ -343,7 +351,7 @@ function Radio({
         {...describedBy(messageId, messageOf(description, undefined))}
         {...feedback.handlers}
         {...(Platform.OS === 'web'
-          ? { onKeyDown: spaceThen(press, !interactive) }
+          ? { onKeyDown: spaceThen(press, !interactive, onKeyDown) }
           : undefined)}
         disabled={isDisabled}
         hitSlop={hitSlop(LAYER_SIZE, LAYER_SIZE)}

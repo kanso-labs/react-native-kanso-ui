@@ -181,6 +181,28 @@ function Picker({
   )
 }
 
+// A key whose default a handler can prevent, as React's own event records.
+function preventableKey(key: string) {
+  const event = {
+    defaultPrevented: false,
+    nativeEvent: { key, repeat: false },
+    preventDefault: () => {
+      event.defaultPrevented = true
+    },
+  }
+  return event
+}
+
+// A call site's handler that keeps Space from choosing.
+function preventSpace(event: {
+  nativeEvent: { key: string }
+  preventDefault: () => void
+}) {
+  if (event.nativeEvent.key === ' ') {
+    event.preventDefault()
+  }
+}
+
 // How often each item's Profiler saw it drawn, by the item's value.
 const renders = new Map<string, number>()
 
@@ -376,6 +398,27 @@ describe('GlyphPicker', () => {
         onKeyDown.mock.calls.map(([event]) => event.nativeEvent.key),
       ).toEqual(['Tab', ' '])
       expect(onChange).toHaveBeenCalledWith('calendar')
+    })
+
+    it('chooses nothing with Space when the call site’s onKeyDown prevents its default', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
+      const onChange = jest.fn()
+      await render(
+        <GlyphPicker aria-label="Glyph" onChange={onChange}>
+          <GlyphPicker.Item
+            label="Calendar"
+            onKeyDown={preventSpace}
+            value="calendar"
+          >
+            <CalendarGlyph />
+          </GlyphPicker.Item>
+        </GlyphPicker>,
+      )
+
+      await fireEvent(cell('Calendar'), 'keyDown', preventableKey(' '))
+
+      expect(onChange).not.toHaveBeenCalled()
+      expect(cell('Calendar')).not.toBeChecked()
     })
 
     it('chooses nothing with Space in a read-only group', async () => {

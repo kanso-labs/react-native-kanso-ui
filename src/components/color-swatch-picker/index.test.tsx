@@ -119,6 +119,28 @@ function keyDown(name: string, key: string, repeat = false) {
   }
 }
 
+// A key whose default a handler can prevent, as React's own event records.
+function preventableKey(key: string) {
+  const event = {
+    defaultPrevented: false,
+    nativeEvent: { key, repeat: false },
+    preventDefault: () => {
+      event.defaultPrevented = true
+    },
+  }
+  return event
+}
+
+// A call site's handler that keeps Space from choosing.
+function preventSpace(event: {
+  nativeEvent: { key: string }
+  preventDefault: () => void
+}) {
+  if (event.nativeEvent.key === ' ') {
+    event.preventDefault()
+  }
+}
+
 function radio(name: string) {
   return screen.getByRole('radio', { name })
 }
@@ -583,6 +605,21 @@ describe('ColorSwatchPicker', () => {
         onKeyDown.mock.calls.map(([event]) => event.nativeEvent.key),
       ).toEqual(['Tab', ' '])
       expect(hexOf(onChange.mock.calls[0]?.[0])).toBe(GREY)
+    })
+
+    it('chooses nothing with Space when the call site’s onKeyDown prevents its default', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
+      const onChange = jest.fn<(value: Color) => void>()
+      await render(
+        <Picker defaultValue={PURPLE} onChange={onChange}>
+          <ColorSwatchPicker.Item color={PURPLE} />
+          <ColorSwatchPicker.Item color={GREY} onKeyDown={preventSpace} />
+        </Picker>,
+      )
+
+      await fireEvent(radio(NAMES[GREY]), 'keyDown', preventableKey(' '))
+
+      expect(onChange).not.toHaveBeenCalled()
     })
 
     it('hands a swatch’s focus, hover and press handlers on to the call site', async () => {

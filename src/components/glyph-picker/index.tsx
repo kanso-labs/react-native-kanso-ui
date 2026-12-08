@@ -116,6 +116,12 @@ type GlyphPickerItemProps = Omit<
   readonly isDisabled?: boolean
   /** The cell's name, in the product's words, "Book". */
   readonly label: string
+  /**
+   * The call site's own key handler. On the web it hears every key on the
+   * cell first, Space included, and calling `event.preventDefault()` on
+   * Space keeps the cell from being chosen.
+   */
+  readonly onKeyDown?: PressableProps['onKeyDown']
   /** Lands on the view around the cell, the box a layout positions. */
   readonly ref?: Ref<ComponentRef<typeof View>>
   /** Lands on the view around the cell, the box a layout positions. */

@@ -24,6 +24,8 @@ type ChoiceStore<T> = {
 
 /** A key pressed on an item under web, as React Native Web hands it on. */
 type KeyEvent = {
+  readonly defaultPrevented?: boolean
+  readonly isDefaultPrevented?: () => boolean
   readonly nativeEvent: { readonly key: string; readonly repeat?: boolean }
   readonly preventDefault: () => void
 }
@@ -64,12 +66,20 @@ function chooseNothing() {
   // Nothing to choose through yet.
 }
 
+/** Whether a handler before this one prevented the key's default. */
+function isPrevented(event: KeyEvent) {
+  return (
+    event.defaultPrevented === true || event.isDefaultPrevented?.() === true
+  )
+}
+
 /**
  * Space on an item under web: it presses the item through `press`, once
  * however long the key is held, unless `isDisabled`, and the page does not
  * scroll. Other keys are left to the page. Every key reaches `onKeyDown`,
  * the call site's own handler, first, since this one takes its place on the
- * item.
+ * item, and a handler that prevents Space's default keeps the item from
+ * being pressed, as the DOM's convention and a native radio have it.
  */
 function spaceThen<E extends KeyEvent>(
   press: () => void,
@@ -78,7 +88,7 @@ function spaceThen<E extends KeyEvent>(
 ) {
   return (event: E) => {
     onKeyDown?.(event)
-    if (event.nativeEvent.key !== KEY_SPACE) {
+    if (event.nativeEvent.key !== KEY_SPACE || isPrevented(event)) {
       return
     }
     event.preventDefault()

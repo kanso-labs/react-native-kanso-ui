@@ -12,6 +12,28 @@ function keyOf(key: string, repeat = false) {
   return { nativeEvent: { key, repeat }, preventDefault: jest.fn() }
 }
 
+// A key whose default a handler can prevent, as React's own event records.
+function preventableKey(key: string) {
+  const event = {
+    defaultPrevented: false,
+    nativeEvent: { key, repeat: false },
+    preventDefault: () => {
+      event.defaultPrevented = true
+    },
+  }
+  return event
+}
+
+// A call site's handler that keeps Space from choosing.
+function preventSpace(event: {
+  nativeEvent: { key: string }
+  preventDefault: () => void
+}) {
+  if (event.nativeEvent.key === ' ') {
+    event.preventDefault()
+  }
+}
+
 describe('useChoiceStore', () => {
   it('reads the key it was first drawn with, before it publishes', async () => {
     const { result } = await renderHook(() =>
@@ -143,5 +165,25 @@ describe('spaceThen', () => {
     handle(keyOf(' '))
 
     expect(order).toEqual(['Tab', ' ', 'press'])
+  })
+
+  it('presses nothing when the call site’s handler prevents Space’s default', () => {
+    const press = jest.fn()
+
+    spaceThen(press, false, preventSpace)(preventableKey(' '))
+
+    expect(press).not.toHaveBeenCalled()
+  })
+
+  it('reads a prevented default through isDefaultPrevented too', () => {
+    const press = jest.fn()
+    const space = {
+      ...keyOf(' '),
+      isDefaultPrevented: () => true,
+    }
+
+    spaceThen(press, false)(space)
+
+    expect(press).not.toHaveBeenCalled()
   })
 })

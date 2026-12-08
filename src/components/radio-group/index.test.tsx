@@ -141,6 +141,28 @@ function parts(name: string) {
   }
 }
 
+// A key whose default a handler can prevent, as React's own event records.
+function preventableKey(key: string) {
+  const event = {
+    defaultPrevented: false,
+    nativeEvent: { key, repeat: false },
+    preventDefault: () => {
+      event.defaultPrevented = true
+    },
+  }
+  return event
+}
+
+// A call site's handler that keeps Space from choosing.
+function preventSpace(event: {
+  nativeEvent: { key: string }
+  preventDefault: () => void
+}) {
+  if (event.nativeEvent.key === ' ') {
+    event.preventDefault()
+  }
+}
+
 // The ring's colour once its ease has run.
 async function ringOf(name: string) {
   await advance(motion.durationShort2)
@@ -447,6 +469,45 @@ describe('RadioGroup', () => {
 
       expect(tab.preventDefault).not.toHaveBeenCalled()
       expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('hands a key on a button to the call site’s own onKeyDown first on the web, Space included', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
+      const onChange = jest.fn()
+      const onKeyDown =
+        jest.fn<(event: { nativeEvent: { key: string } }) => void>()
+      await render(
+        <RadioGroup label="Label" onChange={onChange}>
+          <Radio onKeyDown={onKeyDown} value="first">
+            First item
+          </Radio>
+        </RadioGroup>,
+      )
+
+      await keyDown('First item', 'Tab').fired
+      await keyDown('First item', ' ').fired
+
+      expect(
+        onKeyDown.mock.calls.map(([event]) => event.nativeEvent.key),
+      ).toEqual(['Tab', ' '])
+      expect(onChange).toHaveBeenCalledWith('first')
+    })
+
+    it('checks nothing with Space when the call site’s onKeyDown prevents its default', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
+      const onChange = jest.fn()
+      await render(
+        <RadioGroup label="Label" onChange={onChange}>
+          <Radio onKeyDown={preventSpace} value="first">
+            First item
+          </Radio>
+        </RadioGroup>,
+      )
+
+      await fireEvent(button('First item'), 'keyDown', preventableKey(' '))
+
+      expect(onChange).not.toHaveBeenCalled()
+      expect(button('First item')).not.toBeChecked()
     })
 
     it('hands a button’s focus and blur on to the call site', async () => {
