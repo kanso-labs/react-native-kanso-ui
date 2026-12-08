@@ -574,13 +574,17 @@ describe('Timeline', () => {
     it('names the disclosure on the web by what it holds, with the comma unseen', async () => {
       jest.replaceProperty(Platform, 'OS', 'web')
       await drawn()
-      const comma = screen.getByText(', ')
+      const comma = screen.getByText(',')
 
       expect(nameOf(disclosure())).toBeUndefined()
-      expect(textOf(disclosure())).toBe('Earlier ,  2 done')
+      expect(textOf(disclosure())).toBe('Earlier ,   2 done')
+      // Hidden inline, at no size and clipped: an absolutely positioned span
+      // is a block to Chromium, which then names the button "Earlier , 2
+      // done". The name Chromium computes is pinned in layout.browser.test.
       expect(look(comma)).toEqual(
-        expect.objectContaining({ opacity: 0, position: 'absolute' }),
+        expect.objectContaining({ clipPath: 'inset(50%)', fontSize: 0 }),
       )
+      expect(look(comma)).not.toHaveProperty('position')
     })
 
     it.each([

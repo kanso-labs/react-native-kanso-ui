@@ -134,7 +134,7 @@ function limitFor(count: number, locale?: string): string {
 /**
  * Several values written as one list in the locale's words, "First item and
  * Second item" in English, as a field holding several chosen options shows
- * them. Hermes may lack `Intl.ListFormat`, and a comma between them is the
+ * them. Hermes has no `Intl.ListFormat`, and a comma between them is the
  * list there.
  */
 function listFor(values: readonly string[], locale?: string): string {
@@ -191,8 +191,8 @@ function countOfFor(part: number, count: number, locale?: string): string {
  * Neither shorter route does. A two-item list joins with the
  * locale's word for "and" in most locales, "2 of 4 and 1 late", and the
  * `unit` style joins with a bare space in English, "2 of 4 1 late", and with
- * nothing at all in Japanese. Where `Intl.ListFormat` is missing, as it can
- * be on an older Hermes, or a locale's list has no literal between its
+ * nothing at all in Japanese. Where `Intl.ListFormat` is missing, as it is
+ * on Hermes, or a locale's list has no literal between its
  * items, it is a comma and a space.
  */
 function listSeparatorFor(locale?: string): string {
@@ -240,7 +240,7 @@ function messagesFor(locale?: string): LibraryMessages {
   return messages
 }
 
-// The plural form a count takes in `locale`. Hermes has not always shipped
+// The plural form a count takes in `locale`. Hermes has no
 // `Intl.PluralRules`, and where it is missing a count of one takes the
 // singular and any other the plural, which is English's rule.
 function pluralOf(locale: string, count: number) {

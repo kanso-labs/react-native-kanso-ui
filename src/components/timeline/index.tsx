@@ -132,6 +132,15 @@ const FIELDS = [
   'year',
 ] as const satisfies readonly (keyof Intl.DateTimeFormatOptions)[]
 
+// Text a screen reader reads and nobody sees, which takes no room: on the web
+// alone, where the disclosure's comma is drawn this way. It stays inline, at
+// no size and clipped away, rather than taken out of the flow: Chromium reads
+// an absolutely positioned span as a block of its own and names the button
+// "Earlier , 2 done", with a space before the comma. React Native's types
+// name no `clipPath`, which React Native Web hands to the DOM as it is.
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see above
+const UNSEEN = { clipPath: 'inset(50%)', fontSize: 0 } as TextStyle
+
 // The pattern's own sizes; see the comment at the top.
 const TIME_COLUMN = 72
 const MARK_COLUMN = 16
@@ -200,15 +209,6 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     width: TIME_COLUMN,
   },
-  // Text a screen reader reads and nobody sees, which takes no room: on the
-  // web alone, where the disclosure's comma is drawn this way.
-  unseen: {
-    height: 1,
-    opacity: 0,
-    overflow: 'hidden',
-    position: 'absolute',
-    width: 1,
-  },
 })
 
 const stylesOf = themedStyles(({ colors, radii, spacing, typography }) =>
@@ -236,14 +236,16 @@ const stylesOf = themedStyles(({ colors, radii, spacing, typography }) =>
       height: LINE,
       marginStart: -(MARK_COLUMN - DOT) / 2,
     },
-    // The now mark: a row on the same columns, 32dp tall, with nothing
-    // between it and the rows either side.
+    // The now mark: a row on the same columns, 32dp tall, with no hairline
+    // between it and the rows either side. Its 4dp above and below are the
+    // web's, so a pill that wraps keeps its distance from those rows.
     now: {
       alignItems: 'center',
       flexDirection: 'row',
       gap: spacing.kansoMd,
       minHeight: NOW_ROW,
       paddingHorizontal: spacing.kansoLg,
+      paddingVertical: spacing.kansoXs,
     },
     // The pill the now mark's time sits in, `accent`, at least 24dp tall with
     // 6dp either side and 4dp above and below, so a time that wraps keeps
@@ -353,6 +355,12 @@ type TimelineProps = Omit<ViewProps, 'children' | 'style'> & {
    * keeps its own defaults; a field such as `hour`, `weekday` or
    * `timeStyle` replaces them. Name a `timeZone` here to write the times in
    * a zone other than the device's.
+   *
+   * On iOS and Android, Hermes writes `timeZone`, `hourCycle`, `hour12` and
+   * `timeStyle` as a browser does, but not `dayPeriod`: give it an `hour`
+   * beside it, and expect Android to leave it out and iOS to draw no "in the
+   * morning" forms.
+   * @default { hour: 'numeric', minute: '2-digit' }
    */
   readonly formatOptions?: Intl.DateTimeFormatOptions
   /** Whether the earlier part is open, controlled. */
@@ -447,11 +455,7 @@ function EarlierPart({
           variant="kanso"
         >
           {label}
-          {Platform.OS === 'web' ? (
-            <NativeText style={styles.unseen}>
-              {listSeparatorFor(locale)}
-            </NativeText>
-          ) : null}
+          {Platform.OS === 'web' ? unseenSeparator(locale) : null}
         </RowContent>
       </Pressable>
       <OpeningPanel isExpanded={state.isExpanded}>
@@ -528,7 +532,7 @@ function NowMark({
     <View
       accessible
       aria-label={label}
-      focusable={false}
+      focusable={Platform.OS === 'web' ? undefined : false}
       role={listItemRole()}
       style={own.now}
     >
@@ -762,6 +766,23 @@ function toggleOf(state: DisclosureState) {
 // lines are drawn with no comma between them.
 function triggerNameOf(label: string, count: string, locale: string) {
   return `${label}${listSeparatorFor(locale)}${count}`
+}
+
+// The list comma between the disclosure's two lines on the web, where the
+// trigger is named by its content: the comma itself unseen, and any space
+// around it, such as the one after ", " or before Arabic's " و", as plain
+// text, so the name keeps the space where the comma has one.
+function unseenSeparator(locale: string) {
+  const [, before = '', comma = '', after = ''] =
+    /^(\s*)(.*?)(\s*)$/su.exec(listSeparatorFor(locale)) ?? []
+
+  return (
+    <>
+      {before}
+      <NativeText style={UNSEEN}>{comma}</NativeText>
+      {after}
+    </>
+  )
 }
 
 Timeline.Item = TimelineItem

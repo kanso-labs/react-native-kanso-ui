@@ -1,9 +1,11 @@
 /// <reference lib="dom" />
+/// <reference types="@vitest/browser-playwright" />
 import type { ReactElement } from 'react'
 import type { RootTag } from 'react-native'
 
 import { AppRegistry, View } from 'react-native'
 import { afterEach, describe, expect, it } from 'vitest'
+import { cdp } from 'vitest/browser'
 
 import { Timeline } from '.'
 import { I18nProvider } from '../../i18n/provider'
@@ -15,7 +17,9 @@ import { LARGE_TEXT, RIGHT_TO_LEFT } from '../../theming/samples'
 // time column with its dot and line centred on it, a long time wrapping
 // inside the column at a large text size rather than past the timeline's
 // edge, and all of it mirrored right to left. Jest lays nothing out, so this
-// is pinned here, in Chromium through `npm run test:storybook`.
+// is pinned here, in Chromium through `npm run test:storybook`. So is the
+// disclosure's name on the web, as Chromium computes it from what the button
+// holds, which no other run reads.
 
 const containers: HTMLElement[] = []
 
@@ -69,8 +73,67 @@ afterEach(() => {
   }
 })
 
+// A node of the document the DevTools protocol returns, as far as it is read
+// here.
+interface DomNode {
+  readonly attributes?: string[]
+  readonly backendNodeId: number
+  readonly children?: DomNode[]
+  readonly contentDocument?: DomNode
+}
+
+function attributeOf(node: DomNode, name: string) {
+  const attributes = node.attributes ?? []
+  const index = attributes.findIndex(
+    (value, place) => place % 2 === 0 && value === name,
+  )
+  return index === -1 ? undefined : attributes[index + 1]
+}
+
 function boxOf(element: Element) {
   return element.getBoundingClientRect()
+}
+
+// The name Chromium gives the disclosure in `container`, read from its own
+// accessibility tree over the DevTools protocol rather than worked out again
+// in JavaScript, since how Chromium joins an inline comma, a block and a line
+// break is what is being pinned. The session is the page's and the test runs
+// in its frame, so the document is read with the frames pierced.
+async function chromiumNameOf(container: HTMLElement) {
+  const session = cdp()
+  const { root } = await session.send('DOM.getDocument', {
+    depth: -1,
+    pierce: true,
+  })
+  const trigger = findNode(
+    findNode(root, (node) => attributeOf(node, 'id') === container.id),
+    (node) => attributeOf(node, 'aria-expanded') !== undefined,
+  )
+  const { nodes } = await session.send('Accessibility.getPartialAXTree', {
+    backendNodeId: trigger.backendNodeId,
+    fetchRelatives: false,
+  })
+  const name: unknown = nodes[0]?.name?.value
+  if (typeof name !== 'string') {
+    throw new TypeError('expected the disclosure to be named')
+  }
+  return name
+}
+
+// The first node under `root`, itself included, that `test` accepts, across
+// the frames.
+function findNode(root: DomNode, test: (node: DomNode) => boolean): DomNode {
+  const queue = [root]
+  for (let node = queue.shift(); node !== undefined; node = queue.shift()) {
+    if (test(node)) {
+      return node
+    }
+    queue.push(
+      ...(node.children ?? []),
+      ...(node.contentDocument === undefined ? [] : [node.contentDocument]),
+    )
+  }
+  throw new Error('expected the node')
 }
 
 // The height a box's middle sits at.
@@ -81,6 +144,7 @@ function middle(box: DOMRect) {
 // Renders `element` into a container of its own, `width` wide.
 async function mounted(name: string, element: ReactElement, width = PHONE) {
   const container = document.createElement('div')
+  container.id = name
   container.style.width = `${String(width)}px`
   document.body.append(container)
   containers.push(container)
@@ -257,4 +321,26 @@ describe("a timeline's layout", () => {
     expect(line.right).toBeLessThanOrEqual(dot.right)
     expect(line.left).toBeCloseTo(mark.left + INSET, 0)
   })
+
+  it.each([
+    ['en-US', 'Earlier, 2 done'],
+    // Chromium puts a space at the break between the two drawn lines, which
+    // stands where the comma has none of its own.
+    ['ja-JP', 'これより前、 2件完了'],
+    ['ar-AE', 'سابقًا و تم إنجاز اثنين'],
+  ])(
+    'names the disclosure in %s by what it draws, the comma unseen',
+    async (locale, name) => {
+      const container = await mounted(
+        `timeline-name-${locale}`,
+        <I18nProvider locale={locale}>
+          <Timeline now={NOW} testID="timeline">
+            {DAY}
+          </Timeline>
+        </I18nProvider>,
+      )
+
+      expect(await chromiumNameOf(container)).toBe(name)
+    },
+  )
 })
