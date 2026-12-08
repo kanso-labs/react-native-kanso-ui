@@ -432,7 +432,7 @@ describe('Highlight', () => {
         contrastOf(style.color, resolved.colors.paper),
       ).toBeGreaterThanOrEqual(4.5)
       expect(
-        contrastOf(style.color, resolved.colors.surface),
+        contrastOf(style.color, resolved.colors.kansoSurface),
       ).toBeGreaterThanOrEqual(4.5)
     })
   })
