@@ -33,7 +33,7 @@ const meta = {
     defaultValue: PALETTE[0],
   },
   component: ColorSwatchPicker,
-  title: 'Components/ColorSwatchPicker',
+  title: 'Selection/ColorSwatchPicker',
 } satisfies Meta<typeof ColorSwatchPicker>
 
 type Story = StoryObj<typeof meta>

@@ -56,7 +56,7 @@ const meta = {
   },
   component: Currency,
   render: (args) => <Amount {...args} />,
-  title: 'Components/Currency',
+  title: 'Content/Currency',
 } satisfies Meta<typeof Currency>
 
 type Story = StoryObj<typeof meta>

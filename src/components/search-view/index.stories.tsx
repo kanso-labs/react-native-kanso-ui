@@ -62,7 +62,7 @@ const COMPACT = { viewport: { isRotated: false, value: 'mobile1' } }
 const meta = {
   component: SearchView,
   parameters: FRAMED,
-  title: 'Components/SearchView',
+  title: 'Inputs/SearchView',
 } satisfies Meta<typeof SearchView>
 
 type Story = StoryObj<typeof meta>

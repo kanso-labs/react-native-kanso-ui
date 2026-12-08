@@ -70,7 +70,7 @@ const meta = {
     children: CONTROLS,
   },
   component: Toolbar,
-  title: 'Components/Toolbar',
+  title: 'Actions/Toolbar',
 } satisfies Meta<typeof Toolbar>
 
 type Story = StoryObj<typeof meta>

@@ -178,7 +178,7 @@ const meta = {
   },
   component: Rows,
   decorators: [atWidth('phone')],
-  title: 'Components/SwipeActions',
+  title: 'Actions/SwipeActions',
 } satisfies Meta<typeof Rows>
 
 type Story = StoryObj<typeof meta>

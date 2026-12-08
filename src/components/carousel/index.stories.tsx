@@ -105,7 +105,7 @@ const meta = {
     label: 'Label',
   },
   component: Carousel,
-  title: 'Components/Carousel',
+  title: 'Content/Carousel',
 } satisfies Meta<typeof Carousel>
 
 type Story = StoryObj<typeof meta>

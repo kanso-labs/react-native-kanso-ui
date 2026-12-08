@@ -90,7 +90,7 @@ const meta = {
     minItemWidth: ITEM_MIN_WIDTH,
   },
   component: Feed,
-  title: 'Components/Feed',
+  title: 'Content/Feed',
 } satisfies Meta<typeof Feed>
 
 type Story = StoryObj<typeof meta>

@@ -29,7 +29,7 @@ const meta = {
   },
   component: ProgressRing,
   decorators: [atWidth('tablet')],
-  title: 'Components/ProgressRing',
+  title: 'Status/ProgressRing',
 } satisfies Meta<typeof ProgressRing>
 
 type Story = StoryObj<typeof meta>

@@ -53,7 +53,7 @@ const meta = {
   },
   component: ListItem,
   decorators: [Constrained],
-  title: 'Components/ListItem',
+  title: 'Content/ListItem',
 } satisfies Meta<typeof ListItem>
 
 type Story = StoryObj<typeof meta>

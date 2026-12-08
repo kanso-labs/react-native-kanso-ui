@@ -215,7 +215,7 @@ const meta = {
   },
   component: ListDetail,
   decorators: [Screen],
-  title: 'Components/ListDetail',
+  title: 'Layout/ListDetail',
 } satisfies Meta<typeof ListDetail>
 
 type Story = StoryObj<typeof meta>

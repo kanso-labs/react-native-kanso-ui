@@ -55,7 +55,7 @@ const meta = {
   // The device Storybook draws a story in a scroll view of its own, which a
   // table scrolling by itself must not sit inside, so these opt out of it.
   parameters: { scrolls: true },
-  title: 'Components/Table',
+  title: 'Content/Table',
 } satisfies Meta<typeof Table>
 
 type Story = StoryObj<typeof meta>

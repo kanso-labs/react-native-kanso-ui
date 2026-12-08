@@ -15,6 +15,7 @@ import { Platform, StyleSheet, View } from 'react-native'
 import { TokenFieldValue } from 'react-stately'
 
 import type { SwipeAction } from '../components/swipe-actions'
+import type { ComponentGroup } from '../story-groups'
 import type { DemoThemeName } from './themes'
 
 import { AppBar } from '../components/app-bar'
@@ -128,11 +129,13 @@ import { demoThemes } from './themes'
 // screen can only be a token one of the schemes moved, and a value written as
 // a literal rather than read from the theme is the one thing that stays put.
 //
-// One section per component, named after the component and ordered by name,
-// so the page is a list to look a component up in. A section is written as
-// `Section`, which draws the rule above it along with its headline, and a new
-// component is a new `Section` in its alphabetical place, with the sentence
-// web's showcase gives it.
+// One section per component, named after the component, under the design
+// system's groups in the order the Storybook sidebar gives them, the groups in
+// src/story-groups.ts, and by name within a group, so a component sits under
+// the same heading here as in the sidebar and on web's showcase. A section is
+// written as `Section`, which draws the rule above it along with its headline,
+// and a new component is a new `Section` in its alphabetical place under its
+// group's `GroupHeading`, with the sentence web's showcase gives it.
 //
 // **A device mounts the sections' content a few at a time.** Every section's
 // rule and headline is drawn at once, and the content of the first few with
@@ -142,6 +145,11 @@ import { demoThemes } from './themes'
 // the page held a phone for up to 43 seconds before it drew anything. The web
 // mounts the whole page at once, where it costs a moment and where the
 // accessibility checks read it as soon as it renders.
+
+type GroupHeadingProps = {
+  /** The group the sections after it belong to, which is all it says. */
+  readonly title: ComponentGroup
+}
 
 type PlaceholderProps = {
   readonly children: string
@@ -597,6 +605,17 @@ const SECTION_PAUSE = 250
 // Whether a section's content is mounted yet. Outside `Page` it always is.
 const MountedContext = createContext(true)
 
+// The heading a group's sections follow. A plain heading rather than a
+// wrapper around them, so the page stays the flat list of sections it was
+// and a section is still one element.
+function GroupHeading({ title }: GroupHeadingProps) {
+  return (
+    <Text role="heading" variant="headlineSmall">
+      {title}
+    </Text>
+  )
+}
+
 // Whether a child of the page is one of its sections.
 function isSection(
   part: ReturnType<typeof Children.toArray>[number],
@@ -606,8 +625,8 @@ function isSection(
 
 // The page's root, its sections' content each mounted in its turn: on a
 // device the first few at once and then one a pause after each commit, in a
-// transition, and on the web all of them at once. What is not a section is
-// drawn as it is.
+// transition, and on the web all of them at once. What is not a section, such
+// as a group's heading, is drawn as it is and takes no turn.
 function Page({ children }: { readonly children: ReactNode }) {
   const styles = stylesOf(useTheme())
   const parts = Children.toArray(children)
@@ -630,15 +649,17 @@ function Page({ children }: { readonly children: ReactNode }) {
     }
   }, [count, total])
 
-  // The sections follow the bar and the page's own intro, one after another,
-  // so a section's turn is how far it stands past the first.
-  const first = parts.findIndex(isSection)
+  // A section's turn is how many sections stand before it, counted past the
+  // headings between them.
+  const turns = parts.map(
+    (_, position) => parts.slice(0, position).filter(isSection).length,
+  )
 
   return (
     <View style={styles.page}>
       {parts.map((part, position): ReactNode =>
         isSection(part) ? (
-          <MountedContext key={part.key} value={position - first < count}>
+          <MountedContext key={part.key} value={turns[position] < count}>
             {part}
           </MountedContext>
         ) : (
@@ -709,79 +730,7 @@ function Showcase({ name }: ShowcaseProps) {
         </Text>
       </View>
 
-      <Section
-        description="The bar above is this component, at its medium size: a leading and a trailing icon button in ink at either end of the top bar, and Kanso's page head under them, the headline in the voice face over a muted subtitle, all on paper, so a scheme reaches it through paper, ink, ink-muted and the voice face. It is drawn there rather than here because it belongs at the top of the page."
-        title="AppBar"
-      />
-
-      <Section
-        description="A search field wired to a list, so the filtering is the component and the pill and the rows are all it draws. The card is the page's, giving the rows an edge the wrapper itself never sets."
-        title="Autocomplete"
-      >
-        <Stack gap="sm">
-          <Autocomplete>
-            <SearchField label="Label" placeholder="Search" />
-            <Card padding="none" variant="outlined">
-              <List
-                aria-label="Label"
-                scrollEnabled={false}
-                selectionMode="single"
-              >
-                <List.Item id="first">First item</List.Item>
-                <List.Item id="second">Second item</List.Item>
-                <List.Item id="third">Third item</List.Item>
-              </List>
-            </Card>
-          </Autocomplete>
-        </Stack>
-      </Section>
-
-      <Section
-        description="A circle for a person, with initials in the voice face, in its three tones — container under ink, ink under on-ink, and accent-soft under on-accent-soft — at its three sizes, the square a team takes, and the anonymous person a blank name draws."
-        title="Avatar"
-      >
-        <View style={styles.row}>
-          {AVATAR_TONES.map((tone) => (
-            <Avatar
-              key={tone}
-              name={tone === 'accent' ? 'Label' : 'Ada Lovelace'}
-              tone={tone}
-            />
-          ))}
-          <Avatar name="Grace Hopper" size="sm" />
-          <Avatar name="Grace Hopper" size="lg" />
-          <Avatar group name="Label" />
-          <Avatar name="" />
-        </View>
-      </Section>
-
-      <Section
-        description="Ink under on-ink, ringed in paper, on the corner of an icon: the dot, and the count. Each sits on an icon button whose name carries what the mark says."
-        title="Badge"
-      >
-        <View style={styles.row}>
-          <IconButton aria-label="Label, new">{BADGED}</IconButton>
-          <IconButton aria-label="Label, 3 new">{BADGED_COUNT}</IconButton>
-        </View>
-      </Section>
-
-      <Section
-        description="A week of values in ink with the current one in the accent and its label bold in ink, a check in ink over each bar that met the dashed goal rule in the outline role, and the values and labels in ink and ink-muted, so a scheme that moves ink, accent or outline moves the chart."
-        title="BarChart"
-      >
-        <BarChart goal={SHOWCASE_GOAL} items={SHOWCASE_SERIES} label="Label" />
-      </Section>
-
-      <Section
-        description="The trail is ink-muted with its links underlined in the outline role, and the page you are on is ink at weight 600, so a scheme that moves ink, ink-muted or outline moves the trail."
-        title="Breadcrumbs"
-      >
-        <Breadcrumbs aria-label="Label">
-          <Breadcrumbs.Item href="/first">First item</Breadcrumbs.Item>
-          <Breadcrumbs.Item href="/second">Second item</Breadcrumbs.Item>
-          <Breadcrumbs.Item>Third item</Breadcrumbs.Item>
-        </Breadcrumbs>
-      </Section>
+      <GroupHeading title="Actions" />
 
       <Section
         description="Every variant reads its container off one of Kanso's roles, ink for the filled button and the accent for the accent and text ones, so a scheme that sets those moves all of them at once. The pill, a square button's corner and a selected toggle's traded shape are Kanso's radius steps, and the lifted surface Kanso's shadow, which a scheme reaches through the --kui-radius-kanso-* and --kui-shadow-kanso-* properties rather than the Material Design scales."
@@ -838,57 +787,119 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="The dates and the weekday row take body large from the type scale and the month in the header label large, and the chosen day sits on the primary role. A marked day's dashes take the caution role and its dot on surface variant, and the legend body small."
-        title="Calendar"
+        description="Each tone reads its container off one of Kanso's roles, ink or the product's accent, and its corner, its lift and the extended form's label off Kanso's radius, shadow and type steps, the --kui-radius-kanso-*, --kui-shadow-kanso-* and t-* properties."
+        title="Fab"
       >
-        <Calendar
-          aria-label="Label"
-          defaultValue={CALENDAR_DATE}
-          locale="en-US"
-          markerKinds={CALENDAR_MARKER_KINDS}
-          markers={CALENDAR_MARKERS}
-          showMarkerLegend
-        />
+        <View style={styles.row}>
+          <Fab aria-label="Label">{PLUS}</Fab>
+          <Fab aria-label="Label" tone="accent">
+            {PLUS}
+          </Fab>
+          <Fab label="Label" variant="tonal">
+            {PLUS}
+          </Fab>
+        </View>
       </Section>
 
       <Section
-        description="The surface role under ink, with the default card lifted by shadow-1 and the flat one drawing a divider hairline instead. A disabled card fills at 12% of ink and fades what it holds to 38%."
-        title="Card"
+        description="Closed, the menu is a FAB in the tone a scheme sets; open, its close button keeps the tone and its actions float on the surface, or on the accent's soft fill."
+        title="FabMenu"
       >
-        <Stack gap="md">
-          {CARD_VARIANTS.map((variant) => (
-            <Card key={variant} variant={variant}>
-              <Stack gap="sm">
-                <Text variant="titleMedium">Headline</Text>
-                <Text tone="muted" variant="bodySmall">
-                  Supporting line
-                </Text>
-              </Stack>
-            </Card>
-          ))}
-          <Card interactive isDisabled variant="outlined">
-            <Stack gap="sm">
-              <Text variant="titleMedium">Headline</Text>
-              <Text tone="muted" variant="bodySmall">
-                Supporting line
-              </Text>
-            </Stack>
-          </Card>
-        </Stack>
+        <View style={styles.row}>
+          <FabMenu aria-label="Label" icon={PLUS}>
+            <FabMenu.Item id="first">First item</FabMenu.Item>
+            <FabMenu.Item id="second">Second item</FabMenu.Item>
+          </FabMenu>
+          <FabMenu aria-label="Label" icon={PLUS} tone="accent">
+            <FabMenu.Item id="first">First item</FabMenu.Item>
+            <FabMenu.Item id="second">Second item</FabMenu.Item>
+          </FabMenu>
+        </View>
       </Section>
 
       <Section
-        description="Every item is cut to the extra-large corner, the spacing scale sets the gaps between items and the padding at either end, and previous and next are standard icon buttons, in ink."
-        title="Carousel"
+        description="The button's variants again at the icon's own size, then toggles off and on. A toggle that is on keeps its variant: it fills ink, turns its ring ink, lifts to the surface inside an ink edge, or turns its muted icon ink, and rests at a corner off Kanso's radius steps."
+        title="IconButton"
       >
-        <Carousel itemSize={200} label="Label">
-          {CAROUSEL_ITEMS.map((item, index) => (
-            <Carousel.Item key={item}>
-              <CarouselTile index={index} />
-            </Carousel.Item>
-          ))}
-        </Carousel>
+        <View style={styles.row}>
+          <IconButton aria-label="Add">{PLUS}</IconButton>
+          <IconButton aria-label="Add" variant="outlined">
+            {PLUS}
+          </IconButton>
+          <IconButton aria-label="Add" variant="tonal">
+            {PLUS}
+          </IconButton>
+          <IconButton aria-label="Add" variant="filled">
+            {PLUS}
+          </IconButton>
+          <IconButton aria-label="Add" defaultSelected={false}>
+            {PLUS}
+          </IconButton>
+          <IconButton aria-label="Add" defaultSelected variant="tonal">
+            {PLUS}
+          </IconButton>
+          <IconButton aria-label="Add" defaultSelected variant="filled">
+            {PLUS}
+          </IconButton>
+          <IconButton aria-label="Add" defaultSelected>
+            {PLUS}
+          </IconButton>
+        </View>
       </Section>
+
+      <Section
+        description="The accent role in running text, underlined in its own colour, so a scheme that moves the product's colour moves every link on the page with it."
+        title="Link"
+      >
+        <Text variant="bodyLarge">
+          <Link href="/first">Label</Link>
+        </Text>
+      </Section>
+
+      <Section
+        description="Both halves read their containers off the variant's Kanso roles, and the tight corner where they meet off Kanso's radius steps."
+        title="SplitButton"
+      >
+        <View style={styles.row}>
+          <SplitButton>
+            <SplitButton.Action>Label</SplitButton.Action>
+            <SplitButton.Menu aria-label="More options">
+              <Menu.Item id="first">First item</Menu.Item>
+            </SplitButton.Menu>
+          </SplitButton>
+          <SplitButton variant="tonal">
+            <SplitButton.Action>Label</SplitButton.Action>
+            <SplitButton.Menu aria-label="More options">
+              <Menu.Item id="first">First item</Menu.Item>
+            </SplitButton.Menu>
+          </SplitButton>
+        </View>
+      </Section>
+
+      <Section
+        description="A row slid open over its actions, a shortcut to the same actions its menu holds: a neutral one in ink on container and one that deletes in on-critical on critical, the row on its own ground with a divider line at the edge it moved by."
+        title="SwipeActions"
+      >
+        <SwipeActions defaultRevealed="end" endActions={SWIPE_ACTIONS}>
+          <ListItem supporting="Supporting line">Headline</ListItem>
+        </SwipeActions>
+      </Section>
+
+      <Section
+        description="A row of icon buttons on a surface of its own, with a rule between the ones that belong apart."
+        title="Toolbar"
+      >
+        <View style={styles.row}>
+          <Toolbar aria-label="Label">
+            <IconButton aria-label="Add">{PLUS}</IconButton>
+            <IconButton aria-label="Add">{PLUS}</IconButton>
+            <Divider />
+            <IconButton aria-label="Close">{CLOSE}</IconButton>
+          </Toolbar>
+        </View>
+      </Section>
+
+      <GroupHeading title="Selection" />
 
       <Section
         description="The box draws an outline edge on Kanso's surface while empty and fills with ink once marked, with an on-ink tick or dash, so a product's accent never reaches it."
@@ -948,17 +959,165 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="An inline span in the mono face the scheme's type carries, taking its colour and its size from the text around it."
-        title="Code"
+        description="The chosen swatch takes its ring from the primary role, which is the one part of the picker a scheme moves."
+        title="ColorSwatchPicker"
       >
-        <View style={styles.intro}>
-          <Text variant="bodyLarge">
-            A line naming <Code>--kui-radius-md</Code>
-          </Text>
-          <Text tone="muted" variant="bodyLarge">
-            A muted line naming <Code>--kui-radius-md</Code>
-          </Text>
+        <ColorSwatchPicker aria-label="Label" defaultValue={SWATCH}>
+          {SWATCHES.map((color) => (
+            <ColorSwatchPicker.Item color={color} key={color} />
+          ))}
+        </ColorSwatchPicker>
+      </Section>
+
+      <Section
+        description="Glyphs to choose one from, in rows of 48dp cells: the chosen one carries an ink ring inside its edge, a disabled one fades, and a focused one takes the focus ring outside it."
+        title="GlyphPicker"
+      >
+        <GlyphPicker aria-label="Glyph" defaultValue="person">
+          <GlyphPicker.Item label="Person" value="person">
+            <PersonGlyph />
+          </GlyphPicker.Item>
+          <GlyphPicker.Item label="Plus" value="plus">
+            <PlusGlyph />
+          </GlyphPicker.Item>
+          <GlyphPicker.Item label="Calendar" value="calendar">
+            <CalendarGlyph />
+          </GlyphPicker.Item>
+          <GlyphPicker.Item isDisabled label="Clock" value="clock">
+            <ClockGlyph />
+          </GlyphPicker.Item>
+        </GlyphPicker>
+      </Section>
+
+      <Section
+        description="The same row again with the selected one on primary container, which is the layer every selectable collection here draws from."
+        title="ListBox"
+      >
+        <Card padding="none" variant="outlined">
+          <ListBox
+            aria-label="Label"
+            defaultSelectedKeys={LIST_SELECTION}
+            scrollEnabled={false}
+            selectionMode="single"
+          >
+            <ListBox.Item id="first" supporting="Supporting line">
+              First item
+            </ListBox.Item>
+            <ListBox.Item id="second" supporting="Supporting line">
+              Second item
+            </ListBox.Item>
+            <ListBox.Item id="third" supporting="Supporting line">
+              Third item
+            </ListBox.Item>
+          </ListBox>
+        </Card>
+      </Section>
+
+      <Section
+        description="The ring is the outline role while empty and ink with an ink dot once chosen, as the checkbox's box is. A disabled option, or a disabled group with its choice, fades to ink at 38%."
+        title="RadioGroup"
+      >
+        <View style={styles.row}>
+          <RadioGroup defaultValue="second" label="Label">
+            <Radio value="first">First item</Radio>
+            <Radio value="second">Second item</Radio>
+            <Radio isDisabled value="third">
+              Third item
+            </Radio>
+          </RadioGroup>
+          <RadioGroup defaultValue="second" isDisabled label="Label">
+            <Radio value="first">First item</Radio>
+            <Radio value="second">Second item</Radio>
+            <Radio value="third">Third item</Radio>
+          </RadioGroup>
         </View>
+      </Section>
+
+      <Section
+        description="A sunken track for the whole set, with the chosen segment lifted onto Kanso's surface inside an outline edge and its label turned ink and heavier."
+        title="SegmentedControl"
+      >
+        <SegmentedControl
+          aria-label="Label"
+          defaultSelectedKeys={SEGMENT_SELECTION}
+        >
+          <SegmentedControl.Segment id="first">
+            First item
+          </SegmentedControl.Segment>
+          <SegmentedControl.Segment id="second">
+            Second item
+          </SegmentedControl.Segment>
+          <SegmentedControl.Segment id="third">
+            Third item
+          </SegmentedControl.Segment>
+        </SegmentedControl>
+      </Section>
+
+      <Section
+        description="The one place in the selection family a product's accent shows: the filled part of the track, with the rest on the container role. The thumb is ink in a surface ring and the value is ink in the mono face."
+        title="Slider"
+      >
+        <Stack gap="lg">
+          <Slider defaultValue={40} label="Label" showStops step={10} />
+          <Slider
+            defaultValue={SLIDER_RANGE}
+            label="Label"
+            thumbLabels={SLIDER_RANGE_LABELS}
+          />
+        </Stack>
+      </Section>
+
+      <Section
+        description="The track is sunken inside an outline edge while off and fills with ink once on, with the thumb growing from the outline role to on-ink. Disabled, the track empties and the thumb keeps its size and place, so the switch still reads as on."
+        title="Switch"
+      >
+        <View style={styles.row}>
+          <Switch>Label</Switch>
+          <Switch defaultSelected icon>
+            Label
+          </Switch>
+          <Switch defaultSelected icon isDisabled>
+            Label
+          </Switch>
+        </View>
+      </Section>
+
+      <GroupHeading title="Inputs" />
+
+      <Section
+        description="A search field wired to a list, so the filtering is the component and the pill and the rows are all it draws. The card is the page's, giving the rows an edge the wrapper itself never sets."
+        title="Autocomplete"
+      >
+        <Stack gap="sm">
+          <Autocomplete>
+            <SearchField label="Label" placeholder="Search" />
+            <Card padding="none" variant="outlined">
+              <List
+                aria-label="Label"
+                scrollEnabled={false}
+                selectionMode="single"
+              >
+                <List.Item id="first">First item</List.Item>
+                <List.Item id="second">Second item</List.Item>
+                <List.Item id="third">Third item</List.Item>
+              </List>
+            </Card>
+          </Autocomplete>
+        </Stack>
+      </Section>
+
+      <Section
+        description="The dates and the weekday row take body large from the type scale and the month in the header label large, and the chosen day sits on the primary role. A marked day's dashes take the caution role and its dot on surface variant, and the legend body small."
+        title="Calendar"
+      >
+        <Calendar
+          aria-label="Label"
+          defaultValue={CALENDAR_DATE}
+          locale="en-US"
+          markerKinds={CALENDAR_MARKER_KINDS}
+          markers={CALENDAR_MARKERS}
+          showMarkerLegend
+        />
       </Section>
 
       <Section
@@ -1010,27 +1169,6 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="A swatch's colour is its content, so these stay literal on purpose; the chequer behind the transparent one is what follows the theme."
-        title="ColorSwatch"
-      >
-        <View style={styles.row}>
-          <ColorSwatch color={SWATCH} />
-          <ColorSwatch color={TRANSPARENT_SWATCH} />
-        </View>
-      </Section>
-
-      <Section
-        description="The chosen swatch takes its ring from the primary role, which is the one part of the picker a scheme moves."
-        title="ColorSwatchPicker"
-      >
-        <ColorSwatchPicker aria-label="Label" defaultValue={SWATCH}>
-          {SWATCHES.map((color) => (
-            <ColorSwatchPicker.Item color={color} key={color} />
-          ))}
-        </ColorSwatchPicker>
-      </Section>
-
-      <Section
         description="The hue ring's colour is its value rather than a role, so what a scheme reaches is the ring's own thickness and the ring around its thumb."
         title="ColorWheel"
       >
@@ -1045,39 +1183,10 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="It lays down a measure and a gutter and paints nothing, so what a scheme reaches here is the spacing."
-        title="Container"
-      >
-        <Container maxInlineSize={360}>
-          <Placeholder>
-            The container centres its content on the measure it is given, and
-            pads it by the margin the window&apos;s size asks for.
-          </Placeholder>
-        </Container>
-      </Section>
-
-      <Section
         description="A read-only field with the value it copies, so it draws the field's own surface and the button that sits in its trailing slot."
         title="CopyField"
       >
         <CopyField value="--kui-color-primary" />
-      </Section>
-
-      <Section
-        description="An amount takes the positive or negative role from its sign, and tabular figures from the type scale, so a column of them lines up."
-        title="Currency"
-      >
-        <View style={styles.row}>
-          <Text variant="bodyLarge">
-            <Currency locale="en-US" value={1240.5} />
-          </Text>
-          <Text variant="bodyLarge">
-            <Currency currency="EUR" locale="en-US" value={-42} />
-          </Text>
-          <Text variant="bodyLarge">
-            <Currency locale="en-US" value={0} />
-          </Text>
-        </View>
       </Section>
 
       <Section
@@ -1106,29 +1215,271 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="One question over the screen, answered before going on. What the page pins is the trigger; the surface, the 28dp corner, the shadow, the scrim and the ink action are the scheme's."
-        title="Dialog"
+        description="The outlined card's rule again, dashed, so a scheme that moves the card's rule moves the drop target with it."
+        title="DropZone"
+      >
+        <DropZone label="Drop a file here">
+          <FileTrigger>
+            <Button variant="outlined">Label</Button>
+          </FileTrigger>
+        </DropZone>
+      </Section>
+
+      <Section
+        description="A form draws nothing and lays nothing out: it hands the fields inside it their validation behaviour, and a message it reports lands in the field's own supporting text."
+        title="Form"
+      >
+        <Form>
+          <Stack gap="md">
+            <TextField defaultValue="Label" label="Label" />
+            <TextField
+              defaultValue="Label"
+              error="Supporting line"
+              label="Label"
+            />
+          </Stack>
+        </Form>
+      </Section>
+
+      <Section
+        description="Kanso's field around a value the field formats itself, in the tabular figures the type scale carries. The stacked steppers sit inside the box's end, under its corner radius; the side-by-side ones share the value's line, which a scheme's own line heights and padding move. A value at its bound disables the stepper that would pass it."
+        title="NumberField"
+      >
+        <NumberField defaultValue={1234.5} label="Label" />
+        <NumberField
+          defaultValue={1234.5}
+          label="Label"
+          steppers="horizontal"
+        />
+        <NumberField
+          defaultValue={10}
+          label="Label"
+          maxValue={10}
+          steppers="horizontal"
+        />
+      </Section>
+
+      <Section
+        description="The days between the two ends sit on secondary container, with the ends themselves on primary."
+        title="RangeCalendar"
+      >
+        <RangeCalendar
+          aria-label="Label"
+          defaultValue={CALENDAR_RANGE}
+          locale="en-US"
+        />
+      </Section>
+
+      <Section
+        description="Kanso's search pill on the sunken surface, its icon and placeholder in the muted ink that marks it as a field, and a 2dp critical border once there is a message."
+        title="SearchField"
+      >
+        <Stack gap="md">
+          <SearchField label="Label" placeholder="Supporting text" />
+          <SearchField
+            error="Supporting line"
+            label="Label"
+            placeholder="Supporting text"
+          />
+        </Stack>
+      </Section>
+
+      <Section
+        description="Opens on the search bar's surface container high, its header over a divider in the outline role and its back and clear icons in the on-surface pair the bar's own take."
+        title="SearchView"
+      >
+        <SearchView>
+          <Button variant="outlined">Open search</Button>
+          <SearchView.Content label="Label" placeholder="Supporting text">
+            <ListBox aria-label="Label">{SELECT_OPTIONS}</ListBox>
+          </SearchView.Content>
+        </SearchView>
+      </Section>
+
+      <Section
+        description="Kanso's field with a chevron at its end, its options on the menu surface, so a scheme reaches the field's border and the menu's shadow at once."
+        title="Select"
+      >
+        <Select defaultValue="second" label="Label" options={SELECT_OPTIONS} />
+      </Section>
+
+      <Section
+        description="Kanso's field grown to several lines, at least 96dp tall, with the label above it as every field's is."
+        title="TextArea"
+      >
+        <TextArea
+          defaultValue={'First line.\nSecond line.\nThird line.'}
+          label="Label"
+        />
+      </Section>
+
+      <Section
+        description="Kanso's field: a label above a bordered box on the raised surface, the border in the outline role at 3:1, turning ink and ringed in the focus colour while focused, or 2dp of critical once there is a message, which carries its own icon. A read-only field sinks into the sunken surface."
+        title="TextField"
+      >
+        <Stack gap="md">
+          <TextField defaultValue="" label="Label" />
+          <TextField defaultValue="Label" label="Label" />
+          <TextField
+            defaultValue="01"
+            description="Supporting line"
+            label="Label"
+            numeric
+          />
+          <TextField
+            defaultValue="Label"
+            error="Supporting line"
+            label="Label"
+          />
+          <TextField
+            characterCount
+            defaultValue="Label"
+            description="Supporting line"
+            label="Label"
+            leadingIcon={SEARCH}
+            maxLength={20}
+            suffix="Suffix"
+          />
+          <TextField defaultValue="Label" isReadOnly label="Label" />
+        </Stack>
+      </Section>
+
+      <Section
+        description="The date field's segments again on a clock, inside the same box and the same chrome."
+        title="TimeField"
+      >
+        <TimeField defaultValue={TIME} label="Label" locale="en-US" />
+      </Section>
+
+      <Section
+        description="The time field's segments with a clock button in the box, behind which the dial sits on the container a scheme fills."
+        title="TimePicker"
+      >
+        <TimePicker defaultValue={TIME} label="Label" locale="en-US" />
+      </Section>
+
+      <Section
+        description="Tokens sit on a container pair inside the field's own box, so a scheme moves the two independently."
+        title="TokenField"
+      >
+        <TokenField defaultValue={TOKENS} label="Label" />
+      </Section>
+
+      <GroupHeading title="Content" />
+
+      <Section
+        description="A circle for a person, with initials in the voice face, in its three tones — container under ink, ink under on-ink, and accent-soft under on-accent-soft — at its three sizes, the square a team takes, and the anonymous person a blank name draws."
+        title="Avatar"
       >
         <View style={styles.row}>
-          <Dialog>
-            <Button variant="outlined">Open dialog</Button>
-            <Dialog.Content role="alertdialog">
-              <Dialog.Header>
-                <Dialog.Title>Skip this item?</Dialog.Title>
-              </Dialog.Header>
-              <Dialog.Body>
-                It shows as skipped. You can add it later.
-              </Dialog.Body>
-              <Dialog.Footer>
-                <Button slot="close" variant="text">
-                  Cancel
-                </Button>
-                <Button slot="close" variant="filled">
-                  Skip item
-                </Button>
-              </Dialog.Footer>
-            </Dialog.Content>
-          </Dialog>
+          {AVATAR_TONES.map((tone) => (
+            <Avatar
+              key={tone}
+              name={tone === 'accent' ? 'Label' : 'Ada Lovelace'}
+              tone={tone}
+            />
+          ))}
+          <Avatar name="Grace Hopper" size="sm" />
+          <Avatar name="Grace Hopper" size="lg" />
+          <Avatar group name="Label" />
+          <Avatar name="" />
+        </View>
+      </Section>
+
+      <Section
+        description="Ink under on-ink, ringed in paper, on the corner of an icon: the dot, and the count. Each sits on an icon button whose name carries what the mark says."
+        title="Badge"
+      >
+        <View style={styles.row}>
+          <IconButton aria-label="Label, new">{BADGED}</IconButton>
+          <IconButton aria-label="Label, 3 new">{BADGED_COUNT}</IconButton>
+        </View>
+      </Section>
+
+      <Section
+        description="A week of values in ink with the current one in the accent and its label bold in ink, a check in ink over each bar that met the dashed goal rule in the outline role, and the values and labels in ink and ink-muted, so a scheme that moves ink, accent or outline moves the chart."
+        title="BarChart"
+      >
+        <BarChart goal={SHOWCASE_GOAL} items={SHOWCASE_SERIES} label="Label" />
+      </Section>
+
+      <Section
+        description="The surface role under ink, with the default card lifted by shadow-1 and the flat one drawing a divider hairline instead. A disabled card fills at 12% of ink and fades what it holds to 38%."
+        title="Card"
+      >
+        <Stack gap="md">
+          {CARD_VARIANTS.map((variant) => (
+            <Card key={variant} variant={variant}>
+              <Stack gap="sm">
+                <Text variant="titleMedium">Headline</Text>
+                <Text tone="muted" variant="bodySmall">
+                  Supporting line
+                </Text>
+              </Stack>
+            </Card>
+          ))}
+          <Card interactive isDisabled variant="outlined">
+            <Stack gap="sm">
+              <Text variant="titleMedium">Headline</Text>
+              <Text tone="muted" variant="bodySmall">
+                Supporting line
+              </Text>
+            </Stack>
+          </Card>
+        </Stack>
+      </Section>
+
+      <Section
+        description="Every item is cut to the extra-large corner, the spacing scale sets the gaps between items and the padding at either end, and previous and next are standard icon buttons, in ink."
+        title="Carousel"
+      >
+        <Carousel itemSize={200} label="Label">
+          {CAROUSEL_ITEMS.map((item, index) => (
+            <Carousel.Item key={item}>
+              <CarouselTile index={index} />
+            </Carousel.Item>
+          ))}
+        </Carousel>
+      </Section>
+
+      <Section
+        description="An inline span in the mono face the scheme's type carries, taking its colour and its size from the text around it."
+        title="Code"
+      >
+        <View style={styles.intro}>
+          <Text variant="bodyLarge">
+            A line naming <Code>--kui-radius-md</Code>
+          </Text>
+          <Text tone="muted" variant="bodyLarge">
+            A muted line naming <Code>--kui-radius-md</Code>
+          </Text>
+        </View>
+      </Section>
+
+      <Section
+        description="A swatch's colour is its content, so these stay literal on purpose; the chequer behind the transparent one is what follows the theme."
+        title="ColorSwatch"
+      >
+        <View style={styles.row}>
+          <ColorSwatch color={SWATCH} />
+          <ColorSwatch color={TRANSPARENT_SWATCH} />
+        </View>
+      </Section>
+
+      <Section
+        description="An amount takes the positive or negative role from its sign, and tabular figures from the type scale, so a column of them lines up."
+        title="Currency"
+      >
+        <View style={styles.row}>
+          <Text variant="bodyLarge">
+            <Currency locale="en-US" value={1240.5} />
+          </Text>
+          <Text variant="bodyLarge">
+            <Currency currency="EUR" locale="en-US" value={-42} />
+          </Text>
+          <Text variant="bodyLarge">
+            <Currency locale="en-US" value={0} />
+          </Text>
         </View>
       </Section>
 
@@ -1196,74 +1547,6 @@ function Showcase({ name }: ShowcaseProps) {
           <Item>Fifth item</Item>
         </Card>
       </Section>
-
-      <Section
-        description="The outlined card's rule again, dashed, so a scheme that moves the card's rule moves the drop target with it."
-        title="DropZone"
-      >
-        <DropZone label="Drop a file here">
-          <FileTrigger>
-            <Button variant="outlined">Label</Button>
-          </FileTrigger>
-        </DropZone>
-      </Section>
-
-      <Section
-        description="The four status marks and the title read Kanso's ink, the line its ink-muted and the t-section and t-body type steps, and the button the accent, or the container for a status, that a scheme sets."
-        title="EmptyState"
-      >
-        <Stack gap="lg">
-          <EmptyState
-            action={EMPTY_ACTION}
-            description="Supporting line"
-            title="Headline"
-          />
-          <EmptyState
-            description="Supporting line"
-            icon={EMPTY_ICON}
-            size="inline"
-          />
-          <EmptyState description="Supporting line" kind="done" />
-          <EmptyState
-            action={EMPTY_ACTION}
-            description="Supporting line"
-            kind="status"
-            title="Headline"
-          />
-        </Stack>
-      </Section>
-
-      <Section
-        description="Each tone reads its container off one of Kanso's roles, ink or the product's accent, and its corner, its lift and the extended form's label off Kanso's radius, shadow and type steps, the --kui-radius-kanso-*, --kui-shadow-kanso-* and t-* properties."
-        title="Fab"
-      >
-        <View style={styles.row}>
-          <Fab aria-label="Label">{PLUS}</Fab>
-          <Fab aria-label="Label" tone="accent">
-            {PLUS}
-          </Fab>
-          <Fab label="Label" variant="tonal">
-            {PLUS}
-          </Fab>
-        </View>
-      </Section>
-
-      <Section
-        description="Closed, the menu is a FAB in the tone a scheme sets; open, its close button keeps the tone and its actions float on the surface, or on the accent's soft fill."
-        title="FabMenu"
-      >
-        <View style={styles.row}>
-          <FabMenu aria-label="Label" icon={PLUS}>
-            <FabMenu.Item id="first">First item</FabMenu.Item>
-            <FabMenu.Item id="second">Second item</FabMenu.Item>
-          </FabMenu>
-          <FabMenu aria-label="Label" icon={PLUS} tone="accent">
-            <FabMenu.Item id="first">First item</FabMenu.Item>
-            <FabMenu.Item id="second">Second item</FabMenu.Item>
-          </FabMenu>
-        </View>
-      </Section>
-
       <Section
         description="A grid described by its cell rather than by its columns, which is what lets it reflow with the pane it sits in. It paints nothing, so what a scheme reaches is the gap between the cells."
         title="Feed"
@@ -1276,42 +1559,6 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="A form draws nothing and lays nothing out: it hands the fields inside it their validation behaviour, and a message it reports lands in the field's own supporting text."
-        title="Form"
-      >
-        <Form>
-          <Stack gap="md">
-            <TextField defaultValue="Label" label="Label" />
-            <TextField
-              defaultValue="Label"
-              error="Supporting line"
-              label="Label"
-            />
-          </Stack>
-        </Form>
-      </Section>
-
-      <Section
-        description="Glyphs to choose one from, in rows of 48dp cells: the chosen one carries an ink ring inside its edge, a disabled one fades, and a focused one takes the focus ring outside it."
-        title="GlyphPicker"
-      >
-        <GlyphPicker aria-label="Glyph" defaultValue="person">
-          <GlyphPicker.Item label="Person" value="person">
-            <PersonGlyph />
-          </GlyphPicker.Item>
-          <GlyphPicker.Item label="Plus" value="plus">
-            <PlusGlyph />
-          </GlyphPicker.Item>
-          <GlyphPicker.Item label="Calendar" value="calendar">
-            <CalendarGlyph />
-          </GlyphPicker.Item>
-          <GlyphPicker.Item isDisabled label="Clock" value="clock">
-            <ClockGlyph />
-          </GlyphPicker.Item>
-        </GlyphPicker>
-      </Section>
-
-      <Section
         description="A searched-for term marked inside a result's title and its line under it, on the soft accent fill with its text on it and a thin underline, at the weight of the text around it."
         title="Highlight"
       >
@@ -1321,73 +1568,12 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="The button's variants again at the icon's own size, then toggles off and on. A toggle that is on keeps its variant: it fills ink, turns its ring ink, lifts to the surface inside an ink edge, or turns its muted icon ink, and rests at a corner off Kanso's radius steps."
-        title="IconButton"
-      >
-        <View style={styles.row}>
-          <IconButton aria-label="Add">{PLUS}</IconButton>
-          <IconButton aria-label="Add" variant="outlined">
-            {PLUS}
-          </IconButton>
-          <IconButton aria-label="Add" variant="tonal">
-            {PLUS}
-          </IconButton>
-          <IconButton aria-label="Add" variant="filled">
-            {PLUS}
-          </IconButton>
-          <IconButton aria-label="Add" defaultSelected={false}>
-            {PLUS}
-          </IconButton>
-          <IconButton aria-label="Add" defaultSelected variant="tonal">
-            {PLUS}
-          </IconButton>
-          <IconButton aria-label="Add" defaultSelected variant="filled">
-            {PLUS}
-          </IconButton>
-          <IconButton aria-label="Add" defaultSelected>
-            {PLUS}
-          </IconButton>
-        </View>
-      </Section>
-
-      <Section
-        description="Each tone is its soft fill under its on-soft text, with an icon that names it: caution's warning and critical's error in their bright colours, positive's check and info's mark in the text colour. The action is the ink button at its small size."
-        title="InlineAlert"
-      >
-        <InlineAlert title="Late" tone="caution">
-          · First item is past its due time.
-        </InlineAlert>
-        <InlineAlert title="Done" tone="positive">
-          · Every item is complete.
-        </InlineAlert>
-        <InlineAlert title="Worth knowing" tone="info">
-          · Second item moved to the next page.
-        </InlineAlert>
-        <InlineAlert
-          action={SHOWCASE_RETRY}
-          title="Couldn't save the file."
-          tone="critical"
-        >
-          Check the connection and try again.
-        </InlineAlert>
-      </Section>
-
-      <Section
         description="A key drawn with a border and a rule under it, sized from the text around it rather than from a step of the scale."
         title="Keycap"
       >
         <View style={styles.row}>
           <Keycap>Esc</Keycap>
         </View>
-      </Section>
-
-      <Section
-        description="The accent role in running text, underlined in its own colour, so a scheme that moves the product's colour moves every link on the page with it."
-        title="Link"
-      >
-        <Text variant="bodyLarge">
-          <Link href="/first">Label</Link>
-        </Text>
       </Section>
 
       <Section
@@ -1428,37 +1614,6 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="The same row again with the selected one on primary container, which is the layer every selectable collection here draws from."
-        title="ListBox"
-      >
-        <Card padding="none" variant="outlined">
-          <ListBox
-            aria-label="Label"
-            defaultSelectedKeys={LIST_SELECTION}
-            scrollEnabled={false}
-            selectionMode="single"
-          >
-            <ListBox.Item id="first" supporting="Supporting line">
-              First item
-            </ListBox.Item>
-            <ListBox.Item id="second" supporting="Supporting line">
-              Second item
-            </ListBox.Item>
-            <ListBox.Item id="third" supporting="Supporting line">
-              Third item
-            </ListBox.Item>
-          </ListBox>
-        </Card>
-      </Section>
-
-      <Section
-        description="A list pane beside a detail pane, laid down and painted by neither, so what a scheme reaches is the space between them. Below the expanded window size the list shows alone. The dashed outline is the page's own."
-        title="ListDetail"
-      >
-        <ListDetail detail={LIST_DETAIL_DETAIL} list={LIST_DETAIL_LIST} />
-      </Section>
-
-      <Section
         description="Kanso's row, flat in ink, with its meta line in ink-muted and its trail in mono, the three avatar tones leading. An outlined card with no padding of its own is the bordered container, so the rows keep their inset and the rules between them start where a row's own content does, under the avatar, rather than running edge to edge."
         title="ListItem"
       >
@@ -1480,6 +1635,185 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
+        description="A rounded square for a thing, tinted from the same container/on-container pairs the avatar takes."
+        title="ProductIcon"
+      >
+        <View style={styles.row}>
+          {PRODUCT_ICON_TONES.map((tone) => (
+            <ProductIcon key={tone} name="Label" tone={tone} />
+          ))}
+          <ProductIcon name="Label" size="lg" />
+        </View>
+      </Section>
+
+      <Section
+        description="The spotlight fill under on-spotlight, with the eyebrow and meta in on-spotlight-muted, the lead disc in spotlight-button and the late status in caution-soft. The main action fills spotlight-button, the tonal one spotlight-tonal, and the outlined one draws a spotlight-line edge, each ringed in on-spotlight when focused."
+        title="SpotlightCard"
+      >
+        <SpotlightCard
+          eyebrow="1 of 3"
+          icon={DOT}
+          meta="Supporting line"
+          status="Late"
+          style={styles.spotlight}
+          // Not "Headline", which names the Table's region further down: two
+          // regions under one name are one landmark too many to tell apart.
+          title="Title"
+        >
+          <SpotlightCard.Action>First action</SpotlightCard.Action>
+          <SpotlightCard.Action variant="tonal">
+            Second action
+          </SpotlightCard.Action>
+          <SpotlightCard.Action variant="outlined">
+            Third action
+          </SpotlightCard.Action>
+        </SpotlightCard>
+      </Section>
+
+      <Section
+        description="Kanso's compact table, named by its caption in the voice face: a header in ink-muted over a divider hairline, rows in ink, and a selected row in the same accent-soft a selected list row takes, so the two cannot come apart under a scheme. Its value column is aligned to the end, which sets it in mono, and is a plain sequence rather than a Currency: an amount's own colour role over a selected row's container is one colour family on top of another, and the pair is not guaranteed to be readable — it fails AA outright on Terminal and on Poster. Its first column takes a resize handle, which is the divider's own rule rather than a treatment of its own."
+        title="Table"
+      >
+        <Card padding="none" variant="outlined">
+          <Table
+            caption="Headline"
+            defaultSelectedKeys={TABLE_SELECTION}
+            resizable
+            scrollEnabled={false}
+            selectionMode="multiple"
+          >
+            <Table.Header>
+              <Table.Column id="colSelect" selection />
+              <Table.Column id="colName" isRowHeader resizable>
+                Label
+              </Table.Column>
+              <Table.Column align="end" id="colValue">
+                Value
+              </Table.Column>
+            </Table.Header>
+            <Table.Body>
+              {LIST_ROWS.map(({ name: person }, index) => (
+                <Table.Row id={person} key={person}>
+                  <Table.Cell selection />
+                  <Table.Cell>{person}</Table.Cell>
+                  <Table.Cell align="end">
+                    {String(index + 1).padStart(2, '0')}
+                  </Table.Cell>
+                </Table.Row>
+              ))}
+            </Table.Body>
+          </Table>
+        </Card>
+      </Section>
+
+      <Section
+        description="Kanso's status pill at each tone: the plain container under ink, the solid accent kept for “Now”, then the soft accent, positive, caution, negative and critical containers under their own on-colours, so a scheme that sets the accent moves the two accent tags and nothing else."
+        title="Tag"
+      >
+        <View style={styles.row}>
+          {TAG_TONES.map((tone) => (
+            <Tag key={tone} tone={tone}>
+              {TAG_WORDS[tone]}
+            </Tag>
+          ))}
+        </View>
+      </Section>
+
+      <Section
+        description="The scale and the tones, which is where a scheme's typeface and its semantic colour roles are read straight off."
+        title="Text"
+      >
+        <Stack gap="sm">
+          <Text variant="displaySmall">Headline</Text>
+          <Text variant="headlineSmall">Headline</Text>
+          <Text variant="titleLarge">Headline</Text>
+          <Text variant="bodyLarge">Supporting line</Text>
+          <Text variant="labelSmall">Label</Text>
+        </Stack>
+        <View style={styles.row}>
+          <Text tone="primary">Primary</Text>
+          <Text tone="muted">Muted</Text>
+          <Text tone="positive">Positive</Text>
+          <Text tone="negative">Negative</Text>
+          <Text tone="error">Error</Text>
+        </View>
+      </Section>
+
+      <Section
+        description="Rows on Kanso's list row with their times in ink-muted mono and a status mark each; the done row before now folds behind a disclosure, and now is the one place the accent goes, a pill and a line across the day."
+        title="Timeline"
+      >
+        <Timeline defaultEarlierExpanded now={TIMELINE_NOW}>
+          <Timeline.Item
+            state="done"
+            supporting="Supporting line"
+            time={TIMELINE_EARLIER}
+          >
+            First item
+          </Timeline.Item>
+          <Timeline.Item
+            shape="square"
+            state="late"
+            supporting="Supporting line"
+            time={TIMELINE_LATE}
+          >
+            Second item
+          </Timeline.Item>
+          <Timeline.Item
+            shape="pill"
+            supporting="Supporting line"
+            time={TIMELINE_NEXT}
+          >
+            Third item
+          </Timeline.Item>
+        </Timeline>
+      </Section>
+
+      <Section
+        description="The shared row again at two depths, with a caret on the row that opens and the caret's own width of indent under it."
+        title="Tree"
+      >
+        <Card padding="none" variant="outlined">
+          <Tree
+            aria-label="Label"
+            defaultExpandedKeys={LIST_SELECTION}
+            defaultSelectedKeys={LIST_SELECTION}
+            scrollEnabled={false}
+            selectionMode="multiple"
+          >
+            <Tree.Item headline="First item" id="first" />
+            <Tree.Item headline="Second item" id="second">
+              <Tree.Item headline="Third item" id="third" />
+            </Tree.Item>
+          </Tree>
+        </Card>
+      </Section>
+
+      <GroupHeading title="Status" />
+
+      <Section
+        description="Each tone is its soft fill under its on-soft text, with an icon that names it: caution's warning and critical's error in their bright colours, positive's check and info's mark in the text colour. The action is the ink button at its small size."
+        title="InlineAlert"
+      >
+        <InlineAlert title="Late" tone="caution">
+          · First item is past its due time.
+        </InlineAlert>
+        <InlineAlert title="Done" tone="positive">
+          · Every item is complete.
+        </InlineAlert>
+        <InlineAlert title="Worth knowing" tone="info">
+          · Second item moved to the next page.
+        </InlineAlert>
+        <InlineAlert
+          action={SHOWCASE_RETRY}
+          title="Couldn't save the file."
+          tone="critical"
+        >
+          Check the connection and try again.
+        </InlineAlert>
+      </Section>
+
+      <Section
         description="The morphing shape in accent on its own, at Kanso's 40 and 24, and on a container circle when contained."
         title="LoadingIndicator"
       >
@@ -1487,25 +1821,6 @@ function Showcase({ name }: ShowcaseProps) {
           <LoadingIndicator aria-label="Label" />
           <LoadingIndicator aria-label="Label" size="sm" />
           <LoadingIndicator aria-label="Label" contained />
-        </View>
-      </Section>
-
-      <Section
-        description="Items in ink on the Kanso surface with its 12px corner and shadow, icons in ink-muted, a divider hairline between the ones that belong apart, and a critical item last. The trigger is a button placed directly inside it."
-        title="Menu"
-      >
-        <View style={styles.row}>
-          <Menu>
-            <Button variant="outlined">Open a menu</Button>
-            <Menu.Content>
-              <Menu.Item id="first">First item</Menu.Item>
-              <Menu.Item id="second">Second item</Menu.Item>
-              <Menu.Divider />
-              <Menu.Item id="third" isCritical>
-                Third item
-              </Menu.Item>
-            </Menu.Content>
-          </Menu>
         </View>
       </Section>
 
@@ -1536,6 +1851,294 @@ function Showcase({ name }: ShowcaseProps) {
           tone="ink"
           value={64}
         />
+      </Section>
+
+      <Section
+        description="The bar and the arc take accent and the track container, linear and circular, flat and wavy alike; the indeterminate line slides a bar across its track."
+        title="ProgressIndicator"
+      >
+        <ProgressIndicator label="Label" showValue value={60} />
+        <ProgressIndicator aria-label="Label" isIndeterminate />
+        <ProgressIndicator aria-label="Label" shape="wavy" value={60} />
+        <View style={styles.row}>
+          <ProgressIndicator aria-label="Label" value={60} variant="circular" />
+          <ProgressIndicator
+            aria-label="Label"
+            isIndeterminate
+            variant="circular"
+          />
+          <ProgressIndicator
+            aria-label="Label"
+            shape="wavy"
+            value={60}
+            variant="circular"
+          />
+        </View>
+      </Section>
+      <Section
+        description="The three states of a large ring: active, its arc in the accent over a container track with the accent pill; paused, its arc in ink with a pause glyph; done, the whole ring in ink with a check. The number is ink in the mono face and the words around it ink-muted, so a scheme that moves accent, ink, ink-muted or container moves the ring."
+        title="ProgressRing"
+      >
+        <View style={styles.row}>
+          <ProgressRing
+            caption="Supporting line"
+            label="Label"
+            statusLabel="Active"
+            value={44}
+            valueLabel="01:00"
+          />
+          <ProgressRing
+            caption="Supporting line"
+            label="Label"
+            status="paused"
+            statusLabel="Paused"
+            value={44}
+            valueLabel="01:00"
+          />
+          <ProgressRing
+            caption="Supporting line"
+            label="Label"
+            status="done"
+            statusLabel="Done"
+            valueLabel="02:00"
+          />
+        </View>
+      </Section>
+
+      <Section
+        description="Bars and circles in surface-container-highest, the most emphasised container, in rows at the list's own heights, so the page's shape is drawn before what fills it."
+        title="Skeleton"
+      >
+        <Skeleton>
+          <Skeleton.Row leading={SKELETON_MARK} lines={2}>
+            <Skeleton.Bar size="md" width="60%" />
+            <Skeleton.Bar width="40%" />
+          </Skeleton.Row>
+        </Skeleton>
+      </Section>
+
+      <Section
+        description="The four shapes, and the states: filled ink for done, outlined for next, accent for now, the one thing happening now, a caution hatch for late, a slash for missed, an ink-muted bar for skipped and a caution fill for something that needs attention, each said again in the label in ink-muted. The large marks hold a glyph in the colour their fill or outline sets."
+        title="StatusMark"
+      >
+        <View style={styles.row}>
+          <StatusMark shape="circle">First item · done</StatusMark>
+          <StatusMark shape="pill" state="next">
+            Second item · next
+          </StatusMark>
+          <StatusMark shape="diamond" state="late">
+            Third item · late
+          </StatusMark>
+          <StatusMark shape="square" state="now">
+            Fourth item · now
+          </StatusMark>
+          <StatusMark shape="square" state="missed">
+            Fifth item · missed
+          </StatusMark>
+          <StatusMark shape="pill" state="skipped">
+            Sixth item · skipped
+          </StatusMark>
+          <StatusMark shape="diamond" state="caution">
+            Seventh item · needs attention
+          </StatusMark>
+          <StatusMark shape="circle" size="lg">
+            Eighth item · done
+          </StatusMark>
+        </View>
+        <View style={styles.row}>
+          <StatusMark size="xl">First item · done</StatusMark>
+          <StatusMark shape="pill" size="xl" state="now">
+            Second item · now
+          </StatusMark>
+          <StatusMark shape="diamond" size="xl" state="late">
+            Third item · late
+          </StatusMark>
+          <StatusMark shape="square" size="xl" state="missed">
+            Fourth item · missed
+          </StatusMark>
+          <StatusMark shape="pill" size="xl" state="skipped">
+            Fifth item · skipped
+          </StatusMark>
+          <StatusMark shape="diamond" size="xl" state="caution">
+            Sixth item · needs attention
+          </StatusMark>
+        </View>
+      </Section>
+
+      <GroupHeading title="Feedback" />
+
+      <Section
+        description="One question over the screen, answered before going on. What the page pins is the trigger; the surface, the 28dp corner, the shadow, the scrim and the ink action are the scheme's."
+        title="Dialog"
+      >
+        <View style={styles.row}>
+          <Dialog>
+            <Button variant="outlined">Open dialog</Button>
+            <Dialog.Content role="alertdialog">
+              <Dialog.Header>
+                <Dialog.Title>Skip this item?</Dialog.Title>
+              </Dialog.Header>
+              <Dialog.Body>
+                It shows as skipped. You can add it later.
+              </Dialog.Body>
+              <Dialog.Footer>
+                <Button slot="close" variant="text">
+                  Cancel
+                </Button>
+                <Button slot="close" variant="filled">
+                  Skip item
+                </Button>
+              </Dialog.Footer>
+            </Dialog.Content>
+          </Dialog>
+        </View>
+      </Section>
+
+      <Section
+        description="The four status marks and the title read Kanso's ink, the line its ink-muted and the t-section and t-body type steps, and the button the accent, or the container for a status, that a scheme sets."
+        title="EmptyState"
+      >
+        <Stack gap="lg">
+          <EmptyState
+            action={EMPTY_ACTION}
+            description="Supporting line"
+            title="Headline"
+          />
+          <EmptyState
+            description="Supporting line"
+            icon={EMPTY_ICON}
+            size="inline"
+          />
+          <EmptyState description="Supporting line" kind="done" />
+          <EmptyState
+            action={EMPTY_ACTION}
+            description="Supporting line"
+            kind="status"
+            title="Headline"
+          />
+        </Stack>
+      </Section>
+
+      <Section
+        description="The panel is anchored to the control that opened it, and takes its surface, corner and elevation from the same tokens the page does. A hovered popover holds what a tooltip cannot: its own buttons and links stay reachable while the pointer is inside it."
+        title="Popover"
+      >
+        <View style={styles.row}>
+          <Popover trigger="hover">
+            <Button variant="outlined">Hover for a popover</Button>
+            <Popover.Content>
+              <Popover.Title>Headline</Popover.Title>
+              <Popover.Description>
+                A hovered popover holds what a tooltip cannot: its own buttons
+                and links stay reachable while the pointer is inside it.
+              </Popover.Description>
+            </Popover.Content>
+          </Popover>
+          <Popover>
+            <Button variant="outlined">Open popover</Button>
+            <Popover.Content>
+              <Popover.Title>Headline</Popover.Title>
+              <Popover.Description>
+                The panel is anchored to the control that opened it, and takes
+                its surface, corner and elevation from the same tokens the page
+                does.
+              </Popover.Description>
+              <Stack direction="row" gap="sm" justify="end">
+                <Button slot="close" variant="text">
+                  Dismiss
+                </Button>
+              </Stack>
+            </Popover.Content>
+          </Popover>
+        </View>
+      </Section>
+
+      <Section
+        description="A short task over the screen, from the bottom on a phone and the side on a wide window. What the page pins is the trigger; the surface, the corner, the handle, the scrim and the ink action are the scheme's."
+        title="Sheet"
+      >
+        <View style={styles.row}>
+          <Sheet>
+            <Button variant="outlined">Open sheet</Button>
+            <Sheet.Content>
+              <Sheet.Handle />
+              <Sheet.Header>
+                <Sheet.Title>Add an item</Sheet.Title>
+                <IconButton aria-label="Close" slot="close">
+                  {CLOSE}
+                </IconButton>
+              </Sheet.Header>
+              <Sheet.Body>
+                <TextField label="Label" />
+              </Sheet.Body>
+              <Sheet.Footer>
+                <Button slot="close" variant="filled">
+                  Add item
+                </Button>
+              </Sheet.Footer>
+            </Sheet.Content>
+          </Sheet>
+        </View>
+      </Section>
+
+      <Section
+        description="A message on Kanso's ink, its text in on-ink and its action and focus ring in accent-on-ink, with its corner and lift off the --kui-radius-kanso-* and --kui-shadow-kanso-* steps. It has no trigger of its own, so the page carries a button that shows one."
+        title="Snackbar"
+      >
+        <View style={styles.row}>
+          <Button onPress={showSnackbar} variant="tonal">
+            Show a snackbar
+          </Button>
+          <Snackbar queue={SHOWCASE_MESSAGES} />
+        </View>
+      </Section>
+
+      <Section
+        description="Kanso's ink again, at the caption size, under the icon-only control it names."
+        title="Tooltip"
+      >
+        <View style={styles.row}>
+          <Tooltip label="Add">
+            <IconButton aria-label="Add">{PLUS}</IconButton>
+          </Tooltip>
+        </View>
+      </Section>
+
+      <GroupHeading title="Navigation" />
+
+      <Section
+        description="The bar above is this component, at its medium size: a leading and a trailing icon button in ink at either end of the top bar, and Kanso's page head under them, the headline in the voice face over a muted subtitle, all on paper, so a scheme reaches it through paper, ink, ink-muted and the voice face. It is drawn there rather than here because it belongs at the top of the page."
+        title="AppBar"
+      />
+
+      <Section
+        description="The trail is ink-muted with its links underlined in the outline role, and the page you are on is ink at weight 600, so a scheme that moves ink, ink-muted or outline moves the trail."
+        title="Breadcrumbs"
+      >
+        <Breadcrumbs aria-label="Label">
+          <Breadcrumbs.Item href="/first">First item</Breadcrumbs.Item>
+          <Breadcrumbs.Item href="/second">Second item</Breadcrumbs.Item>
+          <Breadcrumbs.Item>Third item</Breadcrumbs.Item>
+        </Breadcrumbs>
+      </Section>
+
+      <Section
+        description="Items in ink on the Kanso surface with its 12px corner and shadow, icons in ink-muted, a divider hairline between the ones that belong apart, and a critical item last. The trigger is a button placed directly inside it."
+        title="Menu"
+      >
+        <View style={styles.row}>
+          <Menu>
+            <Button variant="outlined">Open a menu</Button>
+            <Menu.Content>
+              <Menu.Item id="first">First item</Menu.Item>
+              <Menu.Item id="second">Second item</Menu.Item>
+              <Menu.Divider />
+              <Menu.Item id="third" isCritical>
+                Third item
+              </Menu.Item>
+            </Menu.Content>
+          </Menu>
+        </View>
       </Section>
 
       <Section
@@ -1638,446 +2241,6 @@ function Showcase({ name }: ShowcaseProps) {
       {/* oxlint-enable typescript/no-deprecated */}
 
       <Section
-        description="Kanso's field around a value the field formats itself, in the tabular figures the type scale carries. The stacked steppers sit inside the box's end, under its corner radius; the side-by-side ones share the value's line, which a scheme's own line heights and padding move. A value at its bound disables the stepper that would pass it."
-        title="NumberField"
-      >
-        <NumberField defaultValue={1234.5} label="Label" />
-        <NumberField
-          defaultValue={1234.5}
-          label="Label"
-          steppers="horizontal"
-        />
-        <NumberField
-          defaultValue={10}
-          label="Label"
-          maxValue={10}
-          steppers="horizontal"
-        />
-      </Section>
-
-      <Section
-        description="The panel is anchored to the control that opened it, and takes its surface, corner and elevation from the same tokens the page does. A hovered popover holds what a tooltip cannot: its own buttons and links stay reachable while the pointer is inside it."
-        title="Popover"
-      >
-        <View style={styles.row}>
-          <Popover trigger="hover">
-            <Button variant="outlined">Hover for a popover</Button>
-            <Popover.Content>
-              <Popover.Title>Headline</Popover.Title>
-              <Popover.Description>
-                A hovered popover holds what a tooltip cannot: its own buttons
-                and links stay reachable while the pointer is inside it.
-              </Popover.Description>
-            </Popover.Content>
-          </Popover>
-          <Popover>
-            <Button variant="outlined">Open popover</Button>
-            <Popover.Content>
-              <Popover.Title>Headline</Popover.Title>
-              <Popover.Description>
-                The panel is anchored to the control that opened it, and takes
-                its surface, corner and elevation from the same tokens the page
-                does.
-              </Popover.Description>
-              <Stack direction="row" gap="sm" justify="end">
-                <Button slot="close" variant="text">
-                  Dismiss
-                </Button>
-              </Stack>
-            </Popover.Content>
-          </Popover>
-        </View>
-      </Section>
-
-      <Section
-        description="A rounded square for a thing, tinted from the same container/on-container pairs the avatar takes."
-        title="ProductIcon"
-      >
-        <View style={styles.row}>
-          {PRODUCT_ICON_TONES.map((tone) => (
-            <ProductIcon key={tone} name="Label" tone={tone} />
-          ))}
-          <ProductIcon name="Label" size="lg" />
-        </View>
-      </Section>
-
-      <Section
-        description="The bar and the arc take accent and the track container, linear and circular, flat and wavy alike; the indeterminate line slides a bar across its track."
-        title="ProgressIndicator"
-      >
-        <ProgressIndicator label="Label" showValue value={60} />
-        <ProgressIndicator aria-label="Label" isIndeterminate />
-        <ProgressIndicator aria-label="Label" shape="wavy" value={60} />
-        <View style={styles.row}>
-          <ProgressIndicator aria-label="Label" value={60} variant="circular" />
-          <ProgressIndicator
-            aria-label="Label"
-            isIndeterminate
-            variant="circular"
-          />
-          <ProgressIndicator
-            aria-label="Label"
-            shape="wavy"
-            value={60}
-            variant="circular"
-          />
-        </View>
-      </Section>
-
-      <Section
-        description="The three states of a large ring: active, its arc in the accent over a container track with the accent pill; paused, its arc in ink with a pause glyph; done, the whole ring in ink with a check. The number is ink in the mono face and the words around it ink-muted, so a scheme that moves accent, ink, ink-muted or container moves the ring."
-        title="ProgressRing"
-      >
-        <View style={styles.row}>
-          <ProgressRing
-            caption="Supporting line"
-            label="Label"
-            statusLabel="Active"
-            value={44}
-            valueLabel="01:00"
-          />
-          <ProgressRing
-            caption="Supporting line"
-            label="Label"
-            status="paused"
-            statusLabel="Paused"
-            value={44}
-            valueLabel="01:00"
-          />
-          <ProgressRing
-            caption="Supporting line"
-            label="Label"
-            status="done"
-            statusLabel="Done"
-            valueLabel="02:00"
-          />
-        </View>
-      </Section>
-
-      <Section
-        description="The ring is the outline role while empty and ink with an ink dot once chosen, as the checkbox's box is. A disabled option, or a disabled group with its choice, fades to ink at 38%."
-        title="RadioGroup"
-      >
-        <View style={styles.row}>
-          <RadioGroup defaultValue="second" label="Label">
-            <Radio value="first">First item</Radio>
-            <Radio value="second">Second item</Radio>
-            <Radio isDisabled value="third">
-              Third item
-            </Radio>
-          </RadioGroup>
-          <RadioGroup defaultValue="second" isDisabled label="Label">
-            <Radio value="first">First item</Radio>
-            <Radio value="second">Second item</Radio>
-            <Radio value="third">Third item</Radio>
-          </RadioGroup>
-        </View>
-      </Section>
-
-      <Section
-        description="The days between the two ends sit on secondary container, with the ends themselves on primary."
-        title="RangeCalendar"
-      >
-        <RangeCalendar
-          aria-label="Label"
-          defaultValue={CALENDAR_RANGE}
-          locale="en-US"
-        />
-      </Section>
-
-      <Section
-        description="Kanso's search pill on the sunken surface, its icon and placeholder in the muted ink that marks it as a field, and a 2dp critical border once there is a message."
-        title="SearchField"
-      >
-        <Stack gap="md">
-          <SearchField label="Label" placeholder="Supporting text" />
-          <SearchField
-            error="Supporting line"
-            label="Label"
-            placeholder="Supporting text"
-          />
-        </Stack>
-      </Section>
-
-      <Section
-        description="Opens on the search bar's surface container high, its header over a divider in the outline role and its back and clear icons in the on-surface pair the bar's own take."
-        title="SearchView"
-      >
-        <SearchView>
-          <Button variant="outlined">Open search</Button>
-          <SearchView.Content label="Label" placeholder="Supporting text">
-            <ListBox aria-label="Label">{SELECT_OPTIONS}</ListBox>
-          </SearchView.Content>
-        </SearchView>
-      </Section>
-
-      <Section
-        description="A sunken track for the whole set, with the chosen segment lifted onto Kanso's surface inside an outline edge and its label turned ink and heavier."
-        title="SegmentedControl"
-      >
-        <SegmentedControl
-          aria-label="Label"
-          defaultSelectedKeys={SEGMENT_SELECTION}
-        >
-          <SegmentedControl.Segment id="first">
-            First item
-          </SegmentedControl.Segment>
-          <SegmentedControl.Segment id="second">
-            Second item
-          </SegmentedControl.Segment>
-          <SegmentedControl.Segment id="third">
-            Third item
-          </SegmentedControl.Segment>
-        </SegmentedControl>
-      </Section>
-
-      <Section
-        description="Kanso's field with a chevron at its end, its options on the menu surface, so a scheme reaches the field's border and the menu's shadow at once."
-        title="Select"
-      >
-        <Select defaultValue="second" label="Label" options={SELECT_OPTIONS} />
-      </Section>
-
-      <Section
-        description="A short task over the screen, from the bottom on a phone and the side on a wide window. What the page pins is the trigger; the surface, the corner, the handle, the scrim and the ink action are the scheme's."
-        title="Sheet"
-      >
-        <View style={styles.row}>
-          <Sheet>
-            <Button variant="outlined">Open sheet</Button>
-            <Sheet.Content>
-              <Sheet.Handle />
-              <Sheet.Header>
-                <Sheet.Title>Add an item</Sheet.Title>
-                <IconButton aria-label="Close" slot="close">
-                  {CLOSE}
-                </IconButton>
-              </Sheet.Header>
-              <Sheet.Body>
-                <TextField label="Label" />
-              </Sheet.Body>
-              <Sheet.Footer>
-                <Button slot="close" variant="filled">
-                  Add item
-                </Button>
-              </Sheet.Footer>
-            </Sheet.Content>
-          </Sheet>
-        </View>
-      </Section>
-
-      <Section
-        description="Bars and circles in surface-container-highest, the most emphasised container, in rows at the list's own heights, so the page's shape is drawn before what fills it."
-        title="Skeleton"
-      >
-        <Skeleton>
-          <Skeleton.Row leading={SKELETON_MARK} lines={2}>
-            <Skeleton.Bar size="md" width="60%" />
-            <Skeleton.Bar width="40%" />
-          </Skeleton.Row>
-        </Skeleton>
-      </Section>
-
-      <Section
-        description="The one place in the selection family a product's accent shows: the filled part of the track, with the rest on the container role. The thumb is ink in a surface ring and the value is ink in the mono face."
-        title="Slider"
-      >
-        <Stack gap="lg">
-          <Slider defaultValue={40} label="Label" showStops step={10} />
-          <Slider
-            defaultValue={SLIDER_RANGE}
-            label="Label"
-            thumbLabels={SLIDER_RANGE_LABELS}
-          />
-        </Stack>
-      </Section>
-
-      <Section
-        description="A message on Kanso's ink, its text in on-ink and its action and focus ring in accent-on-ink, with its corner and lift off the --kui-radius-kanso-* and --kui-shadow-kanso-* steps. It has no trigger of its own, so the page carries a button that shows one."
-        title="Snackbar"
-      >
-        <View style={styles.row}>
-          <Button onPress={showSnackbar} variant="tonal">
-            Show a snackbar
-          </Button>
-          <Snackbar queue={SHOWCASE_MESSAGES} />
-        </View>
-      </Section>
-
-      <Section
-        description="Both halves read their containers off the variant's Kanso roles, and the tight corner where they meet off Kanso's radius steps."
-        title="SplitButton"
-      >
-        <View style={styles.row}>
-          <SplitButton>
-            <SplitButton.Action>Label</SplitButton.Action>
-            <SplitButton.Menu aria-label="More options">
-              <Menu.Item id="first">First item</Menu.Item>
-            </SplitButton.Menu>
-          </SplitButton>
-          <SplitButton variant="tonal">
-            <SplitButton.Action>Label</SplitButton.Action>
-            <SplitButton.Menu aria-label="More options">
-              <Menu.Item id="first">First item</Menu.Item>
-            </SplitButton.Menu>
-          </SplitButton>
-        </View>
-      </Section>
-
-      <Section
-        description="The spotlight fill under on-spotlight, with the eyebrow and meta in on-spotlight-muted, the lead disc in spotlight-button and the late status in caution-soft. The main action fills spotlight-button, the tonal one spotlight-tonal, and the outlined one draws a spotlight-line edge, each ringed in on-spotlight when focused."
-        title="SpotlightCard"
-      >
-        <SpotlightCard
-          eyebrow="1 of 3"
-          icon={DOT}
-          meta="Supporting line"
-          status="Late"
-          style={styles.spotlight}
-          // Not "Headline", which names the Table's region further down: two
-          // regions under one name are one landmark too many to tell apart.
-          title="Title"
-        >
-          <SpotlightCard.Action>First action</SpotlightCard.Action>
-          <SpotlightCard.Action variant="tonal">
-            Second action
-          </SpotlightCard.Action>
-          <SpotlightCard.Action variant="outlined">
-            Third action
-          </SpotlightCard.Action>
-        </SpotlightCard>
-      </Section>
-
-      <Section
-        description="One direction, one gap off the spacing scale, and nothing painted, so what a scheme reaches is the step between the boxes. The dashed outlines are the page's own."
-        title="Stack"
-      >
-        <Stack direction="row" gap="md" wrap>
-          <Placeholder>First item</Placeholder>
-          <Placeholder>Second item</Placeholder>
-          <Placeholder>Third item</Placeholder>
-        </Stack>
-      </Section>
-
-      <Section
-        description="The four shapes, and the states: filled ink for done, outlined for next, accent for now, the one thing happening now, a caution hatch for late, a slash for missed, an ink-muted bar for skipped and a caution fill for something that needs attention, each said again in the label in ink-muted. The large marks hold a glyph in the colour their fill or outline sets."
-        title="StatusMark"
-      >
-        <View style={styles.row}>
-          <StatusMark shape="circle">First item · done</StatusMark>
-          <StatusMark shape="pill" state="next">
-            Second item · next
-          </StatusMark>
-          <StatusMark shape="diamond" state="late">
-            Third item · late
-          </StatusMark>
-          <StatusMark shape="square" state="now">
-            Fourth item · now
-          </StatusMark>
-          <StatusMark shape="square" state="missed">
-            Fifth item · missed
-          </StatusMark>
-          <StatusMark shape="pill" state="skipped">
-            Sixth item · skipped
-          </StatusMark>
-          <StatusMark shape="diamond" state="caution">
-            Seventh item · needs attention
-          </StatusMark>
-          <StatusMark shape="circle" size="lg">
-            Eighth item · done
-          </StatusMark>
-        </View>
-        <View style={styles.row}>
-          <StatusMark size="xl">First item · done</StatusMark>
-          <StatusMark shape="pill" size="xl" state="now">
-            Second item · now
-          </StatusMark>
-          <StatusMark shape="diamond" size="xl" state="late">
-            Third item · late
-          </StatusMark>
-          <StatusMark shape="square" size="xl" state="missed">
-            Fourth item · missed
-          </StatusMark>
-          <StatusMark shape="pill" size="xl" state="skipped">
-            Fifth item · skipped
-          </StatusMark>
-          <StatusMark shape="diamond" size="xl" state="caution">
-            Sixth item · needs attention
-          </StatusMark>
-        </View>
-      </Section>
-
-      <Section
-        description="The main pane takes what the supporting pane leaves from the expanded window size up, and the whole of the width below that. It paints nothing; the dashed outlines are the page's own."
-        title="SupportingPane"
-      >
-        <SupportingPane
-          main={SUPPORTING_PANE_MAIN}
-          supporting={SUPPORTING_PANE_SUPPORTING}
-        />
-      </Section>
-
-      <Section
-        description="A row slid open over its actions, a shortcut to the same actions its menu holds: a neutral one in ink on container and one that deletes in on-critical on critical, the row on its own ground with a divider line at the edge it moved by."
-        title="SwipeActions"
-      >
-        <SwipeActions defaultRevealed="end" endActions={SWIPE_ACTIONS}>
-          <ListItem supporting="Supporting line">Headline</ListItem>
-        </SwipeActions>
-      </Section>
-
-      <Section
-        description="The track is sunken inside an outline edge while off and fills with ink once on, with the thumb growing from the outline role to on-ink. Disabled, the track empties and the thumb keeps its size and place, so the switch still reads as on."
-        title="Switch"
-      >
-        <View style={styles.row}>
-          <Switch>Label</Switch>
-          <Switch defaultSelected icon>
-            Label
-          </Switch>
-          <Switch defaultSelected icon isDisabled>
-            Label
-          </Switch>
-        </View>
-      </Section>
-
-      <Section
-        description="Kanso's compact table, named by its caption in the voice face: a header in ink-muted over a divider hairline, rows in ink, and a selected row in the same accent-soft a selected list row takes, so the two cannot come apart under a scheme. Its value column is aligned to the end, which sets it in mono, and is a plain sequence rather than a Currency: an amount's own colour role over a selected row's container is one colour family on top of another, and the pair is not guaranteed to be readable — it fails AA outright on Terminal and on Poster. Its first column takes a resize handle, which is the divider's own rule rather than a treatment of its own."
-        title="Table"
-      >
-        <Card padding="none" variant="outlined">
-          <Table
-            caption="Headline"
-            defaultSelectedKeys={TABLE_SELECTION}
-            resizable
-            scrollEnabled={false}
-            selectionMode="multiple"
-          >
-            <Table.Header>
-              <Table.Column id="colSelect" selection />
-              <Table.Column id="colName" isRowHeader resizable>
-                Label
-              </Table.Column>
-              <Table.Column align="end" id="colValue">
-                Value
-              </Table.Column>
-            </Table.Header>
-            <Table.Body>
-              {LIST_ROWS.map(({ name: person }, index) => (
-                <Table.Row id={person} key={person}>
-                  <Table.Cell selection />
-                  <Table.Cell>{person}</Table.Cell>
-                  <Table.Cell align="end">
-                    {String(index + 1).padStart(2, '0')}
-                  </Table.Cell>
-                </Table.Row>
-              ))}
-            </Table.Body>
-          </Table>
-        </Card>
-      </Section>
-
-      <Section
         description="The selected tab's label and the 3dp indicator under it are ink, the other labels ink-muted, over a divider hairline, so a scheme reaches the bar through ink, ink-muted and divider and never through the accent. Each icon takes its tab's own colour."
         title="Tabs"
       >
@@ -2108,174 +2271,46 @@ function Showcase({ name }: ShowcaseProps) {
         </Tabs>
       </Section>
 
+      <GroupHeading title="Layout" />
+
       <Section
-        description="Kanso's status pill at each tone: the plain container under ink, the solid accent kept for “Now”, then the soft accent, positive, caution, negative and critical containers under their own on-colours, so a scheme that sets the accent moves the two accent tags and nothing else."
-        title="Tag"
+        description="It lays down a measure and a gutter and paints nothing, so what a scheme reaches here is the spacing."
+        title="Container"
       >
-        <View style={styles.row}>
-          {TAG_TONES.map((tone) => (
-            <Tag key={tone} tone={tone}>
-              {TAG_WORDS[tone]}
-            </Tag>
-          ))}
-        </View>
+        <Container maxInlineSize={360}>
+          <Placeholder>
+            The container centres its content on the measure it is given, and
+            pads it by the margin the window&apos;s size asks for.
+          </Placeholder>
+        </Container>
       </Section>
 
       <Section
-        description="The scale and the tones, which is where a scheme's typeface and its semantic colour roles are read straight off."
-        title="Text"
+        description="A list pane beside a detail pane, laid down and painted by neither, so what a scheme reaches is the space between them. Below the expanded window size the list shows alone. The dashed outline is the page's own."
+        title="ListDetail"
       >
-        <Stack gap="sm">
-          <Text variant="displaySmall">Headline</Text>
-          <Text variant="headlineSmall">Headline</Text>
-          <Text variant="titleLarge">Headline</Text>
-          <Text variant="bodyLarge">Supporting line</Text>
-          <Text variant="labelSmall">Label</Text>
+        <ListDetail detail={LIST_DETAIL_DETAIL} list={LIST_DETAIL_LIST} />
+      </Section>
+
+      <Section
+        description="One direction, one gap off the spacing scale, and nothing painted, so what a scheme reaches is the step between the boxes. The dashed outlines are the page's own."
+        title="Stack"
+      >
+        <Stack direction="row" gap="md" wrap>
+          <Placeholder>First item</Placeholder>
+          <Placeholder>Second item</Placeholder>
+          <Placeholder>Third item</Placeholder>
         </Stack>
-        <View style={styles.row}>
-          <Text tone="primary">Primary</Text>
-          <Text tone="muted">Muted</Text>
-          <Text tone="positive">Positive</Text>
-          <Text tone="negative">Negative</Text>
-          <Text tone="error">Error</Text>
-        </View>
       </Section>
 
       <Section
-        description="Kanso's field grown to several lines, at least 96dp tall, with the label above it as every field's is."
-        title="TextArea"
+        description="The main pane takes what the supporting pane leaves from the expanded window size up, and the whole of the width below that. It paints nothing; the dashed outlines are the page's own."
+        title="SupportingPane"
       >
-        <TextArea
-          defaultValue={'First line.\nSecond line.\nThird line.'}
-          label="Label"
+        <SupportingPane
+          main={SUPPORTING_PANE_MAIN}
+          supporting={SUPPORTING_PANE_SUPPORTING}
         />
-      </Section>
-
-      <Section
-        description="Kanso's field: a label above a bordered box on the raised surface, the border in the outline role at 3:1, turning ink and ringed in the focus colour while focused, or 2dp of critical once there is a message, which carries its own icon. A read-only field sinks into the sunken surface."
-        title="TextField"
-      >
-        <Stack gap="md">
-          <TextField defaultValue="" label="Label" />
-          <TextField defaultValue="Label" label="Label" />
-          <TextField
-            defaultValue="01"
-            description="Supporting line"
-            label="Label"
-            numeric
-          />
-          <TextField
-            defaultValue="Label"
-            error="Supporting line"
-            label="Label"
-          />
-          <TextField
-            characterCount
-            defaultValue="Label"
-            description="Supporting line"
-            label="Label"
-            leadingIcon={SEARCH}
-            maxLength={20}
-            suffix="Suffix"
-          />
-          <TextField defaultValue="Label" isReadOnly label="Label" />
-        </Stack>
-      </Section>
-
-      <Section
-        description="The date field's segments again on a clock, inside the same box and the same chrome."
-        title="TimeField"
-      >
-        <TimeField defaultValue={TIME} label="Label" locale="en-US" />
-      </Section>
-
-      <Section
-        description="The time field's segments with a clock button in the box, behind which the dial sits on the container a scheme fills."
-        title="TimePicker"
-      >
-        <TimePicker defaultValue={TIME} label="Label" locale="en-US" />
-      </Section>
-
-      <Section
-        description="Rows on Kanso's list row with their times in ink-muted mono and a status mark each; the done row before now folds behind a disclosure, and now is the one place the accent goes, a pill and a line across the day."
-        title="Timeline"
-      >
-        <Timeline defaultEarlierExpanded now={TIMELINE_NOW}>
-          <Timeline.Item
-            state="done"
-            supporting="Supporting line"
-            time={TIMELINE_EARLIER}
-          >
-            First item
-          </Timeline.Item>
-          <Timeline.Item
-            shape="square"
-            state="late"
-            supporting="Supporting line"
-            time={TIMELINE_LATE}
-          >
-            Second item
-          </Timeline.Item>
-          <Timeline.Item
-            shape="pill"
-            supporting="Supporting line"
-            time={TIMELINE_NEXT}
-          >
-            Third item
-          </Timeline.Item>
-        </Timeline>
-      </Section>
-
-      <Section
-        description="Tokens sit on a container pair inside the field's own box, so a scheme moves the two independently."
-        title="TokenField"
-      >
-        <TokenField defaultValue={TOKENS} label="Label" />
-      </Section>
-
-      <Section
-        description="A row of icon buttons on a surface of its own, with a rule between the ones that belong apart."
-        title="Toolbar"
-      >
-        <View style={styles.row}>
-          <Toolbar aria-label="Label">
-            <IconButton aria-label="Add">{PLUS}</IconButton>
-            <IconButton aria-label="Add">{PLUS}</IconButton>
-            <Divider />
-            <IconButton aria-label="Close">{CLOSE}</IconButton>
-          </Toolbar>
-        </View>
-      </Section>
-
-      <Section
-        description="Kanso's ink again, at the caption size, under the icon-only control it names."
-        title="Tooltip"
-      >
-        <View style={styles.row}>
-          <Tooltip label="Add">
-            <IconButton aria-label="Add">{PLUS}</IconButton>
-          </Tooltip>
-        </View>
-      </Section>
-
-      <Section
-        description="The shared row again at two depths, with a caret on the row that opens and the caret's own width of indent under it."
-        title="Tree"
-      >
-        <Card padding="none" variant="outlined">
-          <Tree
-            aria-label="Label"
-            defaultExpandedKeys={LIST_SELECTION}
-            defaultSelectedKeys={LIST_SELECTION}
-            scrollEnabled={false}
-            selectionMode="multiple"
-          >
-            <Tree.Item headline="First item" id="first" />
-            <Tree.Item headline="Second item" id="second">
-              <Tree.Item headline="Third item" id="third" />
-            </Tree.Item>
-          </Tree>
-        </Card>
       </Section>
     </Page>
   )

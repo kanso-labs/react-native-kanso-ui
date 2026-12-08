@@ -30,7 +30,7 @@ const COMPACT = { viewport: { isRotated: false, value: 'mobile1' } }
 const meta = {
   component: Sheet,
   parameters: FRAMED,
-  title: 'Components/Sheet',
+  title: 'Feedback/Sheet',
 } satisfies Meta<typeof Sheet>
 
 type Story = StoryObj<typeof meta>

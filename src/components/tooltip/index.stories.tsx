@@ -33,7 +33,7 @@ const meta = {
     label: 'Supporting text',
   },
   component: Tooltip,
-  title: 'Components/Tooltip',
+  title: 'Feedback/Tooltip',
 } satisfies Meta<typeof Tooltip>
 
 type Story = StoryObj<typeof meta>

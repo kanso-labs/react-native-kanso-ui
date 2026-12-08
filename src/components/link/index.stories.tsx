@@ -25,7 +25,7 @@ const meta = {
   },
   component: Link,
   decorators: [Unrouted],
-  title: 'Components/Link',
+  title: 'Actions/Link',
 } satisfies Meta<typeof Link>
 
 type Story = StoryObj<typeof meta>

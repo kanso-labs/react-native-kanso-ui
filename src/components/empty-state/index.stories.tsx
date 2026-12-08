@@ -41,7 +41,7 @@ const meta = {
     title: 'Headline',
   },
   component: EmptyState,
-  title: 'Components/EmptyState',
+  title: 'Feedback/EmptyState',
 } satisfies Meta<typeof EmptyState>
 
 type Story = StoryObj<typeof meta>

@@ -33,7 +33,7 @@ const meta = {
     label: 'Label',
   },
   component: RadioGroup,
-  title: 'Components/RadioGroup',
+  title: 'Selection/RadioGroup',
 } satisfies Meta<typeof RadioGroup>
 
 type Story = StoryObj<typeof meta>

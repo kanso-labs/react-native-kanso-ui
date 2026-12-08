@@ -30,7 +30,7 @@ const styles = StyleSheet.create({
 const meta = {
   component: Menu,
   parameters: FRAMED,
-  title: 'Components/Menu',
+  title: 'Navigation/Menu',
 } satisfies Meta<typeof Menu>
 
 type Story = StoryObj<typeof meta>

@@ -106,7 +106,7 @@ const meta = {
   },
   component: Timeline,
   decorators: [atWidth('tablet')],
-  title: 'Components/Timeline',
+  title: 'Content/Timeline',
 } satisfies Meta<typeof Timeline>
 
 type Story = StoryObj<typeof meta>

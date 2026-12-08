@@ -21,7 +21,7 @@ const FIGURE = <Skeleton.Bar size="md" width={48} />
 
 const meta = {
   component: Skeleton,
-  title: 'Components/Skeleton',
+  title: 'Status/Skeleton',
 } satisfies Meta<typeof Skeleton>
 
 type Story = StoryObj<typeof meta>

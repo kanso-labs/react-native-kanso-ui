@@ -33,7 +33,7 @@ const meta = {
     label: 'Drop a file here',
   },
   component: DropZone,
-  title: 'Components/DropZone',
+  title: 'Inputs/DropZone',
 } satisfies Meta<typeof DropZone>
 
 type Story = StoryObj<typeof meta>

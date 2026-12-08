@@ -98,7 +98,7 @@ const meta = {
   },
   component: Chip,
   decorators: [Hugged],
-  title: 'Components/Chip',
+  title: 'Selection/Chip',
 } satisfies Meta<typeof Chip>
 
 type Story = StoryObj<typeof meta>

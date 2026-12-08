@@ -244,6 +244,26 @@ Native, the library and Storybook's types, and nothing else at runtime. A play
 function reads a DOM the device has none of, so behaviour belongs in a
 `*.test.tsx` instead.
 
+**A component's story is titled `<Group>/<Component>`**, such as
+`Actions/Button` or `Content/Divider`, with the group at the top of the sidebar
+and the component's name as its folder gives it. The groups are the ones
+https://design.kansolabs.org/components sorts the library into, the same names
+in the same order as kanso-ui's Storybook: Actions, Selection, Inputs, Content,
+Status, Feedback, Navigation, and Layout for the components that arrange others.
+`src/story-groups.ts` holds them as kanso-ui's file of the same name does:
+`COMPONENT_GROUPS` in order, `STORY_SECTIONS` with `Foundations` before them and
+`Theming` and `Privacy` after, and `COMPONENT_GROUP`, every component's group,
+which is kanso-ui's for every component the two libraries share. Both
+Storybooks' `main.ts` hand `STORY_SECTIONS` to Storybook as `storySorts`, which
+orders the sidebar on the web and on the device alike, each section's entries by
+name. A new component takes an entry in `COMPONENT_GROUP`, the group kanso-ui
+gives it if it has one, or the one the site lists it under or its nearest
+relative is in; a new group is the owner's decision, made in kanso-ui too.
+`src/story-groups.test.ts` fails on a story filed under a section the list
+lacks, on a component the map leaves out, on a component's story outside its own
+group, on any other page filed under a component group, and on a `main.ts` that
+stops sorting by the list, and names the sections allowed.
+
 The web Storybook's toolbar sets the `theme` global, which the canvas in
 `.storybook/components/Canvas.tsx` hands to a `ThemeScope`: light or dark as its
 scheme, the sample product colour as its `productTheme`, and one of the demo
@@ -315,12 +335,16 @@ them, and coverage leaves them out.
   story has its name into one sidebar leaf. Each pins its scheme with `globals`,
   which beats the toolbar, so the page renders the same whatever is asked of it.
 - **A new component goes into `src/theming/showcase.tsx`**, the page every
-  scheme renders, as a `Section` in its alphabetical place with the sentence
-  under its headline that kanso-ui's showcase gives it. That page is the only
-  one drawing the library under a scheme that is not its own, which is the only
-  place a literal colour, corner or spacing step differs from the token it
-  should have been. `src/theming/showcase.test.tsx` compares its sections with
-  the directories under `src/components` and fails on one that is missing.
+  scheme renders, as a `Section` in its alphabetical place under its group's
+  `GroupHeading`, with the sentence under its headline that kanso-ui's showcase
+  gives it. The groups are the sidebar's, in its order, as on kanso-ui's
+  showcase. That page is the only one drawing the library under a scheme that is
+  not its own, which is the only place a literal colour, corner or spacing step
+  differs from the token it should have been. `src/theming/showcase.test.tsx`
+  compares its sections with the directories under `src/components` and fails on
+  one that is missing, and on a section outside its group or out of order within
+  it. AppBar's section, under Navigation, draws nothing, because the bar it
+  describes is the page's own, at the top.
 
 ### The example app
 

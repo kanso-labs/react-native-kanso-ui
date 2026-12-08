@@ -25,7 +25,7 @@ const meta = {
   },
   component: SearchField,
   decorators: [Sample],
-  title: 'Components/SearchField',
+  title: 'Inputs/SearchField',
 } satisfies Meta<typeof SearchField>
 
 type Story = StoryObj<typeof meta>

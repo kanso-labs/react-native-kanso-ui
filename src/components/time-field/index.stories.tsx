@@ -32,7 +32,7 @@ const meta = {
     locale: LOCALE,
   },
   component: TimeField,
-  title: 'Components/TimeField',
+  title: 'Inputs/TimeField',
 } satisfies Meta<typeof TimeField>
 
 type Story = StoryObj<typeof meta>
