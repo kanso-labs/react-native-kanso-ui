@@ -90,6 +90,19 @@ function directionOf(locale?: string): 'ltr' | 'rtl' {
 }
 
 /**
+ * How many of a segmented meter's segments are late, "1 late" in English, in
+ * `locale` or the device's: the count in the locale's digits, in the plural
+ * form its rules give it.
+ */
+function lateFor(count: number, locale?: string): string {
+  const resolved = localeOf(locale)
+  const forms = messagesFor(resolved).late
+  const form = forms[pluralOf(resolved, count)] ?? forms.other
+
+  return form.replace('{count}', formatCount(count, resolved))
+}
+
+/**
  * A field's character limit in words, in `locale` or the device's, for a
  * screen reader: the limit in the locale's digits, in the plural form its
  * rules give it.
@@ -119,6 +132,65 @@ function listFor(values: readonly string[], locale?: string): string {
   }
 
   return values.join(', ')
+}
+
+// A locale's list comma, kept per locale, as `messagesFor` keeps its
+// messages, so a screen of meters asks once.
+const separators = new Map<string, string>()
+
+/**
+ * A segmented meter's count in words, "2 of 4" in English, in `locale` or the
+ * device's: its own message rather than the carousel's "2 of 6", which six
+ * locales write in figures, "2/6", a form a screen reader reads as a fraction
+ * or a date. A locale whose "of four" is a case of the number looks it up by
+ * the whole count, and falls back to figures past the eight it names.
+ */
+function countOfFor(part: number, count: number, locale?: string): string {
+  const resolved = localeOf(locale)
+  const message = messagesFor(resolved).countOf
+  const written = formatCount(part, resolved)
+
+  if (typeof message === 'string') {
+    return message
+      .replace('{part}', written)
+      .replace('{count}', formatCount(count, resolved))
+  }
+  const of =
+    Number.isInteger(count) && count >= 1 ? message.forms[count - 1] : undefined
+
+  return of === undefined
+    ? `${written}/${formatCount(count, resolved)}`
+    : message.pattern.replace('{part}', written).replace('{of}', of)
+}
+
+/**
+ * What a locale writes between the items of a list it has not finished, its
+ * comma: the middle literal of a three-item `conjunction` list in the
+ * `narrow` style. Neither shorter route does. A two-item list joins with the
+ * locale's word for "and" in most locales, "2 of 4 and 1 late", and the
+ * `unit` style joins with a bare space in English, "2 of 4 1 late", and with
+ * nothing at all in Japanese. Where `Intl.ListFormat` is missing, as it can
+ * be on an older Hermes, or a locale's list has no literal between its
+ * items, it is a comma and a space.
+ */
+function listSeparatorFor(locale?: string): string {
+  const resolved = localeOf(locale)
+  const known = separators.get(resolved)
+  if (known !== undefined) {
+    return known
+  }
+  const separator =
+    typeof Intl.ListFormat === 'function'
+      ? (new Intl.ListFormat(resolved, {
+          style: 'narrow',
+          type: 'conjunction',
+        })
+          .formatToParts(['0', '1', '2'])
+          .find((part) => part.type === 'literal')?.value ?? ', ')
+      : ', '
+  separators.set(resolved, separator)
+
+  return separator
 }
 
 function lookUp(locale: string): LibraryMessages {
@@ -210,9 +282,12 @@ function sortedFor(
 
 export {
   columnSizeFor,
+  countOfFor,
   directionOf,
+  lateFor,
   limitFor,
   listFor,
+  listSeparatorFor,
   messagesFor,
   resultsFor,
   slideLabelFor,

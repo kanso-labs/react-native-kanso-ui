@@ -18,6 +18,7 @@ import { warnDeprecated } from '../../deprecation'
 import { useForcedColors } from '../../field/contrast'
 import { CheckCircleGlyph, ErrorGlyph } from '../../glyphs'
 import { HIDDEN } from '../../glyphs/hidden'
+import { countOfFor, lateFor, listSeparatorFor } from '../../i18n'
 import { useLocaleOf } from '../../i18n/provider'
 import { fillOf, IndicatorLabels, readingOf } from '../../indicator'
 import { stylesOf as indicatorStylesOf } from '../../indicator/styles'
@@ -45,7 +46,9 @@ import { useTypeRole, useWeightFace } from '../../typography/roles'
 //   reads without colour, and the caption turns `caution` at weight 700 to
 //   say "late" in words, which the page asks for beside every hatched
 //   segment. kanso-ui-core holds `caution` at 4.5:1 on `paper` and
-//   `kanso-surface` in every scheme, the grounds a meter sits on.
+//   `kanso-surface` in every scheme, the grounds a meter sits on. With no
+//   caption of the call site's, the meter writes the library's own, "1 late",
+//   so a hatch is never drawn without its word.
 // - `tone="ink"` fills in `ink`, for a bar that compares people rather than
 //   counting towards a goal, which is the one place the page lets go of the
 //   accent.
@@ -84,12 +87,25 @@ import { useTypeRole, useWeightFace } from '../../typography/roles'
 // words instead, which is why `target` asks for it in `caption` or
 // `valueLabel`.
 //
+// The value a screen reader hears is `valueLabel`, unless `valueText` says
+// what is heard apart from what is drawn. A segmented meter draws its value
+// in figures, "2/4", which a screen reader would read as a fraction or a
+// date, so with neither prop it says the count in the library's own words
+// instead, "2 of 4, 1 late", the page's sentence. Every locale says its
+// count in words, "4件中2件" in Japanese, "4 közül 2" in Hungarian, "2
+// neljästä" in Finnish, and how many are late in its own plural forms,
+// joined by the locale's own list comma.
+//
 // The caption describes the meter: under React Native Web through
-// `aria-describedby`, and on iOS and Android as part of its value, after the
-// number, "2/4, 1 late". A hint would be read after the value too, but
-// VoiceOver and TalkBack both let a reader turn hints off, and the caption
-// carries what the bar shows and the number does not, such as the target or
-// how many are late.
+// `aria-describedby`, and on iOS and Android as part of its value, after it,
+// "2 of 4, Target 3". A hint would be read after the value too, but VoiceOver
+// and TalkBack both let a reader turn hints off, and the caption carries what
+// the bar shows and the number does not, such as the target. The library's
+// sentence already says how many are late, so the caption the meter writes
+// for itself is drawn for a sighted reader and left out of the description,
+// rather than heard twice. A caption of the call site's, or the library's
+// beside a value text of the call site's, describes the meter as any caption
+// does.
 //
 // Under forced colours on the web, as Windows High Contrast sets them, the
 // mode paints over a fill and keeps a border, so the fill and the done
@@ -122,11 +138,11 @@ type MeterProps = Omit<ViewProps, 'children' | 'style'> & {
    * A short line under the bar, in `t-caption` and `ink-muted`, which a
    * screen reader hears as the meter's description: on the web through
    * `aria-describedby`, and on iOS and Android after the value, as part of
-   * it. With `late` set it is
-   * drawn in `caution` at weight 700, and should say how many are late in
-   * words: "1 late".
+   * it. With `late` set it is drawn in `caution` at weight 700, and it should
+   * say how many are late in words: left unset, it is the library's own
+   * "1 late", in the I18nProvider's locale. `null` draws no caption at all.
    */
-  readonly caption?: string
+  readonly caption?: null | string
   /**
    * How the value reads.
    * @default { style: 'percent' }
@@ -140,8 +156,9 @@ type MeterProps = Omit<ViewProps, 'children' | 'style'> & {
   readonly label?: string
   /**
    * How many segments after the done ones are late, drawn hatched in
-   * `caution`. Read only with `segments`. Say it in `caption` as well, and in
-   * `valueLabel` for a screen reader: "2 of 4 done, 1 late".
+   * `caution`. Read only with `segments`. The meter says it in words twice
+   * over unless told otherwise: in the caption, "1 late", and in the value a
+   * screen reader hears, "2 of 4, 1 late".
    */
   readonly late?: number
   /**
@@ -163,8 +180,9 @@ type MeterProps = Omit<ViewProps, 'children' | 'style'> & {
   /**
    * Draws one segment per item rather than a continuous fill, for a count of
    * up to eight. The segments the value fills are done; pass `maxValue` as
-   * the count and `value` as how many are done. The value then reads as the
-   * count, "2/4", unless `valueLabel` says otherwise.
+   * the count and `value` as how many are done. The value is then drawn as
+   * the count, "2/4", and heard as "2 of 4", unless `valueLabel` or
+   * `valueText` says otherwise.
    */
   readonly segments?: number
   /**
@@ -208,6 +226,14 @@ type MeterProps = Omit<ViewProps, 'children' | 'style'> & {
   readonly value?: number
   /** The value as words, in place of the number `formatOptions` writes. */
   readonly valueLabel?: string
+  /**
+   * What a screen reader hears as the value, where it should differ from what
+   * is drawn: the product's own words, such as "2 of 4 steps, 1 late", beside
+   * a drawn "2/4". Nothing drawn changes. Left unset, a segmented meter says
+   * its count in the library's words, "2 of 4, 1 late", and any other meter
+   * says the value it draws.
+   */
+  readonly valueText?: string
 }
 
 type MeterSize = 'lg' | 'md'
@@ -351,17 +377,19 @@ function markerOf(
  * `maxValue`, and `formatOptions` or `valueLabel` to say how the number
  * reads, in `locale`. `segments` draws a small count one segment per item,
  * with `late` hatching the ones that are late, and `target` marks a value
- * across the bar. For work the app is doing, reach for ProgressIndicator
+ * across the bar. A segmented meter says its count in words, "2 of 4, 1
+ * late", and writes "1 late" under the hatch, both in the locale's words;
+ * `valueText` and `caption` take the product's own. For work the app is doing, reach for ProgressIndicator
  * instead: a meter has no indeterminate state, because a measurement always
  * has a value.
  *
  * ```tsx
- * <Meter label="Label" maxValue={4} segments={4} value={2} />
+ * <Meter label="Label" late={1} maxValue={4} segments={4} value={2} />
  * ```
  *
  * A screen reader hears it as a progress bar named by its label, with its
- * value as `valueLabel` or `formatOptions` writes it and `caption` as its
- * description. `style`, `ref` and `testID` land on the meter as a whole,
+ * value as `valueText`, `valueLabel` or `formatOptions` writes it and
+ * `caption` as its description. `style`, `ref` and `testID` land on the meter as a whole,
  * which is the view a layout positions.
  */
 function Meter({
@@ -381,6 +409,7 @@ function Meter({
   tone = 'accent',
   value = 0,
   valueLabel,
+  valueText,
   ...props
 }: MeterProps) {
   if (tone === 'primary') {
@@ -430,11 +459,33 @@ function Meter({
     segments === undefined
       ? undefined
       : Math.min(MAX_SEGMENTS, Math.max(1, Math.round(segments)))
-  const lateCount = count === undefined ? 0 : Math.max(0, Math.round(late ?? 0))
   // How many segments the value fills, of the count drawn.
   const done =
     count === undefined ? 0 : Math.round((reading.percentage / 100) * count)
-  const hasCaption = caption !== undefined && caption !== ''
+  // How many are late, as many as the count leaves room for after the done
+  // ones, which is as many as the bar can hatch.
+  const lateCount =
+    count === undefined
+      ? 0
+      : Math.min(Math.max(0, Math.round(late ?? 0)), count - done)
+  // What a screen reader hears; see the comment at the top.
+  const ownWords = valueLabel === undefined && segments !== undefined
+  const spoken =
+    valueText ??
+    (ownWords
+      ? [
+          countOfFor(reading.value - minValue, range, writtenIn),
+          ...(lateCount > 0 ? [lateFor(lateCount, writtenIn)] : []),
+        ].join(listSeparatorFor(writtenIn))
+      : text)
+  const ownCaption = caption === undefined && lateCount > 0
+  const shownCaption = ownCaption ? lateFor(lateCount, writtenIn) : caption
+  const hasCaption =
+    shownCaption !== undefined && shownCaption !== null && shownCaption !== ''
+  // The library's caption beside the library's sentence says nothing the
+  // value has not; see the comment at the top.
+  const describes =
+    hasCaption && !(ownCaption && valueText === undefined && ownWords)
   const { corner, thickness } = SIZES[size]
   const [fillRole, onFillRole] = FILLS[drawn]
   const fill = theme.colors[fillRole]
@@ -447,7 +498,7 @@ function Meter({
       aria-valuemin={minValue}
       aria-valuenow={reading.value}
       role="progressbar"
-      {...describedBy(hasCaption ? caption : undefined, captionId, text)}
+      {...describedBy(describes ? shownCaption : undefined, captionId, spoken)}
       {...props}
       style={composeStyles<ViewStyle>(indicatorStylesOf(theme).root, style)}
     >
@@ -515,7 +566,7 @@ function Meter({
       </View>
       {hasCaption ? (
         <NativeText
-          aria-hidden={Platform.OS === 'web' ? undefined : true}
+          aria-hidden={Platform.OS === 'web' && describes ? undefined : true}
           nativeID={captionId}
           style={composeStyles<TextStyle>(
             captionRole,
@@ -523,7 +574,7 @@ function Meter({
             lateCount > 0 ? [own.captionLate, bold] : undefined,
           )}
         >
-          {caption}
+          {shownCaption}
         </NativeText>
       ) : null}
     </View>

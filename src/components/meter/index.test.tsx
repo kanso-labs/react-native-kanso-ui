@@ -111,11 +111,115 @@ describe('Meter', () => {
       })
     })
 
-    it('reads a segmented meter as the count done out of the total', async () => {
+    it('draws a segmented meter as 2/4 and says it as 2 of 4', async () => {
       await render(<Meter label="Label" maxValue={4} segments={4} value={2} />)
 
-      expect(meter().props['aria-valuetext']).toBe('2/4')
+      expect(meter().props['aria-valuetext']).toBe('2 of 4')
       expect(screen.getByText('2/4')).toBeTruthy()
+    })
+
+    it('says how many are late after the count, in the locale’s words', async () => {
+      await render(
+        <Meter label="Label" late={1} maxValue={4} segments={4} value={2} />,
+      )
+
+      expect(meter().props['aria-valuetext']).toBe('2 of 4, 1 late')
+      expect(screen.getByText('2/4')).toBeTruthy()
+    })
+
+    it.each<[string, number, number, string]>([
+      ['de-DE', 2, 2, '2 von 4, 2 verspätet'],
+      ['pl-PL', 2, 2, '2 z 4, 2 spóźnione'],
+      ['ru-RU', 2, 2, '2 из 4, 2 просрочено'],
+      ['ar-AE', 2, 1, '2 من 4 ومتأخر واحد'],
+      ['ja-JP', 2, 1, '4件中2件、1件遅れ'],
+      ['ko-KR', 2, 1, '4개 중 2개, 1개 지연'],
+      ['hu-HU', 2, 1, '4 közül 2, 1 késésben'],
+      ['fi-FI', 2, 1, '2 neljästä, 1 myöhässä'],
+      ['et-EE', 3, 0, '3 neljast'],
+      ['tr-TR', 1, 2, 'dörtte 1, 2 gecikmiş'],
+      ['zh-TW', 2, 1, '4 項中的 2 項、1 項逾期'],
+    ])(
+      'says it in %s in that locale’s words, plural form and comma',
+      async (locale, value, late, said) => {
+        await render(
+          <Meter
+            label="Label"
+            late={late}
+            locale={locale}
+            maxValue={4}
+            segments={4}
+            value={value}
+          />,
+        )
+
+        expect(meter().props['aria-valuetext']).toBe(said)
+      },
+    )
+
+    // A runtime without Intl.ListFormat, such as an older Hermes, still
+    // renders, and joins with a plain comma. zh-CN is a locale no other test
+    // here renders, so the separator kept per locale cannot answer from a
+    // run that had the formatter; its own list comma is "、".
+    it('joins with a comma where Intl.ListFormat is missing', async () => {
+      const format = Object.getOwnPropertyDescriptor(Intl, 'ListFormat')
+      Object.defineProperty(Intl, 'ListFormat', {
+        configurable: true,
+        value: undefined,
+      })
+
+      try {
+        await render(
+          <Meter
+            label="Label"
+            late={1}
+            locale="zh-CN"
+            maxValue={4}
+            segments={4}
+            value={2}
+          />,
+        )
+
+        expect(meter().props['aria-valuetext']).toBe('4 项中的 2 项, 1 项逾期')
+      } finally {
+        if (format !== undefined) {
+          Object.defineProperty(Intl, 'ListFormat', format)
+        }
+      }
+    })
+
+    it('says no more late than the segments left after the done ones', async () => {
+      await render(
+        <Meter label="Label" late={5} maxValue={4} segments={4} value={3} />,
+      )
+
+      expect(meter().props['aria-valuetext']).toBe('3 of 4, 1 late')
+    })
+
+    it('says valueText in place of its own sentence, drawing the same', async () => {
+      await render(
+        <Meter
+          caption={null}
+          label="Label"
+          late={1}
+          maxValue={4}
+          segments={4}
+          value={2}
+          valueText="2 of 4 steps, 1 late"
+        />,
+      )
+
+      expect(meter().props['aria-valuetext']).toBe('2 of 4 steps, 1 late')
+      expect(screen.getByText('2/4')).toBeTruthy()
+    })
+
+    it('says valueText on a continuous meter too', async () => {
+      await render(
+        <Meter label="Label" value={64} valueText="About two thirds" />,
+      )
+
+      expect(meter().props['aria-valuetext']).toBe('About two thirds')
+      expect(screen.getByText('64%')).toBeTruthy()
     })
 
     it("keeps a segmented meter's valueLabel", async () => {
@@ -140,20 +244,87 @@ describe('Meter', () => {
         jest.replaceProperty(Platform, 'OS', os)
         await render(
           <Meter
-            caption="1 late"
+            caption="Target 3"
             label="Label"
-            late={1}
             maxValue={4}
             segments={4}
             value={2}
           />,
         )
 
-        expect(meter().props['aria-valuetext']).toBe('2/4, 1 late')
+        expect(meter().props['aria-valuetext']).toBe('2 of 4, Target 3')
         expect(meter().props.accessibilityHint).toBeUndefined()
         expect(meter().props['aria-describedby']).toBeUndefined()
       },
     )
+
+    describe.each(['ios', 'android', 'web'] as const)('on %s', (os) => {
+      it('writes the library’s late caption, drawn but not heard twice', async () => {
+        jest.replaceProperty(Platform, 'OS', os)
+        await render(
+          <Meter label="Label" late={1} maxValue={4} segments={4} value={2} />,
+        )
+        const caption = screen.getByText('1 late', {
+          includeHiddenElements: true,
+        })
+
+        expect(caption.props['aria-hidden']).toBe(true)
+        expect(meter().props['aria-valuetext']).toBe('2 of 4, 1 late')
+        expect(meter().props['aria-describedby']).toBeUndefined()
+      })
+
+      it('describes the meter by its late caption beside a valueText', async () => {
+        jest.replaceProperty(Platform, 'OS', os)
+        await render(
+          <Meter
+            label="Label"
+            late={1}
+            maxValue={4}
+            segments={4}
+            value={2}
+            valueText="Second step"
+          />,
+        )
+        const caption = screen.getByText('1 late', {
+          includeHiddenElements: true,
+        })
+
+        const { 'aria-describedby': describedBy, 'aria-valuetext': said } =
+          meter().props as Record<string, unknown>
+        const web = os === 'web'
+
+        expect({ describedBy, said }).toEqual({
+          describedBy: web ? (caption.props.nativeID as unknown) : undefined,
+          said: web ? 'Second step' : 'Second step, 1 late',
+        })
+      })
+    })
+
+    it('draws no caption with caption={null}', async () => {
+      await render(
+        <Meter
+          caption={null}
+          label="Label"
+          late={1}
+          maxValue={4}
+          segments={4}
+          value={2}
+        />,
+      )
+
+      expect(
+        screen.queryByText('1 late', { includeHiddenElements: true }),
+      ).toBeNull()
+      expect(meter().props['aria-valuetext']).toBe('2 of 4, 1 late')
+    })
+
+    it('writes no late caption when nothing is late', async () => {
+      await render(<Meter label="Label" maxValue={4} segments={4} value={2} />)
+
+      expect(
+        screen.queryByText(/late/u, { includeHiddenElements: true }),
+      ).toBeNull()
+    })
 
     it('reads the value alone without a caption', async () => {
       await render(<Meter label="Label" value={64} />)

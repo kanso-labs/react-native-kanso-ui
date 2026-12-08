@@ -488,10 +488,10 @@ name and prop still compiles, but these change what a call site draws:
   the value on iOS and Android. Meter's role is `progressbar`, as Kanso's page
   asks, since screen readers announce the `meter` role unevenly: a test that
   finds it by `getByRole('meter')` must look for `progressbar`. Its value text
-  comes from `valueLabel` as before, and a segmented meter without one reads as
-  the count, "2/4", rather than as a percentage. A `target` reaches a screen
-  reader only in words, so name it in `caption` or `valueLabel`. It no longer
-  eases to a new value.
+  comes from `valueLabel` as before, and a segmented meter without one draws the
+  count, "2/4", rather than a percentage. A `target` reaches a screen reader
+  only in words, so name it in `caption` or `valueLabel`. It no longer eases to
+  a new value.
 - **ProgressIndicator's linear line is Kanso's bar** by default: the same 4dp
   track and an `accent` bar, with no stop and no gap. Indeterminate, a bar 40%
   of the track slides across it every 1.4s, where two bars swept it every 2s.
@@ -900,6 +900,28 @@ that has not moved and silently stops reaching these:
 | `--kui-sizing-row-xs` (Menu's loading row)                                 | none: the row is the 48dp touch target                                                                          |
 | `--kui-state-layer-opacity-*`                                              | `--kui-state-layer-opacity-kanso-*`                                                                             |
 | `--kui-motion-duration-long2`, `--kui-motion-easing-emphasized` (the pill) | `--kui-motion-duration-short2`, `--kui-motion-easing-standard`                                                  |
+
+### Upgrading to a segmented Meter that speaks for itself
+
+A segmented meter now says its count in words, so a screen reader hears "2 of 4"
+where the bar draws "2/4", and with `late` set, "2 of 4, 1 late", in the
+`I18nProvider`'s locale, with the locale's plural forms and its own comma. Under
+the hatch it writes "1 late" in `caution` itself, so a `caption` that said only
+that can go: left in, a reader hears it twice. That caption of the library's is
+drawn for a sighted reader and left out of what a screen reader hears, since the
+value already says it, until `valueLabel` or `valueText` replaces that value.
+`caption={null}` draws none. `late` is now said, and captioned, as no more than
+the segments the count leaves after the done ones.
+
+`valueText` is new: what a screen reader hears as the value, in the product's
+own words, such as "2 of 4 steps, 1 late", beside the same figures drawn. It
+works on a continuous meter too. A `valueLabel` that only spelled the count out,
+such as "2 of 4 done", can go, or move to `valueText`, since `valueLabel`
+changes what is drawn as well.
+
+A test that read a segmented meter's value as `'2/4'` reads `'2 of 4'` now. On
+iOS and Android a caption of the call site's is still read after the value, as
+part of it: "2 of 4, Target 3".
 
 ### Upgrading to Kanso's Tag
 

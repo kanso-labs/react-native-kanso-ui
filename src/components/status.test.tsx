@@ -243,6 +243,25 @@ function luminanceOf(colour: string) {
   return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb
 }
 
+// The colour a text is drawn in, read off the host that draws it.
+// The fill of each of a segmented meter's segments, in order: the track's
+// children, the views that grow to share it.
+function segmentFills(): string[] {
+  const track = hosts().find(
+    (node) =>
+      node.children.length > 1 &&
+      node.children.every(
+        (child) => typeof child !== 'string' && look(child).flexGrow === 1,
+      ),
+  )
+  if (track === undefined) {
+    throw new Error('expected a segmented track')
+  }
+  return track.children.map((child) =>
+    typeof child === 'string' ? '' : String(look(child).backgroundColor),
+  )
+}
+
 // What each svg shape of a kind draws in: its fill or its stroke.
 function shapes(type: string, paint: 'fill' | 'stroke'): unknown[] {
   return hosts()
@@ -261,7 +280,6 @@ function stubForcedColours(matches = true) {
   })
 }
 
-// The colour a text is drawn in, read off the host that draws it.
 function textColour(text: RegExp | string) {
   return look(screen.getByText(text, { includeHiddenElements: true })).color
 }
@@ -296,25 +314,18 @@ describe.each(SCHEMES)(
         }
       })
 
-      it("draws a late meter's caution caption on the paper", async () => {
+      it("draws a late meter's figures and its own caution caption on the paper", async () => {
         await drawn(
           scheme,
           product,
           theme,
-          <Meter
-            caption="1 late"
-            label="Label"
-            late={1}
-            maxValue={4}
-            segments={4}
-            value={2}
-          />,
+          <Meter label="Label" late={1} maxValue={4} segments={4} value={2} />,
         )
 
         expect(textColour('1 late')).toBe(colors.caution)
-        expect(contrastOf(textColour('1 late'), page)).toBeGreaterThanOrEqual(
-          4.5,
-        )
+        for (const text of ['Label', '2/4', '1 late']) {
+          expect(contrastOf(textColour(text), page)).toBeGreaterThanOrEqual(4.5)
+        }
       })
 
       it("draws a progress indicator's label and value on the paper", async () => {
@@ -415,6 +426,45 @@ describe.each(SCHEMES)(
           }
         },
       )
+
+      // A done segment says how far a count has come, so it stands apart
+      // from an empty one beside it and from the paper.
+      it.each(['accent', 'ink', 'negative', 'positive'] as const)(
+        'draws a done %s segment apart from an empty one and the paper',
+        async (tone) => {
+          await drawn(
+            scheme,
+            product,
+            theme,
+            <Meter
+              label="Label"
+              maxValue={4}
+              segments={4}
+              tone={tone}
+              value={2}
+            />,
+          )
+          const [done, , , empty] = segmentFills()
+
+          expect(done).toBe(colors[tone])
+          expect(empty).toBe(colors.container)
+          expect(contrastOf(done, empty)).toBeGreaterThanOrEqual(3)
+          expect(contrastOf(done, page)).toBeGreaterThanOrEqual(3)
+        },
+      )
+
+      it("draws a late segment's caution stripe apart from an empty segment", async () => {
+        await drawn(
+          scheme,
+          product,
+          theme,
+          <Meter label="Label" late={1} maxValue={4} segments={4} value={2} />,
+        )
+        const [, , , empty] = segmentFills()
+
+        expect(empty).toBe(colors.container)
+        expect(contrastOf(colors.caution, empty)).toBeGreaterThanOrEqual(3)
+      })
 
       it("draws a late segment's hatch on the paper", async () => {
         await drawn(
