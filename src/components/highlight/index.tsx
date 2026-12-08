@@ -24,8 +24,8 @@ import { themedStyles } from '../../theme/styles'
 // marks "Café". The text is compared as it stands, window by window, so what
 // is marked is the text as written. A window is counted in whole characters
 // as a person reads them, so a decomposed "Café" is four, as the composed one
-// is, and an emoji with a skin tone, a joined family, a flag or a keycap is
-// one, never split by a mark; one a character longer and one shorter are
+// is, and an emoji with a skin tone, a joined family, a flag, a keycap or a
+// decomposed Hangul syllable is one, never split by a mark; one a character longer and one shorter are
 // tried too, which takes in a soft hyphen or another character the collator
 // ignores, and "ß" against "ss". The query is split at white space. A term is
 // marked wherever it occurs, its own overlapping repeats at the first, so
@@ -50,17 +50,19 @@ import { themedStyles } from '../../theme/styles'
 // screen reader reads the text once, as it would without the part. There are
 // no forced colours outside the web.
 
-// What a cluster holds after its base: combining marks, which take in the
-// variation selectors and a keycap's enclosing mark, emoji skin-tone
-// modifiers, and the tags of a subdivision flag.
-const EXTEND = String.raw`[\p{M}\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}]`
+// What carries on from a character in the same cluster: a combining mark,
+// which takes in the variation selectors and a keycap's enclosing mark; a
+// skin-tone modifier; a tag character, of a subdivision flag; a conjoining
+// Hangul vowel or final, so decomposed Hangul matches composed; and a
+// zero-width joiner with the character it joins. kanso-ui's own pattern.
+const CONTINUES = String.raw`(?:\p{M}|[\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}\u1160-\u11FF\uD7B0-\uD7FF]|\u200D\P{M})`
 
 // One character as a person reads it, kept whole without Intl.Segmenter,
-// which Hermes lacks: a pair of regional indicators, which is a flag; a base
-// with what extends it, and any others joined to it by a zero-width joiner;
-// or a run of marks with nothing before them.
+// which Hermes lacks: a pair of regional indicators, which is a flag, a
+// character, or marks with nothing before them, each with what carries on
+// from it.
 const CLUSTER = new RegExp(
-  String.raw`[\u{1F1E6}-\u{1F1FF}]{2}|\P{M}${EXTEND}*(?:\u200D\P{M}${EXTEND}*)*|\p{M}+`,
+  String.raw`[\u{1F1E6}-\u{1F1FF}]{2}${CONTINUES}*|\P{M}${CONTINUES}*|\p{M}${CONTINUES}*`,
   'gu',
 )
 

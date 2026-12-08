@@ -49,6 +49,9 @@ const SCHEMES: readonly (readonly [
 
 const { theme: light } = scopeFor('light', {})
 
+// A weight of 700 a call site sets over a Text's role.
+const BOLD = { fontWeight: '700' } as const
+
 const SENTENCE = 'Open the reading plan before the next session'
 
 // A row's headline and the line under it, marked.
@@ -167,6 +170,33 @@ describe('Highlight', () => {
       expect(marked()).toEqual(['plan­ning', 'Straße'])
     })
 
+    it.each<readonly [string, string, string, string, readonly string[]]>([
+      ['ss against ß', 'de-DE', 'An der Straße', 'strasse', ['Straße']],
+      ['ß against ss', 'de-DE', 'An der Strasse', 'straße', ['Strasse']],
+      ['ae against æ in English', 'en-US', 'An æsthetic', 'ae', ['æ']],
+      ['ae kept apart from æ in Danish', 'da-DK', 'En æble', 'ae', []],
+      [
+        'two ß, more than one character off',
+        'de-DE',
+        'Großstraße',
+        'grossstrasse',
+        [],
+      ],
+      ['a three-letter ligature', 'en-US', 'The \uFB03ce', 'office', []],
+    ])(
+      'matches %s as the locale does',
+      async (_name, locale, text, query, expected) => {
+        await drawn(
+          <I18nProvider locale={locale}>
+            <Highlight query={query} testID="highlight">
+              {text}
+            </Highlight>
+          </I18nProvider>,
+        )
+        expect(marked()).toEqual(expected)
+      },
+    )
+
     it('keeps apart two letters the locale keeps apart', async () => {
       await drawn(
         <>
@@ -210,6 +240,20 @@ describe('Highlight', () => {
       ['a keycap', 'Press 1️⃣ now', '1', ['1️⃣']],
       ['a variation selector', 'Smile ☺️ there', '☺', ['☺️']],
       ['a subdivision flag', 'See 🏴󠁧󠁢󠁳󠁣󠁴󠁿 flag', '🏴', ['🏴󠁧󠁢󠁳󠁣󠁴󠁿']],
+      ['a thumb with a skin tone', 'Up 👍🏽 here', '👍', []],
+      ['two flags side by side', 'Flags 🇧🇷🇨🇦', '🇷🇨', []],
+      [
+        'decomposed Hangul against composed',
+        '\u1112\u1161\u11AB 글',
+        '한',
+        ['\u1112\u1161\u11AB'],
+      ],
+      [
+        'composed Hangul against decomposed',
+        '한 글',
+        '\u1112\u1161\u11AB',
+        ['한'],
+      ],
     ])('keeps %s whole', async (_name, text, query, expected) => {
       await drawn(
         <Highlight query={query} testID="highlight">
@@ -326,6 +370,25 @@ describe('Highlight', () => {
       expect(look(outer).fontSize).toBe(theme.typography.titleLargeSize)
       expect(theme.typography.titleLargeSize).toBeGreaterThan(
         light.typography.titleLargeSize,
+      )
+    })
+
+    it.each<readonly [string, 'bodyLarge' | 'titleSmall']>([
+      ['regular', 'bodyLarge'],
+      ['bold', 'titleSmall'],
+    ])('underlines a mark in %s text', async (_name, variant) => {
+      await drawn(
+        <Text
+          style={variant === 'titleSmall' ? BOLD : undefined}
+          variant={variant}
+        >
+          <Highlight query="plan" testID="highlight">
+            {SENTENCE}
+          </Highlight>
+        </Text>,
+      )
+      expect(look(marks().at(0) ?? { props: {} }).textDecorationLine).toBe(
+        'underline',
       )
     })
 
