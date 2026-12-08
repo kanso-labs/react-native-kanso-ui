@@ -645,7 +645,7 @@ function Button({
         shift,
         group?.keepsTarget === true ? groupStyles.target : undefined,
         feedback.ring,
-        stylesWith(own, feedback.ring),
+        stylesWith(own, feedback.ring, false, edged),
         style,
       )}
     >

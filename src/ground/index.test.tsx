@@ -14,7 +14,8 @@ import { scopeFor } from '../theme/scope'
 const { colors } = scopeFor('light', {}).theme
 
 // A ground an `ink` mark would sink into, with the mark's colours of its
-// own. Nothing in the library draws one yet, so it is written here.
+// own, as SpotlightCard's is. It is written here so these tests read the
+// context alone; src/components/spotlight-card tests the card's.
 const TINTED = {
   fill: colors.ink,
   mark: { count: colors.ink, fill: colors.onInk },

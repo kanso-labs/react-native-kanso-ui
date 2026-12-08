@@ -358,6 +358,12 @@ export type {
   SplitButtonProps,
   SplitButtonVariant,
 } from './components/split-button'
+export { SpotlightCard, SpotlightCardAction } from './components/spotlight-card'
+export type {
+  SpotlightCardActionProps,
+  SpotlightCardActionVariant,
+  SpotlightCardProps,
+} from './components/spotlight-card'
 export { Stack } from './components/stack'
 export type {
   StackAlign,

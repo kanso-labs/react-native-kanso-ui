@@ -1,0 +1,640 @@
+import type { ReactElement } from 'react'
+import type { StyleProp, TextStyle, ViewStyle } from 'react-native'
+import type { TestInstance, TestNode } from 'test-renderer'
+
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native'
+import { useMemo } from 'react'
+import { Platform, StyleSheet, View } from 'react-native'
+import { getAnimatedStyle } from 'react-native-reanimated'
+
+import type { KuiTheme, ProductTheme, Scheme } from '../../tokens/defaults'
+
+import { SpotlightCard } from '.'
+import { ClockGlyph } from '../../glyphs'
+import { useIconStyle } from '../../glyphs/icon-style'
+import { ThemeScope } from '../../theme-scope'
+import { withOpacity } from '../../theme/color'
+import { scopeFor } from '../../theme/scope'
+import { demoProductThemes, demoThemes } from '../../theming/themes'
+
+// What the next card the device draws is told about reduced motion.
+let mockReducedMotion = false
+
+jest.mock('react-native-reanimated', () => ({
+  __esModule: true,
+  ...jest.requireActual<object>('react-native-reanimated'),
+  useReducedMotion: () => mockReducedMotion,
+}))
+
+const PRODUCT = demoProductThemes.violet.productTheme
+
+// The library's own light and dark, the sample product theme over each, and
+// the seven demo schemes.
+const SCHEMES: readonly (readonly [
+  string,
+  Scheme,
+  ProductTheme | undefined,
+  KuiTheme,
+])[] = [
+  ['light', 'light', undefined, {}],
+  ['dark', 'dark', undefined, {}],
+  ['a product theme in light', 'light', PRODUCT, {}],
+  ['a product theme in dark', 'dark', PRODUCT, {}],
+  ...Object.entries(demoThemes).map(
+    ([name, { theme }]) =>
+      [`the ${name} demo scheme`, 'light', undefined, theme] as const,
+  ),
+]
+
+// A press with no point on the page, on a button that measures nothing, so
+// the ripple waits and the pressed layer is what is drawn.
+const PRESS = {
+  currentTarget: { measure: () => undefined },
+  nativeEvent: {},
+}
+
+// The states an action is drawn in, with the event that brings each on.
+const STATES: readonly (readonly [
+  string,
+  'focus' | 'hoverIn' | 'pressIn' | undefined,
+  object,
+])[] = [
+  ['at rest', undefined, {}],
+  ['hovered', 'hoverIn', {}],
+  ['focused', 'focus', {}],
+  ['pressed', 'pressIn', PRESS],
+]
+
+const ACTIONS: [string, 'filled' | 'outlined' | 'tonal'][] = [
+  ['First action', 'filled'],
+  ['Second action', 'tonal'],
+  ['Third action', 'outlined'],
+]
+
+const { theme: light } = scopeFor('light', {})
+
+type Channels = {
+  readonly a: number
+  readonly b: number
+  readonly g: number
+  readonly r: number
+}
+
+// A glyph drawn as a square in the colour and size the icon slot hands it,
+// so a test reads both off what is drawn.
+function Glyph({ testID }: { readonly testID: string }) {
+  const { color, size } = useIconStyle()
+  const square = useMemo(
+    () => ({ backgroundColor: color, height: size, width: size }),
+    [color, size],
+  )
+
+  return <View style={square} testID={testID} />
+}
+
+const ITEM = <Glyph testID="item" />
+const CLOCK = <ClockGlyph />
+
+async function advance(milliseconds = 1000) {
+  await act(() => {
+    jest.advanceTimersByTime(milliseconds)
+  })
+}
+
+function buttonNamed(name: string) {
+  return screen.getByRole('button', { name })
+}
+
+function cardFill() {
+  return String(look(screen.getByTestId('card')).backgroundColor)
+}
+
+function channelsOf(colour: unknown): Channels {
+  if (typeof colour !== 'string') {
+    throw new TypeError(`expected a colour, got ${String(colour)}`)
+  }
+  const hex = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})([\da-f]{2})?$/iu.exec(
+    colour,
+  )
+  if (hex !== null) {
+    const [, r = '0', g = '0', b = '0', a = 'ff'] = hex
+    return {
+      a: Number.parseInt(a, 16) / 255,
+      b: Number.parseInt(b, 16),
+      g: Number.parseInt(g, 16),
+      r: Number.parseInt(r, 16),
+    }
+  }
+  const functional =
+    /^rgba?\(\s*([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\s*\)$/u.exec(
+      colour,
+    )
+  if (functional !== null) {
+    const [, r = '0', g = '0', b = '0', a = '1'] = functional
+    return { a: Number(a), b: Number(b), g: Number(g), r: Number(r) }
+  }
+  throw new Error(`expected an rgba() or #rrggbb colour, got ${colour}`)
+}
+
+/** A colour laid over an opaque ground at its own alpha, as seen. */
+function composite(colour: unknown, ground: unknown): string {
+  const top = channelsOf(colour)
+  const under = channelsOf(ground)
+  const mix = (one: number, two: number) =>
+    Math.round(one * top.a + two * (1 - top.a))
+      .toString(16)
+      .padStart(2, '0')
+
+  return `#${mix(top.r, under.r)}${mix(top.g, under.g)}${mix(top.b, under.b)}`
+}
+
+/** WCAG's contrast ratio, the colour laid over the ground first. */
+function contrastOf(colour: unknown, ground: unknown) {
+  const opaque = composite(ground, '#ffffff')
+  const a = luminanceOf(composite(colour, opaque))
+  const b = luminanceOf(opaque)
+
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+}
+
+async function drawn(
+  scheme: Scheme,
+  product: ProductTheme | undefined,
+  theme: KuiTheme,
+  element: ReactElement = <Sample />,
+) {
+  await render(
+    <ThemeScope productTheme={product} scheme={scheme} theme={theme}>
+      {element}
+    </ThemeScope>,
+  )
+  await advance()
+}
+
+// The fill drawn under a node: the nearest opaque background around it,
+// translucent ones laid over it on the way.
+function fillUnder(node: TestInstance): string {
+  const layers: string[] = []
+  for (let up = node.parent; up !== null; up = up.parent) {
+    const { backgroundColor } = look(up)
+    if (
+      typeof backgroundColor === 'string' &&
+      backgroundColor !== 'transparent'
+    ) {
+      if (channelsOf(backgroundColor).a === 1) {
+        return layers.reduceRight(
+          (under, over) => composite(over, under),
+          composite(backgroundColor, '#ffffff'),
+        )
+      }
+      layers.push(backgroundColor)
+    }
+  }
+  throw new Error('expected a fill drawn under the node')
+}
+
+// What an action's label is drawn on: the card's fill, the action's own fill
+// over it, and the state's layer over that where the state draws one.
+async function groundOfAction(
+  name: string,
+  event: 'focus' | 'hoverIn' | 'pressIn' | undefined,
+  args: object,
+) {
+  const button = buttonNamed(name)
+  const fill = look(button).backgroundColor
+  const ground =
+    typeof fill === 'string' && fill !== 'transparent'
+      ? composite(fill, cardFill())
+      : cardFill()
+  if (event === undefined) {
+    return ground
+  }
+  await fireEvent(button, event, args)
+  await advance()
+  const layer = layerOf(buttonNamed(name))
+
+  return composite(
+    withOpacity(String(layer.backgroundColor), Number(layer.opacity)),
+    ground,
+  )
+}
+
+function hosts(under?: TestInstance): TestInstance[] {
+  const found: TestInstance[] = []
+  const walk = (node: string | TestNode) => {
+    if (typeof node === 'string') {
+      return
+    }
+    found.push(node)
+    for (const each of node.children) {
+      walk(each)
+    }
+  }
+  const root = under ?? screen.root
+  if (root !== null) {
+    walk(root)
+  }
+  return found
+}
+
+// Whether a node is drawn inside a button.
+function inButton(node: TestInstance) {
+  for (let up = node.parent; up !== null; up = up.parent) {
+    if (up.props.role === 'button' || up.props.accessibilityRole === 'button') {
+      return true
+    }
+  }
+  return false
+}
+
+// The colour an action's label is drawn in, read off the text inside the
+// button rather than the hidden measure of it beside it.
+function labelColour(name: string) {
+  return look(within(buttonNamed(name)).getByText(name)).color
+}
+
+// The state layer a pressable draws: the first host under it with a
+// background and an opacity of its own.
+function layerOf(pressable: TestInstance): TextStyle & ViewStyle {
+  const layer = hosts(pressable)
+    .map((node) => look(node))
+    .find(
+      (style) =>
+        style.backgroundColor !== undefined && style.opacity !== undefined,
+    )
+  if (layer === undefined) {
+    throw new Error('expected a state layer')
+  }
+  return layer
+}
+
+function look(node: {
+  props: { style?: StyleProp<TextStyle & ViewStyle> }
+}): TextStyle & ViewStyle {
+  return StyleSheet.flatten([node.props.style]) ?? {}
+}
+
+function luminanceOf(colour: string) {
+  const { b, g, r } = channelsOf(colour)
+  const [lr = 0, lg = 0, lb = 0] = [r, g, b].map((value) => {
+    const channel = value / 255
+
+    return channel <= 0.039_28
+      ? channel / 12.92
+      : ((channel + 0.055) / 1.055) ** 2.4
+  })
+
+  return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb
+}
+
+// The opacity a fading row is drawn at now.
+function opacityOf(text: string) {
+  let node: null | TestInstance = screen.getByText(text, {
+    includeHiddenElements: true,
+  })
+  for (; node !== null; node = node.parent) {
+    const { opacity }: { opacity?: unknown } = getAnimatedStyle(node)
+    if (typeof opacity === 'number') {
+      return opacity
+    }
+  }
+  throw new Error('expected a fading row')
+}
+
+function Sample({
+  itemKey,
+  ...props
+}: {
+  readonly itemKey?: string
+  readonly onPress?: () => void
+}) {
+  return (
+    <SpotlightCard
+      eyebrow="1 of 3"
+      icon={ITEM}
+      itemKey={itemKey}
+      meta="Supporting line"
+      status="Late"
+      statusIcon={CLOCK}
+      testID="card"
+      title="Headline"
+    >
+      <SpotlightCard.Action {...props}>First action</SpotlightCard.Action>
+      <SpotlightCard.Action variant="tonal">Second action</SpotlightCard.Action>
+      <SpotlightCard.Action variant="outlined">
+        Third action
+      </SpotlightCard.Action>
+    </SpotlightCard>
+  )
+}
+
+function textNamed(text: string) {
+  return screen.getByText(text, { includeHiddenElements: true })
+}
+
+beforeEach(() => {
+  jest.useFakeTimers()
+  mockReducedMotion = false
+})
+
+afterEach(() => {
+  jest.restoreAllMocks()
+  jest.useRealTimers()
+})
+
+describe('SpotlightCard', () => {
+  describe('its parts', () => {
+    it('draws the spotlight with its corner and padding', async () => {
+      await drawn('light', undefined, {})
+      const card = look(screen.getByTestId('card'))
+
+      expect(card.backgroundColor).toBe(light.colors.spotlight)
+      expect(card.borderRadius).toBe(light.radii.kanso3xl)
+      expect(card.padding).toBe(light.spacing.kansoXl)
+      expect(card.gap).toBe(light.spacing.kansoLg)
+      expect(card.borderWidth).toBeUndefined()
+    })
+
+    it('makes the title a heading, read by its words', async () => {
+      await drawn('light', undefined, {})
+
+      expect(screen.getByRole('heading', { name: 'Headline' })).toBeTruthy()
+    })
+
+    it('reads the eyebrow and the status as one stop', async () => {
+      await drawn('light', undefined, {})
+      const top = screen.getByLabelText('1 of 3, Late')
+
+      expect(top.props.accessible).toBe(true)
+      expect(within(top).getByText('1 of 3')).toBeTruthy()
+    })
+
+    it('names each action by its label', async () => {
+      await drawn('light', undefined, {})
+
+      for (const [name] of ACTIONS) {
+        expect(buttonNamed(name)).toBeTruthy()
+      }
+    })
+
+    it('hides the lead disc from a screen reader, its icon at 28dp', async () => {
+      await drawn('light', undefined, {})
+      const item = screen.getByTestId('item', { includeHiddenElements: true })
+      const disc = item.parent
+
+      expect(look(item).width).toBe(28)
+      expect(disc?.props['aria-hidden']).toBe(true)
+      expect(disc?.props.importantForAccessibility).toBe('no-hide-descendants')
+      expect(look(disc ?? item).width).toBe(light.sizing.kansoAvatarLg)
+    })
+
+    it('draws the status as a caution tag', async () => {
+      await drawn('light', undefined, {})
+
+      expect(fillUnder(textNamed('Late'))).toBe(light.colors.cautionSoft)
+      expect(look(textNamed('Late')).color).toBe(light.colors.onCautionSoft)
+    })
+
+    it('leaves the top row out when there is neither eyebrow nor status', async () => {
+      await render(<SpotlightCard testID="card" title="Headline" />)
+
+      expect(screen.getByTestId('card').children).toHaveLength(1)
+    })
+
+    it('lets the words wrap rather than cutting them off', async () => {
+      await drawn('light', undefined, {})
+
+      for (const text of ['Headline', 'Supporting line', '1 of 3']) {
+        expect(textNamed(text).props.numberOfLines).toBeUndefined()
+      }
+    })
+
+    it('lays nothing out by one side alone, so it mirrors right to left', async () => {
+      await drawn('light', undefined, {})
+      // A style that sets left and right alike reads the same either way
+      // round. The card's own views, not Button's inside the actions, whose
+      // ripple is placed where the press lands.
+      const PAIRS = [
+        ['left', 'right'],
+        ['marginLeft', 'marginRight'],
+        ['paddingLeft', 'paddingRight'],
+      ] as const
+      const sided = hosts().filter((node) => {
+        const style = look(node)
+        return (
+          !inButton(node) &&
+          PAIRS.some(([one, two]) => style[one] !== style[two])
+        )
+      })
+
+      expect(sided.map((node) => look(node))).toEqual([])
+    })
+
+    it('is a region labelled by its title on the web', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
+      await drawn('light', undefined, {})
+      const card = screen.getByTestId('card')
+      const title = textNamed('Headline')
+
+      expect(card.props.role).toBe('region')
+      expect(card.props['aria-labelledby']).toBe(title.props.nativeID)
+    })
+  })
+
+  describe('its actions', () => {
+    it('draws the main action across the card at 56dp, the others at 48dp', async () => {
+      await drawn('light', undefined, {})
+
+      const heights = ACTIONS.map(([name]) => look(buttonNamed(name)).minHeight)
+      expect(heights).toEqual([56, 48, 48])
+    })
+
+    it('puts every target in layout, with no reach past the button', async () => {
+      await drawn('light', undefined, {})
+
+      for (const [name] of ACTIONS) {
+        expect(buttonNamed(name).props.hitSlop).toBeUndefined()
+      }
+    })
+
+    it('pads the two-up actions 12dp either side of the label, edge included', async () => {
+      await drawn('light', undefined, {})
+      const tonal = look(buttonNamed('Second action'))
+      const outlined = look(buttonNamed('Third action'))
+
+      expect(tonal.paddingHorizontal).toBe(light.spacing.kansoMd)
+      expect(outlined.borderWidth).toBe(1)
+      expect(
+        Number(outlined.paddingHorizontal) + Number(outlined.borderWidth),
+      ).toBe(light.spacing.kansoMd)
+    })
+
+    it('presses, and drops a disabled or pending flag handed to it anyway', async () => {
+      const onPress = jest.fn()
+      const flags = { isDisabled: true, isPending: true } as object
+      await render(
+        <SpotlightCard title="Headline">
+          <SpotlightCard.Action {...flags} onPress={onPress}>
+            First action
+          </SpotlightCard.Action>
+        </SpotlightCard>,
+      )
+      await fireEvent.press(buttonNamed('First action'))
+
+      expect(onPress).toHaveBeenCalledTimes(1)
+      const { accessibilityState } = buttonNamed('First action').props as {
+        accessibilityState?: { disabled?: boolean }
+      }
+      expect(accessibilityState?.disabled).not.toBe(true)
+    })
+  })
+
+  describe('the next item', () => {
+    it('fades the text in over 300ms when the item changes', async () => {
+      const view = await render(<Sample itemKey="first" />)
+      await advance()
+      await view.rerender(<Sample itemKey="second" />)
+
+      expect(opacityOf('Headline')).toBe(0)
+      await advance(light.motion.durationMedium2)
+      expect(opacityOf('Headline')).toBe(1)
+    })
+
+    it('swaps the text at once under reduced motion', async () => {
+      mockReducedMotion = true
+      const view = await render(<Sample itemKey="first" />)
+      await advance()
+      await view.rerender(<Sample itemKey="second" />)
+      await advance(0)
+
+      expect(opacityOf('Headline')).toBe(1)
+    })
+
+    it('keeps the actions mounted, so the one pressed keeps focus', async () => {
+      const view = await render(<Sample itemKey="first" />)
+      const before = buttonNamed('First action')
+      await view.rerender(<Sample itemKey="second" />)
+
+      expect(buttonNamed('First action')).toBe(before)
+    })
+  })
+
+  describe('under forced colours on the web', () => {
+    it('draws a 1dp ink edge round the card and its filled actions', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
+      const matchMedia = jest.fn(() => ({
+        addEventListener: jest.fn(),
+        matches: true,
+        removeEventListener: jest.fn(),
+      }))
+      Object.defineProperty(globalThis, 'matchMedia', {
+        configurable: true,
+        value: matchMedia,
+      })
+      try {
+        await drawn('light', undefined, {})
+        await act(async () => {})
+        const card = look(screen.getByTestId('card'))
+
+        expect(card.borderColor).toBe(light.colors.ink)
+        expect(card.borderWidth).toBe(1)
+        expect(card.padding).toBe(light.spacing.kansoXl - 1)
+        expect(look(buttonNamed('First action')).borderColor).toBe(
+          light.colors.ink,
+        )
+        expect(look(buttonNamed('Second action')).borderColor).toBe(
+          light.colors.ink,
+        )
+      } finally {
+        Reflect.deleteProperty(globalThis, 'matchMedia')
+      }
+    })
+  })
+})
+
+describe.each(SCHEMES)(
+  'a SpotlightCard in %s',
+  (_name, scheme, product, theme) => {
+    const { colors } = scopeFor(scheme, theme, product).theme
+
+    it('draws its fill, title, eyebrow and meta line at 4.5:1', async () => {
+      await drawn(scheme, product, theme)
+
+      expect(cardFill()).toBe(colors.spotlight)
+      for (const text of ['Headline', 'Supporting line', '1 of 3']) {
+        expect(
+          contrastOf(look(textNamed(text)).color, fillUnder(textNamed(text))),
+        ).toBeGreaterThanOrEqual(4.5)
+      }
+    })
+
+    it('draws the status at 4.5:1 on its tag', async () => {
+      await drawn(scheme, product, theme)
+
+      expect(
+        contrastOf(look(textNamed('Late')).color, fillUnder(textNamed('Late'))),
+      ).toBeGreaterThanOrEqual(4.5)
+    })
+
+    it("draws the item's icon at 3:1 on the lead disc", async () => {
+      await drawn(scheme, product, theme)
+      const item = screen.getByTestId('item', { includeHiddenElements: true })
+
+      expect(look(item).backgroundColor).toBe(colors.onSpotlightButton)
+      expect(
+        contrastOf(look(item).backgroundColor, fillUnder(item)),
+      ).toBeGreaterThanOrEqual(3)
+    })
+
+    describe.each(ACTIONS)('the %s action', (name, variant) => {
+      it.each(STATES)(
+        'draws its label at 4.5:1 %s',
+        async (_state, event, args) => {
+          await drawn(scheme, product, theme)
+          const ground = await groundOfAction(name, event, args)
+
+          expect(labelColour(name)).toBe(
+            variant === 'filled'
+              ? colors.onSpotlightButton
+              : colors.onSpotlight,
+          )
+          expect(contrastOf(labelColour(name), ground)).toBeGreaterThanOrEqual(
+            4.5,
+          )
+        },
+      )
+
+      it('rings it at 3:1 against the card when focused', async () => {
+        await drawn(scheme, product, theme)
+        await fireEvent(buttonNamed(name), 'focus', {})
+        await advance()
+        const ring = look(buttonNamed(name)).outlineColor
+
+        expect(ring).toBe(colors.onSpotlight)
+        expect(contrastOf(ring, cardFill())).toBeGreaterThanOrEqual(3)
+      })
+    })
+
+    it('draws the outlined edge at 3:1 against the card', async () => {
+      await drawn(scheme, product, theme)
+      const edge = look(buttonNamed('Third action')).borderColor
+
+      expect(edge).toBe(colors.spotlightLine)
+      expect(contrastOf(edge, cardFill())).toBeGreaterThanOrEqual(3)
+    })
+  },
+)

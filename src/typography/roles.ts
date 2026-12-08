@@ -13,7 +13,7 @@ import { useFontFamily } from './fonts'
  * title, body and label roles at large, medium and small, and the Kanso styles
  * the families that have moved to Kanso's look set their text in: `t-body`,
  * `t-body-small`, `t-body-strong`, `t-caption`, `t-display`, `t-figure`,
- * `t-headline`, `t-label`, `t-label-strong` and `t-section`.
+ * `t-headline`, `t-label`, `t-label-strong`, `t-section` and `t-title`.
  */
 type TypeRole =
   | 'bodyLarge'
@@ -42,6 +42,7 @@ type TypeRole =
   | 'tLabel'
   | 'tLabelStrong'
   | 'tSection'
+  | 'tTitle'
 
 // The weights React Native names. A variable font on web takes any weight from
 // 1 to 1000, and native takes the nearest of these.
@@ -119,6 +120,7 @@ const stylesOf = themedStyles(({ typography }) =>
     tLabel: roleStyle(typography, 'tLabel'),
     tLabelStrong: roleStyle(typography, 'tLabelStrong'),
     tSection: roleStyle(typography, 'tSection'),
+    tTitle: roleStyle(typography, 'tTitle'),
   }),
 )
 

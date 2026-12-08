@@ -43,19 +43,33 @@ type ButtonSlotTrigger = {
 /**
  * What a component drawn on Button or IconButton lays over the button's own
  * look, as kanso-ui's `ButtonStylesContext` does: Snackbar draws its action
- * and its close button on ink, and EmptyState its action at 48dp. Internal:
- * nothing here is exported from the package, so a call site styles a button
- * through its props and `style`.
+ * and its close button on ink, EmptyState its action at 48dp, and
+ * SpotlightCard its actions in the card's own fills. Internal: nothing here
+ * is exported from the package, so a call site styles a button through its
+ * props and `style`.
  */
 type ButtonStyles = {
   /** The label's, the icon's and the state layers' colour. */
   readonly color?: string
+  /**
+   * The colour of a 1dp edge, drawn inside the button's size as an outlined
+   * button's is: the padding gives the edge's width back. An outlined
+   * button's edge takes it in place of its own.
+   */
+  readonly edge?: string
+  /** The container's fill, in place of the variant's. */
+  readonly fill?: string
   /**
    * The height the button is drawn at, in place of its size's, and an icon
    * button's width. Its target still reaches 48dp, through `hitSlop`, so a
    * component that draws one shorter keeps that room clear around it.
    */
   readonly height?: number
+  /**
+   * The padding either side of the label, in place of the size's, an edge
+   * included.
+   */
+  readonly inlinePadding?: number
   /** The focus ring's colour, where the theme's would not read. */
   readonly ring?: string
 }

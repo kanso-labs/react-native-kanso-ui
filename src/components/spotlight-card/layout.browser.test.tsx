@@ -1,0 +1,192 @@
+/// <reference lib="dom" />
+import type { ReactElement } from 'react'
+import type { RootTag } from 'react-native'
+
+import { AppRegistry, View } from 'react-native'
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { SpotlightCard } from '.'
+import { CheckCircleGlyph, ClockGlyph } from '../../glyphs'
+import { ThemeScope } from '../../theme-scope'
+import { LARGE_TEXT, RIGHT_TO_LEFT } from '../../theming/samples'
+
+// The card's measurements, which need layout: the main action across the
+// card at 56dp and the two others side by side at 48dp, each target the
+// button itself; the pair stacked, each across the card, once a label has no
+// room in half the row, as a large text size makes it on a phone, and side by
+// side again once it fits; the status under the eyebrow where their row is
+// full; and the lead disc at the start edge either way round. Jest lays
+// nothing out, so this is pinned here, in Chromium through
+// `npm run test:storybook`.
+
+const containers: HTMLElement[] = []
+
+const ITEM = <CheckCircleGlyph />
+const CLOCK = <ClockGlyph />
+
+// Kanso's widest card, and a phone's column.
+const WIDE = 400
+const PHONE = 360
+
+afterEach(() => {
+  for (const container of containers.splice(0)) {
+    container.remove()
+  }
+})
+
+function boxOf(container: HTMLElement, name: string) {
+  const found = [...container.querySelectorAll('[role="button"], button')].find(
+    (node) => node.textContent === name,
+  )
+  if (!(found instanceof HTMLElement)) {
+    throw new TypeError(`expected the ${name} button`)
+  }
+  return found.getBoundingClientRect()
+}
+
+function card(theme = {}) {
+  return (
+    <ThemeScope theme={theme}>
+      <SpotlightCard
+        eyebrow="1 of 3"
+        icon={ITEM}
+        meta="Supporting line"
+        status="Late"
+        statusIcon={CLOCK}
+        testID="card"
+        title="Headline"
+      >
+        <SpotlightCard.Action>First action</SpotlightCard.Action>
+        <SpotlightCard.Action variant="tonal">
+          Second action
+        </SpotlightCard.Action>
+        <SpotlightCard.Action variant="outlined">
+          Third action
+        </SpotlightCard.Action>
+      </SpotlightCard>
+    </ThemeScope>
+  )
+}
+
+function elementOf(container: HTMLElement, id: string) {
+  const found = container.querySelector(`[data-testid="${id}"]`)
+  if (!(found instanceof HTMLElement)) {
+    throw new TypeError(`expected ${id}`)
+  }
+  return found
+}
+
+// Renders `element` into a container of its own, `width` wide.
+async function mounted(name: string, element: ReactElement, width: number) {
+  const container = document.createElement('div')
+  container.style.width = `${String(width)}px`
+  document.body.append(container)
+  containers.push(container)
+  AppRegistry.registerComponent(name, () => () => element)
+  AppRegistry.runApplication(name, {
+    initialProps: {},
+    // React Native Web takes the element to render into where React Native
+    // takes a native root's tag, which its types alone describe.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see above
+    rootTag: container as unknown as RootTag,
+  })
+  await settled()
+
+  return container
+}
+
+async function nextFrame() {
+  await new Promise((resolve) => requestAnimationFrame(resolve))
+}
+
+// A frame for React Native Web to apply the styles a render set, one for the
+// actions to measure their labels and stack, and one to lay that out, once
+// the fonts load.
+async function settled() {
+  await document.fonts.ready
+  await nextFrame()
+  await nextFrame()
+  await nextFrame()
+  await nextFrame()
+}
+
+function textBox(container: HTMLElement, text: string) {
+  const found = [...container.querySelectorAll('div, span')].find(
+    (node) =>
+      node.textContent === text &&
+      node.children.length === 0 &&
+      node.getAttribute('aria-hidden') !== 'true',
+  )
+  if (!(found instanceof HTMLElement)) {
+    throw new TypeError(`expected ${text}`)
+  }
+  return found.getBoundingClientRect()
+}
+
+describe("the spotlight card's layout", () => {
+  it('draws the main action across the card at 56dp, the others two-up at 48dp', async () => {
+    const container = await mounted('spotlight-wide', card(), WIDE)
+    const whole = elementOf(container, 'card').getBoundingClientRect()
+    const first = boxOf(container, 'First action')
+    const second = boxOf(container, 'Second action')
+    const third = boxOf(container, 'Third action')
+
+    expect(first.height).toBe(56)
+    expect(first.width).toBe(whole.width - 40)
+    expect(second.height).toBe(48)
+    expect(third.height).toBe(48)
+    expect(second.top).toBe(third.top)
+    expect(third.left - second.right).toBe(8)
+    expect(Math.abs(second.width - third.width)).toBeLessThanOrEqual(1)
+  })
+
+  it('stacks the two-up actions on a phone at a large text size', async () => {
+    const container = await mounted('spotlight-large', card(LARGE_TEXT), PHONE)
+    const first = boxOf(container, 'First action')
+    const second = boxOf(container, 'Second action')
+    const third = boxOf(container, 'Third action')
+
+    expect(third.top).toBeGreaterThan(second.bottom)
+    expect(second.width).toBe(first.width)
+    expect(third.width).toBe(first.width)
+    // Each label stays on one line, so the button keeps its height.
+    expect(second.height).toBe(48)
+    expect(third.height).toBe(48)
+  })
+
+  it('drops the status under the eyebrow where their row is full', async () => {
+    const container = await mounted(
+      'spotlight-large-top',
+      card(LARGE_TEXT),
+      PHONE,
+    )
+    const eyebrow = textBox(container, '1 of 3')
+    const status = textBox(container, 'Late')
+
+    expect(status.top).toBeGreaterThanOrEqual(eyebrow.bottom)
+  })
+
+  it('keeps the eyebrow and the status on one row where they fit', async () => {
+    const container = await mounted('spotlight-top', card(), WIDE)
+    const eyebrow = textBox(container, '1 of 3')
+    const status = textBox(container, 'Late')
+
+    expect(status.top).toBeLessThan(eyebrow.bottom)
+    expect(status.left).toBeGreaterThan(eyebrow.right)
+  })
+
+  it('puts the lead disc at the start edge, on the right, right to left', async () => {
+    const container = await mounted(
+      'spotlight-rtl',
+      <View {...RIGHT_TO_LEFT}>{card()}</View>,
+      WIDE,
+    )
+    const whole = elementOf(container, 'card').getBoundingClientRect()
+    const title = textBox(container, 'Headline')
+    const second = boxOf(container, 'Second action')
+    const third = boxOf(container, 'Third action')
+
+    expect(title.right).toBeLessThan(whole.right - 20 - 56)
+    expect(second.left).toBeGreaterThan(third.right)
+  })
+})

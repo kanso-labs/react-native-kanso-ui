@@ -16,7 +16,9 @@ import { createContext, useMemo } from 'react'
 // A ground is one value: the fill a badge's ring is drawn in, and the
 // colours of the mark on it. `Ground` hands on its fill alone, so a
 // container that provides one sets the mark back to the badge's own `ink`
-// and `on-ink`. That matters because a context, unlike a style, reaches
+// and `on-ink`. SpotlightCard provides the one ground with a mark of its
+// own: its `spotlight` fill is `ink` itself in the light scheme, so it
+// inverts the mark to `on-spotlight` with its count in `spotlight`. That matters because a context, unlike a style, reaches
 // through a `Modal`: Dialog, Sheet, SearchView, a modal Popover and the
 // modal picker draw in one where they are rendered, so without a ground of
 // their own they would draw a badge in the colours of the container that

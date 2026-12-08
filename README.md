@@ -998,6 +998,25 @@ the timeline keeps no clock.
 - **No forced colours**: iOS and Android draw none, and React Native Web has no
   mode of its own to keep the now mark's fills in.
 
+### Kanso's SpotlightCard
+
+`SpotlightCard` is new, kanso-ui's card for the one thing that needs the person
+now, with `SpotlightCard.Action` for the actions that resolve it. It takes the
+web's props but `headingLevel`, since React Native has no heading levels, and
+draws in the `spotlight` roles kanso-ui-core 0.9.0 added, so a product theme
+that sets them reaches it.
+
+- **A badge on the card inverts**: its mark is `on-spotlight` with its count in
+  `spotlight`, ringed in the card's fill, since an `ink` mark would sink into a
+  spotlight that is `ink` itself in the light scheme. A Card, a Toolbar, a
+  selected row or an overlay drawn on the card sets the `ink` mark back on its
+  own fill, and so does a `ThemeScope` with a scheme of its own.
+- **The two-up actions stack** where a label has no room in half the row, as a
+  large text size makes it on a phone, rather than breaking the label word by
+  word. The web lets the label wrap instead.
+- **The status is a caution `Tag`**, so it takes Tag's look and its forced
+  colours edge on the web.
+
 ### Upgrading to a product's own colour
 
 From 0.20.0 the library carries no product's colours. `ThemeScope`'s `product`

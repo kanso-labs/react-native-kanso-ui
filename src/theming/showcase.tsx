@@ -85,6 +85,7 @@ import { Skeleton } from '../components/skeleton'
 import { Slider } from '../components/slider'
 import { Snackbar } from '../components/snackbar'
 import { SplitButton } from '../components/split-button'
+import { SpotlightCard } from '../components/spotlight-card'
 import { Stack } from '../components/stack'
 import { StatusMark } from '../components/status-mark'
 import { SupportingPane } from '../components/supporting-pane'
@@ -455,6 +456,11 @@ const stylesOf = themedStyles(({ colors, radii, spacing }) =>
     },
     section: {
       gap: spacing.lg,
+    },
+    // The spotlight card at web's showcase width, the most Kanso's page
+    // draws it.
+    spotlight: {
+      maxWidth: 400,
     },
     tertiaryContainer: {
       backgroundColor: colors.tertiaryContainer,
@@ -1801,6 +1807,28 @@ function Showcase({ name }: ShowcaseProps) {
             </SplitButton.Menu>
           </SplitButton>
         </View>
+      </Section>
+
+      <Section
+        description="The spotlight fill under on-spotlight, with the eyebrow and meta in on-spotlight-muted, the lead disc in spotlight-button and the late status in caution-soft. The main action fills spotlight-button, the tonal one spotlight-tonal, and the outlined one draws a spotlight-line edge, each ringed in on-spotlight when focused."
+        title="SpotlightCard"
+      >
+        <SpotlightCard
+          eyebrow="1 of 3"
+          icon={DOT}
+          meta="Supporting line"
+          status="Late"
+          style={styles.spotlight}
+          title="Headline"
+        >
+          <SpotlightCard.Action>First action</SpotlightCard.Action>
+          <SpotlightCard.Action variant="tonal">
+            Second action
+          </SpotlightCard.Action>
+          <SpotlightCard.Action variant="outlined">
+            Third action
+          </SpotlightCard.Action>
+        </SpotlightCard>
       </Section>
 
       <Section
