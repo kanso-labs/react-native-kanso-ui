@@ -18,7 +18,8 @@ import { LARGE_TEXT, RIGHT_TO_LEFT } from '../../theming/samples'
 // full; the title beside the disc, and across the whole row with the disc
 // below it where a run of it has no room beside the disc, as a large text
 // size or one long word makes it on a phone, while a title of several words,
-// a Japanese one or a long Korean word wraps beside the disc; a lone status
+// a Japanese one, a long Korean word, two words joined by an em dash or a
+// long word with soft hyphens wraps beside the disc; a lone status
 // at the end of its row; and the lead disc at the start edge either way
 // round. Jest lays nothing out, so this is pinned here, in Chromium through
 // `npm run test:storybook`.
@@ -43,6 +44,14 @@ const KOREAN = '표제줄의길이를시험하려고일부러길게이어붙인�
 
 // One word wider than the room beside the disc on a phone.
 const LONG_WORD = 'Internationalization'
+
+// Two words joined by an em dash, which a line breaks either side of, so the
+// title wraps beside the disc on a phone where the two together have no room.
+const DASHED = 'Settings\u2014notifications'
+
+// The long word with soft hyphens in it, which a line breaks at on the web, so
+// it wraps beside the disc on a phone.
+const SOFT_HYPHENATED = 'Inter\u00ADnation\u00ADalization'
 
 // t-title's line height, which a title on one line is drawn in.
 const TITLE_LINE = 38
@@ -107,6 +116,26 @@ function discOf(container: HTMLElement) {
   return found.getBoundingClientRect()
 }
 
+// Waits for the title to be drawn: the card lays it out unseen until its
+// measure arrives, so a box read before then is the arrangement the card
+// starts from, not the one the measure picks.
+async function drawn(container: HTMLElement, text: string) {
+  await expect
+    .poll(() => {
+      for (
+        let node: HTMLElement | null = textElement(container, text);
+        node !== null && node !== container;
+        node = node.parentElement
+      ) {
+        if (getComputedStyle(node).opacity !== '1') {
+          return false
+        }
+      }
+      return true
+    })
+    .toBe(true)
+}
+
 function elementOf(container: HTMLElement, id: string) {
   const found = container.querySelector(`[data-testid="${id}"]`)
   if (!(found instanceof HTMLElement)) {
@@ -150,6 +179,10 @@ async function settled() {
 }
 
 function textBox(container: HTMLElement, text: string) {
+  return textElement(container, text).getBoundingClientRect()
+}
+
+function textElement(container: HTMLElement, text: string) {
   const found = [
     ...container.querySelectorAll('div, span, h1, h2, h3, h4, h5, h6'),
   ].find(
@@ -162,7 +195,7 @@ function textBox(container: HTMLElement, text: string) {
   if (!(found instanceof HTMLElement)) {
     throw new TypeError(`expected ${text}`)
   }
-  return found.getBoundingClientRect()
+  return found
 }
 
 describe("the spotlight card's layout", () => {
@@ -228,6 +261,7 @@ describe("the spotlight card's layout", () => {
 
   it('keeps the title beside the disc where its words fit', async () => {
     const container = await mounted('spotlight-beside', card(), PHONE)
+    await drawn(container, 'Headline')
     const disc = discOf(container)
     const title = textBox(container, 'Headline')
 
@@ -239,14 +273,17 @@ describe("the spotlight card's layout", () => {
     ['of several words', WRAPPING],
     ['in Japanese', JAPANESE],
     ['of one long Korean word', KOREAN],
+    ['of two words joined by an em dash', DASHED],
+    ['of one long word with soft hyphens', SOFT_HYPHENATED],
   ])(
     'keeps a title %s beside the disc as it wraps on a phone',
     async (_, title) => {
       const container = await mounted(
-        `spotlight-wraps-${String(title.length)}`,
+        `spotlight-wraps-${title}`,
         card({}, '1 of 3', title),
         PHONE,
       )
+      await drawn(container, title)
       const disc = discOf(container)
       const text = textBox(container, title)
 
