@@ -11,6 +11,12 @@ export { Avatar } from './components/avatar'
 export type { AvatarProps, AvatarTone } from './components/avatar'
 export { Badge } from './components/badge'
 export type { BadgeProps } from './components/badge'
+export { BarChart } from './components/bar-chart'
+export type {
+  BarChartGoal,
+  BarChartItem,
+  BarChartProps,
+} from './components/bar-chart'
 export { Breadcrumbs, BreadcrumbsItem } from './components/breadcrumbs'
 export type {
   BreadcrumbsItemProps,

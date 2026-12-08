@@ -1296,6 +1296,42 @@ headline or supporting line, or React Native's own `Text`.
 - **Nothing is read around the mark**: a screen reader reads the text once, as
   it would without the part.
 
+### BarChart
+
+`BarChart` is new, kanso-ui's small series drawn as bars, up to a couple of
+weeks, with an optional goal. It takes kanso-ui's props.
+
+```tsx
+<BarChart
+  formatValue={(minutes) => `${minutes} min`}
+  goal={{ label: '100 min goal', metLabel: 'Goal met', value: 100 }}
+  items={[
+    { label: 'Mo', value: 100 },
+    { label: 'Tu', value: 72 },
+    { isCurrent: true, label: 'Today', value: 40 },
+  ]}
+  label="Minutes read, last 7 days"
+/>
+```
+
+- **What it draws:** one column per item, each bar up to 28dp wide in `ink`, the
+  current one in `accent` with its label bold in `ink`. A zero draws a 2dp stub.
+  A goal draws a dashed rule in `outline` at its value, a check in `ink` over
+  every bar that met it, and a legend naming both.
+- **Columns turn into rows when their words do not fit.** The chart measures its
+  widest label and value against a column's width, so at the largest text sizes
+  in a phone's width, or with long labels, it draws one row per item: label,
+  bar, value. Nothing is truncated and nothing scrolls.
+- **A screen reader reads each item as one element**, "Mo, 100 min, Goal met",
+  under the chart's `label` and the goal's words. The current item reports
+  itself selected on iOS and Android, which VoiceOver and TalkBack say as
+  "selected", so name it "Today" in its label. On the web the items are a list
+  and the current one carries `aria-current`.
+- **Where it differs from the web:** kanso-ui reads the series as a visually
+  hidden table. React Native has no table element, so each item is the element a
+  screen reader reads instead. The goal rule is a row of dashes rather than a
+  dashed border, which Android draws only on a view bordered on every side.
+
 ### Upgrading to a product's own colour
 
 From 0.20.0 the library carries no product's colours. `ThemeScope`'s `product`
