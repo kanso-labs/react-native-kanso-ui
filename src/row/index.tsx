@@ -63,6 +63,11 @@ type RowContentProps = {
   readonly leading?: ReactNode
   /** A line above the headline, in label small and the muted role. */
   readonly overline?: ReactNode
+  /**
+   * The overline's own style, over the variant's: the Timeline's stacked
+   * rows set their time there in the time's own role.
+   */
+  readonly overlineStyle?: StyleProp<TextStyle>
   /** A second line under the headline, in body medium and the muted role. */
   readonly supporting?: ReactNode
   /** Content after the headline, such as an amount or a control. */
@@ -100,6 +105,7 @@ function RowContent({
   isSelected = false,
   leading,
   overline,
+  overlineStyle,
   supporting,
   trailing,
   variant = 'list',
@@ -175,7 +181,11 @@ function RowContent({
       >
         {hasContent(overline) ? (
           <NativeText
-            style={composeStyles<TextStyle>(lineRole(overlineRole), tone)}
+            style={composeStyles<TextStyle>(
+              lineRole(overlineRole),
+              tone,
+              overlineStyle,
+            )}
           >
             {overline}
           </NativeText>

@@ -201,11 +201,41 @@ const LongWords: Story = {
   ],
 }
 
+// Twice the text on a phone: the time column would take more than a quarter
+// of the width, so the timeline stacks, each time above its title and the
+// now mark's pill on its line at the start of the titles.
 const LargeText: Story = {
   args: {
     defaultEarlierExpanded: true,
   },
   decorators: [atWidth('phone'), largeText],
+}
+
+// Twice the text on a tablet, where the grown time column still takes less
+// than a quarter of the width, so the rows stay side by side.
+const LargeTextTablet: Story = {
+  args: {
+    defaultEarlierExpanded: true,
+  },
+  decorators: [atWidth('tablet'), largeText],
+}
+
+// The stacked timeline right to left: the times and the pill at the start of
+// the titles, on the right, and the line running leftward from the dot.
+const LargeTextRightToLeft: Story = {
+  args: {
+    defaultEarlierExpanded: true,
+  },
+  decorators: [
+    atWidth('phone'),
+    largeText,
+    rightToLeft,
+    (Story) => (
+      <I18nProvider locale="ar-AE">
+        <Story />
+      </I18nProvider>
+    ),
+  ],
 }
 
 export default meta
@@ -215,6 +245,8 @@ export {
   Default,
   EarlierOpen,
   LargeText,
+  LargeTextRightToLeft,
+  LargeTextTablet,
   LongWords,
   OwnWords,
   Phone,

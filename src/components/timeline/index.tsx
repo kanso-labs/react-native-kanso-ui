@@ -1,5 +1,18 @@
-import type { ComponentRef, ReactElement, ReactNode, Ref } from 'react'
-import type { StyleProp, TextStyle, ViewProps, ViewStyle } from 'react-native'
+import type {
+  ComponentRef,
+  ReactElement,
+  ReactNode,
+  Ref,
+  RefObject,
+} from 'react'
+import type {
+  HostInstance,
+  LayoutChangeEvent,
+  StyleProp,
+  TextStyle,
+  ViewProps,
+  ViewStyle,
+} from 'react-native'
 import type { DisclosureState } from 'react-stately/useDisclosureState'
 
 import {
@@ -9,13 +22,17 @@ import {
   Fragment,
   isValidElement,
   use,
+  useLayoutEffect,
   useMemo,
+  useRef,
+  useState,
 } from 'react'
 import {
   Text as NativeText,
   Platform,
   Pressable,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from 'react-native'
 import { useDisclosureState } from 'react-stately/useDisclosureState'
@@ -36,7 +53,7 @@ import {
   rowStyleOf,
   rowStyles,
 } from '../../row'
-import { useTheme } from '../../theme/scope'
+import { scopeFor, useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 import { useFontFamily } from '../../typography/fonts'
 import { familyStyle, useTypeRole } from '../../typography/roles'
@@ -56,18 +73,57 @@ import { StatusMark } from '../status-mark'
 // `t-figure-small`, Kanso's mono at 13/18 with tabular digits, in `ink-muted`
 // at the end of a 72dp column, so the minutes align; then a 16dp column with
 // the StatusMark in its middle. 72dp holds "12:45 PM" and every shorter time
-// a locale writes; a longer one wraps inside the column rather than pushing
-// the marks out of line. The 72dp and 16dp columns, the 32dp now row, its
-// 24dp pill and its 6dp sides, the 10dp dot and the 2dp line are the
-// pattern's own sizes, which no token matches, so they are literals here, as
-// on web.
+// a locale writes at the default text size; a longer one wraps inside the
+// column rather than pushing the marks out of line. The 72dp and 16dp
+// columns, the 32dp now row, its 24dp pill and its 6dp sides, the 10dp dot
+// and the 2dp line are the pattern's own sizes, which no token matches, so
+// they are literals here, as on web.
+//
+// The time column grows with the time's text, as web's, sized in `em`, does:
+// 72dp at the default text size, times the device's font scale on iOS and
+// Android and times how far the theme sets `t-figure-small` above its
+// default, as the large-text story's theme does, and never narrower than
+// 72dp. The library puts no cap on font scaling, so the column follows the
+// device's whole setting.
+//
+// **Once that column would be wider than a quarter of the timeline, the whole
+// timeline stacks**, as content that no longer fits side by side does at a
+// large text size, so the title keeps its room rather than breaking inside a
+// word: a quarter keeps about ten times the title's size beside the
+// column. Every row stacks the same way: there is no time column, the leading
+// slot keeps the mark column alone, and each time moves above its title as
+// the row's first line, start-aligned, in the same role and colour. The
+// timeline decides from its own width. It reads that width in a layout
+// effect, from its view's `offsetWidth`, which React Native's New
+// Architecture, the only one from 0.82, answers with the laid-out width
+// before the frame is drawn, as a browser does, and the update it sets is
+// drawn in that same frame; so the first frame a reader sees is already in
+// its final layout. It reads `offsetWidth` rather than
+// `getBoundingClientRect()` because the second gives the box as drawn, with
+// every transform applied, on React Native as on the web: a timeline in a
+// dialog or a sheet that scales in would be read at its scaled width, and
+// flip once `onLayout` came. `offsetWidth` is rounded to a whole number, so it
+// can differ from `onLayout`'s width by under half a point, which changes the
+// layout only at the threshold itself; `getBoundingClientRect()` stands in
+// only where a view has no `offsetWidth`. `onLayout` then keeps the width in
+// step through a rotation, a split view or a change of text size. The
+// window's width stands in only where no width can be read. A timeline
+// narrower than four columns, 288dp at the default text size, stacks there
+// too. In either layout a time breaks only between its words: every no-break
+// space in a written time, U+202F or U+00A0, such as the one a platform puts
+// before the day period, is written as a plain one, and only a single word
+// wider than its room, such as a day period written out, breaks inside
+// itself. A product's own `timeLabel` is drawn as it is given. The reading
+// order and every name stay as they are.
 //
 // The mark for now is a row on the same columns, 32dp tall: in the time
 // column, the time in a 24dp pill of `accent` with `on-accent` text, mono at
 // 12/16 and 600; across the rest, a 10dp `accent` dot centred on the mark
 // column and a 2dp `accent` line from it to the end. A time too long for the
-// column, in a long locale or at a large text size, wraps inside the pill,
-// which grows from 24dp to hold it, with the dot and the line centred on it.
+// column, in a long locale, wraps inside the pill, which grows from 24dp to
+// hold it, with the dot and the line centred on it. Stacked, the dot keeps
+// the mark column and the line the rest, and the pill sits on the line at
+// the start of the content column, as wide as its time.
 // A screen reader meets it
 // in its place among the rows, reading `nowLabel`, "Now, 2:15 pm", while the
 // drawn time is hidden from it so it is not read twice. It is not a control
@@ -147,8 +203,17 @@ const UNSEEN = {
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see above
 } as TextStyle
 
-// The pattern's own sizes; see the comment at the top.
+// The pattern's own sizes; see the comment at the top. The time column is
+// its width at the default text size.
 const TIME_COLUMN = 72
+// How many time columns wide a timeline has to be to draw one; narrower, it
+// stacks.
+const STACK_AT = 4
+
+// No overrides, as one object for good, so the default theme is resolved
+// once; see defaultFigureSize.
+const DEFAULT_OVERRIDES = {}
+
 const MARK_COLUMN = 16
 const NOW_ROW = 32
 const PILL = 24
@@ -202,6 +267,14 @@ const styles = StyleSheet.create({
   noHairline: {
     borderTopWidth: 0,
   },
+  // A stacked now mark's content column, the pill at its start on the line.
+  nowContent: {
+    alignItems: 'flex-start',
+    flexGrow: 1,
+    flexShrink: 1,
+    justifyContent: 'center',
+    minWidth: 0,
+  },
   // The mark column and the line after it, as one run.
   nowTrack: {
     alignItems: 'center',
@@ -209,11 +282,11 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     minWidth: 0,
   },
-  // The time column, its time at the end so the minutes align.
+  // The time column, its time at the end so the minutes align. Its width is
+  // the timeline's; see `columnOf`.
   timeColumn: {
     alignItems: 'flex-end',
     flexShrink: 0,
-    width: TIME_COLUMN,
   },
 })
 
@@ -275,6 +348,24 @@ const stylesOf = themedStyles(({ colors, radii, spacing, typography }) =>
       lineHeight: typography.tCaptionLineHeight,
       textAlign: 'center',
     },
+    // A stacked now mark's line, under the pill, from the dot to the end of
+    // the row: back across the gap before the content column to the dot's
+    // edge, and centred on the pill.
+    stackedLine: {
+      backgroundColor: colors.accent,
+      borderRadius: LINE / 2,
+      end: 0,
+      height: LINE,
+      marginTop: -LINE / 2,
+      position: 'absolute',
+      start: -(spacing.kansoMd + (MARK_COLUMN - DOT) / 2),
+      top: '50%',
+    },
+    // A stacked row's time, its first line, at the start like the title.
+    stackedTime: {
+      color: colors.inkMuted,
+      fontVariant: ['tabular-nums'],
+    },
     // The time as a row draws it, in `ink-muted` at the end of its column and
     // no wider than it, so a word longer than the column, such as a day
     // period written out at a large text size, breaks inside itself there,
@@ -288,6 +379,16 @@ const stylesOf = themedStyles(({ colors, radii, spacing, typography }) =>
     },
   }),
 )
+
+/**
+ * The timeline's view as its width is read from it: a `HostInstance` on iOS,
+ * Android and the web alike, though a test renderer's stand-in has neither
+ * `offsetWidth` nor `getBoundingClientRect`, so the timeline reads each only
+ * where it is there.
+ */
+type Measurable = Partial<
+  Pick<HostInstance, 'getBoundingClientRect' | 'offsetWidth'>
+>
 
 type TimelineItemProps = {
   /**
@@ -395,15 +496,69 @@ type TimeWriter = (time: Date) => string
 // From the timeline to its rows: how a time is written.
 const TimeWriterContext = createContext<null | TimeWriter>(null)
 
+// From the timeline to its rows, its fold and its now mark: how wide the
+// time column is, or `undefined` when the timeline stacks and draws none.
+const TimeColumnContext = createContext<number | undefined>(TIME_COLUMN)
+
 // From the timeline to each row: whether it draws no hairline above it, as
 // the timeline's first row and the row after the now mark do not.
 const FirstInRunContext = createContext(false)
+
+// Hands the timeline's view to its own ref, which its width is read from, and
+// to the call site's, and takes both back as the view goes. The timeline
+// keeps the one it builds for as long as the call site's ref stays the same,
+// since React detaches a ref that changes and attaches the new one at every
+// commit, which would hand the call site `null` and the view again on each
+// render.
+function bothRefs(
+  own: RefObject<Measurable | null>,
+  theirs: Ref<HostInstance> | undefined,
+) {
+  return (node: HostInstance) => {
+    own.current = node
+    const cleanup = typeof theirs === 'function' ? theirs(node) : undefined
+    if (theirs != null && typeof theirs !== 'function') {
+      theirs.current = node
+    }
+
+    return () => {
+      own.current = null
+      if (typeof cleanup === 'function') {
+        cleanup()
+      } else if (typeof theirs === 'function') {
+        theirs(null)
+      } else if (theirs != null) {
+        theirs.current = null
+      }
+    }
+  }
+}
 
 // The fold's chevron, turned or not, in `ink-muted`. A call rather than JSX
 // written at the prop, which is what react-perf's jsx-no-jsx-as-prop is
 // after; the React Compiler memoises the result on its inputs.
 function chevronFor(isExpanded: boolean, color: string) {
   return <ExpandChevron color={color} isExpanded={isExpanded} />
+}
+
+// How wide the time column is, or `undefined` when the timeline stacks; see
+// the comment at the top. `fontScale` is the device's, `figureSize` the size
+// the theme sets the time in and `width` the timeline's.
+function columnOf(fontScale: number, figureSize: number, width: number) {
+  const column = Math.max(
+    TIME_COLUMN,
+    TIME_COLUMN * fontScale * (figureSize / defaultFigureSize()),
+  )
+  return column > width / STACK_AT ? undefined : column
+}
+
+// The size `t-figure-small` is at by default, which the time column's 72dp
+// is drawn for. The type is the same in both schemes and under every product
+// theme, so it is read once, from the light defaults, through an overrides
+// object that is always the same one, which scopeFor keeps its resolved
+// theme for, rather than resolving the whole theme on every render.
+function defaultFigureSize() {
+  return scopeFor('light', DEFAULT_OVERRIDES).theme.typography.tFigureSmallSize
 }
 
 // The fold over the rows before now that are done; see the comment at the
@@ -496,30 +651,50 @@ function isItem(child: unknown): child is ReactElement<TimelineItemProps> {
 }
 
 // The two leading columns, the time and the mark, which every row and the
-// fold draw so they line up.
+// fold draw so they line up; the mark's alone when the timeline stacks.
 function Lead({
   children,
   time,
 }: {
   readonly children: ReactNode
-  /** The time written, `t-figure-small` in `ink-muted`; none on the fold. */
+  /**
+   * The time written, `t-figure-small` in `ink-muted`; none on the fold,
+   * nor on a stacked row, which writes it above its title.
+   */
   readonly time: ReactNode
 }) {
   const own = stylesOf(useTheme())
   const figure = useTypeRole('tFigureSmall')
+  const column = use(TimeColumnContext)
 
   return (
     <View style={composeStyles<ViewStyle>(styles.lead, own.lead)}>
-      <View style={styles.timeColumn}>
-        {time === undefined ? null : (
-          <NativeText style={composeStyles<TextStyle>(figure, own.time)}>
-            {time}
-          </NativeText>
-        )}
-      </View>
+      {column === undefined ? null : (
+        <View style={timeColumnOf(column)}>
+          {time === undefined ? null : (
+            <NativeText style={composeStyles<TextStyle>(figure, own.time)}>
+              {time}
+            </NativeText>
+          )}
+        </View>
+      )}
       <View style={styles.markColumn}>{children}</View>
     </View>
   )
+}
+
+// Keeps the timeline's width as it is laid out, and hands the event on to the
+// call site. Built by a call rather than declared in the component, which is
+// what react-perf's jsx-no-new-function-as-prop is after; the React Compiler
+// memoises the result on its inputs.
+function measured(
+  set: (width: number) => void,
+  then: ((event: LayoutChangeEvent) => void) | undefined,
+) {
+  return (event: LayoutChangeEvent) => {
+    set(event.nativeEvent.layout.width)
+    then?.(event)
+  }
 }
 
 // The mark for now, in its place among the rows; see the comment at the top.
@@ -533,6 +708,14 @@ function NowMark({
   const theme = useTheme()
   const own = stylesOf(theme)
   const mono = familyStyle(useFontFamily(theme.typography.fontFamilyMono, 600))
+  const column = use(TimeColumnContext)
+  const pill = (
+    <View style={own.pill}>
+      <NativeText style={composeStyles<TextStyle>(mono, own.pillText)}>
+        {time}
+      </NativeText>
+    </View>
+  )
 
   return (
     <View
@@ -542,19 +725,39 @@ function NowMark({
       role={listItemRole()}
       style={own.now}
     >
-      <View {...HIDDEN} style={styles.timeColumn}>
-        <View style={own.pill}>
-          <NativeText style={composeStyles<TextStyle>(mono, own.pillText)}>
-            {time}
-          </NativeText>
-        </View>
-      </View>
-      <View {...HIDDEN} style={styles.nowTrack}>
-        <View style={own.dot} />
-        <View style={own.line} />
-      </View>
+      {column === undefined ? (
+        <>
+          <View {...HIDDEN} style={styles.markColumn}>
+            <View style={own.dot} />
+          </View>
+          <View {...HIDDEN} style={styles.nowContent}>
+            <View style={own.stackedLine} />
+            {pill}
+          </View>
+        </>
+      ) : (
+        <>
+          <View {...HIDDEN} style={timeColumnOf(column)}>
+            {pill}
+          </View>
+          <View {...HIDDEN} style={styles.nowTrack}>
+            <View style={own.dot} />
+            <View style={own.line} />
+          </View>
+        </>
+      )}
     </View>
   )
+}
+
+// A written time with a plain space wherever the formatter put a no-break
+// one, U+202F or U+00A0, as Android's ICU does before the day period, "11:20
+// AM". A no-break space gives Android's line breaker no place to break, so
+// a time too long for its room would break inside a number; a plain one
+// breaks between the words, as web writes it. A product's own `timeLabel` is
+// drawn as it is given.
+function plainSpaced(written: string) {
+  return written.replaceAll(/[\u00A0\u202F]/gu, ' ')
 }
 
 // A row's two leading columns: its time, written, and its StatusMark.
@@ -611,6 +814,12 @@ function runOf(
   ))
 }
 
+// The time column at `width`, its time at the end. Built by a call, which
+// the React Compiler memoises on its input.
+function timeColumnOf(width: number) {
+  return composeStyles<ViewStyle>(styles.timeColumn, { width })
+}
+
 /**
  * The day in time order: rows with a time, a status mark and a title, a mark
  * for now between them, and the done rows before now folded behind a
@@ -643,17 +852,44 @@ function Timeline({
   now,
   nowLabel,
   onEarlierExpandedChange,
+  onLayout,
+  ref,
   ...props
 }: TimelineProps) {
   const locale = useLocaleOf(undefined)
   const messages = useMessages()
+  const dimensions = useWindowDimensions()
+  const figureSize = useTheme().typography.tFigureSmallSize
+  // The timeline's width, which decides whether it stacks: read before the
+  // first frame is drawn and kept as it is laid out, and the window's only
+  // where none can be read; see the comment at the top.
+  const [width, setWidth] = useState<number | undefined>(undefined)
+  const own = useRef<Measurable>(null)
+  const column = columnOf(
+    dimensions.fontScale,
+    figureSize,
+    width ?? dimensions.width,
+  )
   const write = useMemo<TimeWriter>(() => {
     const formatter = new Intl.DateTimeFormat(
       locale,
       timeOptionsOf(formatOptions),
     )
-    return (time) => formatter.format(time)
+    return (time) => plainSpaced(formatter.format(time))
   }, [formatOptions, locale])
+
+  const combined = useMemo(() => bothRefs(own, ref), [ref])
+
+  // The laid-out width, which leaves out any transform, as `onLayout`'s does;
+  // the drawn box only where a view has no `offsetWidth`. See the comment at
+  // the top.
+  useLayoutEffect(() => {
+    const view = own.current
+    const read = view?.offsetWidth ?? view?.getBoundingClientRect?.().width
+    if (read !== undefined && read > 0) {
+      setWidth(read)
+    }
+  }, [])
 
   // Where each row goes; see the comment at the top.
   const items = rowsOf(children)
@@ -670,28 +906,33 @@ function Timeline({
 
   return (
     <TimeWriterContext value={write}>
-      <View {...props}>
-        {earlier.length === 0 ? null : (
-          <EarlierPart
-            defaultExpanded={defaultEarlierExpanded}
-            isExpanded={isEarlierExpanded}
-            label={earlierLabel ?? messages.earlier}
-            onExpandedChange={onEarlierExpandedChange}
-            supporting={
-              earlierCount === undefined
-                ? doneCountFor(earlier.length, locale)
-                : earlierCount(earlier.length)
-            }
-          >
-            {runOf(earlier, false)}
-          </EarlierPart>
-        )}
-        <View role={listRole()}>
-          {runOf(inView.slice(0, markAt), earlier.length === 0)}
-          <NowMark label={nowLabel ?? nowFor(nowTime, locale)} time={nowTime} />
-          {runOf(inView.slice(markAt), true)}
+      <TimeColumnContext value={column}>
+        <View {...props} onLayout={measured(setWidth, onLayout)} ref={combined}>
+          {earlier.length === 0 ? null : (
+            <EarlierPart
+              defaultExpanded={defaultEarlierExpanded}
+              isExpanded={isEarlierExpanded}
+              label={earlierLabel ?? messages.earlier}
+              onExpandedChange={onEarlierExpandedChange}
+              supporting={
+                earlierCount === undefined
+                  ? doneCountFor(earlier.length, locale)
+                  : earlierCount(earlier.length)
+              }
+            >
+              {runOf(earlier, false)}
+            </EarlierPart>
+          )}
+          <View role={listRole()}>
+            {runOf(inView.slice(0, markAt), earlier.length === 0)}
+            <NowMark
+              label={nowLabel ?? nowFor(nowTime, locale)}
+              time={nowTime}
+            />
+            {runOf(inView.slice(markAt), true)}
+          </View>
         </View>
-      </View>
+      </TimeColumnContext>
     </TimeWriterContext>
   )
 }
@@ -714,8 +955,10 @@ function TimelineItem({
 }: TimelineItemProps) {
   const write = use(TimeWriterContext)
   const firstInRun = use(FirstInRunContext)
+  const isStacked = use(TimeColumnContext) === undefined
   const theme = useTheme()
   const own = stylesOf(theme)
+  const figure = useTypeRole('tFigureSmall')
   const written = timeLabel ?? write?.(time) ?? time.toISOString()
 
   return (
@@ -733,7 +976,9 @@ function TimelineItem({
         style={composeStyles<ViewStyle>(styles.content, own.content)}
       >
         <RowContent
-          leading={rowLead(shape, state, written)}
+          leading={rowLead(shape, state, isStacked ? undefined : written)}
+          overline={isStacked ? written : undefined}
+          overlineStyle={composeStyles<TextStyle>(figure, own.stackedTime)}
           supporting={supporting}
           variant="kanso"
         >
@@ -775,16 +1020,18 @@ function triggerNameOf(label: string, count: string, locale: string) {
 }
 
 // The list comma between the disclosure's two lines on the web, where the
-// trigger is named by its content: the comma itself unseen, and any space
-// around it, such as the one after ", " or before Arabic's " و", as plain
-// text, so the name keeps the space where the comma has one.
+// trigger is named by its content: the comma unseen, with any space before
+// it, such as Arabic's " و" starts with, since a plain space there is a
+// place to break the line, which leaves an empty line under a title that
+// ends near its edge. A space after it, such as the one after ", ", stays
+// plain text, which collapses at the end of the line, so the name keeps the
+// space where the comma has one.
 function unseenSeparator(locale: string) {
-  const [, before = '', comma = '', after = ''] =
-    /^(\s*)(.*?)(\s*)$/su.exec(listSeparatorFor(locale)) ?? []
+  const [, comma = '', after = ''] =
+    /^(.*?)(\s*)$/su.exec(listSeparatorFor(locale)) ?? []
 
   return (
     <>
-      {before}
       <NativeText style={UNSEEN}>{comma}</NativeText>
       {after}
     </>
