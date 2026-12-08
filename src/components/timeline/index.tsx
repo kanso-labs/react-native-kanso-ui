@@ -94,17 +94,26 @@ import { StatusMark } from '../status-mark'
 // slot keeps the mark column alone, and each time moves above its title as
 // the row's first line, start-aligned, in the same role and colour. The
 // timeline decides from its own width. It reads that width in a layout
-// effect, from its view's `getBoundingClientRect()`, which React Native's
-// New Architecture, the only one from 0.82, answers with the laid-out width
+// effect, from its view's `offsetWidth`, which React Native's New
+// Architecture, the only one from 0.82, answers with the laid-out width
 // before the frame is drawn, as a browser does, and the update it sets is
 // drawn in that same frame; so the first frame a reader sees is already in
-// its final layout. `onLayout` then keeps it in step through a rotation, a
-// split view or a change of text size. The window's width stands in only
-// where no width can be read. A timeline narrower than four columns, 288dp
-// at the default text size, stacks there too. In either layout a time breaks
-// only between its words, where a platform's no-break space before the day
-// period is written as a plain one, and only a single word wider than its
-// room, such as a day period written out, breaks inside itself. The reading
+// its final layout. It reads `offsetWidth` rather than
+// `getBoundingClientRect()` because the second gives the box as drawn, with
+// every transform applied, on React Native as on the web: a timeline in a
+// dialog or a sheet that scales in would be read at its scaled width, and
+// flip once `onLayout` came. `offsetWidth` is rounded to a whole number, so it
+// can differ from `onLayout`'s width by under half a point, which changes the
+// layout only at the threshold itself; `getBoundingClientRect()` stands in
+// only where a view has no `offsetWidth`. `onLayout` then keeps the width in
+// step through a rotation, a split view or a change of text size. The
+// window's width stands in only where no width can be read. A timeline
+// narrower than four columns, 288dp at the default text size, stacks there
+// too. In either layout a time breaks only between its words: every no-break
+// space in a written time, U+202F or U+00A0, such as the one a platform puts
+// before the day period, is written as a plain one, and only a single word
+// wider than its room, such as a day period written out, breaks inside
+// itself. A product's own `timeLabel` is drawn as it is given. The reading
 // order and every name stay as they are.
 //
 // The mark for now is a row on the same columns, 32dp tall: in the time
@@ -373,10 +382,13 @@ const stylesOf = themedStyles(({ colors, radii, spacing, typography }) =>
 
 /**
  * The timeline's view as its width is read from it: a `HostInstance` on iOS,
- * Android and the web alike, though a test renderer's stand-in has no
- * `getBoundingClientRect`, so the timeline reads it only where it is there.
+ * Android and the web alike, though a test renderer's stand-in has neither
+ * `offsetWidth` nor `getBoundingClientRect`, so the timeline reads each only
+ * where it is there.
  */
-type Measurable = Partial<Pick<HostInstance, 'getBoundingClientRect'>>
+type Measurable = Partial<
+  Pick<HostInstance, 'getBoundingClientRect' | 'offsetWidth'>
+>
 
 type TimelineItemProps = {
   /**
@@ -493,8 +505,11 @@ const TimeColumnContext = createContext<number | undefined>(TIME_COLUMN)
 const FirstInRunContext = createContext(false)
 
 // Hands the timeline's view to its own ref, which its width is read from, and
-// to the call site's, and takes both back as the view goes. Built by a call,
-// as `measured` is.
+// to the call site's, and takes both back as the view goes. The timeline
+// keeps the one it builds for as long as the call site's ref stays the same,
+// since React detaches a ref that changes and attaches the new one at every
+// commit, which would hand the call site `null` and the view again on each
+// render.
 function bothRefs(
   own: RefObject<Measurable | null>,
   theirs: Ref<HostInstance> | undefined,
@@ -863,8 +878,14 @@ function Timeline({
     return (time) => plainSpaced(formatter.format(time))
   }, [formatOptions, locale])
 
+  const combined = useMemo(() => bothRefs(own, ref), [ref])
+
+  // The laid-out width, which leaves out any transform, as `onLayout`'s does;
+  // the drawn box only where a view has no `offsetWidth`. See the comment at
+  // the top.
   useLayoutEffect(() => {
-    const read = own.current?.getBoundingClientRect?.().width
+    const view = own.current
+    const read = view?.offsetWidth ?? view?.getBoundingClientRect?.().width
     if (read !== undefined && read > 0) {
       setWidth(read)
     }
@@ -886,11 +907,7 @@ function Timeline({
   return (
     <TimeWriterContext value={write}>
       <TimeColumnContext value={column}>
-        <View
-          {...props}
-          onLayout={measured(setWidth, onLayout)}
-          ref={bothRefs(own, ref)}
-        >
+        <View {...props} onLayout={measured(setWidth, onLayout)} ref={combined}>
           {earlier.length === 0 ? null : (
             <EarlierPart
               defaultExpanded={defaultEarlierExpanded}

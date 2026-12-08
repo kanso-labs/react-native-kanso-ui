@@ -173,8 +173,8 @@ const FORMAT = Object.getOwnPropertyDescriptor(
 ) ?? { configurable: true }
 
 // What a ref to a view receives under React Native's Jest preset: its mock
-// of View, which has no getBoundingClientRect, so a timeline reads no width
-// from it unless a test gives it one.
+// of View, which has neither offsetWidth nor getBoundingClientRect, so a
+// timeline reads no width from it unless a test gives it one.
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the preset's View is a class
 const STAND_IN = (View as unknown as { prototype: object }).prototype
 
@@ -367,11 +367,18 @@ function luminanceOf(colour: string) {
 }
 
 // Every view `width` wide as it is read before the first frame is drawn, as
-// a device's views are, the timeline's being the one that reads it.
-function measuresAs(width: number) {
+// a device's views are, the timeline's being the one that reads it: laid out
+// that wide, as `offsetWidth` gives it, rounded, and drawn that wide, as
+// `getBoundingClientRect()` gives it. `box` is the drawn width with the
+// transforms around it applied, where those leave it narrower than its layout.
+function measuresAs(width: number, box = width) {
+  Object.defineProperty(STAND_IN, 'offsetWidth', {
+    configurable: true,
+    get: () => Math.round(width),
+  })
   Object.defineProperty(STAND_IN, 'getBoundingClientRect', {
     configurable: true,
-    value: () => ({ height: 400, width, x: 0, y: 0 }),
+    value: () => ({ height: 400, width: box, x: 0, y: 0 }),
   })
 }
 
@@ -476,6 +483,7 @@ beforeEach(() => {
 
 afterEach(() => {
   Reflect.deleteProperty(STAND_IN, 'getBoundingClientRect')
+  Reflect.deleteProperty(STAND_IN, 'offsetWidth')
   Object.defineProperty(Intl.DateTimeFormat.prototype, 'format', FORMAT)
   Dimensions.set(INITIAL)
   jest.restoreAllMocks()
@@ -1145,6 +1153,34 @@ describe('Timeline', () => {
         expect(columns()).toEqual([144, 144])
       })
 
+      it('decides its first frame from its laid-out width, not from a container scaling in around it', async () => {
+        Dimensions.set({
+          screen: { ...INITIAL.screen, fontScale: 2, width: 360 },
+          window: { ...INITIAL.window, fontScale: 2, width: 360 },
+        })
+        // A dialog scaling in from 90%: laid out 600 wide, room for the
+        // 144dp column, and drawn 540 wide, which has none.
+        measuresAs(600, 540)
+        await drawn()
+
+        expect(columns()).toEqual([144, 144])
+        await laidOut(600)
+
+        expect(columns()).toEqual([144, 144])
+      })
+
+      it('reads its drawn box where its view has no offsetWidth', async () => {
+        Dimensions.set({
+          screen: { ...INITIAL.screen, fontScale: 2, width: 360 },
+          window: { ...INITIAL.window, fontScale: 2, width: 360 },
+        })
+        measuresAs(768)
+        Reflect.deleteProperty(STAND_IN, 'offsetWidth')
+        await drawn()
+
+        expect(columns()).toEqual([144, 144])
+      })
+
       it.each([
         [360, [undefined, undefined]],
         [768, [144, 144]],
@@ -1170,6 +1206,34 @@ describe('Timeline', () => {
             props: expect.objectContaining({ testID: 'timeline' }),
           }),
         )
+      })
+
+      it("hands its view to a call site's callback ref once, however often it renders, and takes it back once", async () => {
+        const ref = jest.fn<(view: ComponentRef<typeof View> | null) => void>()
+        const tree = (now: Date) => (
+          <ThemeScope scheme="light" theme={NO_THEME}>
+            <I18nProvider locale="en-US">
+              <Timeline now={now} ref={ref} testID="timeline">
+                {DAY}
+              </Timeline>
+            </I18nProvider>
+          </ThemeScope>
+        )
+        await render(tree(NOW))
+        await screen.rerender(tree(new Date(NOW.getTime() + 60_000)))
+        await laidOut(768)
+        await laidOut(360)
+        await screen.rerender(tree(new Date(NOW.getTime() + 120_000)))
+
+        // Each call as `view` or `null`: a view's own value is too large for
+        // a failure to print. The test above pins which view it is.
+        const handed = () =>
+          ref.mock.calls.map(([view]) => (view === null ? null : 'view'))
+
+        expect(handed()).toEqual(['view'])
+        await screen.unmount()
+
+        expect(handed()).toEqual(['view', null])
       })
 
       it('resolves the default theme no more than once, however often it renders', async () => {
