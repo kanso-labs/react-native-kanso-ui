@@ -964,6 +964,30 @@ A test that read a segmented meter's value as `'2/4'` reads `'2 of 4'` now. On
 iOS and Android a caption of the call site's is still read after the value, as
 part of it: "2 of 4, Target 3".
 
+### Kanso's Timeline
+
+`Timeline` is new, kanso-ui's day in time order: `Timeline.Item` rows with a
+time, a `StatusMark` and a title on Kanso's list row, a mark for now between
+them, and the rows before now that are done folded behind a disclosure that says
+how many it holds. It takes the web's props, and `now` is the product's, since
+the timeline keeps no clock.
+
+- **Every time is written with `Intl.DateTimeFormat`** in the `I18nProvider`'s
+  locale and `formatOptions`. Options that pick no field, such as `timeZone`
+  alone, keep the default hour and minute.
+- **A row is one element to a screen reader**, its time, title and supporting
+  line, with its action an element of its own. The now mark is read in its place
+  as "Now, 2:15 pm" and takes no focus. The disclosure is a button named
+  "Earlier, 5 done" that says whether it is open.
+- **The rows are Views, not a list**: React Native has no `<ul>`, `<li>` or
+  `<time>`, so only the web's rows carry the list roles, where a screen reader
+  announces them.
+- **A long time wraps inside its 72dp column**, in the row and in the now mark's
+  pill, rather than pushing the marks out of line. The earlier part opens to its
+  own height and snaps open under reduced motion.
+- **No forced colours**: iOS and Android draw none, and React Native Web has no
+  mode of its own to keep the now mark's fills in.
+
 ### Upgrading to a product's own colour
 
 From 0.20.0 the library carries no product's colours. `ThemeScope`'s `product`

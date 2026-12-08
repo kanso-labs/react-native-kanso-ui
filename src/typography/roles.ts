@@ -34,6 +34,7 @@ type TypeRole =
   | 'tCaption'
   | 'tDisplay'
   | 'tFigure'
+  | 'tFigureSmall'
   | 'tHeadline'
   | 'titleLarge'
   | 'titleMedium'
@@ -110,6 +111,7 @@ const stylesOf = themedStyles(({ typography }) =>
     tCaption: roleStyle(typography, 'tCaption'),
     tDisplay: roleStyle(typography, 'tDisplay'),
     tFigure: roleStyle(typography, 'tFigure'),
+    tFigureSmall: roleStyle(typography, 'tFigureSmall'),
     tHeadline: roleStyle(typography, 'tHeadline'),
     titleLarge: roleStyle(typography, 'titleLarge'),
     titleMedium: roleStyle(typography, 'titleMedium'),

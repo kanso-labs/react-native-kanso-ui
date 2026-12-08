@@ -1,0 +1,736 @@
+import type { ComponentRef, ReactElement, ReactNode, Ref } from 'react'
+import type { StyleProp, TextStyle, ViewProps, ViewStyle } from 'react-native'
+import type { DisclosureState } from 'react-stately/useDisclosureState'
+
+import {
+  Children,
+  cloneElement,
+  createContext,
+  Fragment,
+  isValidElement,
+  use,
+  useMemo,
+} from 'react'
+import {
+  Text as NativeText,
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+} from 'react-native'
+import { useDisclosureState } from 'react-stately/useDisclosureState'
+
+import type { StatusMarkShape, StatusMarkState } from '../status-mark'
+
+import { warnOnce } from '../../deprecation'
+import { ExpandChevron } from '../../disclosure/chevron'
+import { OpeningPanel } from '../../disclosure/panel'
+import { ClockGlyph } from '../../glyphs'
+import { doneCountFor, listSeparatorFor, nowFor } from '../../i18n'
+import { useLocaleOf, useMessages } from '../../i18n/provider'
+import { usePressFeedback } from '../../press'
+import {
+  hasContent,
+  RowContent,
+  rowContentColor,
+  rowStyleOf,
+  rowStyles,
+} from '../../row'
+import { useTheme } from '../../theme/scope'
+import { composeStyles, themedStyles } from '../../theme/styles'
+import { useFontFamily } from '../../typography/fonts'
+import { familyStyle, useTypeRole } from '../../typography/roles'
+import { StatusMark } from '../status-mark'
+
+// kanso-ui's Timeline: the day in time order, as Kanso's Timeline pattern
+// draws it, with rows that have a time, a status mark and a title, a mark for
+// now between them, and the part before now folded away. Material Design has
+// no timeline, so the rows are Kanso's ListItem row, src/row's `kanso`
+// variant, with its 60dp floor, 16dp in, 12dp between the slots, its title
+// and its meta line, and a leading slot of the timeline's own. A 1dp
+// `divider` hairline runs between every two rows, the disclosure and the
+// rows it folds included, and none next to the now mark.
+//
+// The leading slot is two columns, the same on every row, so the times, the
+// marks and the titles line up down the whole timeline: the time in
+// `t-figure-small`, Kanso's mono at 13/18 with tabular digits, in `ink-muted`
+// at the end of a 72dp column, so the minutes align; then a 16dp column with
+// the StatusMark in its middle. 72dp holds "12:45 PM" and every shorter time
+// a locale writes; a longer one wraps inside the column rather than pushing
+// the marks out of line. The 72dp and 16dp columns, the 32dp now row, its
+// 24dp pill, the 10dp dot and the 2dp line are the pattern's own sizes, which
+// no token matches, so they are literals here, as on web.
+//
+// The mark for now is a row on the same columns, 32dp tall: in the time
+// column, the time in a 24dp pill of `accent` with `on-accent` text, mono at
+// 12/16 and 600; across the rest, a 10dp `accent` dot centred on the mark
+// column and a 2dp `accent` line from it to the end. A time too long for the
+// column, in a long locale or at a large text size, wraps inside the pill,
+// which grows from 24dp to hold it, with the dot and the line centred on it.
+// A screen reader meets it
+// in its place among the rows, reading `nowLabel`, "Now, 2:15 pm", while the
+// drawn time is hidden from it so it is not read twice. It is not a control
+// and takes no focus.
+//
+// The rows before now that are done fold behind a disclosure at the top, a
+// row on the same columns with a clock in the mark column, "Earlier" as its
+// title, how many rows it holds as its meta line, "5 done", and a chevron at
+// the end, all in `ink-muted` but the title. It is drawn here rather than
+// through the library's Disclosure, as web's is, since that one's header is
+// the lists page's row rather than Kanso's, and its panel insets what it
+// holds, which would pull the earlier rows off the columns. It shares the
+// behaviour: React Stately's disclosure state, src/disclosure's chevron and
+// its panel, which opens to its own height and snaps under reduced motion.
+// The trigger is Kanso's interactive row, a button that says whether it is
+// expanded, with Kanso's pressed layer, ripple and inset ring. It is named
+// by both its lines, "Earlier, 5 done", joined by the locale's list comma,
+// so a screen reader pauses between them.
+//
+// A row before now that is late, under way or still to come stays in view,
+// above the mark, since it still needs the reader; only what is done folds
+// away. The timeline reads each row's `time` and `state` for that, so its
+// rows are its direct children, in time order, and it does not sort them.
+// Fragments among them are flattened, so rows mapped inside one work; any
+// other child is skipped, which a development build warns of, rather than
+// breaking the timeline.
+//
+// **A screen reader reads each row as one element**: its time, its title and
+// its supporting line, with the mark hidden as StatusMark's always is. A row's
+// action stays an element of its own beside it. React Native has no `<ul>`,
+// `<li>` or `<time>`, so on the web the lists and their items take the `list`
+// and `listitem` roles instead, and iOS and Android, whose screen readers do
+// not announce a list, take none.
+//
+// The timeline owns no clock. `now` is the product's, which keeps a test the
+// same as a device, and every time is written with `Intl.DateTimeFormat` in
+// the I18nProvider's locale, in the zone `formatOptions` names, or the
+// device's. iOS and Android draw no forced colours, and React Native Web has
+// no forced-colour mode of its own to keep the now mark's fills in, so this
+// timeline does not repaint them there as web's does.
+
+// How a time is written when the call site says nothing else: the hour and
+// two-digit minutes, in the locale's own clock.
+const DEFAULT_FORMAT: Intl.DateTimeFormatOptions = {
+  hour: 'numeric',
+  minute: '2-digit',
+}
+
+// The options that pick a field to write, any of which replaces the default
+// hour and minute. The rest, such as `timeZone` or `hourCycle`, say how.
+const FIELDS = [
+  'dateStyle',
+  'day',
+  'dayPeriod',
+  'fractionalSecondDigits',
+  'hour',
+  'minute',
+  'month',
+  'second',
+  'timeStyle',
+  'weekday',
+  'year',
+] as const satisfies readonly (keyof Intl.DateTimeFormatOptions)[]
+
+// The pattern's own sizes; see the comment at the top.
+const TIME_COLUMN = 72
+const MARK_COLUMN = 16
+const NOW_ROW = 32
+const PILL = 24
+const DOT = 10
+const LINE = 2
+// The clock in the fold's mark column, a large mark's size.
+const CLOCK = 16
+
+// What hides a part from a screen reader on every platform.
+const HIDDEN = {
+  accessibilityElementsHidden: true,
+  'aria-hidden': true,
+  importantForAccessibility: 'no-hide-descendants',
+} as const
+
+function listItemRole() {
+  return Platform.OS === 'web' ? ('listitem' as const) : undefined
+}
+
+// The list roles, which only the web's screen readers announce.
+function listRole() {
+  return Platform.OS === 'web' ? ('list' as const) : undefined
+}
+
+const styles = StyleSheet.create({
+  // A row's time, title and supporting line, read as one element.
+  content: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  // The two leading columns: the time, then the mark.
+  lead: {
+    alignItems: 'center',
+    flexDirection: 'row',
+  },
+  // The mark column, its mark in the middle.
+  markColumn: {
+    alignItems: 'center',
+    flexShrink: 0,
+    justifyContent: 'center',
+    width: MARK_COLUMN,
+  },
+  // A row that draws no hairline above it: the first of the timeline, and
+  // the row after the now mark, which nothing rules off.
+  noHairline: {
+    borderTopWidth: 0,
+  },
+  // The mark column and the line after it, as one run.
+  nowTrack: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    flexGrow: 1,
+    minWidth: 0,
+  },
+  // The time column, its time at the end so the minutes align.
+  timeColumn: {
+    alignItems: 'flex-end',
+    flexShrink: 0,
+    width: TIME_COLUMN,
+  },
+})
+
+const stylesOf = themedStyles(({ colors, radii, spacing, typography }) =>
+  StyleSheet.create({
+    content: {
+      gap: spacing.kansoMd,
+    },
+    // The now mark's dot, centred on the mark column.
+    dot: {
+      backgroundColor: colors.accent,
+      borderRadius: radii.kansoPill,
+      flexShrink: 0,
+      height: DOT,
+      marginHorizontal: (MARK_COLUMN - DOT) / 2,
+      width: DOT,
+    },
+    lead: {
+      gap: spacing.kansoMd,
+    },
+    // The now mark's line, from the dot to the end of the row.
+    line: {
+      backgroundColor: colors.accent,
+      borderRadius: LINE / 2,
+      flexGrow: 1,
+      height: LINE,
+      marginStart: -(MARK_COLUMN - DOT) / 2,
+    },
+    // The now mark: a row on the same columns, 32dp tall, with nothing
+    // between it and the rows either side.
+    now: {
+      alignItems: 'center',
+      flexDirection: 'row',
+      gap: spacing.kansoMd,
+      minHeight: NOW_ROW,
+      paddingHorizontal: spacing.kansoLg,
+    },
+    // The pill the now mark's time sits in, `accent`, 24dp tall with 8dp
+    // either side.
+    pill: {
+      alignItems: 'center',
+      backgroundColor: colors.accent,
+      borderRadius: radii.kansoPill,
+      justifyContent: 'center',
+      maxWidth: '100%',
+      minHeight: PILL,
+      paddingHorizontal: spacing.kansoSm,
+    },
+    // The time in the pill: Kanso's mono at 12/16 and 600, in `on-accent`.
+    pillText: {
+      color: colors.onAccent,
+      fontSize: typography.tCaptionSize,
+      fontVariant: ['tabular-nums'],
+      fontWeight: '600',
+      lineHeight: typography.tCaptionLineHeight,
+    },
+    // The time as a row draws it, in `ink-muted` at the end of its column.
+    time: {
+      color: colors.inkMuted,
+      fontVariant: ['tabular-nums'],
+      textAlign: 'right',
+    },
+  }),
+)
+
+type TimelineItemProps = {
+  /**
+   * One control at the end of the row, such as an IconButton for what the
+   * row is about. The row itself is not a control.
+   */
+  readonly action?: ReactNode
+  /** The row's title: what is happening at that time. */
+  readonly children?: ReactNode
+  readonly ref?: Ref<ComponentRef<typeof View>>
+  /**
+   * What kind of thing the row is, mapped by the product to one of
+   * StatusMark's four shapes and kept to that mapping everywhere.
+   * @default 'circle'
+   */
+  readonly shape?: StatusMarkShape
+  /**
+   * The state the mark's fill shows: `done`, `next`, `late` or `now`, for
+   * the one thing under way. A row before the timeline's `now` folds into
+   * its earlier part only when it is `done`. The mark is hidden from screen
+   * readers, so say the state in `supporting` too.
+   * @default 'next'
+   */
+  readonly state?: StatusMarkState
+  readonly style?: StyleProp<ViewStyle>
+  /**
+   * The line under the title, Kanso's meta line: what kind of thing the row
+   * is and its state in words, "First item · done".
+   */
+  readonly supporting?: ReactNode
+  /**
+   * When the row is. The timeline places it against `now` by this and
+   * writes it in its `formatOptions`, in the I18nProvider's locale.
+   */
+  readonly time: Date
+  /**
+   * The product's own words in the time column in place of the time
+   * written, such as "Tonight". The row is still placed by `time`.
+   */
+  readonly timeLabel?: ReactNode
+} & Omit<ViewProps, 'children' | 'style'>
+
+type TimelineProps = Omit<ViewProps, 'children' | 'style'> & {
+  /**
+   * `Timeline.Item`s, as its direct children, in time order. Fragments
+   * among them are flattened; any other child is skipped, with a warning in
+   * a development build.
+   */
+  readonly children?: ReactNode
+  /**
+   * Whether the earlier part is open when it keeps its own state.
+   * @default false
+   */
+  readonly defaultEarlierExpanded?: boolean
+  /**
+   * The line beside the earlier part's title, from how many rows it holds.
+   * Left unset, the library's own words, "5 done", in the I18nProvider's
+   * locale.
+   */
+  readonly earlierCount?: (count: number) => string
+  /**
+   * The earlier part's title. Left unset, the library's own word,
+   * "Earlier", in the I18nProvider's locale.
+   */
+  readonly earlierLabel?: string
+  /**
+   * How every time on the timeline is written, with `Intl.DateTimeFormat` in
+   * the I18nProvider's locale: the hour and two-digit minutes unless told
+   * otherwise. Options that pick no field, such as `timeZone`, `hourCycle`
+   * or `hour12` alone, keep that hour and minute, as `Intl.DateTimeFormat`
+   * keeps its own defaults; a field such as `hour`, `weekday` or
+   * `timeStyle` replaces them. Name a `timeZone` here to write the times in
+   * a zone other than the device's.
+   */
+  readonly formatOptions?: Intl.DateTimeFormatOptions
+  /** Whether the earlier part is open, controlled. */
+  readonly isEarlierExpanded?: boolean
+  /**
+   * The moment the now mark stands for, which places it among the rows and
+   * decides which fold away. The timeline keeps no clock of its own: move
+   * it as time passes.
+   */
+  readonly now: Date
+  /**
+   * What a screen reader hears at the now mark, in the product's words.
+   * Left unset, the library's own, "Now, 2:15 pm", with the time written as
+   * the timeline writes every other. The mark draws the time alone.
+   */
+  readonly nowLabel?: string
+  /** Called with whether the earlier part is open, as it opens or closes. */
+  readonly onEarlierExpandedChange?: (isExpanded: boolean) => void
+  readonly ref?: Ref<ComponentRef<typeof View>>
+  readonly style?: StyleProp<ViewStyle>
+}
+
+/** Writes a time on the timeline, in its locale and its format. */
+type TimeWriter = (time: Date) => string
+
+// From the timeline to its rows: how a time is written.
+const TimeWriterContext = createContext<null | TimeWriter>(null)
+
+// From the timeline to each row: whether it draws no hairline above it, as
+// the timeline's first row and the row after the now mark do not.
+const FirstInRunContext = createContext(false)
+
+// The fold's chevron, turned or not, in `ink-muted`. A call rather than JSX
+// written at the prop, which is what react-perf's jsx-no-jsx-as-prop is
+// after; the React Compiler memoises the result on its inputs.
+function chevronFor(isExpanded: boolean, color: string) {
+  return <ExpandChevron color={color} isExpanded={isExpanded} />
+}
+
+// The fold over the rows before now that are done; see the comment at the
+// top.
+function EarlierPart({
+  children,
+  defaultExpanded,
+  isExpanded,
+  label,
+  onExpandedChange,
+  supporting,
+}: {
+  readonly children: ReactNode
+  readonly defaultExpanded: boolean | undefined
+  readonly isExpanded: boolean | undefined
+  readonly label: string
+  readonly onExpandedChange: ((isExpanded: boolean) => void) | undefined
+  readonly supporting: string
+}) {
+  const locale = useLocaleOf(undefined)
+  const state = useDisclosureState({
+    defaultExpanded,
+    isExpanded,
+    onExpandedChange,
+  })
+  const theme = useTheme()
+  const feedback = usePressFeedback({
+    color: rowContentColor(theme, { variant: 'kanso' }),
+    kanso: true,
+  })
+
+  return (
+    <View>
+      <Pressable
+        aria-expanded={state.isExpanded}
+        aria-label={triggerNameOf(label, supporting, locale)}
+        onPress={toggleOf(state)}
+        role="button"
+        {...feedback.handlers}
+        style={composeStyles<ViewStyle>(
+          rowStyleOf(theme, { variant: 'kanso' }),
+          feedback.ring,
+          feedback.ring === undefined ? undefined : rowStyles.ring,
+        )}
+      >
+        {feedback.layer}
+        <RowContent
+          leading={foldLead()}
+          supporting={supporting}
+          trailing={chevronFor(state.isExpanded, theme.colors.inkMuted)}
+          variant="kanso"
+        >
+          {label}
+        </RowContent>
+      </Pressable>
+      <OpeningPanel isExpanded={state.isExpanded}>
+        <View role={listRole()}>{children}</View>
+      </OpeningPanel>
+    </View>
+  )
+}
+
+// The clock in the fold's mark column, in `ink-muted`.
+function FoldClock() {
+  const theme = useTheme()
+
+  return <ClockGlyph color={theme.colors.inkMuted} size={CLOCK} />
+}
+
+// The fold's two leading columns: no time, and a clock in the mark column.
+// Built by calls rather than written inline at the prop, which is what
+// react-perf's jsx-no-jsx-as-prop is after; the React Compiler memoises each
+// on its inputs.
+function foldLead() {
+  return (
+    <Lead time={undefined}>
+      <FoldClock />
+    </Lead>
+  )
+}
+
+// Whether a child is a timeline's row.
+function isItem(child: unknown): child is ReactElement<TimelineItemProps> {
+  return isValidElement(child) && child.type === TimelineItem
+}
+
+// The two leading columns, the time and the mark, which every row and the
+// fold draw so they line up.
+function Lead({
+  children,
+  time,
+}: {
+  readonly children: ReactNode
+  /** The time written, `t-figure-small` in `ink-muted`; none on the fold. */
+  readonly time: ReactNode
+}) {
+  const own = stylesOf(useTheme())
+  const figure = useTypeRole('tFigureSmall')
+
+  return (
+    <View style={composeStyles<ViewStyle>(styles.lead, own.lead)}>
+      <View style={styles.timeColumn}>
+        {time === undefined ? null : (
+          <NativeText style={composeStyles<TextStyle>(figure, own.time)}>
+            {time}
+          </NativeText>
+        )}
+      </View>
+      <View style={styles.markColumn}>{children}</View>
+    </View>
+  )
+}
+
+// The mark for now, in its place among the rows; see the comment at the top.
+function NowMark({
+  label,
+  time,
+}: {
+  readonly label: string
+  readonly time: string
+}) {
+  const theme = useTheme()
+  const own = stylesOf(theme)
+  const mono = familyStyle(useFontFamily(theme.typography.fontFamilyMono, 600))
+
+  return (
+    <View
+      accessible
+      aria-label={label}
+      focusable={false}
+      role={listItemRole()}
+      style={own.now}
+    >
+      <View {...HIDDEN} style={styles.timeColumn}>
+        <View style={own.pill}>
+          <NativeText style={composeStyles<TextStyle>(mono, own.pillText)}>
+            {time}
+          </NativeText>
+        </View>
+      </View>
+      <View {...HIDDEN} style={styles.nowTrack}>
+        <View style={own.dot} />
+        <View style={own.line} />
+      </View>
+    </View>
+  )
+}
+
+// A row's two leading columns: its time, written, and its StatusMark.
+function rowLead(
+  shape: StatusMarkShape,
+  state: StatusMarkState,
+  time: ReactNode,
+) {
+  return (
+    <Lead time={time}>
+      <StatusMark shape={shape} state={state} />
+    </Lead>
+  )
+}
+
+// The timeline's rows: its `Timeline.Item`s, with Fragments flattened and
+// anything else skipped, which a development build warns of.
+function rowsOf(
+  children: ReactNode,
+  prefix = '',
+): ReactElement<TimelineItemProps>[] {
+  return Children.toArray(children).flatMap((child) => {
+    if (isItem(child)) {
+      // Keyed by the fragments around it as well, so two fragments' rows
+      // never share a key.
+      return prefix === ''
+        ? [child]
+        : [cloneElement(child, { key: `${prefix}${String(child.key)}` })]
+    }
+    if (
+      isValidElement<{ readonly children?: ReactNode }>(child) &&
+      child.type === Fragment
+    ) {
+      return rowsOf(child.props.children, `${prefix}${String(child.key)}/`)
+    }
+    warnOnce(
+      'Timeline:children',
+      'Timeline draws its Timeline.Items alone, as its direct children or inside a Fragment; it skipped a child that is neither.',
+    )
+    return []
+  })
+}
+
+// A run of rows, each with a hairline above it but the first, when the run
+// opens the timeline or follows the now mark, which nothing rules off.
+function runOf(
+  items: readonly ReactElement<TimelineItemProps>[],
+  opensBare: boolean,
+) {
+  return items.map((item, index) => (
+    <FirstInRunContext key={item.key} value={opensBare && index === 0}>
+      {item}
+    </FirstInRunContext>
+  ))
+}
+
+/**
+ * The day in time order: rows with a time, a status mark and a title, a mark
+ * for now between them, and the done rows before now folded behind a
+ * disclosure that says how many it holds. Pass `now`, and `Timeline.Item`s
+ * in time order as its direct children; the timeline places the mark and
+ * folds the earlier part itself, and writes every time in the
+ * I18nProvider's locale.
+ *
+ * ```tsx
+ * <Timeline now={now}>
+ *   <Timeline.Item state="done" supporting="First item · done" time={eight}>
+ *     Headline
+ *   </Timeline.Item>
+ *   <Timeline.Item shape="square" supporting="Second item · next" time={three}>
+ *     Headline
+ *   </Timeline.Item>
+ * </Timeline>
+ * ```
+ *
+ * Put it under a heading that names it. `style`, `ref` and `testID` land on
+ * the timeline as a whole.
+ */
+function Timeline({
+  children,
+  defaultEarlierExpanded,
+  earlierCount,
+  earlierLabel,
+  formatOptions = DEFAULT_FORMAT,
+  isEarlierExpanded,
+  now,
+  nowLabel,
+  onEarlierExpandedChange,
+  ...props
+}: TimelineProps) {
+  const locale = useLocaleOf(undefined)
+  const messages = useMessages()
+  const write = useMemo<TimeWriter>(() => {
+    const formatter = new Intl.DateTimeFormat(
+      locale,
+      timeOptionsOf(formatOptions),
+    )
+    return (time) => formatter.format(time)
+  }, [formatOptions, locale])
+
+  // Where each row goes; see the comment at the top.
+  const items = rowsOf(children)
+  const before = (item: ReactElement<TimelineItemProps>) =>
+    item.props.time.getTime() < now.getTime()
+  const earlier = items.filter(
+    (item) => before(item) && item.props.state === 'done',
+  )
+  const inView = items.filter((item) => !earlier.includes(item))
+  const firstAfter = inView.findIndex((item) => !before(item))
+  const markAt = firstAfter === -1 ? inView.length : firstAfter
+
+  const nowTime = write(now)
+
+  return (
+    <TimeWriterContext value={write}>
+      <View {...props}>
+        {earlier.length === 0 ? null : (
+          <EarlierPart
+            defaultExpanded={defaultEarlierExpanded}
+            isExpanded={isEarlierExpanded}
+            label={earlierLabel ?? messages.earlier}
+            onExpandedChange={onEarlierExpandedChange}
+            supporting={
+              earlierCount === undefined
+                ? doneCountFor(earlier.length, locale)
+                : earlierCount(earlier.length)
+            }
+          >
+            {runOf(earlier, false)}
+          </EarlierPart>
+        )}
+        <View role={listRole()}>
+          {runOf(inView.slice(0, markAt), earlier.length === 0)}
+          <NowMark label={nowLabel ?? nowFor(nowTime, locale)} time={nowTime} />
+          {runOf(inView.slice(markAt), true)}
+        </View>
+      </View>
+    </TimeWriterContext>
+  )
+}
+
+/**
+ * One row of a timeline: its time, a StatusMark, a title with a line under
+ * it, and one control at the end. Its timeline places it by `time` and
+ * folds it away with the earlier part when it is before now and done.
+ */
+function TimelineItem({
+  action,
+  children,
+  shape = 'circle',
+  state = 'next',
+  style,
+  supporting,
+  time,
+  timeLabel,
+  ...props
+}: TimelineItemProps) {
+  const write = use(TimeWriterContext)
+  const firstInRun = use(FirstInRunContext)
+  const theme = useTheme()
+  const own = stylesOf(theme)
+  const written = timeLabel ?? write?.(time) ?? time.toISOString()
+
+  return (
+    <View
+      role={listItemRole()}
+      {...props}
+      style={composeStyles<ViewStyle>(
+        rowStyleOf(theme, { hasHairline: true, variant: 'kanso' }),
+        firstInRun ? styles.noHairline : undefined,
+        style,
+      )}
+    >
+      <View
+        accessible
+        style={composeStyles<ViewStyle>(styles.content, own.content)}
+      >
+        <RowContent
+          leading={rowLead(shape, state, written)}
+          supporting={supporting}
+          variant="kanso"
+        >
+          {children}
+        </RowContent>
+      </View>
+      {hasContent(action) ? <View style={rowStyles.slot}>{action}</View> : null}
+    </View>
+  )
+}
+
+// The options a timeline writes its times with: the default hour and
+// minute, unless the call site's options pick a field of their own.
+function timeOptionsOf(
+  options: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormatOptions {
+  return FIELDS.some((field) => options[field] !== undefined)
+    ? options
+    : { ...DEFAULT_FORMAT, ...options }
+}
+
+// A press's toggle. Built by a call rather than declared in the component,
+// which is what react-perf's jsx-no-new-function-as-prop is after; the React
+// Compiler memoises the result on its input.
+function toggleOf(state: DisclosureState) {
+  return () => {
+    state.toggle()
+  }
+}
+
+// The earlier part's name: its title and its count, joined by the locale's
+// list comma, so a screen reader pauses between the two lines.
+function triggerNameOf(label: string, count: string, locale: string) {
+  return `${label}${listSeparatorFor(locale)}${count}`
+}
+
+Timeline.Item = TimelineItem
+
+export { Timeline, TimelineItem }
+export type { TimelineItemProps, TimelineProps }

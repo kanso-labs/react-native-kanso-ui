@@ -90,6 +90,19 @@ function directionOf(locale?: string): 'ltr' | 'rtl' {
 }
 
 /**
+ * How many done rows a timeline's earlier part holds, "5 done", in `locale`
+ * or the device's: the count in the locale's digits, in the plural form its
+ * rules give it.
+ */
+function doneCountFor(count: number, locale?: string): string {
+  const resolved = localeOf(locale)
+  const forms = messagesFor(resolved).doneCount
+  const form = forms[pluralOf(resolved, count)] ?? forms.other
+
+  return form.replace('{count}', formatCount(count, resolved))
+}
+
+/**
  * How many of a segmented meter's segments are late, "1 late" in English, in
  * `locale` or the device's: the count in the locale's digits, in the plural
  * form its rules give it.
@@ -132,6 +145,14 @@ function listFor(values: readonly string[], locale?: string): string {
   }
 
   return values.join(', ')
+}
+
+/**
+ * What a timeline's now mark says to a screen reader, "Now, 2:15 pm", in
+ * `locale` or the device's, with `time` already written.
+ */
+function nowFor(time: string, locale?: string): string {
+  return messagesFor(localeOf(locale)).now.replace('{time}', time)
 }
 
 // A locale's list comma, kept per locale, as `messagesFor` keeps its
@@ -285,11 +306,13 @@ export {
   columnSizeFor,
   countOfFor,
   directionOf,
+  doneCountFor,
   lateFor,
   limitFor,
   listFor,
   listSeparatorFor,
   messagesFor,
+  nowFor,
   resultsFor,
   slideLabelFor,
   sortedFor,
