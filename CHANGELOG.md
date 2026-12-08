@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.26.0](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.25.0...v0.26.0) (2026-12-08)
+
+
+### ⚠ BREAKING CHANGES
+
+* **divider, segmented-control:** Separator is now Divider (SeparatorProps to DividerProps, SeparatorInset to DividerInset, Menu.Separator to Menu.Divider, MenuSeparator to MenuDivider, MenuSeparatorProps to MenuDividerProps), and SegmentedButton is now SegmentedControl (SegmentedButton.Segment to SegmentedControl.Segment, SegmentedButtonSegment to SegmentedControlSegment, SegmentedButtonProps to SegmentedControlProps, SegmentedButtonSegmentProps to SegmentedControlSegmentProps); rename each import and call site. Their Storybook pages move to the new names.
+
+### Features
+
+* **bar-chart:** add BarChart, a small series of bars with a goal line and a check over each bar that met it ([#1034](https://github.com/kanso-labs/react-native-kanso-ui/issues/1034)) ([3033863](https://github.com/kanso-labs/react-native-kanso-ui/commit/30338632e1bce3720cc9bf13e2bcfc3b8270cb0b))
+* **divider, segmented-control:** name Separator and SegmentedButton as the design site does ([#1039](https://github.com/kanso-labs/react-native-kanso-ui/issues/1039)) ([fc01232](https://github.com/kanso-labs/react-native-kanso-ui/commit/fc01232e638a7397fb6bbf35d2a28a2c8ace060a))
+* **progress-ring:** add ProgressRing, a large ring with its value written inside, for a timer or an amount toward a goal ([#1036](https://github.com/kanso-labs/react-native-kanso-ui/issues/1036)) ([ad05add](https://github.com/kanso-labs/react-native-kanso-ui/commit/ad05addf15476c71f70a4b46d8cb82b2343c2d26))
+
+
+### Bug Fixes
+
+* **radio-group, glyph-picker, color-swatch-picker:** let a call site's onKeyDown keep Space from choosing on the web, by preventing its default ([#1035](https://github.com/kanso-labs/react-native-kanso-ui/issues/1035)) ([459a13f](https://github.com/kanso-labs/react-native-kanso-ui/commit/459a13f8cce9996a74ce7195d1848ba04a19a214))
+
+
+### Dependencies
+
+* update dependency tsdown to v0.23.9 ([#1040](https://github.com/kanso-labs/react-native-kanso-ui/issues/1040)) ([dc36ae9](https://github.com/kanso-labs/react-native-kanso-ui/commit/dc36ae92dd9a536e707aed70547e56f4b7c5b259))
+* update dependency vite to v8.4.2 ([#1041](https://github.com/kanso-labs/react-native-kanso-ui/issues/1041)) ([9c68f99](https://github.com/kanso-labs/react-native-kanso-ui/commit/9c68f99ea38af7fe54756998abb03d7749c72ae0))
+
 ## [0.25.0](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.24.0...v0.25.0) (2026-12-08)
 
 
