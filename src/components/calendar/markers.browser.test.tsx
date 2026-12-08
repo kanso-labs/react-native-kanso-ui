@@ -227,7 +227,8 @@ describe('Calendar’s marks in Chromium', () => {
       throw new TypeError('expected the calendar')
     }
     const bounds = frame.getBoundingClientRect()
-    const last = dateOf(container, 'Saturday, October 10')
+    // The month's last date, in the grid's last row.
+    const last = dateOf(container, 'Wednesday, September 30')
 
     for (const text of ['Was due', 'Session']) {
       const word = textElement(container, text)
