@@ -72,6 +72,17 @@ import { Tag } from '../tag'
 //   half of one: a half-width button beside an empty cell reads as an action
 //   missing.
 //
+// **The title takes the whole row where a word of it has no room beside
+// the disc**, as a large text size makes it on a phone, and the disc moves
+// below it, where web keeps the two side by side and breaks the word inside
+// itself with `overflow-wrap: anywhere`. A title given as text measures its
+// widest word on one line, out of sight, against the row less the disc and
+// its gap, so a title that only wraps between words stays beside the disc.
+// Where that word is wider than the whole row too, Android breaks it with a
+// hyphen, through `android_hyphenationFrequency`; iOS has no such setting
+// for a text, and breaks the word between two letters with no hyphen. A title
+// given as anything but text is not measured and stays beside the disc.
+//
 // **The two-up actions stack where a label has no room in its half**, which
 // web leaves to the label wrapping inside it. Each measures its label on one
 // line, out of sight, and the card stacks the pair, each across the card,
@@ -155,10 +166,36 @@ const styles = StyleSheet.create({
     flexBasis: '100%',
     flexGrow: 1,
   },
+  // The main row once the title has the whole of it: the title, then the
+  // disc below it at the start edge.
+  stacked: {
+    alignItems: 'flex-start',
+    flexDirection: 'column-reverse',
+  },
   text: {
     flexBasis: 0,
     flexGrow: 1,
     minWidth: 0,
+  },
+  // The title and the meta line across the whole row.
+  textWhole: {
+    alignSelf: 'stretch',
+    flexBasis: 'auto',
+    flexGrow: 0,
+  },
+  // The measure of the title's words: the row's width, out of sight and out
+  // of the layout, holding each word on a line of its own.
+  titleMeasure: {
+    end: 0,
+    opacity: 0,
+    pointerEvents: 'none',
+    position: 'absolute',
+    start: 0,
+    top: 0,
+  },
+  // The widest of those words, which this box shrinks to.
+  titleWords: {
+    alignSelf: 'flex-start',
   },
   whole: {
     flexBasis: '100%',
@@ -487,6 +524,30 @@ function SpotlightCard({
   // text it can read.
   const topName = nameOf([eyebrow, status])
   const hasTop = eyebrow !== undefined || status !== undefined
+  // The title's widest word against the row, measured where the title is
+  // text and there is a disc for it to share the row with.
+  const words =
+    icon !== undefined &&
+    (typeof title === 'string' || typeof title === 'number')
+      ? String(title)
+          .split(/\s+/u)
+          .filter((word) => word !== '')
+      : []
+  const [row, setRow] = useState(0)
+  const [widest, setWidest] = useState(0)
+  const measureRow = useCallback((event: LayoutChangeEvent) => {
+    setRow(event.nativeEvent.layout.width)
+  }, [])
+  const measureWords = useCallback((event: LayoutChangeEvent) => {
+    setWidest(event.nativeEvent.layout.width)
+  }, [])
+  const stacked =
+    words.length > 0 &&
+    row > 0 &&
+    widest > row - theme.sizing.kansoAvatarLg - LEAD_GAP
+  // A word as wide as the whole row: the measure holds it to the row's
+  // width, which is all it can report.
+  const hyphenate = stacked && widest >= row - 0.5
 
   return (
     <GroundContext value={ground}>
@@ -523,14 +584,43 @@ function SpotlightCard({
             </View>
           </Entering>
         ) : null}
-        <Entering key={keyOf('main')} style={own.main}>
+        <Entering
+          key={keyOf('main')}
+          style={
+            stacked
+              ? composeStyles<ViewStyle>(own.main, styles.stacked)
+              : own.main
+          }
+        >
+          {words.length === 0 ? null : (
+            <View {...HIDDEN} onLayout={measureRow} style={styles.titleMeasure}>
+              <View onLayout={measureWords} style={styles.titleWords}>
+                {words.map((word, index) => (
+                  <NativeText
+                    // oxlint-disable-next-line react/no-array-index-key -- a word can repeat, and the list is the title's own order
+                    key={index}
+                    numberOfLines={1}
+                    style={composeStyles<TextStyle>(voice, own.title)}
+                  >
+                    {word}
+                  </NativeText>
+                ))}
+              </View>
+            </View>
+          )}
           {icon === undefined ? null : (
             <View {...HIDDEN} style={own.lead}>
               <IconStyleContext value={lead}>{icon}</IconStyleContext>
             </View>
           )}
-          <View style={styles.text}>
+          <View
+            style={composeStyles<ViewStyle>(
+              styles.text,
+              stacked ? styles.textWhole : undefined,
+            )}
+          >
             <NativeText
+              android_hyphenationFrequency={hyphenate ? 'normal' : undefined}
               nativeID={titleId}
               role="heading"
               style={composeStyles<TextStyle>(voice, own.title)}

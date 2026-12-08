@@ -15,7 +15,10 @@ import { LARGE_TEXT, RIGHT_TO_LEFT } from '../../theming/samples'
 // button itself; the pair stacked, each across the card, once a label has no
 // room in half the row, as a large text size makes it on a phone, and side by
 // side again once it fits; the status under the eyebrow where their row is
-// full; and the lead disc at the start edge either way round. Jest lays
+// full; the title beside the disc, and across the whole row with the disc
+// below it where a word of it has no room beside the disc, as a large text
+// size makes it on a phone; and the lead disc at the start edge either way
+// round. Jest lays
 // nothing out, so this is pinned here, in Chromium through
 // `npm run test:storybook`.
 
@@ -72,6 +75,18 @@ function card(theme = {}, eyebrow = '1 of 3') {
   )
 }
 
+// The lead disc: the 56dp square the item's icon sits in.
+function discOf(container: HTMLElement) {
+  const found = [...container.querySelectorAll('div')].find((node) => {
+    const box = node.getBoundingClientRect()
+    return box.width === 56 && box.height === 56
+  })
+  if (found === undefined) {
+    throw new Error('expected the lead disc')
+  }
+  return found.getBoundingClientRect()
+}
+
 function elementOf(container: HTMLElement, id: string) {
   const found = container.querySelector(`[data-testid="${id}"]`)
   if (!(found instanceof HTMLElement)) {
@@ -121,7 +136,8 @@ function textBox(container: HTMLElement, text: string) {
     (node) =>
       node.textContent === text &&
       node.children.length === 0 &&
-      node.getAttribute('aria-hidden') !== 'true',
+      // Not the measure of the title's words, drawn out of sight.
+      node.closest('[aria-hidden="true"]') === null,
   )
   if (!(found instanceof HTMLElement)) {
     throw new TypeError(`expected ${text}`)
@@ -179,6 +195,33 @@ describe("the spotlight card's layout", () => {
 
     expect(status.top).toBeLessThan(eyebrow.bottom)
     expect(status.left).toBeGreaterThan(eyebrow.right)
+  })
+
+  it('keeps the title beside the disc where its words fit', async () => {
+    const container = await mounted('spotlight-beside', card(), PHONE)
+    const disc = discOf(container)
+    const title = textBox(container, 'Headline')
+
+    expect(title.left).toBeGreaterThanOrEqual(disc.right + 14)
+    expect(title.top).toBeLessThan(disc.bottom)
+  })
+
+  it('gives the title the whole row, with the disc below it, at a large text size', async () => {
+    const container = await mounted(
+      'spotlight-large-title',
+      card(LARGE_TEXT),
+      PHONE,
+    )
+    const whole = elementOf(container, 'card').getBoundingClientRect()
+    const disc = discOf(container)
+    const title = textBox(container, 'Headline')
+
+    // The word whole on one line of t-title's 38dp, doubled, at the start
+    // of the row.
+    expect(title.left).toBe(whole.left + 20)
+    expect(title.height).toBeLessThan(2 * 76)
+    expect(disc.top).toBeGreaterThanOrEqual(title.bottom)
+    expect(disc.left).toBe(whole.left + 20)
   })
 
   it('puts the lead disc at the start edge, on the right, right to left', async () => {

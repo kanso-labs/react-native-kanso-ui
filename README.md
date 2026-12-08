@@ -1014,6 +1014,12 @@ that sets them reaches it.
 - **The two-up actions stack** where a label has no room in half the row, as a
   large text size makes it on a phone, rather than breaking the label word by
   word. The web lets the label wrap instead.
+- **The title takes the whole row** where a word of a title given as text has no
+  room beside the disc, as a large text size makes it on a phone, and the disc
+  moves below it, rather than breaking the word inside itself as the web does. A
+  word wider than the whole row still breaks: with a hyphen on Android, and
+  between two letters with none on iOS, which has no hyphenation setting for a
+  text.
 - **The status is a caution `Tag`**, so it takes Tag's look and its forced
   colours edge on the web.
 

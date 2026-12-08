@@ -18,7 +18,7 @@ import {
   within,
 } from '@testing-library/react-native'
 import { useMemo } from 'react'
-import { Platform, StyleSheet, View } from 'react-native'
+import { Text as NativeText, Platform, StyleSheet, View } from 'react-native'
 import { getAnimatedStyle } from 'react-native-reanimated'
 
 import type { KuiTheme, ProductTheme, Scheme } from '../../tokens/defaults'
@@ -108,6 +108,8 @@ function Glyph({ testID }: { readonly testID: string }) {
 
 const ITEM = <Glyph testID="item" />
 const CLOCK = <ClockGlyph />
+// A title given as an element rather than as text.
+const NODE_TITLE = <NativeText>Headline</NativeText>
 
 async function advance(milliseconds = 1000) {
   await act(() => {
@@ -301,11 +303,19 @@ function luminanceOf(colour: string) {
   return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb
 }
 
+// The main row: the view the title's text sits in, and its parent.
+function mainRow() {
+  const text = textNamed('Headline').parent
+  const main = text?.parent
+  if (text == null || main == null) {
+    throw new Error('expected the main row')
+  }
+  return { main: look(main), text: look(text) }
+}
+
 // The opacity a fading row is drawn at now.
 function opacityOf(text: string) {
-  let node: null | TestInstance = screen.getByText(text, {
-    includeHiddenElements: true,
-  })
+  let node: null | TestInstance = textNamed(text)
   for (; node !== null; node = node.parent) {
     const { opacity }: { opacity?: unknown } = getAnimatedStyle(node)
     if (typeof opacity === 'number') {
@@ -342,8 +352,16 @@ function Sample({
   )
 }
 
+// The text drawn with these words. A title's words are drawn a second time,
+// out of sight, where the card measures them, before the title itself.
 function textNamed(text: string) {
-  return screen.getByText(text, { includeHiddenElements: true })
+  const shown = screen
+    .getAllByText(text, { includeHiddenElements: true })
+    .at(-1)
+  if (shown === undefined) {
+    throw new Error(`expected ${text}`)
+  }
+  return shown
 }
 
 beforeEach(() => {
@@ -421,6 +439,75 @@ describe('SpotlightCard', () => {
       for (const text of ['Headline', 'Supporting line', '1 of 3']) {
         expect(textNamed(text).props.numberOfLines).toBeUndefined()
       }
+    })
+
+    describe('where a word of the title has no room beside the disc', () => {
+      // The card's content is 320dp wide on a phone: the disc and its gap
+      // leave the title 250dp of it.
+      const ROW = 320
+
+      // Lays the title's measure out: the row, then its widest word.
+      async function measured(widest: number) {
+        await drawn('light', undefined, {})
+        const word = screen
+          .getAllByText('Headline', { includeHiddenElements: true })
+          .at(0)
+        if (word === undefined) {
+          throw new Error("expected the title's measure")
+        }
+        const words = word.parent
+        const row = words?.parent
+        if (words === null || row == null) {
+          throw new Error("expected the title's measure")
+        }
+        await fireEvent(row, 'layout', {
+          nativeEvent: { layout: { height: 0, width: ROW, x: 0, y: 0 } },
+        })
+        await fireEvent(words, 'layout', {
+          nativeEvent: { layout: { height: 0, width: widest, x: 0, y: 0 } },
+        })
+      }
+
+      it('keeps the title beside the disc where its widest word fits', async () => {
+        await measured(250)
+        const { main, text } = mainRow()
+
+        expect(main.flexDirection).toBe('row')
+        expect(text.alignSelf).toBeUndefined()
+        expect(
+          textNamed('Headline').props.android_hyphenationFrequency,
+        ).toBeUndefined()
+      })
+
+      it('gives the title the whole row, with the disc below it', async () => {
+        await measured(251)
+        const { main, text } = mainRow()
+
+        expect(main.flexDirection).toBe('column-reverse')
+        expect(main.alignItems).toBe('flex-start')
+        expect(text.alignSelf).toBe('stretch')
+        expect(text.flexGrow).toBe(0)
+        expect(
+          textNamed('Headline').props.android_hyphenationFrequency,
+        ).toBeUndefined()
+      })
+
+      it('lets Android hyphenate a word wider than the whole row', async () => {
+        await measured(ROW)
+
+        expect(mainRow().main.flexDirection).toBe('column-reverse')
+        expect(textNamed('Headline').props.android_hyphenationFrequency).toBe(
+          'normal',
+        )
+      })
+
+      it('measures nothing for a title that is not text', async () => {
+        await render(<SpotlightCard icon={ITEM} title={NODE_TITLE} />)
+
+        expect(
+          screen.getAllByText('Headline', { includeHiddenElements: true }),
+        ).toHaveLength(1)
+      })
     })
 
     it('lays nothing out by one side alone, so it mirrors right to left', async () => {
