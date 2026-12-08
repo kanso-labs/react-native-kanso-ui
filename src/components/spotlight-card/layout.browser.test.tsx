@@ -37,8 +37,9 @@ const WRAPPING = 'Headline that runs onto a second line'
 const JAPANESE = '二行目まで続く長い見出しは三行目まで続く'
 
 // A long Korean word, which breaks between its syllables, long enough to wrap
-// in any font.
-const KOREAN = '표제줄길이시험용긴낱말입니다'
+// in any font: CI's Chromium has no Korean font, and draws each syllable
+// narrower than one would.
+const KOREAN = '표제줄의길이를시험하려고일부러길게이어붙인긴낱말입니다'
 
 // One word wider than the room beside the disc on a phone.
 const LONG_WORD = 'Internationalization'
