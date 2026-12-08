@@ -992,12 +992,18 @@ under the months. The types are exported as `CalendarMarker`,
   in one calendar take two shapes. Dashes are a 14 × 3dp run, a dot 4dp, both
   inside the date's circle 4dp above its foot, so the cell keeps its size and
   today's outline and the selected fill stay whole.
+- **At a large text size every date grows taller**, a capsule in a taller row,
+  so the marks stay under the number. The web's circle stays 40px, since a
+  browser's zoom grows it with the number.
 - **A selected or disabled date draws its marks in its own text colour**,
   whatever the tone. A date from the month either side draws none.
 - **A marked day's name adds each kind's `label`**, in `markerKinds` order,
-  joined by the locale's list comma: "Wednesday, September 9, 2026, Was due,
-  Session". Hermes has no `Intl.ListFormat`, so on a device the comma is ", ".
-  The marks are hidden from assistive technology.
+  joined by the locale's list joiner, or ", " where that joiner is white space
+  alone, as Thai's is: "Wednesday, September 9, 2026, Was due, Session", and "
+  و" in Arabic. Hermes has no `Intl.ListFormat`, so on a device it is ", ".
+- **Keep `markerKinds` and `markers` the same from render to render**, declared
+  outside the component or memoised: a new array or object draws every date
+  again. The marks are hidden from assistive technology.
 - **The legend is a row of entries**, each the kind's mark and its words in body
   small. React Native has no list role, so each entry is read as its words,
   where the web reads a list.

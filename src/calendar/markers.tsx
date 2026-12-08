@@ -17,7 +17,8 @@ import { useTypeRole } from '../typography/roles'
 // names them, as kanso-ui draws them. Their sizes are the component's own,
 // named in src/components/calendar/index.tsx: a 14 × 3dp run of 3dp dashes
 // with 2dp gaps, and a 4dp dot, 4dp above the foot of the date's 40dp
-// circle. React Native has no gradient to draw the run with, so it is three
+// circle. At a large text size the date grows taller rather than letting the
+// number reach them, as dateSizesOf in ./styles says. React Native has no gradient to draw the run with, so it is three
 // 3dp views 2dp apart, in a 14dp box rounded at its ends, which leaves the
 // last 1dp empty as web's repeating gradient does.
 
@@ -73,6 +74,10 @@ const DASH = 3
 const DASHES_WIDE = 14
 const DOT = 4
 const DASH_ENDS = 2
+
+// The room the tallest mark takes under a date's number, which the date
+// keeps clear as the text grows: the dot's.
+const MARK_ROOM = Math.max(DASH, DOT)
 
 const NO_KINDS: readonly HeldKind[] = []
 
@@ -363,6 +368,7 @@ const NOT_HELD = { isDisabled: false, isFilled: false }
 export {
   joinerFor,
   kindsOf,
+  MARK_ROOM,
   markedDays,
   MarkedDaysContext,
   MarkerLegend,

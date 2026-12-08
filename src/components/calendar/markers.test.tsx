@@ -17,7 +17,7 @@ import {
   jest,
 } from '@jest/globals'
 import { fireEvent, render, screen } from '@testing-library/react-native'
-import { StyleSheet } from 'react-native'
+import { Dimensions, StyleSheet } from 'react-native'
 
 import type { CalendarMarker, CalendarMarkerKind, CalendarProps } from '.'
 import type { KuiTheme, ProductTheme, Scheme } from '../../tokens/defaults'
@@ -292,11 +292,28 @@ function nameOf(element: TestInstance) {
   return typeof name === 'string' ? name : ''
 }
 
+const WINDOW = {
+  screen: Dimensions.get('screen'),
+  window: Dimensions.get('window'),
+}
+
+// The device's text size, as the platform reports it. Jest's own window sets
+// it at twice the default, so the calendar is drawn at the default unless a
+// test asks for another.
+function atFontScale(fontScale: number) {
+  Dimensions.set({
+    screen: { ...WINDOW.screen, fontScale },
+    window: { ...WINDOW.window, fontScale },
+  })
+}
+
 beforeEach(() => {
   jest.useFakeTimers({ now: NOW })
+  atFontScale(1)
 })
 
 afterEach(() => {
+  Dimensions.set(WINDOW)
   jest.restoreAllMocks()
   jest.useRealTimers()
 })
@@ -383,9 +400,9 @@ describe('Calendar’s marked days', () => {
     })
 
     it('marks a ZonedDateTime’s date in its own time zone, not the calendar’s', async () => {
-      // 23:30 on the 10th in Tokyo, which is still the 10th there, and the
-      // 10th in UTC too; 08:30 on the 11th in Tokyo is the 10th in UTC, and
-      // marks the 11th.
+      // 08:30 on the 11th in Tokyo, which is still 23:30 on the 10th in
+      // UTC, the calendar's zone, and marks the 11th, the day it falls on in
+      // Tokyo.
       await drawn({
         markers: [
           {
@@ -683,6 +700,45 @@ describe('Calendar’s marked days', () => {
         height: 3,
         width: 14,
       })
+    })
+
+    it('keeps a date 40dp at the default text size, room enough for the number and a mark', async () => {
+      await drawn()
+      const date = look(dateStartingWith('Wednesday, September 9'))
+
+      expect(date.height).toBe(light.sizing.controlSm)
+      expect(light.typography.bodyLargeLineHeight + 2 * (4 + 4)).toBe(
+        light.sizing.controlSm,
+      )
+    })
+
+    it('grows every date taller with a large text size, so its marks stay under the number', async () => {
+      await drawn({}, { theme: LARGE_TEXT })
+      const { theme } = scopeFor('light', LARGE_TEXT)
+      const line = theme.typography.bodyLargeLineHeight
+      const marked = look(dateStartingWith('Wednesday, September 9'))
+      const plain = look(dateStartingWith('Thursday, September 10'))
+      // The number is centred in the date, and the marks sit 4dp above its
+      // foot, the dot 4dp tall: the number's line ends where they start.
+      const height = Number(marked.height)
+
+      expect(height).toBe(line + 2 * (4 + 4))
+      expect(height).toBeGreaterThan(light.sizing.controlSm)
+      expect((height + line) / 2).toBeLessThanOrEqual(height - 4 - 4)
+      expect(plain.height).toBe(height)
+      expect(marked.width).toBe(light.sizing.controlSm)
+    })
+
+    it('grows the dates and their rows with the device’s font scale too', async () => {
+      atFontScale(2)
+      await drawn()
+      const line = light.typography.bodyLargeLineHeight * 2
+      const date = dateStartingWith('Wednesday, September 9')
+
+      expect(look(date).height).toBe(line + 2 * (4 + 4))
+      expect(look(date.parent?.parent ?? date).height).toBe(
+        line + 2 * (4 + 4) + 8,
+      )
     })
   })
 })

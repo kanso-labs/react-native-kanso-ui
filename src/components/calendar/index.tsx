@@ -107,6 +107,14 @@ import { composeStyles } from '../../theme/styles'
 //   centred, inside it, so they cover neither today's outline, the selected
 //   fill, nor the focus ring, and the cell keeps its 48dp pitch. A day with
 //   both draws them side by side, 2dp apart, in `markerKinds` order.
+// - **At a large text size the date grows taller**, which web's does not:
+//   the device's font scale grows the number and nothing else, where a
+//   browser's zoom grows the circle with it. Once the number's line leaves
+//   no room for a mark under it inside the 40dp circle, every date in the
+//   grid takes that room, as a capsule rather than a circle, since its
+//   column cannot widen, and its row grows with it, so a mark always sits
+//   under the number rather than on it. At the default size nothing
+//   changes, and the 48dp target stays the least a date takes.
 // - On a plain date a mark takes its kind's tone: on surface variant, or
 //   the caution role. A selected or disabled date draws it in its own text
 //   colour instead, which keeps it 3:1 on the fill and fades it with the
@@ -115,8 +123,9 @@ import { composeStyles } from '../../theme/styles'
 // - A date from the month either side carries no mark, since its own
 //   month's grid draws it.
 // - A marked day's name is the date's followed by each kind's words, joined
-//   by the locale's list comma, ", " where Hermes has no `Intl.ListFormat`:
-//   "Wednesday, September 9, 2026, Was due, Session". The marks themselves
+//   by the locale's list joiner, which is ", " where that joiner is white
+//   space alone, as Thai's is, or where Hermes has no `Intl.ListFormat`:
+//   "Wednesday, September 9, 2026, Was due, Session". Arabic's is " و". The marks themselves
 //   are hidden from assistive technology.
 // - `showMarkerLegend` lists each kind under the months, its mark then its
 //   words, in body small. React Native has no list role, so each entry is
@@ -159,7 +168,9 @@ type CalendarProps<T extends DateValue = DateValue> = Pick<
   /**
    * The kinds of mark the calendar draws, keyed by the product's own id.
    * Their order is the legend's, and the order a marked day's words are
-   * said in.
+   * said in. Pass the same object from render to render, declared outside
+   * the component or memoised: a new one rebuilds every day's marks, and
+   * every date is drawn again.
    * @default {}
    */
   readonly markerKinds?: Readonly<Record<string, CalendarMarkerKind>>
@@ -167,7 +178,8 @@ type CalendarProps<T extends DateValue = DateValue> = Pick<
    * The marked days. A day may carry several kinds, each drawn and named
    * once; a kind missing from `markerKinds` is skipped, with a warning in
    * development. Marks change nothing a reader can do: focus, selection and
-   * the keys are the same on a marked day as on any other.
+   * the keys are the same on a marked day as on any other. Pass the same
+   * array from render to render, memoised, as with `markerKinds`.
    * @default []
    */
   readonly markers?: readonly CalendarMarker[]

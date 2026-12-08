@@ -40,6 +40,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from 'react-native'
 import Animated, {
@@ -69,11 +70,13 @@ import { useTypeRole } from '../typography/roles'
 import {
   joinerFor,
   kindsOf,
+  MARK_ROOM,
   MarkedDaysContext,
   Marks,
   NO_KINDS,
 } from './markers'
 import {
+  dateSizesOf,
   rootWidthOf,
   SLIDE_DISTANCE,
   styles,
@@ -505,6 +508,7 @@ function cornersOf(shape: StyleProp<ViewStyle>) {
 const DateCell = memo(function DateCell({
   actions,
   day,
+  height,
   highlights,
   hint,
   inRange,
@@ -524,6 +528,8 @@ const DateCell = memo(function DateCell({
   readonly actions: CellActions
   /** The date's column in its week. */
   readonly day: number
+  /** The date's height at the text size it is drawn at. */
+  readonly height: number
   /** The date's week in its grid. */
   readonly week: number
 }) {
@@ -548,6 +554,7 @@ const DateCell = memo(function DateCell({
 
   const shape = composeStyles<ViewStyle>(
     own.date,
+    heightOf(height),
     inRange ? own.dateInRange : undefined,
     isRangeStart ? own.dateRangeStart : undefined,
     isRangeEnd ? own.dateRangeEnd : undefined,
@@ -571,10 +578,7 @@ const DateCell = memo(function DateCell({
     <Pressable
       accessibilityHint={hint}
       aria-label={label}
-      hitSlop={hitSlop(
-        sizing.controlSm,
-        inRange ? undefined : sizing.controlSm,
-      )}
+      hitSlop={hitSlop(height, inRange ? undefined : sizing.controlSm)}
       onPress={cellActionThen(actions.select, week, day)}
       ref={refsOf(view, isFocused && report !== null ? report : undefined)}
       role="button"
@@ -697,6 +701,13 @@ function formatterOf(locale: string, options: Intl.DateTimeFormatOptions) {
   return formatter
 }
 
+// The room a month's grid is held at: the weekday row and six weeks, so a
+// calendar keeps its height from month to month, and an open list takes the
+// same room, so opening it moves nothing under the calendar.
+function gridHeightOf(row: number) {
+  return row * (WEEKS_HELD + 1)
+}
+
 // A key pressed on a date under web, which the grid takes, and then the page
 // does nothing more with: an arrow or a page key would scroll it.
 function keyThen(key: (key: string, shiftKey: boolean) => boolean) {
@@ -812,6 +823,7 @@ function MenuList({
 }) {
   const theme = useTheme()
   const own = stylesOf(theme)
+  const sizes = useDateSizes()
   const [checked, setChecked] = useState<HostInstance | null>(null)
 
   // Whether every row is drawn, or only those near the ones in view.
@@ -840,7 +852,10 @@ function MenuList({
       contentOffset={offsetOf(above, theme.sizing.controlMd)}
       nestedScrollEnabled
       role="radiogroup"
-      style={own.list}
+      style={composeStyles<ViewStyle>(
+        own.list,
+        heightOf(gridHeightOf(sizes.row)),
+      )}
     >
       {entries.map((entry, index) =>
         whole || near(index) ? (
@@ -927,7 +942,8 @@ function MonthGrid({
   const role = useTypeRole('bodyLarge')
   const start = state.visibleRange.start.add(offset)
   const slide = useMonthSlide(start, theme)
-  const rowStyle = composeStyles<ViewStyle>(styles.row, own.rowHeight)
+  const sizes = useDateSizes()
+  const rowStyle = composeStyles<ViewStyle>(styles.row, heightOf(sizes.row))
   const weeks = weeksOf(state, start)
   const marked = use(MarkedDaysContext)
   // The state and the dates a cell's action reaches, the ones the grid last
@@ -979,7 +995,7 @@ function MonthGrid({
   )
 
   return (
-    <View style={stacked ? undefined : own.grid}>
+    <View style={stacked ? undefined : heightOf(gridHeightOf(sizes.row))}>
       <View aria-hidden style={rowStyle}>
         {weekdaysOf(state, locale, firstDayOfWeek).map((weekday) => (
           <View key={weekday.key} style={styles.column}>
@@ -999,6 +1015,7 @@ function MonthGrid({
                     {...cellOf(state, day.date, start, locale, marked)}
                     actions={actions}
                     day={dayIndex}
+                    height={sizes.date}
                     week={weekIndex}
                   />
                 )}
@@ -1122,6 +1139,19 @@ function moveFocus(
       return false
     }
   }
+}
+
+// A height as a style, one object per height, so a date's style keeps its
+// identity from render to render.
+const heights = new Map<number, ViewStyle>()
+
+function heightOf(height: number): ViewStyle {
+  let style = heights.get(height)
+  if (style === undefined) {
+    style = { height }
+    heights.set(height, style)
+  }
+  return style
 }
 
 // Where an open list starts scrolled to, a row's height to each row above.
@@ -1362,6 +1392,16 @@ function toggleThen(
   return () => {
     setOpen((open) => (open === list ? null : list))
   }
+}
+
+/**
+ * The date's height and its row's at the text size the calendar is drawn at,
+ * the theme's type scaled by the device's font scale.
+ */
+function useDateSizes() {
+  const theme = useTheme()
+  const { fontScale } = useWindowDimensions()
+  return dateSizesOf(theme, fontScale, MARK_ROOM)
 }
 
 /**

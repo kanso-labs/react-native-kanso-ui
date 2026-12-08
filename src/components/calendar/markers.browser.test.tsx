@@ -15,7 +15,8 @@ import { LARGE_TEXT, RIGHT_TO_LEFT } from '../../theming/samples'
 
 // Calendar's marks and legend as laid out, which Jest cannot measure: each
 // date's marks inside its 40dp circle, 4dp above its foot and centred, at
-// their own sizes, the circle unmoved; the legend inside the calendar, its
+// their own sizes, the circle unmoved, and under the number's line at twice
+// the text, where the date grows taller; the legend inside the calendar, its
 // long words wrapping whole rather than running past it, at a phone's width
 // and at twice the text; and right to left, the legend's first entry at the
 // right. In Chromium, through `npm run test:storybook`.
@@ -218,6 +219,36 @@ describe('Calendar’s marks in Chromium', () => {
       0,
     )
     expect(placed.top).toBeGreaterThan(circle.top)
+  })
+
+  it('keeps the marks under the number’s line, at the default text size and at twice it', async () => {
+    for (const [name, theme] of [
+      ['marks-under-number', NO_THEME],
+      ['marks-under-number-large', LARGE_TEXT],
+    ] as const) {
+      // oxlint-disable-next-line no-await-in-loop -- one calendar at a time
+      const container = await mounted(name, calendar({ theme }))
+
+      for (const [day, number] of [
+        ['Wednesday, September 9', '9'],
+        ['Tuesday, September 15', '15'],
+      ] as const) {
+        const date = dateOf(container, day)
+        const line = [...date.querySelectorAll('div, span')].find(
+          (node) => node.textContent === number && node.children.length === 0,
+        )
+        if (!(line instanceof HTMLElement)) {
+          throw new TypeError(`expected the number ${number}`)
+        }
+        const text = line.getBoundingClientRect()
+        const circle = date.getBoundingClientRect()
+        const placed = marksOf(date).row.getBoundingClientRect()
+
+        expect(text.bottom).toBeLessThanOrEqual(placed.top + 0.5)
+        expect(text.top).toBeGreaterThanOrEqual(circle.top - 0.5)
+        expect(circle.bottom - placed.bottom).toBeCloseTo(4, 0)
+      }
+    }
   })
 
   it('keeps the legend inside the calendar, after the grid', async () => {
