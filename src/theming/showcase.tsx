@@ -55,6 +55,7 @@ import { Fab } from '../components/fab'
 import { FabMenu } from '../components/fab-menu'
 import { Feed } from '../components/feed'
 import { Form } from '../components/form'
+import { GlyphPicker } from '../components/glyph-picker'
 import { Highlight } from '../components/highlight'
 import { IconButton } from '../components/icon-button'
 import { InlineAlert } from '../components/inline-alert'
@@ -108,6 +109,7 @@ import { Tooltip } from '../components/tooltip'
 import { Tree } from '../components/tree'
 import {
   ArrowBackGlyph,
+  CalendarGlyph,
   ClockGlyph,
   CloseGlyph,
   PersonGlyph,
@@ -170,6 +172,19 @@ const PRODUCT_ICON_TONES = [
 // The calendar's month, fixed so every scheme's page reads the same whenever
 // it is opened, and before today, so no outline moves into it.
 const CALENDAR_DATE = new CalendarDate(2026, 9, 15)
+
+// Two kinds of mark on the calendar, told apart by shape: dashes in the
+// caution role, and a dot in the calendar's quieter text role, one of them
+// on the chosen day.
+const CALENDAR_MARKER_KINDS = {
+  late: { label: 'Was due', shape: 'dashes', tone: 'caution' },
+  session: { label: 'Session', shape: 'dot' },
+} as const
+const CALENDAR_MARKERS = [
+  { date: new CalendarDate(2026, 9, 3), kind: 'late' },
+  { date: CALENDAR_DATE, kind: 'session' },
+  { date: new CalendarDate(2026, 9, 22), kind: 'session' },
+]
 
 // The range calendar's and the range picker's range, the week up to the
 // calendar's date.
@@ -800,13 +815,16 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="The dates and the weekday row take body large from the type scale and the month in the header label large, and the chosen day sits on the primary role."
+        description="The dates and the weekday row take body large from the type scale and the month in the header label large, and the chosen day sits on the primary role. A marked day's dashes take the caution role and its dot on surface variant, and the legend body small."
         title="Calendar"
       >
         <Calendar
           aria-label="Label"
           defaultValue={CALENDAR_DATE}
           locale="en-US"
+          markerKinds={CALENDAR_MARKER_KINDS}
+          markers={CALENDAR_MARKERS}
+          showMarkerLegend
         />
       </Section>
 
@@ -1231,6 +1249,26 @@ function Showcase({ name }: ShowcaseProps) {
             />
           </Stack>
         </Form>
+      </Section>
+
+      <Section
+        description="Glyphs to choose one from, in rows of 48dp cells: the chosen one carries an ink ring inside its edge, a disabled one fades, and a focused one takes the focus ring outside it."
+        title="GlyphPicker"
+      >
+        <GlyphPicker aria-label="Glyph" defaultValue="person">
+          <GlyphPicker.Item label="Person" value="person">
+            <PersonGlyph />
+          </GlyphPicker.Item>
+          <GlyphPicker.Item label="Plus" value="plus">
+            <PlusGlyph />
+          </GlyphPicker.Item>
+          <GlyphPicker.Item label="Calendar" value="calendar">
+            <CalendarGlyph />
+          </GlyphPicker.Item>
+          <GlyphPicker.Item isDisabled label="Clock" value="clock">
+            <ClockGlyph />
+          </GlyphPicker.Item>
+        </GlyphPicker>
       </Section>
 
       <Section

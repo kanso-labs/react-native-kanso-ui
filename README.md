@@ -964,6 +964,55 @@ A test that read a segmented meter's value as `'2/4'` reads `'2 of 4'` now. On
 iOS and Android a caption of the call site's is still read after the value, as
 part of it: "2 of 4, Target 3".
 
+### Calendar's marked days
+
+`Calendar` can mark days, as kanso-ui's does, with the same props: `markerKinds`
+names the kinds of mark a product uses, each with a `label`, a `shape`
+(`'dashes'` or `'dot'`) and a `tone` (`'neutral'` or `'caution'`); `markers`
+lists the marked days as `{ date, kind }`; and `showMarkerLegend` draws a legend
+under the months. The types are exported as `CalendarMarker`,
+`CalendarMarkerKind`, `CalendarMarkerShape` and `CalendarMarkerTone`.
+
+```tsx
+<Calendar
+  aria-label="Reading plan"
+  markerKinds={{
+    late: { label: 'Was due', shape: 'dashes', tone: 'caution' },
+    session: { label: 'Session', shape: 'dot' },
+  }}
+  markers={[
+    { date: new CalendarDate(2026, 12, 3), kind: 'late' },
+    { date: new CalendarDate(2026, 12, 9), kind: 'session' },
+  ]}
+  showMarkerLegend
+/>
+```
+
+- **The shape tells kinds apart**, and the tone only supports it, so two kinds
+  in one calendar take two shapes. Dashes are a 14 × 3dp run, a dot 4dp, both
+  inside the date's circle 4dp above its foot, so the cell keeps its size and
+  today's outline and the selected fill stay whole.
+- **At a large text size every date grows taller**, a capsule in a taller row,
+  so the marks stay under the number. The web's circle stays 40px, since a
+  browser's zoom grows it with the number.
+- **A selected or disabled date draws its marks in its own text colour**,
+  whatever the tone. A date from the month either side draws none.
+- **A marked day's name adds each kind's `label`**, in `markerKinds` order,
+  joined by the locale's list joiner, or ", " where that joiner is white space
+  alone, as Thai's is: "Wednesday, September 9, 2026, Was due, Session", and "
+  و" in Arabic. Hermes has no `Intl.ListFormat`, so on a device it is ", ".
+- **Keep `markerKinds` and `markers` the same from render to render**, declared
+  outside the component or memoised: a new array or object draws every date
+  again. The marks are hidden from assistive technology.
+- **The legend is a row of entries**, each the kind's mark and its words in body
+  small. React Native has no list role, so each entry is read as its words,
+  where the web reads a list.
+- **Marks change nothing a reader can do**: a marked day is picked, skipped or
+  ruled out as any other.
+- **The dashes are drawn as three views**, since React Native has no gradient,
+  and there are no forced colours outside the web; the shapes carry the meaning
+  under iOS's Differentiate Without Color as they do everywhere.
+
 ### Kanso's Timeline
 
 `Timeline` is new, kanso-ui's day in time order: `Timeline.Item` rows with a
@@ -1171,6 +1220,53 @@ is here too for a screen reader or a keyboard.
   through Gesture Handler, and the menu is the keyboard's way. The row is set to
   `touch-action: pan-y`, so a finger dragging up or down on it scrolls the page,
   and an open row's cover takes no focus.
+
+### Kanso's GlyphPicker
+
+`GlyphPicker` is new, kanso-ui's choice of one glyph from a few in view, drawn
+as rows of cells. It is a radio group, as on the web.
+
+```tsx
+<GlyphPicker aria-label="Glyph" defaultValue="book">
+  <GlyphPicker.Item label="Book" value="book">
+    <BookIcon />
+  </GlyphPicker.Item>
+  <GlyphPicker.Item label="Flag" value="flag">
+    <FlagIcon />
+  </GlyphPicker.Item>
+</GlyphPicker>
+```
+
+- **The group** takes `value`, `defaultValue` and `onChange`, `isDisabled`,
+  `isReadOnly`, and `aria-label` or `aria-labelledby`, one of which its type
+  requires. React Native links `aria-labelledby` on Android and the web alone,
+  so iOS needs `aria-label`. Its `style`, `ref` and `testID` land on the group.
+  A read-only group reads as one that can be chosen, since React Native has no
+  read-only state to say, so give it an `accessibilityHint` that says the choice
+  is fixed.
+- **Each item** takes a `value`, a `label` in the product's words ("Book", never
+  the glyph's file name) and the glyph as its children, and `isDisabled`. Its
+  `style`, `ref` and `testID` land on the view around the cell, the box a layout
+  positions; the rest land on the cell, its focus, hover and press handlers
+  called beside the cell's own. Its role, checked state and name are the radio's
+  own.
+- **The choice is a ring, not a colour**: the chosen cell carries a 2dp `ink`
+  ring inside its edge, and its glyph and fill do not change. A focused cell
+  takes Kanso's `focus-ring` outline 2dp outside, so a cell chosen and focused
+  shows both. A cell is 48dp square with `kanso-md` corners, its glyph at 24dp
+  in `ink`, read through `useIconStyle`, and a disabled cell fades its glyph.
+- **A screen reader hears a radio group**, and each cell as a radio named by its
+  `label`, checked or not. The glyph is hidden from it.
+- **There are no arrow keys on a device**: with a hardware keyboard each cell is
+  a stop of its own, and Space or Enter chooses it. On the web build the cell
+  takes Space itself, since React Native Web presses a radio for Enter alone,
+  and the page does not scroll. The web's Left, Right, Up, Down, Home and End
+  are not offered.
+- **A choice draws again only the cell left and the cell chosen**, so a long set
+  costs no more to choose in than a short one.
+- **The picker draws no description and no error message.** A form puts its own
+  beside it and ties them to the group, through `accessibilityHint` or a
+  labelled neighbour, as on the web.
 
 ### Highlight
 

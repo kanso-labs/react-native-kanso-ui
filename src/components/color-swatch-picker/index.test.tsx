@@ -5,8 +5,8 @@ import type { TestInstance } from 'test-renderer'
 
 import { describe, expect, it, jest } from '@jest/globals'
 import { fireEvent, render, screen } from '@testing-library/react-native'
-import { createRef } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { createRef, Profiler } from 'react'
+import { Platform, StyleSheet, Text, View } from 'react-native'
 import { parseColor } from 'react-stately'
 
 import type { ColorSwatchPickerProps } from '.'
@@ -98,6 +98,25 @@ function Picker({
       )}
     </ColorSwatchPicker>
   )
+}
+
+// How often each swatch's Profiler saw it drawn, by its colour.
+const renders = new Map<string, number>()
+
+function countRender(id: string) {
+  renders.set(id, (renders.get(id) ?? 0) + 1)
+}
+
+// A key pressed on a swatch under web, as React Native Web hands it on.
+function keyDown(name: string, key: string, repeat = false) {
+  const preventDefault = jest.fn()
+  return {
+    fired: fireEvent(radio(name), 'keyDown', {
+      nativeEvent: { key, repeat },
+      preventDefault,
+    }),
+    preventDefault,
+  }
 }
 
 function radio(name: string) {
@@ -508,6 +527,115 @@ describe('ColorSwatchPicker', () => {
       )
 
       jest.restoreAllMocks()
+    })
+  })
+
+  describe('the keyboard, the handlers and what a choice draws', () => {
+    it('chooses a swatch with Space on the web, and keeps the page from scrolling', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
+      const onChange = jest.fn<(value: Color) => void>()
+      await render(<Picker defaultValue={PURPLE} onChange={onChange} />)
+
+      const space = keyDown(NAMES[GREY], ' ')
+      await space.fired
+
+      expect(space.preventDefault).toHaveBeenCalled()
+      expect(hexOf(onChange.mock.calls[0]?.[0])).toBe(GREY)
+      expect(radio(NAMES[GREY])).toBeChecked()
+    })
+
+    it('leaves other keys to the page, and chooses nothing with a held Space or on a disabled swatch', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
+      const onChange = jest.fn<(value: Color) => void>()
+      await render(
+        <Picker defaultValue={PURPLE} onChange={onChange}>
+          <ColorSwatchPicker.Item color={PURPLE} />
+          <ColorSwatchPicker.Item color={GREY} isDisabled />
+          <ColorSwatchPicker.Item color={PINK} />
+        </Picker>,
+      )
+
+      const tab = keyDown(NAMES[PINK], 'Tab')
+      await tab.fired
+      await keyDown(NAMES[PINK], ' ', true).fired
+      await keyDown(NAMES[GREY], ' ').fired
+
+      expect(tab.preventDefault).not.toHaveBeenCalled()
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('hands a swatch’s focus, hover and press handlers on to the call site', async () => {
+      const handlers = {
+        onBlur: jest.fn(),
+        onFocus: jest.fn(),
+        onHoverIn: jest.fn(),
+        onHoverOut: jest.fn(),
+        onPressIn: jest.fn(),
+        onPressOut: jest.fn(),
+      }
+      await render(
+        <Picker>
+          <ColorSwatchPicker.Item color={PURPLE} {...handlers} />
+        </Picker>,
+      )
+
+      for (const event of [
+        'focus',
+        'blur',
+        'hoverIn',
+        'hoverOut',
+        'pressIn',
+        'pressOut',
+      ]) {
+        // oxlint-disable-next-line no-await-in-loop -- one event after another
+        await fireEvent(radio(NAMES[PURPLE]), event, PRESS)
+      }
+
+      for (const handler of Object.values(handlers)) {
+        expect(handler).toHaveBeenCalledTimes(1)
+      }
+    })
+
+    it('keeps the radio’s own role and state whatever the call site passes', async () => {
+      // Past the type, which leaves them out, as a spread object can.
+      const overrides = { 'aria-checked': false, role: 'button' }
+      await render(
+        <Picker defaultValue={PURPLE}>
+          <ColorSwatchPicker.Item color={PURPLE} {...overrides} />
+        </Picker>,
+      )
+
+      expect(radio(NAMES[PURPLE])).toBeChecked()
+    })
+
+    it('draws again only the swatch left and the swatch chosen', async () => {
+      renders.clear()
+      const swatches = [PURPLE, GREY, PINK, '#B3261E', '#386A20', '#00639B']
+      await render(
+        <Picker defaultValue={PURPLE}>
+          {swatches.map((color) => (
+            <Profiler id={color} key={color} onRender={countRender}>
+              <ColorSwatchPicker.Item aria-label={color} color={color} />
+            </Profiler>
+          ))}
+        </Picker>,
+      )
+      expect(renders.size).toBe(swatches.length)
+      renders.clear()
+
+      await fireEvent.press(radio(GREY), PRESS)
+
+      expect(radio(GREY)).toBeChecked()
+      expect([...renders.keys()].sort()).toEqual([GREY, PURPLE].sort())
+    })
+
+    it('follows a value the call site changes', async () => {
+      const view = await render(<Picker value={PURPLE} />)
+
+      await view.rerender(<Picker value={PINK} />)
+
+      expect(radio(NAMES[PINK])).toBeChecked()
+      expect(radio(NAMES[PURPLE])).not.toBeChecked()
     })
   })
 

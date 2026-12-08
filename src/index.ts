@@ -29,7 +29,13 @@ export type {
   ButtonGroupVariant,
 } from './components/button-group'
 export { Calendar } from './components/calendar'
-export type { CalendarProps } from './components/calendar'
+export type {
+  CalendarMarker,
+  CalendarMarkerKind,
+  CalendarMarkerShape,
+  CalendarMarkerTone,
+  CalendarProps,
+} from './components/calendar'
 export { Card } from './components/card'
 export type { CardProps, CardVariant } from './components/card'
 export { Carousel, CarouselItem } from './components/carousel'
@@ -143,6 +149,11 @@ export { Feed } from './components/feed'
 export type { FeedProps } from './components/feed'
 export { Form } from './components/form'
 export type { FormHandle, FormProps } from './components/form'
+export { GlyphPicker, GlyphPickerItem } from './components/glyph-picker'
+export type {
+  GlyphPickerItemProps,
+  GlyphPickerProps,
+} from './components/glyph-picker'
 export { Highlight } from './components/highlight'
 export type { HighlightProps } from './components/highlight'
 export { IconButton } from './components/icon-button'

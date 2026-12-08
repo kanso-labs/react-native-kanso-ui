@@ -40,6 +40,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from 'react-native'
 import Animated, {
@@ -52,6 +53,7 @@ import Animated, {
 
 import type { IconStep } from '../glyphs/icon-style'
 import type { ResolvedTheme } from '../theme/scope'
+import type { HeldKind, MarkedDays } from './markers'
 
 import { IconButton } from '../components/icon-button'
 import { ArrowDropDownGlyph, CheckGlyph, ChevronEndGlyph } from '../glyphs'
@@ -66,6 +68,15 @@ import { useTheme } from '../theme/scope'
 import { composeStyles } from '../theme/styles'
 import { useTypeRole } from '../typography/roles'
 import {
+  joinerFor,
+  kindsOf,
+  MARK_ROOM,
+  MarkedDaysContext,
+  Marks,
+  NO_KINDS,
+} from './markers'
+import {
+  dateSizesOf,
   rootWidthOf,
   SLIDE_DISTANCE,
   styles,
@@ -119,8 +130,13 @@ type CellState = {
   readonly isRangeEnd: boolean
   readonly isRangeStart: boolean
   readonly isUnavailable: boolean
-  /** The date's name, in full. */
+  /**
+   * The date's name, in full, followed by the words of each kind of mark it
+   * carries.
+   */
   readonly label: string
+  /** The kinds of mark the date carries, in `markerKinds` order. */
+  readonly marks: readonly HeldKind[]
   /** The date's number, in the locale's digits. */
   readonly number: string
   /**
@@ -356,15 +372,20 @@ function cellOf(
   date: CalendarDate,
   month: CalendarDate,
   locale: string,
+  marked: MarkedDays,
 ): CellState {
-  const isDisabled = state.isCellDisabled(date) || !isSameMonth(date, month)
+  const isOutsideMonth = !isSameMonth(date, month)
+  const isDisabled = state.isCellDisabled(date) || isOutsideMonth
   const isUnavailable = state.isCellUnavailable(date)
   const selectable = !isDisabled && !isUnavailable
   const isSelected = selectable && state.isSelected(date)
   const isCurrent = isToday(date, state.timeZone)
   const range = rangeOf(state, date, isSelected)
-  const isFocused =
-    isSameMonth(date, month) && isSameDay(date, state.focusedDate)
+  const isFocused = !isOutsideMonth && isSameDay(date, state.focusedDate)
+  // A copy of a neighbouring month's date carries no marks: its own month's
+  // grid draws them.
+  const marks = isOutsideMonth ? NO_KINDS : kindsOf(marked, date)
+  const label = dateLabelOf(date, state, locale, isCurrent, isSelected)
 
   return {
     highlights: 'highlightDate' in state,
@@ -377,7 +398,11 @@ function cellOf(
     isRangeEnd: range?.isLast === true,
     isRangeStart: range?.isFirst === true,
     isUnavailable,
-    label: dateLabelOf(date, state, locale, isCurrent, isSelected),
+    label:
+      marks.length === 0
+        ? label
+        : [label, ...marks.map((kind) => kind.label)].join(joinerFor(locale)),
+    marks,
     number: dayOf(date, state, locale),
     takesFocus: Platform.OS === 'web' && isFocused && state.isFocused,
   }
@@ -454,6 +479,9 @@ function cornersOf(shape: StyleProp<ViewStyle>) {
  * reports itself disabled where it cannot be picked, as a date of the months
  * either side of its grid's is.
  *
+ * A date a Calendar marks draws its kinds' marks under its number, inside
+ * the circle, and its name adds each kind's words; see `Marks`.
+ *
  * In a range calendar a selected day is the band instead, as wide as its
  * column, with the two ends filled and round on their outer side, and the
  * state layers follow the ground under them: on primary over an end, on
@@ -480,6 +508,7 @@ function cornersOf(shape: StyleProp<ViewStyle>) {
 const DateCell = memo(function DateCell({
   actions,
   day,
+  height,
   highlights,
   hint,
   inRange,
@@ -491,6 +520,7 @@ const DateCell = memo(function DateCell({
   isRangeStart,
   isUnavailable,
   label,
+  marks,
   number,
   takesFocus,
   week,
@@ -498,6 +528,8 @@ const DateCell = memo(function DateCell({
   readonly actions: CellActions
   /** The date's column in its week. */
   readonly day: number
+  /** The date's height at the text size it is drawn at. */
+  readonly height: number
   /** The date's week in its grid. */
   readonly week: number
 }) {
@@ -522,6 +554,7 @@ const DateCell = memo(function DateCell({
 
   const shape = composeStyles<ViewStyle>(
     own.date,
+    heightOf(height),
     inRange ? own.dateInRange : undefined,
     isRangeStart ? own.dateRangeStart : undefined,
     isRangeEnd ? own.dateRangeEnd : undefined,
@@ -545,10 +578,7 @@ const DateCell = memo(function DateCell({
     <Pressable
       accessibilityHint={hint}
       aria-label={label}
-      hitSlop={hitSlop(
-        sizing.controlSm,
-        inRange ? undefined : sizing.controlSm,
-      )}
+      hitSlop={hitSlop(height, inRange ? undefined : sizing.controlSm)}
       onPress={cellActionThen(actions.select, week, day)}
       ref={refsOf(view, isFocused && report !== null ? report : undefined)}
       role="button"
@@ -578,6 +608,9 @@ const DateCell = memo(function DateCell({
       >
         {number}
       </NativeText>
+      {marks.length > 0 ? (
+        <Marks isDisabled={isDisabled} isFilled={isFilled} kinds={marks} />
+      ) : null}
     </Pressable>
   )
 })
@@ -666,6 +699,13 @@ function formatterOf(locale: string, options: Intl.DateTimeFormatOptions) {
   const formatter = new DateFormatter(locale, options)
   formatters.set(key, formatter)
   return formatter
+}
+
+// The room a month's grid is held at: the weekday row and six weeks, so a
+// calendar keeps its height from month to month, and an open list takes the
+// same room, so opening it moves nothing under the calendar.
+function gridHeightOf(row: number) {
+  return row * (WEEKS_HELD + 1)
 }
 
 // A key pressed on a date under web, which the grid takes, and then the page
@@ -783,6 +823,7 @@ function MenuList({
 }) {
   const theme = useTheme()
   const own = stylesOf(theme)
+  const sizes = useDateSizes()
   const [checked, setChecked] = useState<HostInstance | null>(null)
 
   // Whether every row is drawn, or only those near the ones in view.
@@ -811,7 +852,10 @@ function MenuList({
       contentOffset={offsetOf(above, theme.sizing.controlMd)}
       nestedScrollEnabled
       role="radiogroup"
-      style={own.list}
+      style={composeStyles<ViewStyle>(
+        own.list,
+        heightOf(gridHeightOf(sizes.row)),
+      )}
     >
       {entries.map((entry, index) =>
         whole || near(index) ? (
@@ -898,8 +942,10 @@ function MonthGrid({
   const role = useTypeRole('bodyLarge')
   const start = state.visibleRange.start.add(offset)
   const slide = useMonthSlide(start, theme)
-  const rowStyle = composeStyles<ViewStyle>(styles.row, own.rowHeight)
+  const sizes = useDateSizes()
+  const rowStyle = composeStyles<ViewStyle>(styles.row, heightOf(sizes.row))
   const weeks = weeksOf(state, start)
+  const marked = use(MarkedDaysContext)
   // The state and the dates a cell's action reaches, the ones the grid last
   // drew. Read only when a cell is pressed or hovered, so they are kept where
   // the cells' values do not change with them.
@@ -949,7 +995,7 @@ function MonthGrid({
   )
 
   return (
-    <View style={stacked ? undefined : own.grid}>
+    <View style={stacked ? undefined : heightOf(gridHeightOf(sizes.row))}>
       <View aria-hidden style={rowStyle}>
         {weekdaysOf(state, locale, firstDayOfWeek).map((weekday) => (
           <View key={weekday.key} style={styles.column}>
@@ -966,9 +1012,10 @@ function MonthGrid({
               <View key={day.key} style={styles.column}>
                 {day.date === null ? null : (
                   <DateCell
-                    {...cellOf(state, day.date, start, locale)}
+                    {...cellOf(state, day.date, start, locale, marked)}
                     actions={actions}
                     day={dayIndex}
+                    height={sizes.date}
                     week={weekIndex}
                   />
                 )}
@@ -1092,6 +1139,19 @@ function moveFocus(
       return false
     }
   }
+}
+
+// A height as a style, one object per height, so a date's style keeps its
+// identity from render to render.
+const heights = new Map<number, ViewStyle>()
+
+function heightOf(height: number): ViewStyle {
+  let style = heights.get(height)
+  if (style === undefined) {
+    style = { height }
+    heights.set(height, style)
+  }
+  return style
 }
 
 // Where an open list starts scrolled to, a row's height to each row above.
@@ -1332,6 +1392,16 @@ function toggleThen(
   return () => {
     setOpen((open) => (open === list ? null : list))
   }
+}
+
+/**
+ * The date's height and its row's at the text size the calendar is drawn at,
+ * the theme's type scaled by the device's font scale.
+ */
+function useDateSizes() {
+  const theme = useTheme()
+  const { fontScale } = useWindowDimensions()
+  return dateSizesOf(theme, fontScale, MARK_ROOM)
 }
 
 /**

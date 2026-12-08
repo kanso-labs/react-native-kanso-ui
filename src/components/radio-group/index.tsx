@@ -1,7 +1,6 @@
 import type { ComponentRef, ReactNode, Ref } from 'react'
 import type { StyleProp, TextStyle, ViewProps, ViewStyle } from 'react-native'
 import type { AnimatedStyle } from 'react-native-reanimated'
-import type { RadioGroupState } from 'react-stately/useRadioGroupState'
 
 import { createContext, use, useId, useMemo } from 'react'
 import {
@@ -19,8 +18,10 @@ import Animated, {
 } from 'react-native-reanimated'
 import { useRadioGroupState } from 'react-stately/useRadioGroupState'
 
+import type { ChoiceStore } from '../../choice'
 import type { ResolvedTheme } from '../../theme/scope'
 
+import { spaceThen, useChoiceStore, useIsChosen } from '../../choice'
 import {
   ControlLabel,
   ControlMessage,
@@ -57,8 +58,10 @@ import { useTypeRole } from '../../typography/roles'
 //
 // Two components from one module, since neither means anything without the
 // other: a radio button is a member of a group, and the group is what holds
-// the value. The group hands its React Stately state to its buttons through
-// context. Each button's row, label and the line under it are src/control's,
+// the value. The group keeps React Stately's state and hands its buttons,
+// through context, a store of its choice from src/choice, so a choice draws
+// again only the button left and the button chosen. React Native Web presses
+// a radio for Enter alone, so on the web build a button takes Space itself. Each button's row, label and the line under it are src/control's,
 // as Checkbox's are: the label in Kanso's `t-body`, in `ink`, 12dp after the
 // ring. A disabled button's reason, as Kanso's page asks for one, is its
 // `description`.
@@ -77,7 +80,9 @@ import { useTypeRole } from '../../typography/roles'
 
 type RadioGroupContextValue = {
   readonly horizontal: boolean
-  readonly state: RadioGroupState
+  readonly isDisabled: boolean
+  readonly isReadOnly: boolean
+  readonly store: ChoiceStore<string>
 }
 
 /** Which way a `RadioGroup` lays out its buttons. */
@@ -284,6 +289,8 @@ function Radio({
   children,
   description,
   isDisabled: ownDisabled = false,
+  onBlur,
+  onFocus,
   style,
   value,
   ...props
@@ -300,10 +307,10 @@ function Radio({
   }
 
   const { colors, radii } = theme
-  const { horizontal, state } = group
-  const isDisabled = ownDisabled || state.isDisabled
-  const isSelected = state.selectedValue === value
-  const interactive = !isDisabled && !state.isReadOnly
+  const { horizontal, store } = group
+  const isDisabled = ownDisabled || group.isDisabled
+  const isSelected = useIsChosen(store, value)
+  const interactive = !isDisabled && !group.isReadOnly
 
   const feedback = usePressFeedback({
     color: colors.ink,
@@ -311,7 +318,10 @@ function Radio({
     disabled: !interactive,
     disc: LAYER_SIZE,
     kanso: true,
+    onBlur,
+    onFocus,
   })
+  const press = selectOf(store, value)
   const color = colorOf(theme, { isDisabled, isSelected })
   const motion = useRadioMotion(color, isSelected)
   const own = groupStylesOf(theme)
@@ -331,9 +341,12 @@ function Radio({
         role="radio"
         {...describedBy(messageId, messageOf(description, undefined))}
         {...feedback.handlers}
+        {...(Platform.OS === 'web'
+          ? { onKeyDown: spaceThen(press, !interactive) }
+          : undefined)}
         disabled={isDisabled}
         hitSlop={hitSlop(LAYER_SIZE, LAYER_SIZE)}
-        onPress={selectOf(state, value)}
+        onPress={press}
         style={controlStylesOf(theme).row}
       >
         <View
@@ -431,7 +444,13 @@ function RadioGroup({
       'still lays the buttons along a line. Leave `orientation` out, or use a SegmentedButton for a short row of choices',
     )
   }
-  const context = useMemo(() => ({ horizontal, state }), [horizontal, state])
+  const store = useChoiceStore<string>(state.selectedValue, (next) => {
+    state.setSelectedValue(next)
+  })
+  const context = useMemo(
+    () => ({ horizontal, isDisabled, isReadOnly, store }),
+    [horizontal, isDisabled, isReadOnly, store],
+  )
   const invalid = error !== undefined
   const message = messageOf(description, error)
 
@@ -481,9 +500,9 @@ function RadioGroup({
 // A press's selection. Built by a call rather than declared in the
 // component, which is what react-perf's jsx-no-new-function-as-prop is after;
 // the React Compiler memoises the result on its inputs.
-function selectOf(state: RadioGroupState, value: string) {
+function selectOf(store: ChoiceStore<string>, value: string) {
   return () => {
-    state.setSelectedValue(value)
+    store.choose(value)
   }
 }
 
