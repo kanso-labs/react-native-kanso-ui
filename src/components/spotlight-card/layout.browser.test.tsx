@@ -32,8 +32,9 @@ const CLOCK = <ClockGlyph />
 const WRAPPING = 'Headline that runs onto a second line'
 
 // A Japanese title wider than the room beside the disc on a phone, which
-// breaks between its characters.
-const JAPANESE = '二行目まで続く長い見出し'
+// breaks between its characters. Long enough to wrap in any font, since a
+// machine with no Japanese font draws each character narrower.
+const JAPANESE = '二行目まで続く長い見出しは三行目まで続く'
 
 // One word wider than the room beside the disc on a phone.
 const LONG_WORD = 'Internationalization'
@@ -178,6 +179,15 @@ describe("the spotlight card's layout", () => {
 
   it('stacks the two-up actions on a phone at a large text size', async () => {
     const container = await mounted('spotlight-large', card(LARGE_TEXT), PHONE)
+    // The pair stacks once its labels' measures are laid out, which can take a
+    // frame more than the rest while the fonts settle.
+    await expect
+      .poll(
+        () =>
+          boxOf(container, 'Third action').top -
+          boxOf(container, 'Second action').bottom,
+      )
+      .toBeGreaterThan(0)
     const first = boxOf(container, 'First action')
     const second = boxOf(container, 'Second action')
     const third = boxOf(container, 'Third action')
@@ -247,6 +257,11 @@ describe("the spotlight card's layout", () => {
       PHONE,
     )
     const whole = elementOf(container, 'card').getBoundingClientRect()
+    // The title moves once its measure is laid out, which can take a frame
+    // more than the rest while the fonts settle.
+    await expect
+      .poll(() => textBox(container, LONG_WORD).left)
+      .toBe(whole.left + 20)
     const disc = discOf(container)
     const title = textBox(container, LONG_WORD)
 
@@ -277,6 +292,11 @@ describe("the spotlight card's layout", () => {
       PHONE,
     )
     const whole = elementOf(container, 'card').getBoundingClientRect()
+    // The title moves once its measure is laid out, which can take a frame
+    // more than the rest while the fonts settle.
+    await expect
+      .poll(() => textBox(container, 'Headline').left)
+      .toBe(whole.left + 20)
     const disc = discOf(container)
     const title = textBox(container, 'Headline')
 
