@@ -333,10 +333,15 @@ describe("a timeline's layout", () => {
       )
       const whole = boxOf(timelineOf(container))
       const time = written(at(11, 20))
-      const row = textOf(
-        container.querySelector('[role="list"]') ?? container,
-        time,
-      )
+      // The row drawn at that time, among those after the earlier part: the
+      // rows are the list items no name is given.
+      const rowItem = [
+        ...container.querySelectorAll('[role="listitem"]:not([aria-label])'),
+      ].find((item) => item.textContent.includes(time))
+      if (!(rowItem instanceof HTMLElement)) {
+        throw new TypeError('expected the row')
+      }
+      const row = textOf(rowItem, time)
       const { pill } = nowParts(container, time)
       const pillText = textOf(
         container.querySelector('[aria-label]:not([role="button"])') ??
