@@ -90,7 +90,7 @@ const TWO_DONE = [
 ]
 
 // The stories' day, whose titles, lines and times are what a reader sees.
-const { Default } = composeStories(stories)
+const { Default, LongWords } = composeStories(stories)
 const STORY_DAY = Default.args.children
 const STORY_ROWS = Children.toArray(STORY_DAY).filter(
   (child): child is ReactElement<TimelineItemProps> => isValidElement(child),
@@ -98,6 +98,12 @@ const STORY_ROWS = Children.toArray(STORY_DAY).filter(
 const TITLES = STORY_ROWS.map((row) => plainOf(row.props.children))
 const LINES = STORY_ROWS.map((row) => plainOf(row.props.supporting))
 const STORY_TIMES = STORY_ROWS.map((row) => row.props.time)
+
+// The long-words story's day, German's compounds, whose longest word is 19
+// letters.
+const LONG_ROWS = Children.toArray(LongWords.args.children).filter(
+  (child): child is ReactElement<TimelineItemProps> => isValidElement(child),
+)
 
 afterEach(() => {
   for (const container of containers.splice(0)) {
@@ -443,6 +449,37 @@ describe("a timeline's layout", () => {
       ]
 
       expect(TITLES).toContain('Fourth item')
+      for (const text of texts) {
+        expectWholeWords(textOf(container, text), text)
+      }
+    },
+  )
+
+  it.each([
+    ['360', PHONE],
+    ['412', WIDE_PHONE],
+  ])(
+    'breaks no long German word at 1.5 times the text, %spx wide, where the column would take more than a quarter',
+    async (_name, width) => {
+      const container = await mounted(
+        `timeline-long-words-${String(width)}`,
+        <ThemeScope theme={textAt(1.5)}>
+          <I18nProvider locale="de-DE">
+            <Timeline defaultEarlierExpanded now={NOW} testID="timeline">
+              {LONG_ROWS}
+            </Timeline>
+          </I18nProvider>
+        </ThemeScope>,
+        width,
+      )
+      const texts = new Set(
+        LONG_ROWS.flatMap((row) => [
+          plainOf(row.props.children),
+          plainOf(row.props.supporting),
+        ]),
+      )
+
+      expect(texts).toContain('Unterstützungszeile · verspätet')
       for (const text of texts) {
         expectWholeWords(textOf(container, text), text)
       }
