@@ -1362,7 +1362,11 @@ clock counting down, or an amount toward a goal. It takes kanso-ui's props.
 - **A screen reader reads it as one element.** A `timer` takes the timer role
   and is no live region, so it is not read at every tick; an `amount` is a
   progress bar with its value. A change of `status` after the first render is
-  said once, in the label and `statusLabel`'s words, and nothing else is.
+  said once, in the label and `statusLabel`'s words, and nothing else is. That
+  leaves the product three duties: pass a `statusLabel` that says the state,
+  since the glyph beside it is hidden; do not announce the same change itself as
+  well, or it is heard twice; and announce anything else it wants said, such as
+  a session ending early, in its own live region or announcement.
 - **The arc moves** to a new value over the short motion duration, and holds
   still under reduced motion. Right to left, nothing is mirrored.
 - **Where it differs from the web:** the arc's colour changes at once with the
