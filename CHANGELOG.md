@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.26.1](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.26.0...v0.26.1) (2026-12-09)
+
+
+### Dependencies
+
+* update dependency @kanso-labs/kanso-ui-core to v0.10.1 ([#1046](https://github.com/kanso-labs/react-native-kanso-ui/issues/1046)) ([fe23466](https://github.com/kanso-labs/react-native-kanso-ui/commit/fe234669a17b28e885142bd6b168802a0023c092))
+* update dependency @kanso-labs/kanso-ui-core to v0.10.1 ([#1047](https://github.com/kanso-labs/react-native-kanso-ui/issues/1047)) ([1e84f9a](https://github.com/kanso-labs/react-native-kanso-ui/commit/1e84f9aa491dbb77b895cd4ab4d98035b45f32ec))
+* update dependency @kanso-labs/kanso-ui-core to v0.10.2 ([#1054](https://github.com/kanso-labs/react-native-kanso-ui/issues/1054)) ([456dfea](https://github.com/kanso-labs/react-native-kanso-ui/commit/456dfea117898b2d146a88780418e55dbe6b28e1))
+* update dependency @kanso-labs/kanso-ui-core to v0.10.2 ([#1055](https://github.com/kanso-labs/react-native-kanso-ui/issues/1055)) ([b59efd0](https://github.com/kanso-labs/react-native-kanso-ui/commit/b59efd0ce81ca6deac753470f74c689aeae1eae7))
+* update node.js to v26.15.0 ([#1052](https://github.com/kanso-labs/react-native-kanso-ui/issues/1052)) ([6480eee](https://github.com/kanso-labs/react-native-kanso-ui/commit/6480eee4f284c06145c2f9a17938b804adf33003))
+
 ## [0.26.0](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.25.0...v0.26.0) (2026-12-08)
 
 
