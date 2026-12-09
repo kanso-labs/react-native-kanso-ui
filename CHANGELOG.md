@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.2](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.26.1...v0.26.2) (2026-12-09)
+
+
+### Dependencies
+
+* update react-native to v0.89.0 ([#1056](https://github.com/kanso-labs/react-native-kanso-ui/issues/1056)) ([2f1bf22](https://github.com/kanso-labs/react-native-kanso-ui/commit/2f1bf2273c3a63e2f732359ac53981f50461b7a6))
+
 ## [0.26.1](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.26.0...v0.26.1) (2026-12-09)
 
 
