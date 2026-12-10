@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.3](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.26.2...v0.26.3) (2026-12-10)
+
+
+### Dependencies
+
+* update dependency @expo-google-fonts/roboto-serif to v0.4.4 ([#1059](https://github.com/kanso-labs/react-native-kanso-ui/issues/1059)) ([e8378d7](https://github.com/kanso-labs/react-native-kanso-ui/commit/e8378d7ae7395e2ccef56fb6f17321fd269451a6))
+
 ## [0.26.2](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.26.1...v0.26.2) (2026-12-09)
 
 
