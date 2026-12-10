@@ -14,7 +14,7 @@
   "dependencies": {
     "@expo-google-fonts/roboto-flex": "0.4.2",
     "@expo-google-fonts/roboto-mono": "0.4.2",
-    "@expo-google-fonts/roboto-serif": "0.4.3",
+    "@expo-google-fonts/roboto-serif": "0.4.4",
     "@gorhom/bottom-sheet": "5.2.14",
     "@internationalized/date": "3.12.4",
     "@internationalized/number": "3.6.10",
