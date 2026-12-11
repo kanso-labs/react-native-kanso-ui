@@ -76,7 +76,7 @@
     "@storybook/react": "11.0.4",
     "@storybook/react-native-web-vite": "11.0.4",
     "@testing-library/react-native": "14.1.1",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@types/react": "19.3.3",
     "@vitest/browser-playwright": "5.1.2",
     "babel-plugin-react-compiler": "1.0.0",
