@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.26.4](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.26.3...v0.26.4) (2026-12-12)
+
+
+### Dependencies
+
+* update dependency @babel/core to v7.29.19 ([#1070](https://github.com/kanso-labs/react-native-kanso-ui/issues/1070)) ([1c38950](https://github.com/kanso-labs/react-native-kanso-ui/commit/1c38950ce5d9680379ede36305ec51e21a88f5af))
+* update dependency @kanso-labs/kanso-ui-core to v0.10.3 ([#1071](https://github.com/kanso-labs/react-native-kanso-ui/issues/1071)) ([6a7a654](https://github.com/kanso-labs/react-native-kanso-ui/commit/6a7a65406f3e900956ac0fed75b9dcd34c47310c))
+* update dependency @kanso-labs/kanso-ui-core to v0.10.3 ([#1072](https://github.com/kanso-labs/react-native-kanso-ui/issues/1072)) ([a95b129](https://github.com/kanso-labs/react-native-kanso-ui/commit/a95b1292ac68fe22347cf3fc13cba705e1daa786))
+* update dependency @types/node to v26.6.12 ([#1061](https://github.com/kanso-labs/react-native-kanso-ui/issues/1061)) ([0b2f3a4](https://github.com/kanso-labs/react-native-kanso-ui/commit/0b2f3a417ac26e98388be69066994a4649b46e12))
+* update dependency tsdown to v0.23.10 ([#1062](https://github.com/kanso-labs/react-native-kanso-ui/issues/1062)) ([4e7b78a](https://github.com/kanso-labs/react-native-kanso-ui/commit/4e7b78ad3f49c51d2dbf8695f292a21960ea9eab))
+* update storybook to v11.0.4 ([#1063](https://github.com/kanso-labs/react-native-kanso-ui/issues/1063)) ([396de7e](https://github.com/kanso-labs/react-native-kanso-ui/commit/396de7efb765a492ae52c8e97fcad702cf1ff84c))
+* update storybook to v11.0.5 ([#1073](https://github.com/kanso-labs/react-native-kanso-ui/issues/1073)) ([fb35561](https://github.com/kanso-labs/react-native-kanso-ui/commit/fb3556111b9128f39a8ceb2b34a824c869f60f84))
+
 ## [0.26.3](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.26.2...v0.26.3) (2026-12-10)
 
 
