@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.26.5](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.26.4...v0.26.5) (2026-12-13)
+
+
+### Dependencies
+
+* update dependency @fontsource-variable/roboto-serif to v5.3.2 ([#1075](https://github.com/kanso-labs/react-native-kanso-ui/issues/1075)) ([9d51bcb](https://github.com/kanso-labs/react-native-kanso-ui/commit/9d51bcbc3b5acd104356585393f521fbf8c2e77b))
+* update dependency @kanso-labs/kanso-ui-core to v0.10.4 ([#1076](https://github.com/kanso-labs/react-native-kanso-ui/issues/1076)) ([7178c83](https://github.com/kanso-labs/react-native-kanso-ui/commit/7178c83c3fd8308ab52997342f7c37550d947351))
+* update dependency @kanso-labs/kanso-ui-core to v0.10.4 ([#1077](https://github.com/kanso-labs/react-native-kanso-ui/issues/1077)) ([bde1399](https://github.com/kanso-labs/react-native-kanso-ui/commit/bde1399c33b05c641dec6b43ca4a871ce24f8c1e))
+
 ## [0.26.4](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.26.3...v0.26.4) (2026-12-12)
 
 
