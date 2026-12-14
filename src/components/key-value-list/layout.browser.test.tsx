@@ -56,8 +56,8 @@ const LONG: readonly KeyValueListItem[] = [
   { label: 'Zuletzt verwendet', value: 'Heute, 14:05' },
 ]
 
-// A card just wider than the breakpoint, where a value and its Tag no
-// longer fit on one line beside the label column.
+// A card just wider than the breakpoint, where a value and its Tag, about
+// 230px together, no longer fit on one line beside the label column.
 const TIGHT = 300
 
 // A value long enough to wrap beside the label column at a phone's width.
@@ -71,7 +71,7 @@ const WRAPPING: readonly KeyValueListItem[] = [
         Expires in 9 days
       </Tag>
     ),
-    value: '2026-12-14',
+    value: 'Read and change',
   },
 ]
 
