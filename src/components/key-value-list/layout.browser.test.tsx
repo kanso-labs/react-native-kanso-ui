@@ -52,7 +52,7 @@ const BUILD: readonly KeyValueListItem[] = [
 
 const LONG: readonly KeyValueListItem[] = [
   { label: 'Zugriff', value: 'Lesen und ändern' },
-  { label: 'Berechtigungsbereiche', value: 'Projekte, Dateien' },
+  { label: 'Berechtigungen für Projekte', value: 'Lesen, Dateien' },
   { label: 'Zuletzt verwendet', value: 'Heute, 14:05' },
 ]
 
@@ -220,7 +220,8 @@ describe('KeyValueList in Chromium', () => {
       expect(rectOf(label).width).toBeLessThanOrEqual(PHONE * 0.4 + 0.5)
       expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth + 1)
     }
-    // "Berechtigungsbereiche" is wider than the cap, so it takes two lines.
+    // "Berechtigungen für Projekte" is wider than the cap, so it wraps at a
+    // space onto a second line. Each word fits, so none is broken.
     expect(rectOf(labels[1]).height).toBeGreaterThan(rectOf(labels[0]).height)
     expectInside(container)
   })
