@@ -62,6 +62,7 @@ import { GlyphPicker } from '../components/glyph-picker'
 import { Highlight } from '../components/highlight'
 import { IconButton } from '../components/icon-button'
 import { InlineAlert } from '../components/inline-alert'
+import { KeyValueList } from '../components/key-value-list'
 import { Keycap } from '../components/keycap'
 import { Link } from '../components/link'
 import { List } from '../components/list'
@@ -310,6 +311,17 @@ const EMPTY_ICON = <PlusGlyph />
 const EMPTY_ACTION = { label: 'Label', onPress: () => {} }
 
 // The inline alert's action, which the page shows rather than runs.
+const SHOWCASE_PAIRS = [
+  { label: 'First item', value: 'Supporting line' },
+  { isFigure: true, label: 'Second item', value: '01' },
+  {
+    label: 'Third item',
+    tag: <Tag tone="caution">Label</Tag>,
+    value: 'Supporting line',
+  },
+  { copyValue: '01', isFigure: true, label: 'Fourth item', value: '01' },
+]
+
 const SHOWCASE_RETRY = { label: 'Try again' }
 
 // The dialog's close button's icon, the library's own close glyph.
@@ -1574,6 +1586,13 @@ function Showcase({ name }: ShowcaseProps) {
         <View style={styles.row}>
           <Keycap>Esc</Keycap>
         </View>
+      </Section>
+
+      <Section
+        description="Labels in ink-muted beside values in ink, a figure in the mono face, a caution tag after a value, and a Copy button in the accent, so a scheme that moves ink, ink-muted, the caution pair or the product's colour moves the list."
+        title="KeyValueList"
+      >
+        <KeyValueList items={SHOWCASE_PAIRS} />
       </Section>
 
       <Section
