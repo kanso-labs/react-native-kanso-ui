@@ -30,9 +30,10 @@ import { Tag } from '../tag'
 // KeyValueList: what a screen reader hears, each pair as one element and its
 // Copy button beside it; the label column and the turn from beside to
 // stacked that its measure makes, at the default text and at twice it; the
-// Copy button's target, words and announcement; right to left; reduced
-// motion; and the contrast of every word in every scheme, read from what is
-// drawn. Its layout in a real browser is in layout.browser.test.tsx.
+// Copy button's target, words and announcement; a layout with no side of
+// its own; nothing that moves, so nothing for reduced motion to turn off;
+// and the contrast of every word in every scheme, read from what is drawn.
+// Its layout in a real browser is in layout.browser.test.tsx.
 
 const mockSetStringAsync = jest.fn<(text: string) => Promise<boolean>>()
 
@@ -88,6 +89,17 @@ const ITEMS: readonly KeyValueListItem[] = [
     value: 'b7e1c04f9a2d',
   },
 ]
+
+// A pair in each role with a Copy button, and a theme whose figures are set
+// on a taller line than its labels.
+const COPIES: readonly KeyValueListItem[] = [
+  { copyValue: 'Read and change', label: 'Access', value: 'Read and change' },
+  { copyValue: '2.8.1', isFigure: true, label: 'Version', value: '2.8.1' },
+]
+
+const TALLER_FIGURES: KuiTheme = {
+  '--kui-typography-t-figure-small-line-height': '28px',
+}
 
 const HIDDEN = { includeHiddenElements: true } as const
 
@@ -386,9 +398,26 @@ describe('KeyValueList', () => {
 
       const last = nth(items(), -1)
       expect(look(last).paddingTop).toBe(
-        (TARGET_SIZE - LIGHT.typography.tLabelLineHeight) / 2,
+        (TARGET_SIZE - LIGHT.typography.tFigureSmallLineHeight) / 2,
       )
       expect(look(nth(items(), 0)).paddingTop).toBeUndefined()
+    })
+
+    // A theme can set the figure role's line apart from the label's: each
+    // value is centred by the line it is drawn in.
+    it('centres a value by the line height of the role it is drawn in', async () => {
+      await render(
+        <ThemeScope theme={TALLER_FIGURES}>
+          <KeyValueList items={COPIES} testID="list" />
+        </ThemeScope>,
+      )
+      await settle()
+      await layOut(560, 60, COPIES.length)
+
+      expect(items().map((item) => look(item).paddingTop)).toEqual([
+        (TARGET_SIZE - LIGHT.typography.tLabelLineHeight) / 2,
+        (TARGET_SIZE - 28) / 2,
+      ])
     })
 
     it('centres the value’s line on the button under a stacked label', async () => {
@@ -397,7 +426,7 @@ describe('KeyValueList', () => {
 
       const last = nth(items(), -1)
       expect(look(last).paddingBottom).toBe(
-        (TARGET_SIZE - LIGHT.typography.tLabelLineHeight) / 2,
+        (TARGET_SIZE - LIGHT.typography.tFigureSmallLineHeight) / 2,
       )
       expect(look(nth(pairs(), -1)).alignItems).toBe('flex-end')
     })
@@ -557,11 +586,12 @@ describe('KeyValueList', () => {
     })
   })
 
-  describe('right to left', () => {
-    // A row of views follows the layout's direction, so the label column is
-    // at the inline start, the right, and the Copy cell at the left end;
-    // nothing is placed by `left` or `right`.
-    it('lays out by the direction, placing nothing by left or right', async () => {
+  describe('direction', () => {
+    // A row of views follows the layout's direction, so with nothing placed
+    // by `left` or `right` the list mirrors right to left on its own. Jest
+    // lays nothing out; the mirrored layout is measured in Chromium, in
+    // layout.browser.test.tsx.
+    it('places nothing by left or right, its pairs rows of views', async () => {
       await renderList()
       await layOut(560, 60)
 
@@ -585,21 +615,15 @@ describe('KeyValueList', () => {
   })
 
   describe('motion', () => {
-    it('draws the same at once, reduced motion or not', async () => {
-      jest
-        .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
-        .mockResolvedValue(true)
-      await renderList()
-      await layOut(560, 60)
-      const reduced = pairs().map((pair) => look(pair))
-
-      jest
-        .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
-        .mockResolvedValue(false)
+    // The list draws nothing that moves, so reduced motion has nothing to
+    // turn off.
+    it('draws nothing that animates', async () => {
       await renderList()
       await layOut(560, 60)
 
-      expect(pairs().map((pair) => look(pair))).toEqual(reduced)
+      expect(
+        screen.root?.queryAll((node) => node.props.layout !== undefined) ?? [],
+      ).toHaveLength(0)
       expect(
         screen.root?.queryAll((node) => node.props.entering !== undefined) ??
           [],

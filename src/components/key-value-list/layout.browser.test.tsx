@@ -56,6 +56,34 @@ const LONG: readonly KeyValueListItem[] = [
   { label: 'Zuletzt verwendet', value: 'Heute, 14:05' },
 ]
 
+// A card just wider than the breakpoint, where a value and its Tag no
+// longer fit on one line beside the label column.
+const TIGHT = 300
+
+// A value long enough to wrap beside the label column at a phone's width.
+const LONG_VALUE = 'Read and change, '.repeat(6).trim()
+
+const WRAPPING: readonly KeyValueListItem[] = [
+  {
+    label: 'Expires',
+    tag: (
+      <Tag testID="tag" tone="caution">
+        Expires in 9 days
+      </Tag>
+    ),
+    value: '2026-12-14',
+  },
+]
+
+const LONG_BESIDE: readonly KeyValueListItem[] = [
+  {
+    label: 'Access',
+    tag: <Tag tone="caution">Expires in 9 days</Tag>,
+    value: LONG_VALUE,
+  },
+  { copyValue: LONG_VALUE, label: 'Scope', value: LONG_VALUE },
+]
+
 afterEach(() => {
   for (const container of containers.splice(0)) {
     container.remove()
@@ -250,6 +278,40 @@ describe('KeyValueList in Chromium', () => {
     const copy = rectOf(only(all(container, 'key-value-list-copy')))
     expect(label.left).toBeGreaterThan(value.left)
     expect(value.left).toBeGreaterThan(copy.left)
+    expectInside(container)
+  })
+
+  it('wraps a Tag under its value at a tight width, at the value’s start', async () => {
+    const container = await mounted(
+      'kvl-tag-wrap',
+      list({ items: WRAPPING }),
+      TIGHT,
+    )
+    const value = rectOf(only(all(container, 'key-value-list-value')))
+    const tag = rectOf(only(all(container, 'tag')))
+    const label = rectOf(only(all(container, 'key-value-list-label')))
+    // Still beside the label, not stacked.
+    expect(value.left).toBeGreaterThan(label.right)
+    expect(Math.round(tag.left)).toBe(Math.round(value.left))
+    expect(Math.round(tag.top - value.bottom)).toBe(4)
+    expectInside(container)
+  })
+
+  it('keeps each label on the first line of a long wrapped value', async () => {
+    const container = await mounted(
+      'kvl-long-value',
+      list({ items: LONG_BESIDE }),
+    )
+    const labels = all(container, 'key-value-list-label')
+    const values = all(container, 'key-value-list-value')
+    expect(values).toHaveLength(LONG_BESIDE.length)
+    for (const [index, value] of values.entries()) {
+      const box = rectOf(value)
+      const label = rectOf(labels[index])
+      // The value wraps over several lines; the label sits on its first.
+      expect(box.height).toBeGreaterThan(label.height * 2)
+      expect(Math.abs(label.top - box.top)).toBeLessThanOrEqual(1)
+    }
     expectInside(container)
   })
 })

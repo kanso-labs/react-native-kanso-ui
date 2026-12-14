@@ -319,7 +319,9 @@ function KeyValueList({
       width === null ? LABEL_FLOOR : width * LABEL_SHARE,
     ),
   )
+  // The line the value is drawn in: a figure's role, or the label's.
   const lineHeight = theme.typography.tLabelLineHeight * fontScale
+  const figureLineHeight = theme.typography.tFigureSmallLineHeight * fontScale
 
   const labelStyle = composeStyles<TextStyle>(labelRole, regular, own.label)
   const valueStyle = composeStyles<TextStyle>(
@@ -354,7 +356,7 @@ function KeyValueList({
             labelStyle,
             stacked ? undefined : { width: labelWidth },
           )}
-          lineHeight={lineHeight}
+          lineHeight={item.isFigure === true ? figureLineHeight : lineHeight}
           stacked={stacked}
           valueStyle={item.isFigure === true ? figureStyle : valueStyle}
         />
@@ -409,7 +411,10 @@ function Pair({
   }, [])
 
   // The value's line centred on the Copy button: its first line beside the
-  // label, and its last, under the label, when stacked.
+  // label, and its last, under the label, when stacked, at the line height
+  // of the role the value is drawn in. A Tag taller than that line, beside a
+  // value with a Copy button, lifts the value to its baseline, so the line
+  // sits a little below the button's middle there.
   const inset = hasCopy ? Math.max(0, (cell - lineHeight) / 2) : 0
   const centred: undefined | ViewStyle =
     inset === 0
