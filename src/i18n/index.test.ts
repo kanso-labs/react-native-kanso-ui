@@ -8,6 +8,7 @@ import {
   limitFor,
   listSeparatorFor,
   messagesFor,
+  reorderPositionFor,
   resultsFor,
   slideLabelFor,
   sortedFor,
@@ -371,5 +372,31 @@ describe('what a table says of its columns', () => {
     expect(columnSizeFor(120, 'en-US')).toBe('120 pixels')
     expect(columnSizeFor(120, 'de-DE')).toBe('120 Pixel')
     expect(columnSizeFor(120, 'ar-EG')).toBe('١٢٠ بالبكسل')
+  })
+})
+
+describe('a reorderable row’s place', () => {
+  // A place is never the figures a screen reader reads as a fraction or a
+  // date, and every placeholder is filled, in every locale.
+  it('fills every placeholder in every locale', () => {
+    for (const locale of Object.keys(MESSAGES)) {
+      const place = reorderPositionFor(3, 5, locale)
+      expect([locale, place.includes('{')]).toEqual([locale, false])
+      expect([locale, place.includes('/')]).toEqual([locale, false])
+    }
+  })
+
+  // Where the language says a place rather than a count, the two differ:
+  // the third of five, not three of five.
+  it.each([
+    ['en-US', '3 of 5'],
+    ['ar-EG', '٣ من ٥'],
+    ['de-DE', '3 von 5'],
+    ['fi-FI', '3 viidestä'],
+    ['ja-JP', '5件中3番目'],
+    ['ko-KR', '5개 중 3번째'],
+    ['zh-CN', '第 3 项，共 5 项'],
+  ])('says a place in %s', (locale, expected) => {
+    expect(reorderPositionFor(3, 5, locale)).toBe(expected)
   })
 })

@@ -10,8 +10,9 @@
 // is called, a TimePicker's two headlines and two actions, what a ColorSwatch
 // of a fully transparent colour is called, a ColorSwatchPicker's name, what a
 // carousel calls itself, its items and its two buttons, a table's sorting,
-// resize handles and select-all checkbox, and how many of a segmented meter's
-// segments are late. Each one a call site might want in
+// resize handles and select-all checkbox, how many of a segmented meter's
+// segments are late, and a reorderable list's buttons, places and what it
+// says of a move. Each one a call site might want in
 // other words stands behind a prop that names it otherwise: `pendingLabel` for
 // the ring, `aria-label` for the handle, the picker, a trail and a carousel's
 // item, `label` for the loading-more row, `renderEmptyState` for the empty one,
@@ -22,8 +23,8 @@
 // `selectTimeLabel`, `enterTimeLabel`, `cancelLabel` and `confirmLabel` for the
 // time picker, `colorName` for the swatch, `previousLabel` and `nextLabel` for
 // the carousel, `resizeLabel` and `selectAllLabel` for a table's handles
-// and its select-all checkbox, and `caption` and `valueText` for a meter's
-// late count.
+// and its select-all checkbox, `caption` and `valueText` for a meter's
+// late count, and `labels` for a reorderable list's words.
 //
 // Copied from kanso-ui's src/i18n/messages.ts, one entry per locale React Aria
 // ships, and kept in step with it by hand: the web library publishes no copy of
@@ -201,6 +202,10 @@ type LibraryMessages = {
   readonly loading: string
   /** What a collection's row says while more items are on their way. */
   readonly loadingMore: string
+  /** What a ReorderableList row's move down button is called; `{name}` is the row's name. */
+  readonly moveDown: string
+  /** What a ReorderableList row's move up button is called; `{name}` is the row's name. */
+  readonly moveUp: string
   /** What a carousel's button moving to the next rest is called. */
   readonly nextSlide: string
   /** What a collection with nothing in it says. */
@@ -217,6 +222,35 @@ type LibraryMessages = {
    * text.
    */
   readonly remove: string
+  /** What a ReorderableList row's drag handle is called; `{name}` is the row's name. */
+  readonly reorderHandle: string
+  /** What every handle of a ReorderableList is described by, on the web. */
+  readonly reorderInstructions: string
+  /**
+   * What a ReorderableList announces once a row has moved, or gone back:
+   * `{name}` is the row's name and `{position}` its place as
+   * `reorderPosition` writes it.
+   */
+  readonly reorderMoved: string
+  /** The word after a lifted row's place, "3 of 5 · moving". */
+  readonly reorderMoving: string
+  /**
+   * A ReorderableList row's place, "3 of 5" in English, `{part}` of
+   * `{count}`. Its own message rather than a meter's `countOf`, which
+   * Japanese, Korean and both Chinese locales write as a quantity where a
+   * row's place wants an ordinal; Finnish, Estonian and Turkish take the
+   * same case forms as `countOf`.
+   */
+  readonly reorderPosition: CountForms | string
+  /** A ReorderableList's status line while the keyboard moves a row. */
+  readonly reorderStatusKeyboard: string
+  /** A ReorderableList's status line while a pointer drags a row. */
+  readonly reorderStatusPointer: string
+  /**
+   * What a ReorderableList says to a screen reader's own press on a handle,
+   * on the web, which does not pick the row up.
+   */
+  readonly reorderUseArrows: string
   /**
    * What a required field's control says after its name and role on iOS and
    * Android, where the platform has no required state to report.
@@ -406,11 +440,23 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: 'جارٍ التحميل',
     loadingMore: 'جارٍ تحميل المزيد',
+    moveDown: 'نقل {name} لأسفل',
+    moveUp: 'نقل {name} لأعلى',
     nextSlide: 'الشريحة التالية',
     noResults: 'لا توجد نتائج',
     now: 'الآن، {time}',
     previousSlide: 'الشريحة السابقة',
     remove: 'إزالة',
+    reorderHandle: 'اسحب لإعادة ترتيب {name}',
+    reorderInstructions:
+      'اسحب صفًا من مقبضه، أو انقله بالأسهم. على المقبض، تلتقط المسافة الصف وتنقله مفاتيح الأسهم.',
+    reorderMoved: '{name}: الآن {position}.',
+    reorderMoving: 'قيد النقل',
+    reorderPosition: '{part} من {count}',
+    reorderStatusKeyboard:
+      'نقل {name}: الآن {position}. اضغط المسافة لوضعه هنا، أو Esc للإلغاء.',
+    reorderStatusPointer: 'نقل {name}: الآن {position}. أفلِت لوضعه هنا.',
+    reorderUseArrows: 'لنقل {name}، استخدم سهمَي الأعلى والأسفل بجانبه.',
     required: 'مطلوب',
     results: {
       one: '{count} خيار متاحة.',
@@ -508,11 +554,25 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: 'Зареждане',
     loadingMore: 'Зареждане на още',
+    moveDown: 'Преместване на {name} надолу',
+    moveUp: 'Преместване на {name} нагоре',
     nextSlide: 'Следващ слайд',
     noResults: 'Няма резултати',
     now: 'Сега, {time}',
     previousSlide: 'Предишен слайд',
     remove: 'Премахване',
+    reorderHandle: 'Плъзнете, за да преместите {name}',
+    reorderInstructions:
+      'Плъзнете ред за манипулатора му или го преместете със стрелките. На манипулатора интервалът вдига реда, а клавишите със стрелки го местят.',
+    reorderMoved: '{name}: сега {position}.',
+    reorderMoving: 'премества се',
+    reorderPosition: '{part} от {count}',
+    reorderStatusKeyboard:
+      'Преместване на {name}: сега {position}. Натиснете интервал, за да го оставите тук, или Esc за отказ.',
+    reorderStatusPointer:
+      'Преместване на {name}: сега {position}. Пуснете, за да го оставите тук.',
+    reorderUseArrows:
+      'За да преместите {name}, използвайте стрелките нагоре и надолу до него.',
     required: 'задължително',
     results: {
       one: '{count} опция на разположение.',
@@ -614,11 +674,25 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: 'Načítání',
     loadingMore: 'Načítání dalších',
+    moveDown: 'Posunout {name} dolů',
+    moveUp: 'Posunout {name} nahoru',
     nextSlide: 'Další snímek',
     noResults: 'Žádné výsledky',
     now: 'Teď, {time}',
     previousSlide: 'Předchozí snímek',
     remove: 'Odebrat',
+    reorderHandle: 'Přetažením změníte pořadí: {name}',
+    reorderInstructions:
+      'Přetáhněte řádek za úchyt nebo ho posuňte šipkami. Na úchytu mezerník řádek zvedne a klávesy se šipkami ho posouvají.',
+    reorderMoved: '{name}: nyní {position}.',
+    reorderMoving: 'přesouvá se',
+    reorderPosition: '{part} z {count}',
+    reorderStatusKeyboard:
+      'Přesouvá se {name}: nyní {position}. Stiskněte mezerník pro umístění sem, nebo Esc pro zrušení.',
+    reorderStatusPointer:
+      'Přesouvá se {name}: nyní {position}. Pusťte, chcete-li ho umístit sem.',
+    reorderUseArrows:
+      'Chcete-li přesunout {name}, použijte šipky nahoru a dolů vedle něj.',
     required: 'povinné',
     results: {
       one: 'K dispozici je {count} možnost.',
@@ -709,11 +783,25 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: 'Indlæser',
     loadingMore: 'Indlæser flere',
+    moveDown: 'Flyt {name} ned',
+    moveUp: 'Flyt {name} op',
     nextSlide: 'Næste dias',
     noResults: 'Ingen resultater',
     now: 'Nu, {time}',
     previousSlide: 'Forrige dias',
     remove: 'Fjern',
+    reorderHandle: 'Træk for at flytte {name}',
+    reorderInstructions:
+      'Træk en række i dens håndtag, eller flyt den med pilene. På håndtaget løfter mellemrum rækken, og piletasterne flytter den.',
+    reorderMoved: '{name}: nu {position}.',
+    reorderMoving: 'flyttes',
+    reorderPosition: '{part} af {count}',
+    reorderStatusKeyboard:
+      'Flytter {name}: nu {position}. Tryk på mellemrum for at lægge den her, eller Esc for at annullere.',
+    reorderStatusPointer:
+      'Flytter {name}: nu {position}. Slip for at lægge den her.',
+    reorderUseArrows:
+      'Brug pilene op og ned ved siden af {name} for at flytte den.',
     required: 'påkrævet',
     results: {
       one: '{count} mulighed tilgængelig.',
@@ -808,11 +896,25 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: 'Wird geladen',
     loadingMore: 'Weitere werden geladen',
+    moveDown: '{name} nach unten verschieben',
+    moveUp: '{name} nach oben verschieben',
     nextSlide: 'Nächste Folie',
     noResults: 'Keine Ergebnisse',
     now: 'Jetzt, {time}',
     previousSlide: 'Vorherige Folie',
     remove: 'Entfernen',
+    reorderHandle: 'Ziehen, um {name} zu verschieben',
+    reorderInstructions:
+      'Ziehe eine Zeile an ihrem Ziehpunkt oder verschiebe sie mit den Pfeilen. Auf dem Ziehpunkt hebt die Leertaste eine Zeile an, und die Pfeiltasten verschieben sie.',
+    reorderMoved: '{name}: jetzt {position}.',
+    reorderMoving: 'wird verschoben',
+    reorderPosition: '{part} von {count}',
+    reorderStatusKeyboard:
+      '{name} wird verschoben: jetzt {position}. Leertaste drücken, um es hier abzulegen, oder Esc zum Abbrechen.',
+    reorderStatusPointer:
+      '{name} wird verschoben: jetzt {position}. Loslassen, um es hier abzulegen.',
+    reorderUseArrows:
+      'Um {name} zu verschieben, nutze die Pfeile nach oben und unten daneben.',
     required: 'erforderlich',
     results: {
       one: '{count} Option verfügbar.',
@@ -912,11 +1014,25 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: 'Φόρτωση',
     loadingMore: 'Φόρτωση περισσότερων',
+    moveDown: 'Μετακίνηση του {name} κάτω',
+    moveUp: 'Μετακίνηση του {name} πάνω',
     nextSlide: 'Επόμενη διαφάνεια',
     noResults: 'Δεν υπάρχουν αποτελέσματα',
     now: 'Τώρα, {time}',
     previousSlide: 'Προηγούμενη διαφάνεια',
     remove: 'Κατάργηση',
+    reorderHandle: 'Σύρετε για αναδιάταξη: {name}',
+    reorderInstructions:
+      'Σύρετε μια γραμμή από τη λαβή της ή μετακινήστε τη με τα βέλη. Στη λαβή, το πλήκτρο διαστήματος σηκώνει τη γραμμή και τα βελάκια τη μετακινούν.',
+    reorderMoved: '{name}: τώρα {position}.',
+    reorderMoving: 'μετακινείται',
+    reorderPosition: '{part} από {count}',
+    reorderStatusKeyboard:
+      'Μετακίνηση του {name}: τώρα {position}. Πατήστε διάστημα για να τοποθετηθεί εδώ ή Esc για ακύρωση.',
+    reorderStatusPointer:
+      'Μετακίνηση του {name}: τώρα {position}. Αφήστε το για να τοποθετηθεί εδώ.',
+    reorderUseArrows:
+      'Για να μετακινήσετε το {name}, χρησιμοποιήστε τα βέλη πάνω και κάτω δίπλα του.',
     required: 'υποχρεωτικό',
     results: {
       one: '{count} επιλογή διαθέσιμες.',
@@ -1008,11 +1124,24 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: 'Loading',
     loadingMore: 'Loading more',
+    moveDown: 'Move {name} down',
+    moveUp: 'Move {name} up',
     nextSlide: 'Next slide',
     noResults: 'No results',
     now: 'Now, {time}',
     previousSlide: 'Previous slide',
     remove: 'Remove',
+    reorderHandle: 'Drag to reorder {name}',
+    reorderInstructions:
+      'Drag a row by its handle, or move it with the arrows. On the handle, Space picks a row up and the arrow keys move it.',
+    reorderMoved: '{name}: now {position}.',
+    reorderMoving: 'moving',
+    reorderPosition: '{part} of {count}',
+    reorderStatusKeyboard:
+      'Moving {name}: now {position}. Press Space to drop it here, or Escape to cancel.',
+    reorderStatusPointer:
+      'Moving {name}: now {position}. Let go to drop it here.',
+    reorderUseArrows: 'To move {name}, use the up and down arrows beside it.',
     required: 'required',
     results: {
       one: '{count} option available.',
@@ -1109,11 +1238,25 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: 'Cargando',
     loadingMore: 'Cargando más',
+    moveDown: 'Bajar {name}',
+    moveUp: 'Subir {name}',
     nextSlide: 'Diapositiva siguiente',
     noResults: 'No hay resultados',
     now: 'Ahora, {time}',
     previousSlide: 'Diapositiva anterior',
     remove: 'Quitar',
+    reorderHandle: 'Arrastra para reordenar {name}',
+    reorderInstructions:
+      'Arrastra una fila por su asa o muévela con las flechas. En el asa, la barra espaciadora levanta la fila y las teclas de flecha la mueven.',
+    reorderMoved: '{name}: ahora {position}.',
+    reorderMoving: 'moviéndose',
+    reorderPosition: '{part} de {count}',
+    reorderStatusKeyboard:
+      'Moviendo {name}: ahora {position}. Pulsa la barra espaciadora para dejarlo aquí, o Esc para cancelar.',
+    reorderStatusPointer:
+      'Moviendo {name}: ahora {position}. Suelta para dejarlo aquí.',
+    reorderUseArrows:
+      'Para mover {name}, usa las flechas de subir y bajar que tiene al lado.',
     required: 'obligatorio',
     results: {
       one: '{count} opción disponible(s).',
@@ -1218,11 +1361,37 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: 'Laadimine',
     loadingMore: 'Laaditakse veel',
+    moveDown: 'Liiguta {name} alla',
+    moveUp: 'Liiguta {name} üles',
     nextSlide: 'Järgmine slaid',
     noResults: 'Tulemusi pole',
     now: 'Praegu, {time}',
     previousSlide: 'Eelmine slaid',
     remove: 'Eemalda',
+    reorderHandle: 'Lohista, et muuta järjestust: {name}',
+    reorderInstructions:
+      'Lohista rida selle pidemest või liiguta seda nooltega. Pidemel tõstab tühikuklahv rea üles ja nooleklahvid liigutavad seda.',
+    reorderMoved: '{name}: nüüd {position}.',
+    reorderMoving: 'liigub',
+    reorderPosition: {
+      forms: [
+        'ühest',
+        'kahest',
+        'kolmest',
+        'neljast',
+        'viiest',
+        'kuuest',
+        'seitsmest',
+        'kaheksast',
+      ],
+      pattern: '{part} {of}',
+    },
+    reorderStatusKeyboard:
+      'Liigub {name}: nüüd {position}. Vajuta tühikut, et see siia panna, või Esc, et loobuda.',
+    reorderStatusPointer:
+      'Liigub {name}: nüüd {position}. Lase lahti, et see siia panna.',
+    reorderUseArrows:
+      '{name} liigutamiseks kasuta selle kõrval olevaid üles- ja allanoolt.',
     required: 'kohustuslik',
     results: {
       one: '{count} valik saadaval.',
@@ -1331,11 +1500,37 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: 'Ladataan',
     loadingMore: 'Ladataan lisää',
+    moveDown: 'Siirrä {name} alas',
+    moveUp: 'Siirrä {name} ylös',
     nextSlide: 'Seuraava dia',
     noResults: 'Ei tuloksia',
     now: 'Nyt, {time}',
     previousSlide: 'Edellinen dia',
     remove: 'Poista',
+    reorderHandle: 'Muuta järjestystä vetämällä: {name}',
+    reorderInstructions:
+      'Vedä riviä sen kahvasta tai siirrä sitä nuolilla. Kahvassa välilyönti nostaa rivin ja nuolinäppäimet siirtävät sitä.',
+    reorderMoved: '{name}: nyt {position}.',
+    reorderMoving: 'siirretään',
+    reorderPosition: {
+      forms: [
+        'yhdestä',
+        'kahdesta',
+        'kolmesta',
+        'neljästä',
+        'viidestä',
+        'kuudesta',
+        'seitsemästä',
+        'kahdeksasta',
+      ],
+      pattern: '{part} {of}',
+    },
+    reorderStatusKeyboard:
+      'Siirretään {name}: nyt {position}. Pudota se tähän välilyönnillä tai peru Esc-näppäimellä.',
+    reorderStatusPointer:
+      'Siirretään {name}: nyt {position}. Päästä irti pudottaaksesi sen tähän.',
+    reorderUseArrows:
+      'Siirrä kohdetta {name} sen vieressä olevilla ylä- ja alanuolilla.',
     required: 'pakollinen',
     results: {
       one: '{count} vaihtoehto saatavilla.',
@@ -1434,11 +1629,25 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: 'Chargement',
     loadingMore: 'Chargement de la suite',
+    moveDown: 'Descendre {name}',
+    moveUp: 'Monter {name}',
     nextSlide: 'Diapositive suivante',
     noResults: 'Aucun résultat',
     now: 'Maintenant, {time}',
     previousSlide: 'Diapositive précédente',
     remove: 'Supprimer',
+    reorderHandle: 'Faire glisser pour réordonner {name}',
+    reorderInstructions:
+      'Faites glisser une ligne par sa poignée, ou déplacez-la avec les flèches. Sur la poignée, Espace saisit la ligne et les touches fléchées la déplacent.',
+    reorderMoved: '{name} : maintenant {position}.',
+    reorderMoving: 'en déplacement',
+    reorderPosition: '{part} sur {count}',
+    reorderStatusKeyboard:
+      'Déplacement de {name} : maintenant {position}. Appuyez sur Espace pour la déposer ici, ou sur Échap pour annuler.',
+    reorderStatusPointer:
+      'Déplacement de {name} : maintenant {position}. Relâchez pour la déposer ici.',
+    reorderUseArrows:
+      'Pour déplacer {name}, utilisez les flèches vers le haut et vers le bas à côté.',
     required: 'obligatoire',
     results: {
       one: '{count} option disponible(s).',
@@ -1536,11 +1745,24 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: 'טוען',
     loadingMore: 'טוען עוד',
+    moveDown: 'העברת {name} למטה',
+    moveUp: 'העברת {name} למעלה',
     nextSlide: 'השקופית הבאה',
     noResults: 'אין תוצאות',
     now: 'עכשיו, {time}',
     previousSlide: 'השקופית הקודמת',
     remove: 'הסר',
+    reorderHandle: 'גררו כדי לשנות את הסדר: {name}',
+    reorderInstructions:
+      'גררו שורה מהידית שלה, או הזיזו אותה בחצים. על הידית, מקש הרווח מרים את השורה ומקשי החצים מזיזים אותה.',
+    reorderMoved: '{name}: עכשיו {position}.',
+    reorderMoving: 'בהזזה',
+    reorderPosition: '{part} מתוך {count}',
+    reorderStatusKeyboard:
+      'מזיזים את {name}: עכשיו {position}. הקישו רווח כדי להניח כאן, או Esc כדי לבטל.',
+    reorderStatusPointer:
+      'מזיזים את {name}: עכשיו {position}. שחררו כדי להניח כאן.',
+    reorderUseArrows: 'כדי להזיז את {name}, השתמשו בחצים למעלה ולמטה שלידו.',
     required: 'שדה חובה',
     results: {
       one: 'אפשרות {count} במצב זמין.',
@@ -1641,11 +1863,25 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: 'Učitavanje',
     loadingMore: 'Učitava se još',
+    moveDown: 'Pomakni {name} dolje',
+    moveUp: 'Pomakni {name} gore',
     nextSlide: 'Sljedeći slajd',
     noResults: 'Nema rezultata',
     now: 'Sada, {time}',
     previousSlide: 'Prethodni slajd',
     remove: 'Ukloni',
+    reorderHandle: 'Povucite za promjenu redoslijeda: {name}',
+    reorderInstructions:
+      'Povucite redak za ručicu ili ga pomaknite strelicama. Na ručici razmaknica podiže redak, a tipke sa strelicama ga pomiču.',
+    reorderMoved: '{name}: sada {position}.',
+    reorderMoving: 'premješta se',
+    reorderPosition: '{part} od {count}',
+    reorderStatusKeyboard:
+      'Premješta se {name}: sada {position}. Pritisnite razmaknicu da ga ostavite ovdje ili Esc za odustajanje.',
+    reorderStatusPointer:
+      'Premješta se {name}: sada {position}. Otpustite da ga ostavite ovdje.',
+    reorderUseArrows:
+      'Za premještanje stavke {name} upotrijebite strelice gore i dolje pokraj nje.',
     required: 'obavezno',
     results: {
       one: 'Dostupno još: {count} opcija.',
@@ -1740,11 +1976,25 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: 'Betöltés',
     loadingMore: 'Továbbiak betöltése',
+    moveDown: '{name} mozgatása lefelé',
+    moveUp: '{name} mozgatása felfelé',
     nextSlide: 'Következő dia',
     noResults: 'Nincs találat',
     now: 'Most, {time}',
     previousSlide: 'Előző dia',
     remove: 'Eltávolítás',
+    reorderHandle: 'Húzza az átrendezéshez: {name}',
+    reorderInstructions:
+      'Húzzon egy sort a fogantyújánál, vagy mozgassa a nyilakkal. A fogantyún a szóköz felemeli a sort, a nyílbillentyűk pedig mozgatják.',
+    reorderMoved: '{name}: most {position}.',
+    reorderMoving: 'mozgatás alatt',
+    reorderPosition: '{count} közül {part}',
+    reorderStatusKeyboard:
+      '{name} mozgatása: most {position}. Nyomja meg a szóközt, hogy ide kerüljön, vagy az Esc billentyűt a megszakításhoz.',
+    reorderStatusPointer:
+      '{name} mozgatása: most {position}. Engedje el, hogy ide kerüljön.',
+    reorderUseArrows:
+      '{name} áthelyezéséhez használja a mellette lévő fel és le nyilat.',
     required: 'kötelező',
     results: {
       one: '{count} lehetőség áll rendelkezésre.',
@@ -1843,11 +2093,24 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: 'Caricamento',
     loadingMore: 'Caricamento di altri elementi',
+    moveDown: 'Sposta {name} giù',
+    moveUp: 'Sposta {name} su',
     nextSlide: 'Diapositiva successiva',
     noResults: 'Nessun risultato',
     now: 'Ora, {time}',
     previousSlide: 'Diapositiva precedente',
     remove: 'Rimuovi',
+    reorderHandle: 'Trascina per riordinare {name}',
+    reorderInstructions:
+      'Trascina una riga dalla maniglia, o spostala con le frecce. Sulla maniglia, la barra spaziatrice solleva la riga e i tasti freccia la spostano.',
+    reorderMoved: '{name}: ora {position}.',
+    reorderMoving: 'in spostamento',
+    reorderPosition: '{part} di {count}',
+    reorderStatusKeyboard:
+      'Spostamento di {name}: ora {position}. Premi la barra spaziatrice per lasciarlo qui, o Esc per annullare.',
+    reorderStatusPointer:
+      'Spostamento di {name}: ora {position}. Rilascia per lasciarlo qui.',
+    reorderUseArrows: 'Per spostare {name}, usa le frecce su e giù accanto.',
     required: 'obbligatorio',
     results: {
       one: '{count} opzione disponibile.',
@@ -1938,11 +2201,24 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: '読み込み中',
     loadingMore: 'さらに読み込み中',
+    moveDown: '{name}を下に移動',
+    moveUp: '{name}を上に移動',
     nextSlide: '次のスライド',
     noResults: '結果がありません',
     now: '現在 {time}',
     previousSlide: '前のスライド',
     remove: '削除',
+    reorderHandle: 'ドラッグして{name}を並べ替え',
+    reorderInstructions:
+      '行はハンドルでドラッグするか、矢印で移動します。ハンドル上では、スペースキーで行を持ち上げ、矢印キーで移動します。',
+    reorderMoved: '{name}：現在 {position}。',
+    reorderMoving: '移動中',
+    reorderPosition: '{count}件中{part}番目',
+    reorderStatusKeyboard:
+      '{name}を移動中：現在 {position}。スペースキーでここに置くか、Escでキャンセルします。',
+    reorderStatusPointer:
+      '{name}を移動中：現在 {position}。指を離すとここに置きます。',
+    reorderUseArrows: '{name}を移動するには、横にある上下の矢印を使います。',
     required: '必須',
     results: {
       one: '{count} 個のオプションを利用できます。',
@@ -2033,11 +2309,24 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: '로드 중',
     loadingMore: '더 로드하는 중',
+    moveDown: '{name} 아래로 이동',
+    moveUp: '{name} 위로 이동',
     nextSlide: '다음 슬라이드',
     noResults: '결과 없음',
     now: '지금, {time}',
     previousSlide: '이전 슬라이드',
     remove: '제거',
+    reorderHandle: '{name} 순서를 바꾸려면 드래그',
+    reorderInstructions:
+      '행의 핸들을 드래그하거나 화살표로 이동하세요. 핸들에서 스페이스 키로 행을 들고 화살표 키로 이동합니다.',
+    reorderMoved: '{name}: 현재 {position}.',
+    reorderMoving: '이동 중',
+    reorderPosition: '{count}개 중 {part}번째',
+    reorderStatusKeyboard:
+      '{name} 이동 중: 현재 {position}. 스페이스 키를 눌러 여기에 두거나 Esc 키로 취소하세요.',
+    reorderStatusPointer:
+      '{name} 이동 중: 현재 {position}. 놓으면 여기에 둡니다.',
+    reorderUseArrows: '옆에 있는 위아래 화살표로 {name} 항목을 이동하세요.',
     required: '필수',
     results: {
       one: '{count}개 옵션을 사용할 수 있습니다.',
@@ -2138,11 +2427,25 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: 'Įkeliama',
     loadingMore: 'Įkeliama daugiau',
+    moveDown: 'Perkelti {name} žemyn',
+    moveUp: 'Perkelti {name} aukštyn',
     nextSlide: 'Kita skaidrė',
     noResults: 'Rezultatų nėra',
     now: 'Dabar, {time}',
     previousSlide: 'Ankstesnė skaidrė',
     remove: 'Pašalinti',
+    reorderHandle: 'Vilkite, kad pakeistumėte tvarką: {name}',
+    reorderInstructions:
+      'Vilkite eilutę už rankenėlės arba perkelkite ją rodyklėmis. Ant rankenėlės tarpo klavišas pakelia eilutę, o rodyklių klavišai ją perkelia.',
+    reorderMoved: '{name}: dabar {position}.',
+    reorderMoving: 'perkeliama',
+    reorderPosition: '{part} iš {count}',
+    reorderStatusKeyboard:
+      'Perkeliama {name}: dabar {position}. Paspauskite tarpą, kad paliktumėte čia, arba Esc, kad atšauktumėte.',
+    reorderStatusPointer:
+      'Perkeliama {name}: dabar {position}. Atleiskite, kad paliktumėte čia.',
+    reorderUseArrows:
+      'Norėdami perkelti {name}, naudokite šalia esančias rodykles aukštyn ir žemyn.',
     required: 'privaloma',
     results: {
       one: 'Yra {count} parinktis.',
@@ -2242,11 +2545,25 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: 'Notiek ielāde',
     loadingMore: 'Notiek papildu ielāde',
+    moveDown: 'Pārvietot {name} uz leju',
+    moveUp: 'Pārvietot {name} uz augšu',
     nextSlide: 'Nākamais slaids',
     noResults: 'Nav rezultātu',
     now: 'Tagad, {time}',
     previousSlide: 'Iepriekšējais slaids',
     remove: 'Noņemt',
+    reorderHandle: 'Velciet, lai mainītu secību: {name}',
+    reorderInstructions:
+      'Velciet rindu aiz tās tura vai pārvietojiet to ar bultiņām. Uz tura atstarpes taustiņš paceļ rindu, un bulttaustiņi to pārvieto.',
+    reorderMoved: '{name}: tagad {position}.',
+    reorderMoving: 'tiek pārvietots',
+    reorderPosition: '{part} no {count}',
+    reorderStatusKeyboard:
+      'Tiek pārvietots {name}: tagad {position}. Nospiediet atstarpi, lai noliktu šeit, vai Esc, lai atceltu.',
+    reorderStatusPointer:
+      'Tiek pārvietots {name}: tagad {position}. Atlaidiet, lai noliktu šeit.',
+    reorderUseArrows:
+      'Lai pārvietotu {name}, izmantojiet blakus esošās bultiņas uz augšu un uz leju.',
     required: 'obligāts',
     results: {
       one: 'Pieejamo opciju skaits: {count} opcija.',
@@ -2337,11 +2654,25 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: 'Laster inn',
     loadingMore: 'Laster inn flere',
+    moveDown: 'Flytt {name} ned',
+    moveUp: 'Flytt {name} opp',
     nextSlide: 'Neste lysbilde',
     noResults: 'Ingen resultater',
     now: 'Nå, {time}',
     previousSlide: 'Forrige lysbilde',
     remove: 'Fjern',
+    reorderHandle: 'Dra for å endre rekkefølgen på {name}',
+    reorderInstructions:
+      'Dra en rad i håndtaket, eller flytt den med pilene. På håndtaket løfter mellomrom raden, og piltastene flytter den.',
+    reorderMoved: '{name}: nå {position}.',
+    reorderMoving: 'flyttes',
+    reorderPosition: '{part} av {count}',
+    reorderStatusKeyboard:
+      'Flytter {name}: nå {position}. Trykk mellomrom for å legge den her, eller Esc for å avbryte.',
+    reorderStatusPointer:
+      'Flytter {name}: nå {position}. Slipp for å legge den her.',
+    reorderUseArrows:
+      'Bruk pilene opp og ned ved siden av {name} for å flytte den.',
     required: 'obligatorisk',
     results: {
       one: '{count} alternativ finnes.',
@@ -2435,11 +2766,25 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: 'Laden',
     loadingMore: 'Meer laden',
+    moveDown: '{name} omlaag verplaatsen',
+    moveUp: '{name} omhoog verplaatsen',
     nextSlide: 'Volgende dia',
     noResults: 'Geen resultaten',
     now: 'Nu, {time}',
     previousSlide: 'Vorige dia',
     remove: 'Verwijderen',
+    reorderHandle: 'Sleep om {name} te verplaatsen',
+    reorderInstructions:
+      'Sleep een rij aan de greep, of verplaats hem met de pijlen. Op de greep pakt de spatiebalk een rij op en verplaatsen de pijltoetsen hem.',
+    reorderMoved: '{name}: nu {position}.',
+    reorderMoving: 'wordt verplaatst',
+    reorderPosition: '{part} van {count}',
+    reorderStatusKeyboard:
+      '{name} wordt verplaatst: nu {position}. Druk op de spatiebalk om hem hier neer te zetten, of op Esc om te annuleren.',
+    reorderStatusPointer:
+      '{name} wordt verplaatst: nu {position}. Laat los om hem hier neer te zetten.',
+    reorderUseArrows:
+      'Gebruik de pijlen omhoog en omlaag ernaast om {name} te verplaatsen.',
     required: 'verplicht',
     results: {
       one: '{count} optie beschikbaar.',
@@ -2541,11 +2886,25 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: 'Ładowanie',
     loadingMore: 'Ładowanie kolejnych',
+    moveDown: 'Przenieś {name} w dół',
+    moveUp: 'Przenieś {name} w górę',
     nextSlide: 'Następny slajd',
     noResults: 'Brak wyników',
     now: 'Teraz, {time}',
     previousSlide: 'Poprzedni slajd',
     remove: 'Usuń',
+    reorderHandle: 'Przeciągnij, aby zmienić kolejność: {name}',
+    reorderInstructions:
+      'Przeciągnij wiersz za uchwyt lub przenieś go strzałkami. Na uchwycie spacja podnosi wiersz, a klawisze strzałek go przesuwają.',
+    reorderMoved: '{name}: teraz {position}.',
+    reorderMoving: 'przenoszenie',
+    reorderPosition: '{part} z {count}',
+    reorderStatusKeyboard:
+      'Przenoszenie: {name}, teraz {position}. Naciśnij spację, aby upuścić tutaj, lub Esc, aby anulować.',
+    reorderStatusPointer:
+      'Przenoszenie: {name}, teraz {position}. Puść, aby upuścić tutaj.',
+    reorderUseArrows:
+      'Aby przenieść {name}, użyj strzałek w górę i w dół obok.',
     required: 'wymagane',
     results: {
       one: 'dostępna/dostępne(-nych) {count} opcja.',
@@ -2645,11 +3004,25 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: 'Carregando',
     loadingMore: 'Carregando mais',
+    moveDown: 'Mover {name} para baixo',
+    moveUp: 'Mover {name} para cima',
     nextSlide: 'Próximo slide',
     noResults: 'Nenhum resultado',
     now: 'Agora, {time}',
     previousSlide: 'Slide anterior',
     remove: 'Remover',
+    reorderHandle: 'Arraste para reordenar {name}',
+    reorderInstructions:
+      'Arraste uma linha pela alça ou mova-a com as setas. Na alça, a barra de espaço levanta a linha e as teclas de seta a movem.',
+    reorderMoved: '{name}: agora {position}.',
+    reorderMoving: 'movendo',
+    reorderPosition: '{part} de {count}',
+    reorderStatusKeyboard:
+      'Movendo {name}: agora {position}. Pressione a barra de espaço para deixá-lo aqui, ou Esc para cancelar.',
+    reorderStatusPointer:
+      'Movendo {name}: agora {position}. Solte para deixá-lo aqui.',
+    reorderUseArrows:
+      'Para mover {name}, use as setas para cima e para baixo ao lado.',
     required: 'obrigatório',
     results: {
       one: '{count} opção disponível.',
@@ -2748,11 +3121,25 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: 'A carregar',
     loadingMore: 'A carregar mais',
+    moveDown: 'Mover {name} para baixo',
+    moveUp: 'Mover {name} para cima',
     nextSlide: 'Diapositivo seguinte',
     noResults: 'Nenhum resultado',
     now: 'Agora, {time}',
     previousSlide: 'Diapositivo anterior',
     remove: 'Eliminar',
+    reorderHandle: 'Arraste para reordenar {name}',
+    reorderInstructions:
+      'Arraste uma linha pela pega ou mova-a com as setas. Na pega, a barra de espaços levanta a linha e as teclas de seta movem-na.',
+    reorderMoved: '{name}: agora {position}.',
+    reorderMoving: 'a mover',
+    reorderPosition: '{part} de {count}',
+    reorderStatusKeyboard:
+      'A mover {name}: agora {position}. Prima a barra de espaços para o deixar aqui, ou Esc para cancelar.',
+    reorderStatusPointer:
+      'A mover {name}: agora {position}. Largue para o deixar aqui.',
+    reorderUseArrows:
+      'Para mover {name}, utilize as setas para cima e para baixo ao lado.',
     required: 'obrigatório',
     results: {
       one: '{count} opção disponível.',
@@ -2853,11 +3240,25 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: 'Se încarcă',
     loadingMore: 'Se încarcă mai multe',
+    moveDown: 'Mutați {name} în jos',
+    moveUp: 'Mutați {name} în sus',
     nextSlide: 'Diapozitivul următor',
     noResults: 'Niciun rezultat',
     now: 'Acum, {time}',
     previousSlide: 'Diapozitivul anterior',
     remove: 'Îndepărtaţi',
+    reorderHandle: 'Trageți pentru a reordona {name}',
+    reorderInstructions:
+      'Trageți un rând de mâner sau mutați-l cu săgețile. Pe mâner, tasta Spațiu ridică rândul, iar tastele săgeți îl mută.',
+    reorderMoved: '{name}: acum {position}.',
+    reorderMoving: 'se mută',
+    reorderPosition: '{part} din {count}',
+    reorderStatusKeyboard:
+      'Se mută {name}: acum {position}. Apăsați Spațiu pentru a-l plasa aici sau Esc pentru a anula.',
+    reorderStatusPointer:
+      'Se mută {name}: acum {position}. Eliberați pentru a-l plasa aici.',
+    reorderUseArrows:
+      'Pentru a muta {name}, folosiți săgețile sus și jos de lângă el.',
     required: 'obligatoriu',
     results: {
       one: '{count} opțiune disponibile.',
@@ -2961,11 +3362,25 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: 'Загрузка',
     loadingMore: 'Загрузка ещё',
+    moveDown: 'Переместить {name} вниз',
+    moveUp: 'Переместить {name} вверх',
     nextSlide: 'Следующий слайд',
     noResults: 'Нет результатов',
     now: 'Сейчас, {time}',
     previousSlide: 'Предыдущий слайд',
     remove: 'Удалить',
+    reorderHandle: 'Перетащите, чтобы изменить порядок: {name}',
+    reorderInstructions:
+      'Перетащите строку за маркер или переместите её стрелками. На маркере пробел поднимает строку, а клавиши со стрелками перемещают её.',
+    reorderMoved: '{name}: сейчас {position}.',
+    reorderMoving: 'перемещается',
+    reorderPosition: '{part} из {count}',
+    reorderStatusKeyboard:
+      'Перемещается {name}: сейчас {position}. Нажмите пробел, чтобы оставить здесь, или Esc для отмены.',
+    reorderStatusPointer:
+      'Перемещается {name}: сейчас {position}. Отпустите, чтобы оставить здесь.',
+    reorderUseArrows:
+      'Чтобы переместить {name}, используйте стрелки вверх и вниз рядом.',
     required: 'обязательно',
     results: {
       one: '{count} параметр доступно.',
@@ -3067,11 +3482,25 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: 'Načítava sa',
     loadingMore: 'Načítavajú sa ďalšie',
+    moveDown: 'Posunúť {name} nadol',
+    moveUp: 'Posunúť {name} nahor',
     nextSlide: 'Nasledujúca snímka',
     noResults: 'Žiadne výsledky',
     now: 'Teraz, {time}',
     previousSlide: 'Predchádzajúca snímka',
     remove: 'Odstrániť',
+    reorderHandle: 'Presunutím zmeníte poradie: {name}',
+    reorderInstructions:
+      'Potiahnite riadok za úchyt alebo ho posuňte šípkami. Na úchyte medzerník riadok zdvihne a klávesy so šípkami ho posúvajú.',
+    reorderMoved: '{name}: teraz {position}.',
+    reorderMoving: 'presúva sa',
+    reorderPosition: '{part} z {count}',
+    reorderStatusKeyboard:
+      'Presúva sa {name}: teraz {position}. Stlačte medzerník na umiestnenie sem alebo Esc na zrušenie.',
+    reorderStatusPointer:
+      'Presúva sa {name}: teraz {position}. Pustite, ak ho chcete umiestniť sem.',
+    reorderUseArrows:
+      'Ak chcete presunúť {name}, použite šípky nahor a nadol vedľa.',
     required: 'povinné',
     results: {
       one: '{count} možnosť k dispozícii.',
@@ -3174,11 +3603,25 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: 'Nalaganje',
     loadingMore: 'Nalaganje več',
+    moveDown: 'Premakni {name} dol',
+    moveUp: 'Premakni {name} gor',
     nextSlide: 'Naslednji diapozitiv',
     noResults: 'Ni rezultatov',
     now: 'Zdaj, {time}',
     previousSlide: 'Prejšnji diapozitiv',
     remove: 'Odstrani',
+    reorderHandle: 'Povlecite za spremembo vrstnega reda: {name}',
+    reorderInstructions:
+      'Povlecite vrstico za ročico ali jo premaknite s puščicama. Na ročici preslednica dvigne vrstico, smerne tipke pa jo premikajo.',
+    reorderMoved: '{name}: zdaj {position}.',
+    reorderMoving: 'se premika',
+    reorderPosition: '{part} od {count}',
+    reorderStatusKeyboard:
+      'Premika se {name}: zdaj {position}. Pritisnite preslednico, da ga odložite sem, ali Esc za preklic.',
+    reorderStatusPointer:
+      'Premika se {name}: zdaj {position}. Spustite, da ga odložite sem.',
+    reorderUseArrows:
+      'Če želite premakniti {name}, uporabite puščici gor in dol ob njem.',
     required: 'obvezno',
     results: {
       one: 'Na voljo je {count} opcija.',
@@ -3279,11 +3722,25 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: 'Učitavanje',
     loadingMore: 'Učitavanje još',
+    moveDown: 'Pomeri {name} dole',
+    moveUp: 'Pomeri {name} gore',
     nextSlide: 'Sledeći slajd',
     noResults: 'Nema rezultata',
     now: 'Sada, {time}',
     previousSlide: 'Prethodni slajd',
     remove: 'Ukloni',
+    reorderHandle: 'Prevucite da promenite redosled: {name}',
+    reorderInstructions:
+      'Prevucite red za ručicu ili ga pomerite strelicama. Na ručici razmaknica podiže red, a tasteri sa strelicama ga pomeraju.',
+    reorderMoved: '{name}: sada {position}.',
+    reorderMoving: 'premešta se',
+    reorderPosition: '{part} od {count}',
+    reorderStatusKeyboard:
+      'Premešta se {name}: sada {position}. Pritisnite razmaknicu da ga ostavite ovde ili Esc da otkažete.',
+    reorderStatusPointer:
+      'Premešta se {name}: sada {position}. Otpustite da ga ostavite ovde.',
+    reorderUseArrows:
+      'Da biste pomerili {name}, koristite strelice gore i dole pored.',
     required: 'obavezno',
     results: {
       one: 'Dostupno još: {count} opcija.',
@@ -3379,11 +3836,24 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: 'Läser in',
     loadingMore: 'Läser in fler',
+    moveDown: 'Flytta {name} nedåt',
+    moveUp: 'Flytta {name} uppåt',
     nextSlide: 'Nästa bild',
     noResults: 'Inga resultat',
     now: 'Nu, {time}',
     previousSlide: 'Föregående bild',
     remove: 'Ta bort',
+    reorderHandle: 'Dra för att ändra ordningen på {name}',
+    reorderInstructions:
+      'Dra en rad i dess handtag, eller flytta den med pilarna. På handtaget lyfter blanksteg raden och piltangenterna flyttar den.',
+    reorderMoved: '{name}: nu {position}.',
+    reorderMoving: 'flyttas',
+    reorderPosition: '{part} av {count}',
+    reorderStatusKeyboard:
+      'Flyttar {name}: nu {position}. Tryck på blanksteg för att lägga den här, eller Esc för att avbryta.',
+    reorderStatusPointer:
+      'Flyttar {name}: nu {position}. Släpp för att lägga den här.',
+    reorderUseArrows: 'Flytta {name} med pilarna upp och ned bredvid.',
     required: 'obligatoriskt',
     results: {
       one: '{count} alternativ tillgängliga.',
@@ -3488,11 +3958,37 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: 'Yükleniyor',
     loadingMore: 'Daha fazlası yükleniyor',
+    moveDown: '{name} öğesini aşağı taşı',
+    moveUp: '{name} öğesini yukarı taşı',
     nextSlide: 'Sonraki slayt',
     noResults: 'Sonuç yok',
     now: 'Şimdi, {time}',
     previousSlide: 'Önceki slayt',
     remove: 'Kaldır',
+    reorderHandle: 'Yeniden sıralamak için sürükleyin: {name}',
+    reorderInstructions:
+      'Bir satırı tutamacından sürükleyin veya oklarla taşıyın. Tutamaçta Boşluk tuşu satırı kaldırır, ok tuşları onu taşır.',
+    reorderMoved: '{name}: şimdi {position}.',
+    reorderMoving: 'taşınıyor',
+    reorderPosition: {
+      forms: [
+        'birde',
+        'ikide',
+        'üçte',
+        'dörtte',
+        'beşte',
+        'altıda',
+        'yedide',
+        'sekizde',
+      ],
+      pattern: '{of} {part}',
+    },
+    reorderStatusKeyboard:
+      '{name} taşınıyor: şimdi {position}. Buraya bırakmak için Boşluk tuşuna, iptal etmek için Esc tuşuna basın.',
+    reorderStatusPointer:
+      '{name} taşınıyor: şimdi {position}. Buraya bırakmak için bırakın.',
+    reorderUseArrows:
+      '{name} öğesini taşımak için yanındaki yukarı ve aşağı oklarını kullanın.',
     required: 'zorunlu',
     results: {
       one: '{count} seçenek kullanılabilir.',
@@ -3595,11 +4091,25 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: 'Завантаження',
     loadingMore: 'Завантаження ще',
+    moveDown: 'Перемістити {name} вниз',
+    moveUp: 'Перемістити {name} вгору',
     nextSlide: 'Наступний слайд',
     noResults: 'Немає результатів',
     now: 'Зараз, {time}',
     previousSlide: 'Попередній слайд',
     remove: 'Вилучити',
+    reorderHandle: 'Перетягніть, щоб змінити порядок: {name}',
+    reorderInstructions:
+      'Перетягніть рядок за маркер або перемістіть його стрілками. На маркері пробіл піднімає рядок, а клавіші зі стрілками переміщують його.',
+    reorderMoved: '{name}: зараз {position}.',
+    reorderMoving: 'переміщується',
+    reorderPosition: '{part} з {count}',
+    reorderStatusKeyboard:
+      'Переміщується {name}: зараз {position}. Натисніть пробіл, щоб залишити тут, або Esc, щоб скасувати.',
+    reorderStatusPointer:
+      'Переміщується {name}: зараз {position}. Відпустіть, щоб залишити тут.',
+    reorderUseArrows:
+      'Щоб перемістити {name}, використовуйте стрілки вгору й униз поруч.',
     required: 'обов’язково',
     results: {
       one: '{count} параметр доступно.',
@@ -3692,11 +4202,24 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: '正在加载',
     loadingMore: '正在加载更多',
+    moveDown: '将{name}下移',
+    moveUp: '将{name}上移',
     nextSlide: '下一张',
     noResults: '没有结果',
     now: '现在 {time}',
     previousSlide: '上一张',
     remove: '删除',
+    reorderHandle: '拖动以重新排列{name}',
+    reorderInstructions:
+      '按住手柄拖动行，或用箭头移动。在手柄上，按空格键拿起行，用方向键移动。',
+    reorderMoved: '{name}：现在是{position}。',
+    reorderMoving: '正在移动',
+    reorderPosition: '第 {part} 项，共 {count} 项',
+    reorderStatusKeyboard:
+      '正在移动{name}：现在是{position}。按空格键放在这里，或按 Esc 取消。',
+    reorderStatusPointer:
+      '正在移动{name}：现在是{position}。松开即可放在这里。',
+    reorderUseArrows: '要移动{name}，请使用旁边的上移和下移箭头。',
     required: '必填',
     results: {
       one: '有 {count} 个选项可用。',
@@ -3787,11 +4310,24 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     loading: '正在載入',
     loadingMore: '正在載入更多',
+    moveDown: '將{name}下移',
+    moveUp: '將{name}上移',
     nextSlide: '下一張',
     noResults: '沒有結果',
     now: '現在 {time}',
     previousSlide: '上一張',
     remove: '移除',
+    reorderHandle: '拖曳以重新排列{name}',
+    reorderInstructions:
+      '按住把手拖曳列，或用箭頭移動。在把手上，按空白鍵拿起列，用方向鍵移動。',
+    reorderMoved: '{name}：現在是{position}。',
+    reorderMoving: '正在移動',
+    reorderPosition: '第 {part} 項，共 {count} 項',
+    reorderStatusKeyboard:
+      '正在移動{name}：現在是{position}。按空白鍵放在這裡，或按 Esc 取消。',
+    reorderStatusPointer:
+      '正在移動{name}：現在是{position}。放開即可放在這裡。',
+    reorderUseArrows: '要移動{name}，請使用旁邊的上移和下移箭頭。',
     required: '必填',
     results: {
       one: '{count} 選項 可用。',

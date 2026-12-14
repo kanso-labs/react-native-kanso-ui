@@ -110,6 +110,7 @@ const COMPONENT_GROUP: Readonly<Partial<Record<string, ComponentGroup>>> = {
   ProgressRing: 'Status',
   RadioGroup: 'Selection',
   RangeCalendar: 'Inputs',
+  ReorderableList: 'Content',
   SearchField: 'Inputs',
   SearchView: 'Inputs',
   SegmentedControl: 'Selection',

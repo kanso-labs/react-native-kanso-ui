@@ -82,6 +82,7 @@ import { ProgressIndicator } from '../components/progress-indicator'
 import { ProgressRing } from '../components/progress-ring'
 import { Radio, RadioGroup } from '../components/radio-group'
 import { RangeCalendar } from '../components/range-calendar'
+import { ReorderableList } from '../components/reorderable-list'
 import { SearchField } from '../components/search-field'
 import { SearchView } from '../components/search-view'
 import { SegmentedControl } from '../components/segmented-control'
@@ -310,6 +311,15 @@ const EMPTY_ICON = <PlusGlyph />
 const EMPTY_ACTION = { label: 'Label', onPress: () => {} }
 
 // The inline alert's action, which the page shows rather than runs.
+const SHOWCASE_ROWS = [
+  { id: 'first', label: 'First item' },
+  { id: 'second', label: 'Second item' },
+  { id: 'third', label: 'Third item' },
+]
+
+// The reorderable list's move, which the page shows rather than makes.
+const IGNORE_MOVE = () => undefined
+
 const SHOWCASE_RETRY = { label: 'Try again' }
 
 // The dialog's close button's icon, the library's own close glyph.
@@ -1644,6 +1654,17 @@ function Showcase({ name }: ShowcaseProps) {
           ))}
           <ProductIcon name="Label" size="lg" />
         </View>
+      </Section>
+
+      <Section
+        description="The handles and arrows are standard icon buttons in ink, the names in ink and the places in muted ink, with a divider between rows; the first row's up and the last row's down fade to ink at 38%. A lifted row lies on the surface inside a 2px accent outline."
+        title="ReorderableList"
+      >
+        <ReorderableList
+          aria-label="Label"
+          items={SHOWCASE_ROWS}
+          onMove={IGNORE_MOVE}
+        />
       </Section>
 
       <Section

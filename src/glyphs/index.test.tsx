@@ -33,9 +33,17 @@ import { IconStyleContext, useIconStyle } from './icon-style'
 // filled pause, written here as kanso-ui writes it.
 const PAUSE = 'M14 19V5h4v14h-4Zm-8 0V5h4v14H6Z'
 
+// kanso-ui's reorderable list handle and status glyphs, which kanso-ui-core
+// does not carry yet either: Material Symbols' drag indicator and swap vert,
+// written here as kanso-ui writes them.
+const DRAG_INDICATOR =
+  'M9 20q-.825 0-1.412-.587T7 18t.588-1.412T9 16t1.413.588T11 18t-.587 1.413T9 20m6 0q-.825 0-1.412-.587T13 18t.588-1.412T15 16t1.413.588T17 18t-.587 1.413T15 20m-6-6q-.825 0-1.412-.587T7 12t.588-1.412T9 10t1.413.588T11 12t-.587 1.413T9 14m6 0q-.825 0-1.412-.587T13 12t.588-1.412T15 10t1.413.588T17 12t-.587 1.413T15 14M9 8q-.825 0-1.412-.587T7 6t.588-1.412T9 4t1.413.588T11 6t-.587 1.413T9 8m6 0q-.825 0-1.412-.587T13 6t.588-1.412T15 4t1.413.588T17 6t-.587 1.413T15 8'
+const SWAP_VERT =
+  'M8 13V5.825L5.425 8.4L4 7l5-5l5 5l-1.425 1.4L10 5.825V13zm7 9l-5-5l1.425-1.4L14 18.175V11h2v7.175l2.575-2.575L20 17z'
+
 // The paths @kanso-labs/kanso-ui-core publishes, read from the package rather
 // than from the source under test, so a glyph drawing any other path fails its
-// case. The pause is the one exception, above.
+// case. The pause, the drag indicator and the swap are the exceptions, above.
 const PATHS: Record<keyof typeof glyphs, string> = {
   ArrowBackGlyph: arrowBackPath,
   ArrowDownwardGlyph: arrowDownwardPath,
@@ -48,6 +56,7 @@ const PATHS: Record<keyof typeof glyphs, string> = {
   ChevronEndGlyph: chevronEndPath,
   ClockGlyph: clockPath,
   CloseGlyph: closePath,
+  DragIndicatorGlyph: DRAG_INDICATOR,
   ErrorGlyph: errorPath,
   IndeterminateGlyph: minusPath,
   InfoGlyph: infoPath,
@@ -57,6 +66,7 @@ const PATHS: Record<keyof typeof glyphs, string> = {
   PersonGlyph: personPath,
   PlusGlyph: plusPath,
   SearchGlyph: searchPath,
+  SwapVertGlyph: SWAP_VERT,
   WarningGlyph: warningPath,
 }
 
