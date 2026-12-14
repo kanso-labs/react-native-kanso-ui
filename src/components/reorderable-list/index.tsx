@@ -119,10 +119,12 @@ import { IconButton } from '../icon-button'
 // the web's keyboard handle, so nothing here reads them; both are taken so
 // the two libraries accept the same props.
 //
-// **Focus after a move**, through `sendAccessibilityEvent`, goes back to the button that moved the row, once
-// the product's new order has rendered, since the row may have moved in the
-// tree; where that button is now disabled at an end, to the row's other
-// arrow. After an accessibility action it goes to the row's own element.
+// **Focus after a move**, through `sendAccessibilityEvent`, goes back to the
+// button that moved the row once the product's new order has rendered, since
+// the row may have moved in the tree; where that button is now disabled at
+// an end, to the row's other arrow. After an accessibility action it goes to
+// the row's own element. It waits for that one render: a product that keeps
+// its order, or reorders later, leaves focus where the platform put it.
 // After a move the list announces the row's new place once,
 // "First item: now 3 of 5.", and a drag the platform cancels announces the
 // place the row went back to. During a drag the status line is a polite
@@ -132,7 +134,11 @@ import { IconButton } from '../icon-button'
 // **Motion.** After a press of an arrow the rows that moved slide to their
 // new places over the motion token's `short3` on the standard easing, and
 // during a drag the rows opening the gap slide over the same. The lifted row
-// follows the finger with no easing. Under reduced motion every row jumps to
+// follows the finger with no easing, and on a drop slides from where the
+// finger left it into its place over the same `short3`; the other rows are
+// already there. The shifts are reset in a layout effect, in the commit that
+// draws the new order, so no row is drawn at its new place and its old shift
+// at once. Under reduced motion every row jumps to
 // its place.
 //
 // Right to left, the row lays out by the direction, so the handle is at the
@@ -272,6 +278,11 @@ type ReorderableListProps = Omit<ViewProps, 'children'> & {
    * until the finger lifts, so it cannot take the pan on Android, and
    * scrolls it while the finger is near its top or bottom edge. Without it
    * a drag never scrolls.
+   *
+   * While a finger is on a handle the list owns the scroll view's
+   * `scrollEnabled`: it sets it to `false` at the touch and to `true` when
+   * the finger lifts, whatever it was before. A scroll view whose scrolling
+   * the product turns off itself is not one to hand the list.
    */
   readonly scrollRef?: RefObject<null | ScrollViewInstance>
 }
@@ -305,13 +316,21 @@ type Which = 'down' | 'item' | 'up'
 class Reorder {
   #current: Current
   #drag: Drag | null = null
+  // A drop's lifted row and how far from its new place the finger left it,
+  // for the row to slide in from once the new order is drawn.
+  #dropped: null | { id: Key; residual: number } = null
   #dy = 0
-  #focusAfter: null | { id: Key; which: Which } = null
+  #focusAfter: null | {
+    id: Key
+    items: readonly ReorderableListItem[]
+    which: Which
+  } = null
   #frame: ReturnType<typeof requestAnimationFrame> | undefined
   #grabbed: Key | null = null
   #list: Focusable | null = null
   #listHeight = 0
   #pageY = 0
+  readonly #rerender: () => void
   readonly #rows = new Map<Key, RowParts>()
   readonly #say: (text: string) => void
   #scroll: null | Scroll = null
@@ -324,16 +343,19 @@ class Reorder {
   constructor(
     current: Current,
     {
+      rerender,
       say,
       setDrag,
       setSlide,
     }: {
+      readonly rerender: () => void
       readonly say: (text: string) => void
       readonly setDrag: (drag: Drag | null) => void
       readonly setSlide: (slide: boolean) => void
     },
   ) {
     this.#current = current
+    this.#rerender = rerender
     this.#say = say
     this.#setDrag = setDrag
     this.#setSlide = setSlide
@@ -346,12 +368,17 @@ class Reorder {
     if (wanted === null) {
       return
     }
+    // The first render after the press, which the press asks for: where the
+    // product kept its order there is no move to follow.
+    this.#focusAfter = null
+    if (current.items === wanted.items) {
+      return
+    }
     const parts = this.#rows.get(wanted.id)
     const index = current.items.findIndex((item) => item.id === wanted.id)
     if (parts === undefined || index < 0) {
       return
     }
-    this.#focusAfter = null
     const last = current.items.length - 1
     // The arrow that moved the row, or its other arrow where an end now
     // disables that one.
@@ -370,8 +397,9 @@ class Reorder {
     if (index < 0 || this.#drag !== null) {
       return
     }
-    this.#focusAfter = { id, which: from }
+    this.#focusAfter = { id, items: this.#current.items, which: from }
     this.#setSlide(true)
+    this.#rerender()
     this.#move(index, which === 'up' ? index - 1 : index + 1)
   }
 
@@ -393,6 +421,9 @@ class Reorder {
     if (drag === null) {
       return
     }
+    const id = this.#current.items.at(drag.index)?.id
+    const residual = residualOf(drag, commit ? drag.to : drag.index)
+    this.#dropped = id === undefined || residual === 0 ? null : { id, residual }
     this.#set(null)
     this.#setSlide(false)
     if (commit && drag.to !== drag.index) {
@@ -469,7 +500,22 @@ class Reorder {
 
   /** Where one of a row's focusable parts is, as React attaches it. */
   setPart(id: Key, part: 'down' | 'item' | 'up', element: Focusable | null) {
-    this.#partsOf(id)[part] = element
+    const parts = this.#partsOf(id)
+    parts[part] = element
+    // A row whose parts have all gone has left the list.
+    if (parts.down === null && parts.item === null && parts.up === null) {
+      this.#rows.delete(id)
+    }
+  }
+
+  /** How far from its place the row `id` was dropped, once. */
+  takeDrop(id: Key): number | undefined {
+    const dropped = this.#dropped
+    if (dropped === null || dropped.id !== id) {
+      return undefined
+    }
+    this.#dropped = null
+    return dropped.residual
   }
 
   // Says `text` once, politely: outright on iOS and Android, through the
@@ -690,6 +736,27 @@ const stylesOf = themedStyles(({ colors, radii, shadows, spacing }) =>
   }),
 )
 
+/** Hands `node` to a call site's ref, of either kind. */
+function assignRef<T>(ref: Ref<T> | undefined, node: null | T) {
+  if (typeof ref === 'function') {
+    ref(node)
+  } else if (ref !== null && ref !== undefined) {
+    ref.current = node
+  }
+}
+
+/**
+ * Fills a message's `{name}` and `{position}` in one pass, with the values
+ * as written: a row's name is the product's, and neither a `$` in it nor a
+ * `{position}` is read as anything but text.
+ */
+function fill(template: string, values: Readonly<Record<string, string>>) {
+  return template.replaceAll(
+    /\{(\w+)\}/gu,
+    (whole, key: string) => values[key] ?? whole,
+  )
+}
+
 /** Moves focus to `target`: a screen reader's on iOS and Android. */
 function focus(target: Focusable | null) {
   if (target === null) {
@@ -775,6 +842,7 @@ function ReorderableList({
   items,
   labels: ownLabels,
   onMove,
+  ref,
   scrollRef,
   ...props
 }: ReorderableListProps) {
@@ -792,25 +860,19 @@ function ReorderableList({
 
   const labels = useMemo<ReorderableListLabels>(
     () => ({
-      handle: (name) => messages.reorderHandle.replace('{name}', name),
+      handle: (name) => fill(messages.reorderHandle, { name }),
       moved: (name, position) =>
-        messages.reorderMoved
-          .replace('{name}', name)
-          .replace('{position}', position),
-      moveDown: (name) => messages.moveDown.replace('{name}', name),
-      moveUp: (name) => messages.moveUp.replace('{name}', name),
+        fill(messages.reorderMoved, { name, position }),
+      moveDown: (name) => fill(messages.moveDown, { name }),
+      moveUp: (name) => fill(messages.moveUp, { name }),
       moving: messages.reorderMoving,
       position: (position, count) =>
         reorderPositionFor(position, count, locale),
       statusKeyboard: (name, position) =>
-        messages.reorderStatusKeyboard
-          .replace('{name}', name)
-          .replace('{position}', position),
+        fill(messages.reorderStatusKeyboard, { name, position }),
       statusPointer: (name, position) =>
-        messages.reorderStatusPointer
-          .replace('{name}', name)
-          .replace('{position}', position),
-      useArrows: (name) => messages.reorderUseArrows.replace('{name}', name),
+        fill(messages.reorderStatusPointer, { name, position }),
+      useArrows: (name) => fill(messages.reorderUseArrows, { name }),
       ...ownLabels,
     }),
     [locale, messages, ownLabels],
@@ -821,11 +883,22 @@ function ReorderableList({
     setMoved((known) => ({ count: (known?.count ?? 0) + 1, text }))
   }, [])
 
+  // A render the list asks for after a press, so focus follows the move
+  // whether or not anything else changed.
+  const [, setTick] = useState(0)
+
   const [reorder] = useState(
     () =>
       new Reorder(
         { items, labels, onMove, scrollRef },
-        { say, setDrag, setSlide },
+        {
+          rerender: () => {
+            setTick((tick) => tick + 1)
+          },
+          say,
+          setDrag,
+          setSlide,
+        },
       ),
   )
 
@@ -840,11 +913,14 @@ function ReorderableList({
     [reorder],
   )
 
-  const setList = useCallback(
-    (list: Focusable | null) => {
-      reorder.setList(list)
+  // The root, which the call site's `ref` reaches too, is what a drag
+  // measures its scroller's offset by.
+  const setRoot = useCallback(
+    (root: Focusable | null) => {
+      reorder.setList(root)
+      assignRef(ref, root)
     },
-    [reorder],
+    [ref, reorder],
   )
 
   const measureList = useCallback(
@@ -873,13 +949,12 @@ function ReorderableList({
       : undefined
 
   return (
-    <View {...props}>
+    <View {...props} ref={setRoot}>
       <View
         {...GROUP}
         aria-label={ariaLabel === '' ? undefined : ariaLabel}
         aria-labelledby={ariaLabelledBy === '' ? undefined : ariaLabelledBy}
         onLayout={measureList}
-        ref={setList}
         role="list"
         testID="reorderable-list-rows"
       >
@@ -930,6 +1005,18 @@ function ReorderableList({
   )
 }
 
+/**
+ * How far from its place among the others, once landed at `to`, the lifted
+ * row of `drag` is drawn: the distance a drop slides it.
+ */
+function residualOf(drag: Drag, to: number) {
+  const { heights, index, offset, tops } = drag
+  const height = heights[index] ?? 0
+  const landed =
+    to > index ? (tops[to] ?? 0) + (heights[to] ?? 0) - height : (tops[to] ?? 0)
+  return (tops[index] ?? 0) + offset - landed
+}
+
 /** One row: the handle, the glyph, the name and place, and the arrows. */
 function Row({
   count,
@@ -966,17 +1053,26 @@ function Row({
   const written = labels.position(position + 1, count)
 
   // The rows opening the gap slide to their places; the lifted row follows
-  // the finger. A drop sets every row back to no shift in the same commit
-  // as the product's new order, which draws each row where it was shifted
-  // to.
+  // the finger. A drop sets every row back to no shift in the commit that
+  // draws the product's new order, which draws each row where it was
+  // shifted to, and the dropped row slides in from where the finger left
+  // it. A layout effect, so that commit is never drawn with the old shifts.
   const shift = useSharedValue(0)
-  useEffect(() => {
-    if (drag === null || isLifted || reduceMotion) {
+  useLayoutEffect(() => {
+    if (drag === null) {
+      const dropped = reorder.takeDrop(id)
+      shift.set(dropped ?? 0)
+      if (dropped !== undefined && !reduceMotion) {
+        shift.set(withTiming(0, motion))
+      } else {
+        shift.set(0)
+      }
+    } else if (isLifted || reduceMotion) {
       shift.set(offset)
     } else {
       shift.set(withTiming(offset, motion))
     }
-  }, [drag, isLifted, motion, offset, reduceMotion, shift])
+  }, [drag, id, isLifted, motion, offset, reduceMotion, reorder, shift])
   const shifted = useAnimatedStyle(() => ({
     transform: [{ translateY: shift.get() }],
   }))

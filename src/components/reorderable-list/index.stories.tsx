@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react'
+import type { ComponentRef, ReactNode } from 'react'
 
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Platform, View } from 'react-native'
 
 import type { ReorderableListItem, ReorderableListProps } from '.'
 
@@ -40,9 +42,68 @@ const ARABIC_ROWS: readonly ReorderableListItem[] = [
   { id: 'third', label: 'العنصر الثالث' },
 ]
 
+// How long the Lifted story waits for the rows to be laid out before a
+// finger picks the second one up.
+const LIFT_DELAY = 300
+
 // Where a story's move goes: the list's own order, kept by `Ordered`.
 function ignoreMove() {
   // The story keeps the order itself.
+}
+
+/**
+ * Picks the second row up by its handle and drags it a place down, as a
+ * mouse does, so the story shows a lifted row with nothing pressed. In the
+ * web build only: React Native Web hands a view's ref its DOM element and
+ * reads the mouse through its responder system. On a device the rows draw
+ * at rest, and a finger lifts one.
+ */
+function Lifting({ children }: { readonly children: ReactNode }) {
+  const frame = useRef<ComponentRef<typeof View>>(null)
+  useEffect(() => {
+    if (Platform.OS !== 'web') {
+      return undefined
+    }
+    const timer = setTimeout(() => {
+      liftSecondRow(frame.current)
+    }, LIFT_DELAY)
+    return () => {
+      clearTimeout(timer)
+    }
+  }, [])
+  return <View ref={frame}>{children}</View>
+}
+
+// A press on the second row's handle, then a move 40px down: past the
+// middle of the row below it, so it lands third.
+function liftSecondRow(root: unknown) {
+  if (!(root instanceof HTMLElement)) {
+    return
+  }
+  const handle = root
+    .querySelectorAll('[data-testid="reorderable-list-handle"]')
+    .item(1)
+  if (!(handle instanceof HTMLElement)) {
+    return
+  }
+  const box = handle.getBoundingClientRect()
+  const x = box.left + box.width / 2
+  const y = box.top + box.height / 2
+  for (const [type, dy] of [
+    ['mousedown', 0],
+    ['mousemove', 8],
+    ['mousemove', 40],
+  ] as const) {
+    handle.dispatchEvent(
+      new MouseEvent(type, {
+        bubbles: true,
+        button: 0,
+        buttons: 1,
+        clientX: x,
+        clientY: y + dy,
+      }),
+    )
+  }
 }
 
 /**
@@ -83,18 +144,32 @@ type Story = StoryObj<typeof meta>
 // disabled. Drag a handle, or press an arrow.
 const Default: Story = {}
 
+// The second row lifted and moved a place down: on the surface, with its
+// outline and shadow, reaching past the list either side, its place reading
+// "3 of 5 · moving", and the status line under the list saying where it is.
+// The web build lifts it on its own; on a device, drag a handle.
+const Lifted: Story = {
+  render: (args) => (
+    <Lifting>
+      <Ordered {...args} />
+    </Lifting>
+  ),
+}
+
 // The same rows at a phone's width.
 const OnAPhone: Story = {
   decorators: [atWidth('phone')],
 }
 
 // Under the sample product colour, which the lifted row's outline is drawn
-// in. Inside a `ThemeScope`, so it follows the light and dark schemes as a
-// product's screens do.
+// in, lifted as in Lifted. Inside a `ThemeScope`, so it follows the light
+// and dark schemes as a product's screens do.
 const ProductColour: Story = {
   render: (args) => (
     <ThemeScope productTheme={demoProductThemes.violet.productTheme}>
-      <Ordered {...args} />
+      <Lifting>
+        <Ordered {...args} />
+      </Lifting>
     </ThemeScope>
   ),
 }
@@ -130,6 +205,14 @@ const RightToLeft: Story = {
   ),
 }
 
-export { Default, LargerText, LongWords, OnAPhone, ProductColour, RightToLeft }
+export {
+  Default,
+  LargerText,
+  Lifted,
+  LongWords,
+  OnAPhone,
+  ProductColour,
+  RightToLeft,
+}
 
 export default meta

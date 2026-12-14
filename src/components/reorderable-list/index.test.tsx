@@ -1,4 +1,5 @@
-import type { StyleProp, TextStyle, ViewStyle } from 'react-native'
+import type { ComponentRef } from 'react'
+import type { StyleProp, TextStyle, View, ViewStyle } from 'react-native'
 import type { TestInstance } from 'test-renderer'
 
 import {
@@ -9,7 +10,7 @@ import {
   it,
   jest,
 } from '@jest/globals'
-import { fireEvent, render, screen } from '@testing-library/react-native'
+import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { useCallback, useState } from 'react'
 import {
   AccessibilityInfo,
@@ -88,6 +89,12 @@ const ARABIC_ROWS: readonly ReorderableListItem[] = [
   { id: 'first', label: 'العنصر الأول' },
   { id: 'second', label: 'العنصر الثاني' },
 ]
+
+// Twenty rows, a list taller than the scroll view it sits in.
+const MANY: readonly ReorderableListItem[] = Array.from(
+  { length: 20 },
+  (_, index) => ({ id: index, label: `Item ${String(index + 1)}` }),
+)
 
 // Each row as a device lays it out: the canvas's 64dp, one under another.
 const ROW_HEIGHT = 64
@@ -551,6 +558,45 @@ describe('ReorderableList', () => {
       expect(focusedOn(focus)).toBe('Move Second item down')
     })
 
+    it('leaves focus alone where the product keeps its order', async () => {
+      const focus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      const onMove = jest.fn<(move: ReorderableListMove) => void>()
+      await render(
+        <ReorderableList aria-label="Order" items={ROWS} onMove={onMove} />,
+      )
+
+      await fireEvent.press(
+        screen.getByRole('button', { name: 'Move Second item down' }),
+      )
+      expect(onMove).toHaveBeenCalledTimes(1)
+      // A later render, for any other reason, does not pull focus back.
+      await screen.rerender(
+        <ReorderableList aria-label="Other" items={ROWS} onMove={onMove} />,
+      )
+
+      expect(focus).not.toHaveBeenCalled()
+    })
+
+    // A row's name is the product's, so neither a `$` pattern nor a
+    // placeholder in it is read as anything but text.
+    it('writes a name with $ patterns and placeholders as it is', async () => {
+      const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility')
+      await renderList(undefined, {
+        items: [
+          { id: 'odd', label: "A $& B $' {position}" },
+          { id: 'plain', label: 'Plain' },
+        ],
+      })
+
+      await fireEvent.press(
+        screen.getByRole('button', { name: "Move A $& B $' {position} down" }),
+      )
+
+      expect(announce).toHaveBeenLastCalledWith(
+        "A $& B $' {position}: now 2 of 2.",
+      )
+    })
+
     it('replaces the words a call site gives', async () => {
       const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility')
       await renderList(undefined, {
@@ -684,9 +730,40 @@ describe('ReorderableList', () => {
       })
       expect(announce).toHaveBeenLastCalledWith('First item: now 3 of 5.')
       expect(textOf(status())).toBe('')
+      jest.advanceTimersByTime(1000)
       expect(rows().map((_, index) => shiftOf(index))).toEqual(
         ROWS.map(() => 0),
       )
+    })
+
+    // The first row dragged 140dp lands third, whose place is 128dp down:
+    // it is drawn 12dp past it as the finger lets go.
+    it('slides the dropped row into its place, the others already in theirs', async () => {
+      await renderList()
+
+      const handle = await drag(0, 140)
+      await fireEvent(handle, 'responderRelease', touch(172, 172, 3))
+
+      expect([0, 1, 3, 4].map((index) => shiftOf(index))).toEqual([0, 0, 0, 0])
+      expect(textOf(nth(names(), 2))).toBe('First item')
+      jest.advanceTimersByTime(16)
+      const sliding = shiftOf(2) ?? 0
+      expect(sliding).toBeGreaterThan(0)
+      expect(sliding).toBeLessThan(12)
+      jest.advanceTimersByTime(1000)
+      expect(shiftOf(2)).toBe(0)
+    })
+
+    it('slides a row the platform cancels back to where it began', async () => {
+      await renderList()
+
+      const handle = await drag(1, 20)
+      await fireEvent(handle, 'responderTerminate', touch(116, 116, 3))
+      jest.advanceTimersByTime(16)
+
+      const sliding = shiftOf(1) ?? 0
+      expect(sliding).toBeGreaterThan(0)
+      expect(sliding).toBeLessThan(20)
     })
 
     it('asks for no move after a drag that ends where it began', async () => {
@@ -776,6 +853,66 @@ describe('ReorderableList', () => {
     })
   })
 
+  describe('a drag near its scroll view’s edge', () => {
+    it('scrolls the view and keeps the row under the finger, until it lifts', async () => {
+      const scrollTo = jest.fn<(options: { y: number }) => void>()
+      const content = {
+        measure: (
+          callback: (x: number, y: number, w: number, h: number) => void,
+        ) => {
+          callback(0, 0, 360, 2000)
+        },
+      }
+      // A view 500dp tall, 100dp down the window, over 2000dp of content
+      // with the list at its top.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the parts of a ScrollView the list calls
+      const scrollRef = {
+        current: {
+          getInnerViewRef: () => content,
+          measureInWindow: (
+            callback: (x: number, y: number, w: number, h: number) => void,
+          ) => {
+            callback(0, 100, 360, 500)
+          },
+          scrollTo,
+          setNativeProps: jest.fn(),
+        },
+      } as unknown as ReorderableListProps['scrollRef']
+      const ref = (root: ComponentRef<typeof View> | null) => {
+        if (root === null) {
+          return
+        }
+        jest.spyOn(root, 'measureInWindow').mockImplementation((callback) => {
+          callback(0, 100, 360, MANY.length * ROW_HEIGHT)
+        })
+        jest.spyOn(root, 'measureLayout').mockImplementation((_, callback) => {
+          callback(0, 0, 360, MANY.length * ROW_HEIGHT)
+        })
+      }
+      await renderList(undefined, { items: MANY, ref, scrollRef })
+
+      // The finger 10dp above the view's bottom edge, 38dp into its 48dp:
+      // 13dp a frame.
+      const handle = await drag(0, 558)
+      // React Native's preset draws a frame on a zero-delay timer, so each
+      // millisecond of fake time is a frame here.
+      await act(async () => {
+        jest.advanceTimersByTime(3)
+        await Promise.resolve()
+      })
+
+      const scrolled = scrollTo.mock.calls.map(([options]) => options.y)
+      expect(scrolled.slice(0, 3)).toEqual([13, 26, 39])
+      const last = scrolled.at(-1) ?? 0
+      expect(shiftOf(0)).toBe(558 + last)
+
+      await fireEvent(handle, 'responderRelease', touch(590, 590, 3))
+      const calls = scrollTo.mock.calls.length
+      jest.advanceTimersByTime(200)
+      expect(scrollTo.mock.calls).toHaveLength(calls)
+    })
+  })
+
   describe('where a row lands and how fast its scroller scrolls', () => {
     const tops = [0, 64, 128, 192]
     const heights = [64, 64, 64, 64]
@@ -812,10 +949,18 @@ describe('ReorderableList', () => {
         screen.getByRole('button', { name: 'Move First item down' }),
       )
 
-      const layouts = screen.root
-        ?.queryAll((node) => node.props.layout !== undefined)
-        .map((node): unknown => node.props.layout)
-      expect(layouts?.length).toBeGreaterThan(0)
+      const { theme } = scopeFor('light', {}, undefined)
+      const layouts =
+        screen.root
+          ?.queryAll((node) => node.props.layout !== undefined)
+          .map((node): unknown => node.props.layout) ?? []
+      expect(layouts).toHaveLength(ROWS.length)
+      for (const layout of layouts) {
+        expect(layout).toMatchObject({
+          durationV: theme.motion.durationShort3,
+          easingV: { bezier: [...theme.motion.easingStandard] },
+        })
+      }
     })
 
     it('opens the gap over the motion token, not at once', async () => {
@@ -1012,6 +1157,14 @@ describe('ReorderableList', () => {
         )
         await layOut()
         await drag(1, 10)
+
+        // The lifted row's accent outline, a boundary held to 3:1 against
+        // its own ground and the page's.
+        const outline = look(nth(rows(), 1)).outlineColor
+        expect(outline).toBe(resolved.colors.accent)
+        for (const ground of grounds) {
+          expect(contrastOf(outline, ground)).toBeGreaterThanOrEqual(3)
+        }
 
         // Count the words before reading them, so a missing one fails.
         expect(names()).toHaveLength(ROWS.length)

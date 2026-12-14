@@ -310,7 +310,7 @@ const SHOWCASE_GOAL = { label: 'Goal', metLabel: 'Goal met', value: 4 }
 const EMPTY_ICON = <PlusGlyph />
 const EMPTY_ACTION = { label: 'Label', onPress: () => {} }
 
-// The inline alert's action, which the page shows rather than runs.
+// The reorderable list's rows.
 const SHOWCASE_ROWS = [
   { id: 'first', label: 'First item' },
   { id: 'second', label: 'Second item' },
@@ -320,6 +320,7 @@ const SHOWCASE_ROWS = [
 // The reorderable list's move, which the page shows rather than makes.
 const IGNORE_MOVE = () => undefined
 
+// The inline alert's action, which the page shows rather than runs.
 const SHOWCASE_RETRY = { label: 'Try again' }
 
 // The dialog's close button's icon, the library's own close glyph.
