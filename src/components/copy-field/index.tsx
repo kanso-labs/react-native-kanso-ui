@@ -1,22 +1,15 @@
 import type { ComponentRef, Ref } from 'react'
 import type { TextStyle, ViewProps, ViewStyle } from 'react-native'
 
-import { useEffect, useRef, useState } from 'react'
-import {
-  AccessibilityInfo,
-  Text as NativeText,
-  Platform,
-  StyleSheet,
-  View,
-} from 'react-native'
+import { Text as NativeText, StyleSheet, View } from 'react-native'
 
-import { useClipboardAvailable, writeClipboard } from '../../clipboard'
+import { useClipboardAvailable } from '../../clipboard'
+import { CopyAnnouncement, CopyButton, useCopy } from '../../copy'
 import { useMessages } from '../../i18n/provider'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 import { useFontFamily } from '../../typography/fonts'
 import { useTypeRole } from '../../typography/roles'
-import { Button } from '../button'
 
 // No Material Design page draws a read-only value with a copy control, so it
 // follows the outlined text field, as kanso-ui's CopyField does: the 1dp rule
@@ -31,57 +24,12 @@ import { Button } from '../button'
 // The copy goes through expo-clipboard, an optional peer. In an app without
 // it the field shows the value and no button, since a button that could not
 // copy would be one that lies about what it does.
-
-// How long the confirmation stands before the button offers the copy again,
-// as on web: long enough to be read without leaving the button lying about
-// what it will do.
-const COPIED_RESET_MS = 2000
-
-// The two labels the button is as wide as: laid out at no height, and kept
-// from a screen reader.
-const RESERVE: ViewProps = {
-  accessibilityElementsHidden: true,
-  'aria-hidden': true,
-  importantForAccessibility: 'no-hide-descendants',
-}
-
-// What a web-only atomic live region adds, so a confirmation is read whole.
-// React Native's types carry no `aria-atomic`, which React Native Web takes.
-const ATOMIC = { 'aria-atomic': true } as const
-
-const styles = StyleSheet.create({
-  // Under React Native Web the confirmation is said through a live region, as
-  // web's `<output>` says it, which is drawn nowhere and still read.
-  announcement: {
-    height: 1,
-    opacity: 0,
-    overflow: 'hidden',
-    pointerEvents: 'none',
-    position: 'absolute',
-    width: 1,
-  },
-  // The button stretches to the width the column takes, which is the wider of
-  // the two labels below it, so a copy swaps the label rather than resizing
-  // the button. The button sits at the end of the row, so a width that grew
-  // on press would move it under the finger that had just pressed it.
-  button: {
-    alignSelf: 'stretch',
-  },
-  // Holds both labels for their width alone.
-  reserve: {
-    alignItems: 'center',
-    height: 0,
-    overflow: 'hidden',
-  },
-})
+//
+// The button, its confirmation and what it announces are src/copy's, which
+// KeyValueList's Copy button draws from too, so the two say and do the same.
 
 const stylesOf = themedStyles(({ colors, radii, spacing }) =>
   StyleSheet.create({
-    // The button's own label padding at `xs`, so the reserve is exactly as
-    // wide as the button drawing the wider label.
-    reserve: {
-      paddingHorizontal: spacing.md,
-    },
     root: {
       alignItems: 'center',
       backgroundColor: colors.surface,
@@ -196,7 +144,6 @@ function CopyField({
   const theme = useTheme()
   const themed = stylesOf(theme)
   const bodySmall = useTypeRole('bodySmall')
-  const labelLarge = useTypeRole('labelLarge')
   const mono = useFontFamily(theme.typography.fontFamilyMono)
   const available = useClipboardAvailable()
   const { confirmation, onPress } = useCopy({
@@ -205,8 +152,6 @@ function CopyField({
     onCopyFailed,
     value,
   })
-  const copied = confirmation !== undefined
-  const shown = copied ? copiedLabel : copyLabel
 
   return (
     <View
@@ -225,127 +170,17 @@ function CopyField({
         </NativeText>
       </View>
       {available ? (
-        <View>
-          <Button
-            aria-label={label === undefined ? undefined : `${shown} ${label}`}
-            onPress={onPress}
-            size="xs"
-            style={styles.button}
-            variant="text"
-          >
-            {shown}
-          </Button>
-          <View
-            {...RESERVE}
-            style={composeStyles<ViewStyle>(styles.reserve, themed.reserve)}
-          >
-            <NativeText style={labelLarge}>{copyLabel}</NativeText>
-            <NativeText style={labelLarge}>{copiedLabel}</NativeText>
-          </View>
-        </View>
+        <CopyButton
+          copied={confirmation !== undefined}
+          copiedLabel={copiedLabel}
+          copyLabel={copyLabel}
+          name={label}
+          onPress={onPress}
+        />
       ) : null}
-      {Platform.OS === 'web' ? (
-        <View aria-live="polite" {...ATOMIC} style={styles.announcement}>
-          {copied ? (
-            <NativeText key={confirmation}>{copiedLabel}</NativeText>
-          ) : null}
-        </View>
-      ) : null}
+      <CopyAnnouncement confirmation={confirmation} copiedLabel={copiedLabel} />
     </View>
   )
-}
-
-/**
- * Hands the call site the value it copied. What its handler throws is raised
- * on its own, outside the copy, as a throw from a press handler is, so it
- * reaches the app's error reporting rather than rejecting a promise nothing
- * awaits, which React Native reports nowhere in a release build.
- */
-function reportCopied(
-  onCopied: ((value: string) => void) | undefined,
-  value: string,
-) {
-  if (onCopied === undefined) {
-    return
-  }
-
-  try {
-    onCopied(value)
-  } catch (thrown) {
-    setTimeout(() => {
-      throw thrown
-    }, 0)
-  }
-}
-
-/**
- * Copies the value on press and holds the confirmation for the dwell.
- * `confirmation` counts the copies while the button says Copied, and is
- * `undefined` otherwise.
- */
-function useCopy({
-  copiedLabel,
-  onCopied,
-  onCopyFailed,
-  value,
-}: {
-  readonly copiedLabel: string
-  readonly onCopied: ((value: string) => void) | undefined
-  readonly onCopyFailed: ((error: unknown) => void) | undefined
-  readonly value: string
-}) {
-  // What the last copy put on the clipboard, and how many copies there have
-  // been. The confirmation is that text still being the value shown, so a
-  // value that changes inside the dwell, a token regenerated say, takes the
-  // label back to the copy at once rather than confirming a copy of something
-  // else. The count gives each confirmation its own node in the live region,
-  // so a second copy inside the dwell is said again.
-  const [copy, setCopy] = useState<null | {
-    readonly count: number
-    readonly text: string
-  }>(null)
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-
-  // Without this, a field unmounted inside the dwell leaves a timer holding a
-  // state update for a tree that is gone.
-  useEffect(
-    () => () => {
-      clearTimeout(timer.current)
-    },
-    [],
-  )
-
-  // The field's own state first, the dwell and the announcement included, and
-  // the call site's handler after it, so a handler that throws cannot leave
-  // the button on Copied for good.
-  const confirm = () => {
-    clearTimeout(timer.current)
-    timer.current = setTimeout(() => {
-      setCopy(null)
-    }, COPIED_RESET_MS)
-    setCopy((current) => ({
-      count: (current?.count ?? 0) + 1,
-      text: value,
-    }))
-
-    // VoiceOver and TalkBack stay on the button, and a label changing under
-    // them is not reliably read, so the confirmation is said outright. Under
-    // React Native Web the field's live region says it.
-    if (Platform.OS === 'ios' || Platform.OS === 'android') {
-      AccessibilityInfo.announceForAccessibility(copiedLabel)
-    }
-
-    reportCopied(onCopied, value)
-  }
-
-  return {
-    confirmation: copy?.text === value ? copy.count : undefined,
-    onPress: () => {
-      void writeClipboard(value).then(confirm, (error: unknown) => {
-        onCopyFailed?.(error)
-      })
-    },
-  }
 }
 
 export { CopyField }
