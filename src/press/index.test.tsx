@@ -20,11 +20,34 @@ import { scopeFor } from '../theme/scope'
 // What the next control the device draws is told about reduced motion.
 let mockReducedMotion = false
 
-jest.mock('react-native-reanimated', () => ({
-  __esModule: true,
-  ...jest.requireActual<object>('react-native-reanimated'),
-  useReducedMotion: () => mockReducedMotion,
-}))
+// The props each run of an animated style writes to its view, one list of
+// names a run: what its updater returns is what Reanimated writes.
+const mockWrites: string[][] = []
+
+// `useAnimatedStyle` is wrapped through Reanimated's public module rather
+// than its internal `updateProps`. The recorder carries the updater's own
+// properties, its closure among them, since Reanimated finds the shared
+// values a style follows there.
+jest.mock('react-native-reanimated', () => {
+  const actual = jest.requireActual<{
+    useAnimatedStyle: (updater: () => object, ...rest: unknown[]) => unknown
+  }>('react-native-reanimated')
+
+  return {
+    __esModule: true,
+    ...actual,
+    useAnimatedStyle: (updater: () => object, ...rest: unknown[]) => {
+      const recorded = Object.assign(() => {
+        const style = updater()
+        mockWrites.push(Object.keys(style))
+        return style
+      }, updater)
+
+      return actual.useAnimatedStyle(recorded, ...rest)
+    },
+    useReducedMotion: () => mockReducedMotion,
+  }
+})
 
 // A part of a control its layer is drawn on, the size of a navigation
 // destination's indicator.
@@ -60,6 +83,30 @@ function control() {
   return screen.getByTestId('control')
 }
 
+// The circle the ripple draws on the surface: its centre and its diameter,
+// from the side it is laid out at and the transform that moves and scales it
+// about its own centre.
+function drawnDisc(): { diameter: number; x: number; y: number } {
+  const style = rippleStyle()
+  const side = numberOf(style.width)
+  const steps: unknown[] = Array.isArray(style.transform) ? style.transform : []
+  const step = (name: string) => {
+    const found: unknown = steps
+      .flatMap((each) =>
+        typeof each === 'object' && each !== null ? Object.entries(each) : [],
+      )
+      .find(([key]) => key === name)?.[1]
+
+    return numberOf(found)
+  }
+
+  return {
+    diameter: side * step('scale'),
+    x: step('translateX') + side / 2,
+    y: step('translateY') + side / 2,
+  }
+}
+
 function drawnRipple() {
   const drawn = parts().ripple
   if (drawn === undefined) {
@@ -68,8 +115,31 @@ function drawnRipple() {
   return drawn
 }
 
+function expectDisc(expected: { diameter: number; x: number; y: number }) {
+  const drawn = drawnDisc()
+
+  expect(drawn.x).toBeCloseTo(expected.x)
+  expect(drawn.y).toBeCloseTo(expected.y)
+  expect(drawn.diameter).toBeCloseTo(expected.diameter)
+}
+
 function layerOpacity() {
   return styleOf(parts().layer).opacity
+}
+
+// Lays the control out at `width` by `height`, as the device does once it is
+// drawn and whenever its size changes.
+async function layOut(width: number, height: number) {
+  await fireEvent(parts().surface, 'layout', {
+    nativeEvent: { layout: { height, width, x: 0, y: 0 } },
+  })
+}
+
+function numberOf(value: unknown): number {
+  if (typeof value !== 'number') {
+    throw new TypeError(`expected a number, not ${String(value)}`)
+  }
+  return value
 }
 
 // The surface the feedback draws in, and the layer and, while one is drawn,
@@ -94,7 +164,11 @@ function parts() {
 // A press at a point on the page, on a control measured at another. A control
 // 100 by 40 whose corner is at (10, 20), pressed at (30, 30), is pressed 20
 // in and 10 down.
-function pressAt(pageX?: number, pageY?: number) {
+function pressAt(
+  pageX?: number,
+  pageY?: number,
+  { height, width } = { height: 40, width: 100 },
+) {
   return {
     currentTarget: {
       measure: (
@@ -102,7 +176,7 @@ function pressAt(pageX?: number, pageY?: number) {
           ...values: [number, number, number, number, number, number]
         ) => void,
       ) => {
-        callback(0, 0, 100, 40, 10, 20)
+        callback(0, 0, width, height, 10, 20)
       },
     },
     nativeEvent: { pageX, pageY },
@@ -121,20 +195,15 @@ function Reporter(options: Options) {
   )
 }
 
+// The ripple's style as the animation leaves it, over its static one.
+function rippleStyle(): ViewStyle {
+  return { ...styleOf(drawnRipple()), ...getAnimatedStyle(drawnRipple()) }
+}
+
 function styleOf(element: {
   props: { style?: StyleProp<ViewStyle> }
 }): ViewStyle {
   return StyleSheet.flatten([element.props.style]) ?? {}
-}
-
-// How far across the ripple has moved.
-function translateX(): unknown {
-  const { transform }: { transform?: unknown } = getAnimatedStyle(drawnRipple())
-  const first: unknown = Array.isArray(transform) ? transform.at(0) : undefined
-
-  return typeof first === 'object' && first !== null && 'translateX' in first
-    ? first.translateX
-    : undefined
 }
 
 beforeEach(() => {
@@ -346,8 +415,9 @@ describe('the focus ring', () => {
 })
 
 describe('the ripple', () => {
-  const size = 20
-  const scale = (Math.hypot(100, 40) + spacing.sm) / size
+  // A fifth of the control's longer side, and its diagonal and `spacing.sm`.
+  const initial = 20
+  const covering = Math.hypot(100, 40) + spacing.sm
 
   it('starts at the press point and grows to cover the control', async () => {
     await render(<Control />)
@@ -356,25 +426,126 @@ describe('the ripple', () => {
     // The style follows the animation on the next frame.
     await advance(0)
 
-    expect(getAnimatedStyle(drawnRipple())).toMatchObject({
-      height: size,
-      transform: [{ translateX: 10 }, { translateY: 0 }, { scale: 1 }],
-      width: size,
-    })
+    expectDisc({ diameter: initial, x: 20, y: 10 })
 
     // The standard easing has covered more than half the way by half the
     // time.
     await advance(motion.durationLong1 / 2)
 
-    expect(translateX()).toBeGreaterThan(25)
+    expect(drawnDisc().x).toBeGreaterThan(35)
 
     await advance(motion.durationLong1 / 2)
 
-    expect(getAnimatedStyle(drawnRipple())).toMatchObject({
+    expectDisc({ diameter: covering, x: 50, y: 20 })
+    expect(rippleStyle()).toMatchObject({
+      backgroundColor: COLOR,
+      borderRadius: covering / 2,
       opacity: stateLayerOpacity.pressed,
-      transform: [{ translateX: 40 }, { translateY: 10 }, { scale }],
     })
-    expect(getAnimatedStyle(drawnRipple()).backgroundColor).toBe(COLOR)
+  })
+
+  // A frame that wrote a layout prop would go through a commit of the view
+  // tree, which Reanimated holds back while React commits a screen, so the
+  // disc is laid out with the control and a press writes none, from its first
+  // frame to its last.
+  it('writes only its transform and opacity, from the first frame of a press', async () => {
+    await render(<Control />)
+    await layOut(100, 40)
+
+    expect(rippleStyle()).toMatchObject({
+      borderRadius: covering / 2,
+      height: covering,
+      width: covering,
+    })
+
+    mockWrites.length = 0
+    await fireEvent(control(), 'pressIn', pressAt(30, 30))
+    await advance(motion.durationLong1)
+    await fireEvent(control(), 'pressOut', {})
+    await advance(motion.durationMedium1 + 375)
+
+    const written = new Set(mockWrites.flat())
+    expect(mockWrites.length).toBeGreaterThan(10)
+    expect([...written].sort()).toEqual(['opacity', 'transform'])
+    // Nor does the press lay the disc out again through React.
+    expect(rippleStyle().width).toBe(covering)
+  })
+
+  // A control can change size while its ripple still fades, as one whose
+  // label changes on a press does. The disc is laid out at the new side, and
+  // the ripple keeps the circle the press drew.
+  it('keeps its place and size when the control changes size while it fades', async () => {
+    const wider = Math.hypot(140, 40) + spacing.sm
+    await render(<Control />)
+    await layOut(100, 40)
+    await fireEvent(control(), 'pressIn', pressAt(30, 30))
+    await advance(motion.durationLong1)
+    await fireEvent(control(), 'pressOut', {})
+    await advance(motion.durationMedium1 + 100)
+
+    await layOut(140, 40)
+    await advance(0)
+
+    expect(rippleStyle().width).toBeCloseTo(wider)
+    expect(getAnimatedStyle(drawnRipple()).opacity).toBeGreaterThan(0)
+    expectDisc({ diameter: covering, x: 50, y: 20 })
+  })
+
+  it('is laid out on a control that was disabled when it was laid out', async () => {
+    await render(<Control disabled />)
+    await layOut(100, 40)
+    await screen.rerender(<Control />)
+
+    expect(rippleStyle()).toMatchObject({ height: covering, width: covering })
+  })
+
+  it('lays the disc out again when the control changes size, and a second press covers it', async () => {
+    const wider = Math.hypot(200, 80) + spacing.sm
+    await render(<Control />)
+    await layOut(100, 40)
+    await fireEvent(control(), 'pressIn', pressAt(30, 30))
+    await fireEvent(control(), 'pressOut', {})
+    await advance(motion.durationLong1 + 375)
+
+    await layOut(200, 80)
+
+    expect(rippleStyle()).toMatchObject({ height: wider, width: wider })
+
+    mockWrites.length = 0
+    await fireEvent(
+      control(),
+      'pressIn',
+      pressAt(30, 30, { height: 80, width: 200 }),
+    )
+    await advance(0)
+
+    expectDisc({ diameter: 40, x: 20, y: 10 })
+
+    await advance(motion.durationLong1)
+
+    expectDisc({ diameter: wider, x: 100, y: 40 })
+    expect([...new Set(mockWrites.flat())].sort()).toEqual([
+      'opacity',
+      'transform',
+    ])
+  })
+
+  // A press can measure the control before its new layout arrives. The disc
+  // keeps the side it was laid out at and is scaled to the new size.
+  it('covers a control measured at a size its layout has not caught up with', async () => {
+    const wider = Math.hypot(200, 80) + spacing.sm
+    await render(<Control />)
+    await layOut(100, 40)
+
+    await fireEvent(
+      control(),
+      'pressIn',
+      pressAt(30, 30, { height: 80, width: 200 }),
+    )
+    await advance(motion.durationLong1)
+
+    expect(rippleStyle().width).toBeCloseTo(covering)
+    expectDisc({ diameter: wider, x: 100, y: 40 })
   })
 
   it('grows from the centre of a disc wherever the press lands, measuring nothing', async () => {
@@ -388,22 +559,16 @@ describe('the ripple', () => {
     })
     await advance(0)
 
-    const start = (disc - disc * 0.2) / 2
     expect(measure).not.toHaveBeenCalled()
-    expect(getAnimatedStyle(drawnRipple())).toMatchObject({
-      height: disc * 0.2,
-      transform: [{ translateX: start }, { translateY: start }, { scale: 1 }],
-    })
-    expect(getAnimatedStyle(drawnRipple()).backgroundColor).toBe(PRESSED_COLOR)
+    expectDisc({ diameter: disc * 0.2, x: disc / 2, y: disc / 2 })
+    expect(rippleStyle().backgroundColor).toBe(PRESSED_COLOR)
 
     await advance(motion.durationLong1)
 
-    expect(getAnimatedStyle(drawnRipple())).toMatchObject({
-      transform: [
-        { translateX: start },
-        { translateY: start },
-        { scale: (Math.hypot(disc, disc) + spacing.sm) / (disc * 0.2) },
-      ],
+    expectDisc({
+      diameter: Math.hypot(disc, disc) + spacing.sm,
+      x: disc / 2,
+      y: disc / 2,
     })
   })
 
@@ -417,15 +582,11 @@ describe('the ripple', () => {
     })
     await advance(motion.durationLong1)
 
-    const side = Math.floor(AREA.width * 0.2)
     expect(measure).not.toHaveBeenCalled()
-    expect(getAnimatedStyle(drawnRipple())).toMatchObject({
-      height: side,
-      transform: [
-        { translateX: (AREA.width - side) / 2 },
-        { translateY: (AREA.height - side) / 2 },
-        { scale: (Math.hypot(AREA.width, AREA.height) + spacing.sm) / side },
-      ],
+    expectDisc({
+      diameter: Math.hypot(AREA.width, AREA.height) + spacing.sm,
+      x: AREA.width / 2,
+      y: AREA.height / 2,
     })
   })
 
@@ -452,9 +613,7 @@ describe('the ripple', () => {
     await advance(0)
 
     expect(layerOpacity()).toBe(0)
-    expect(getAnimatedStyle(drawnRipple())).toMatchObject({
-      transform: [{ translateX: 40 }, { translateY: 10 }, { scale: 1 }],
-    })
+    expectDisc({ diameter: initial, x: 50, y: 20 })
 
     await advance(105)
 

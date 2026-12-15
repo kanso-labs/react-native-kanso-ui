@@ -850,14 +850,20 @@ describe('RadioGroup', () => {
       })
       await advance(0)
 
-      // A disc a fifth of the layer's side, centred in the layer.
-      const size = 40 * 0.2
-      const start = (40 - size) / 2
       const ripple = child(parts('Second item').surface.children.at(1))
+      // A disc a fifth of the layer's side, centred in the layer: laid out at
+      // the size it grows to and scaled down to that.
+      const size = 40 * 0.2
+      const side = Math.hypot(40, 40) + spacing.sm
+      expect(styleOf(ripple).backgroundColor).toBe(colors.ink)
       expect(getAnimatedStyle(ripple)).toMatchObject({
-        backgroundColor: colors.ink,
-        height: size,
-        transform: [{ translateX: start }, { translateY: start }, { scale: 1 }],
+        height: side,
+        transform: [
+          { translateX: 20 - side / 2 },
+          { translateY: 20 - side / 2 },
+          { scale: size / side },
+        ],
+        width: side,
       })
     })
 

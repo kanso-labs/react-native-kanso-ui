@@ -1,5 +1,11 @@
 import type { ReactNode } from 'react'
-import type { Insets, PressableProps, ViewStyle } from 'react-native'
+import type {
+  Insets,
+  LayoutChangeEvent,
+  PressableProps,
+  ViewStyle,
+} from 'react-native'
+import type { AnimatedStyle } from 'react-native-reanimated'
 
 import { useRef, useState } from 'react'
 import { Platform, View } from 'react-native'
@@ -111,12 +117,15 @@ type PressFeedbackOptions = Handlers & {
   readonly pressedColor?: string | undefined
 }
 
-/** Where the ripple starts and ends, and how far it grows, for one press. */
+/**
+ * Where the ripple's centre starts and ends for one press, and the diameters
+ * it starts and ends at.
+ */
 type RippleGeometry = {
-  readonly end: Point
-  readonly scale: number
-  readonly size: number
-  readonly start: Point
+  readonly end: number
+  readonly from: Point
+  readonly start: number
+  readonly to: Point
 }
 
 // Where the ripple of the latest press is: waiting on the control's
@@ -145,10 +154,10 @@ const FADE_IN = 105
 const FADE_OUT = 375
 
 const NO_RIPPLE: RippleGeometry = {
-  end: { x: 0, y: 0 },
-  scale: 1,
-  size: 0,
-  start: { x: 0, y: 0 },
+  end: 0,
+  from: { x: 0, y: 0 },
+  start: 0,
+  to: { x: 0, y: 0 },
 }
 
 /**
@@ -307,6 +316,13 @@ function usePressFeedback({
   const phase = useRef<RipplePhase>('idle')
   // The size a key's ripple is drawn at, measured as the key goes down.
   const keySize = useRef<Size>(undefined)
+  // The side the disc is laid out at across the control, from the surface's
+  // own layout.
+  const [laidOut, setLaidOut] = useState(0)
+  // The same side, for the animation to move and scale the disc by: a control
+  // laid out at a new size while its ripple still shows draws the disc at the
+  // new side, and the ripple keeps its place and its size on it.
+  const drawnSide = useSharedValue(0)
   const geometry = useSharedValue(NO_RIPPLE)
   const grow = useSharedValue(0)
   const fade = useSharedValue(0)
@@ -316,45 +332,67 @@ function usePressFeedback({
   const active = disabled !== true
   const interactive = active && pending !== true
   const rippled = interactive && !disableRipple && !reduceMotion
+  const fixed = disc === undefined ? area : { height: disc, width: disc }
 
+  // The disc is laid out by React, at the size the ripple grows to, as the
+  // control is laid out: from the surface's layout, or from `disc` or `area`.
+  // A press then only moves, scales and fades it. A frame of the animation
+  // that changed the disc's size or place would go through a commit of the
+  // view tree, which Reanimated holds back while React commits, so the ripple
+  // of a press that opens a screen would stop while that screen mounts.
+  const side =
+    fixed === undefined ? laidOut : coveringSide(fixed.width, fixed.height)
   const rippleMotion = useAnimatedStyle(() => {
     'worklet'
-    const { end, scale, size, start } = geometry.get()
+    const { end, from, start, to } = geometry.get()
+    const drawn = drawnSide.get()
     const progress = grow.get()
 
-    // The whole style is the animation's, so the view takes the one object it
-    // hands back.
+    // The disc sits at the surface's corner and scales about its own centre,
+    // so it is moved by its centre's offset less half its side, and scaled
+    // from its side to the diameter the press has reached.
     return {
-      backgroundColor: pressedColor,
-      borderRadius: size / 2,
-      height: size,
-      left: 0,
       opacity: fade.get(),
-      position: 'absolute',
-      top: 0,
       transform: [
-        { translateX: start.x + (end.x - start.x) * progress },
-        { translateY: start.y + (end.y - start.y) * progress },
-        { scale: 1 + (scale - 1) * progress },
+        { translateX: from.x + (to.x - from.x) * progress - drawn / 2 },
+        { translateY: from.y + (to.y - from.y) * progress - drawn / 2 },
+        {
+          scale: drawn === 0 ? 0 : (start + (end - start) * progress) / drawn,
+        },
       ],
-      width: size,
     }
   })
 
+  // The side of a disc that covers a control `width` by `height` and
+  // `spacing.sm` beyond its corners, as web's does.
+  function coveringSide(width: number, height: number) {
+    return Math.hypot(width, height) + spacing.sm
+  }
+
   // Grows a disc a fifth of the control's longer side from the press point
   // to the centre, until it covers the control and `spacing.sm` beyond its
-  // corners, as web's does.
+  // corners, as web's does. The disc keeps the side it is laid out at and is
+  // scaled to each, so a press measuring a size the layout has not caught up
+  // with still draws the right circle. Only a press before the control's
+  // first layout lays the disc out, through React.
   function ripple(width: number, height: number, origin: Point) {
-    const size = Math.max(
+    const initial = Math.max(
       1,
       Math.floor(Math.max(width, height) * INITIAL_ORIGIN_SCALE),
     )
+    const size = coveringSide(width, height)
+    let drawn = side
 
+    if (drawn === 0) {
+      drawn = size
+      setLaidOut(size)
+    }
+    drawnSide.set(drawn)
     geometry.set({
-      end: { x: (width - size) / 2, y: (height - size) / 2 },
-      scale: (Math.hypot(width, height) + spacing.sm) / size,
-      size,
-      start: { x: origin.x - size / 2, y: origin.y - size / 2 },
+      end: size,
+      from: origin,
+      start: initial,
+      to: { x: width / 2, y: height / 2 },
     })
     grow.set(0)
     grow.set(
@@ -370,6 +408,18 @@ function usePressFeedback({
       }),
     )
     pressStarted.current = Date.now()
+  }
+
+  // Lays the disc out at the side that covers the surface, as the surface is
+  // laid out and whenever it changes size, and hands the animation that side,
+  // so a ripple still showing keeps its place and size on the new disc. The
+  // surface is laid out whether or not the ripple is on, so a control that
+  // turns it on, as a disabled one does once it is enabled, has its size.
+  function layOut({ nativeEvent: { layout } }: LayoutChangeEvent) {
+    const covering = coveringSide(layout.width, layout.height)
+
+    setLaidOut(covering)
+    drawnSide.set(covering)
   }
 
   // Fades the ripple out, once it has been shown for `durationMedium1`.
@@ -416,7 +466,6 @@ function usePressFeedback({
       const { pageX, pageY } = event.nativeEvent
       // A press from a key carries no point on the page.
       const fromKey = !Number.isFinite(pageX) || !Number.isFinite(pageY)
-      const fixed = disc === undefined ? area : { height: disc, width: disc }
 
       pressedUnfocused.current = !focused.current
       setPressed(true)
@@ -506,6 +555,16 @@ function usePressFeedback({
     backgroundColor: pressedLayer ? pressedColor : color,
     opacity: layerOpacity,
   })
+  const rippleStyle = composeStyles<AnimatedStyle<ViewStyle>>(
+    styles.ripple,
+    {
+      backgroundColor: pressedColor,
+      borderRadius: side / 2,
+      height: side,
+      width: side,
+    },
+    rippleMotion,
+  )
 
   return {
     handlers,
@@ -514,10 +573,11 @@ function usePressFeedback({
       <View
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
+        onLayout={fixed === undefined ? layOut : undefined}
         style={surface}
       >
         <View style={state} />
-        {rippled ? <Animated.View style={rippleMotion} /> : null}
+        {rippled ? <Animated.View style={rippleStyle} /> : null}
       </View>
     ),
     pressed: interactive && pressed,

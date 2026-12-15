@@ -36,6 +36,14 @@ const styles = StyleSheet.create({
     right: 0,
     top: 0,
   },
+  // The ripple's disc, from the surface's corner. Its size, place and fade are
+  // the press's, and its colour the control's, so they are set where it
+  // renders.
+  ripple: {
+    left: 0,
+    position: 'absolute',
+    top: 0,
+  },
   // Fills the control, clips to the corners it is given, and takes no
   // touches, so a press lands on the control under it.
   surface: {
