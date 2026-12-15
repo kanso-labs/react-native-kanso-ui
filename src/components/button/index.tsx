@@ -7,7 +7,7 @@ import type {
 } from 'react-native'
 import type { AnimatedStyle } from 'react-native-reanimated'
 
-import { use } from 'react'
+import { use, useId } from 'react'
 import { Text as NativeText, StyleSheet, View } from 'react-native'
 import Animated, { useSharedValue } from 'react-native-reanimated'
 
@@ -18,6 +18,7 @@ import type {
 } from '../../button'
 import type { PaletteName } from '../../button/palettes'
 import type { DrawnSize } from '../../button/size'
+import type { ButtonAvailability } from '../../button/unavailable'
 import type { IconStyle } from '../../glyphs/icon-style'
 import type { ResolvedTheme } from '../../theme/scope'
 import type { TypeRole } from '../../typography/roles'
@@ -56,7 +57,14 @@ import {
 import { drawnSize } from '../../button/size'
 import { ButtonStylesContext } from '../../button/slots'
 import { paletteWith, stylesWith } from '../../button/styles'
+import {
+  describedByOf,
+  unavailablePalette,
+  unavailableProps,
+} from '../../button/unavailable'
+import { useForcedColors } from '../../field/contrast'
 import { IconStyleContext } from '../../glyphs/icon-style'
+import { useMessages } from '../../i18n/provider'
 import { hitSlop, usePressFeedback } from '../../press'
 import { refsOf } from '../../ref'
 import { useTheme } from '../../theme/scope'
@@ -120,6 +128,23 @@ import { useTypeRole, useWeightFace } from '../../typography/roles'
 // behind a label at 38%, with no edge, layer or shadow, translucent over
 // whatever the button sits on. Kanso asks for the reason beside a disabled
 // button, which is the call site's to write.
+//
+// **Unavailable is a button that says why in words**, as web's is. Given
+// `unavailableReason` the button is reached and read but takes no press, as
+// src/button's unavailable.ts sets out, and draws the reason after its
+// label, joined by the locale's mark, " · " in English: "Search · Needs a
+// connection". Every variant draws it one way, over no fill inside a 1dp
+// dashed `outline` edge, with its label and icon in `ink-muted`, so the
+// state rests on the dashes as well as on colour. The edge comes out of the
+// padding, as an outlined button's does, so the button keeps its height and
+// width. The reason is a text of its own after the label, and a long one
+// wraps onto a line of its own: iOS and Android build a button's name from
+// the views inside it, and leave out a hidden view, not a hidden run inside
+// one text, so the reason is kept out of the name only by being apart from
+// the label. A screen reader reads it after the name instead, as the
+// button's description. In a selecting ButtonGroup, whose buttons are
+// toggles of the group's, a button with a reason is disabled instead, and
+// still draws the reason.
 //
 // **A pending button keeps its place.** Given `isPending` the label and the
 // icon are hidden where they stand, so the button keeps its width, and an
@@ -194,7 +219,8 @@ type ButtonForm =
       readonly variant?: ToggleVariant
     })
 
-type ButtonProps = ButtonForm &
+type ButtonProps = ButtonAvailability &
+  ButtonForm &
   Omit<PressableProps, 'children' | 'disabled' | 'style'> & {
     /**
      * The label. A button that can be selected, a toggle or a button in a
@@ -334,6 +360,16 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     textAlign: 'center',
   },
+  // An unavailable button's label and its reason, side by side, each its own
+  // text so the reason stays out of the name; see the header. A reason too
+  // long for the row wraps onto a line of its own.
+  reasoned: {
+    alignItems: 'baseline',
+    flexDirection: 'row',
+    flexShrink: 1,
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+  },
   // The label of a button that can be selected, over a copy of it in bold:
   // a column takes the wider of the two, so the label's weight changes as
   // the button is selected and its width does not. The copy has no height,
@@ -456,6 +492,16 @@ const edgedSizesOf = themedStyles((theme) => {
  * column does a button on web; a column that should hold its buttons at their
  * labels' width says so with `alignItems`.
  *
+ * Given `unavailableReason` it is unavailable rather than disabled: it stays
+ * reachable, is read with the reason after its name, takes no press, and
+ * draws the reason after its label inside a dashed edge.
+ *
+ * ```tsx
+ * <Button icon={<CloudOffGlyph />} unavailableReason="Needs a connection">
+ *   Search
+ * </Button>
+ * ```
+ *
  * The two sizes under 48dp tall, `xs` and `md`, take presses over a 48dp
  * target through `hitSlop`, which a `hitSlop` of the call site's own replaces.
  * `style`, `ref` and `testID` land on the `Pressable`.
@@ -490,22 +536,33 @@ function Button({
   slot,
   style,
   type,
+  unavailableReason,
   variant = 'filled',
   ...props
 }: ButtonProps) {
   const theme = useTheme()
+  const messages = useMessages()
+  const reasonId = useId()
+  const forced = useForcedColors()
   // A ButtonGroup around the button hands it a size, which one named here
   // still beats, and its part in the group; src/button's group.ts sets it out.
   const group = use(ButtonGroupItemContext)
   const size = drawnSize(ownSize ?? group?.size ?? 'md', 'Button')
   const isDisabled = ownDisabled || group?.isDisabled === true
   const membership = groupSelectionOf(group, id)
+  // A reason is drawn whenever one is given; the button is unavailable only
+  // where it is not disabled already and not a selecting group's toggle,
+  // which is disabled instead. See the header.
+  const reasoned = unavailableReason !== undefined
+  const isUnavailable = reasoned && !isDisabled && membership === undefined
+  const disabled = isDisabled || (reasoned && membership !== undefined)
   const role = useTypeRole(ROLES[size])
   // The bold a selected label turns, Kanso's second cue for a selection, in
   // the role's family's face for that weight.
   const bold = useWeightFace(ROLES[size], theme.typography.weightBold)
-  // A link is never pending, as on web, where its props have no such state.
-  const pending = href === undefined && isPending
+  // A link is never pending, as on web, where its props have no such state,
+  // and nor is an unavailable button, which the types refuse it beside.
+  const pending = href === undefined && !reasoned && isPending
   const ringLabel = usePending(pending, pendingLabel)
   // A destructive action tells the dialog or sheet around it, which never
   // opens with focus on it.
@@ -516,7 +573,10 @@ function Button({
   // here keeps a call site that slipped past them a plain button. A group
   // that selects keeps the selection itself, so they mean nothing there.
   const toggleVariant = isToggleVariant(variant) ? variant : null
+  // An unavailable button is never a toggle: the types refuse the two
+  // together, and one that slips past them is the unavailable button.
   const isToggle =
+    !reasoned &&
     membership === undefined &&
     toggleVariant !== null &&
     (defaultSelected !== undefined ||
@@ -543,6 +603,7 @@ function Button({
     accessibilityHint,
     delayLongPress,
     href,
+    isUnavailable,
     onHoverIn,
     onHoverOut,
     onLongPress,
@@ -555,18 +616,23 @@ function Button({
   // bold width, and whether it is.
   const selectable = isToggle || membership !== undefined
   const selected = membership?.selected ?? action.selected
-  const paletteName = paletteOf(variant, isDisabled, selectable, selected)
+  const paletteName = paletteOf(variant, disabled, selectable, selected)
   // A component drawn on Button, such as Snackbar's action, lays its own
   // colour, height and ring over the button's; see src/button/slots.ts.
   const own = use(ButtonStylesContext)
-  const colors = paletteWith(palettesOf(theme)[paletteName], own)
+  const colors = paletteWith(
+    isUnavailable
+      ? unavailablePalette(theme, forced)
+      : palettesOf(theme)[paletteName],
+    own,
+  )
 
   // The width a standard group widens the button from, recorded as it is
   // laid out, before the press feedback that tells the group of a press.
   const width = useSharedValue(0)
   const feedback = usePressFeedback({
     color: colors.content,
-    disabled: isDisabled,
+    disabled,
     disableRipple,
     kanso: true,
     onBlur,
@@ -574,7 +640,9 @@ function Button({
     onHoverIn: hoverIn,
     onHoverOut: hoverOut,
     ...groupPressHandlers(group, width, pressIn, pressOut),
-    pending,
+    // An unavailable button keeps its focus and ring and draws no layer, as
+    // a pending one does.
+    pending: pending || isUnavailable,
   })
 
   const { radii } = theme
@@ -590,9 +658,12 @@ function Button({
       (feedback.pressed ? radii[PRESSED_CORNERS[size]] : resting),
     groupWidthThen(group, width, onLayout),
   )
-  // An edged button draws its 1dp edge: outlined, and a tonal toggle, whose
-  // edge is transparent until it is selected.
-  const edged = variant === 'outlined' || (variant === 'tonal' && selectable)
+  // An edged button draws its 1dp edge: outlined, a tonal toggle, whose edge
+  // is transparent until it is selected, and an unavailable one, dashed.
+  const edged =
+    isUnavailable ||
+    variant === 'outlined' ||
+    (variant === 'tonal' && selectable)
   const border = edged ? OUTLINE_WIDTH : 0
   const shift = useGroupShift(
     group,
@@ -615,19 +686,32 @@ function Button({
       role={href === undefined ? 'button' : 'link'}
       {...(isToggle ? toggleState(action.selected) : undefined)}
       {...membership?.accessibility}
-      {...(selectable ? nameOf(children, props) : undefined)}
+      {...(selectable || reasoned ? nameOf(children, props) : undefined)}
       {...(pending ? busyAs(ringLabel) : undefined)}
       {...props}
       {...triggerProps}
+      {...(reasoned
+        ? unavailableProps(
+            unavailableReason,
+            reasonId,
+            {
+              accessibilityHint: triggerProps.accessibilityHint,
+              'aria-describedby': describedByOf(props),
+            },
+            isUnavailable,
+          )
+        : undefined)}
       {...feedback.handlers}
-      disabled={isDisabled}
+      // Left out rather than false while unavailable, since a `disabled` of
+      // false would clear the `aria-disabled` the state is read from.
+      disabled={isUnavailable ? undefined : disabled}
       hitSlop={
         ownHitSlop ?? hitSlop(own?.height ?? theme.sizing[HEIGHTS[size]])
       }
       onLayout={shaped.onLayout}
       onLongPress={pending ? undefined : longPress}
       onPress={
-        pending
+        pending || isUnavailable
           ? undefined
           : membership === undefined
             ? action.onPress
@@ -640,7 +724,7 @@ function Button({
         edged ? edgedSizesOf(theme)[size] : undefined,
         group?.style,
         colors.container,
-        shadowOf(paletteName, theme),
+        isUnavailable ? undefined : shadowOf(paletteName, theme),
         shaped.corner,
         shift,
         group?.keepsTarget === true ? groupStyles.target : undefined,
@@ -666,7 +750,19 @@ function Button({
           </IconStyleContext>
         </PendingContent>
       )}
-      {children === undefined ? null : selectable ? (
+      {children === undefined ? null : reasoned ? (
+        <View style={styles.reasoned}>
+          <ButtonLabel concealed={false} style={labelStyle}>
+            {children}
+          </ButtonLabel>
+          <View {...HIDDEN_COPY}>
+            <ButtonLabel concealed={false} style={labelStyle}>
+              {messages.reasonSeparator}
+              <NativeText id={reasonId}>{unavailableReason}</NativeText>
+            </ButtonLabel>
+          </View>
+        </View>
+      ) : selectable ? (
         <View style={styles.reserved}>
           <ButtonLabel concealed={pending} style={labelStyle}>
             {children}
@@ -692,8 +788,9 @@ function Button({
   )
 }
 
-// What takes the bold copy of a selectable button's label out of what a
-// screen reader reads, on every platform, so the name is read once.
+// What takes the bold copy of a selectable button's label, and an unavailable
+// button's reason, out of what a screen reader reads, on every platform, so
+// the name is read once.
 const HIDDEN_COPY = {
   accessibilityElementsHidden: true,
   'aria-hidden': true,
@@ -741,11 +838,12 @@ function isToggleVariant(variant: ButtonVariant): variant is ToggleVariant {
   return Object.hasOwn(TOGGLE_PALETTES, variant)
 }
 
-// A selectable button's name, where its label is plain text and the call
-// site names it no other way: the label, named outright. iOS, Android and the
-// web already leave the hidden bold copy out of the name, but Testing Library
-// reads every text inside a button, hidden or not, so without this a test
-// would read the label twice. A call site's `aria-label` is spread after and
+// A selectable or reasoned button's name, where its label is plain text and
+// the call site names it no other way: the label, named outright. iOS,
+// Android and the web already leave the hidden bold copy and the reason out
+// of the name, but Testing Library reads every text inside a button, hidden
+// or not, so without this a test would read the label twice, or the reason
+// in the name. A call site's `aria-label` is spread after and
 // wins; an `accessibilityLabel` or a labelling element turns this off, since
 // Pressable reads `aria-label` ahead of `accessibilityLabel`.
 function nameOf(

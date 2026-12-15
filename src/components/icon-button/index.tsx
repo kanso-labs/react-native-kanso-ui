@@ -2,8 +2,8 @@ import type { ComponentRef, ReactNode, Ref } from 'react'
 import type { PressableProps, StyleProp, View, ViewStyle } from 'react-native'
 import type { AnimatedStyle } from 'react-native-reanimated'
 
-import { use } from 'react'
-import { StyleSheet } from 'react-native'
+import { use, useId } from 'react'
+import { Text as NativeText, Platform, StyleSheet } from 'react-native'
 import Animated, { useSharedValue } from 'react-native-reanimated'
 
 import type {
@@ -13,6 +13,7 @@ import type {
 } from '../../button'
 import type { PaletteName } from '../../button/palettes'
 import type { DrawnSize } from '../../button/size'
+import type { ButtonAvailability } from '../../button/unavailable'
 import type { IconStyle } from '../../glyphs/icon-style'
 import type { ResolvedTheme } from '../../theme/scope'
 
@@ -48,10 +49,18 @@ import { drawnSize } from '../../button/size'
 import { ButtonStylesContext } from '../../button/slots'
 import { StandardIconColorContext } from '../../button/standard'
 import { paletteWith, stylesWith } from '../../button/styles'
+import {
+  describedByOf,
+  unavailablePalette,
+  unavailableProps,
+} from '../../button/unavailable'
+import { useForcedColors } from '../../field/contrast'
 import { IconStyleContext } from '../../glyphs/icon-style'
+import { useMessages } from '../../i18n/provider'
 import { hitSlop, TARGET_SIZE, usePressFeedback } from '../../press'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
+import { Tooltip } from '../tooltip'
 
 // Kanso's icon button, from its IconButton page and the `k-iconbtn` classes,
 // as kanso-ui's IconButton draws it: a circle holding an icon, under the
@@ -127,6 +136,23 @@ import { composeStyles, themedStyles } from '../../theme/styles'
 // than disabled. A disabled toggle that is selected keeps a container, `ink`
 // at 12%, so its tighter corner still shows which state it is in.
 //
+// **Unavailable is a button that says why, in its tooltip**, as web's is.
+// Given `unavailableReason` the button is reached and read but takes no
+// press, as src/button's unavailable.ts sets out, and is drawn as Button's
+// unavailable state is: over no fill inside a 1dp dashed `outline` ring, its
+// icon in `ink-muted`. An icon has no room for words, so the reason is shown
+// in a Tooltip of the button's own, after its name and the locale's mark,
+// "Search · Needs a connection", while a pointer rests on it or a press is
+// held on it, which is when this library's Tooltip opens. A screen reader
+// reads the reason after the name whether or not the tooltip is open, as the
+// button's description: the hint on iOS and Android, and on the web
+// `aria-describedby` pointing at a copy of the reason inside the button,
+// which nothing draws. Its tooltip names nothing itself, since the button
+// describes itself, and it is the one that shows, so a `Tooltip` around an
+// unavailable icon button is not needed. In a selecting ButtonGroup, whose
+// buttons are toggles of the group's, a button with a reason is disabled
+// instead.
+//
 // **A pending button keeps its place**, as Button's does: the icon is hidden
 // where it stands and an indeterminate ring is drawn over it, in the icon's
 // colour and at the icon's size, which is what web's `1em` reads there. The
@@ -143,7 +169,8 @@ import { composeStyles, themedStyles } from '../../theme/styles'
 // The forms, the toggle's state, what a press does and the corner's ease are
 // src/button's, shared with Button.
 
-type IconButtonProps = (ButtonLinkForm | ButtonPressForm | ButtonToggleForm) &
+type IconButtonProps = ButtonAvailability &
+  (ButtonLinkForm | ButtonPressForm | ButtonToggleForm) &
   Omit<PressableProps, 'aria-label' | 'children' | 'disabled' | 'style'> & {
     /**
      * What the button does, in words. Required rather than optional: an icon
@@ -226,9 +253,19 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     justifyContent: 'center',
   },
-  // Kanso's 1dp edge, an outlined button's ring and a tonal toggle's.
+  // Kanso's 1dp edge, an outlined button's ring, a tonal toggle's and an
+  // unavailable button's.
   edged: {
     borderWidth: OUTLINE_WIDTH,
+  },
+  // The copy of an unavailable button's reason the web describes it by,
+  // which takes no room and draws nothing; see the header.
+  reason: {
+    height: 0,
+    opacity: 0,
+    overflow: 'hidden',
+    position: 'absolute',
+    width: 0,
   },
 })
 
@@ -267,11 +304,47 @@ const shadowsOf = themedStyles(({ shadows }) =>
  * </IconButton>
  * ```
  *
+ * Given `unavailableReason` it is unavailable rather than disabled: it stays
+ * reachable, is read with the reason after its name, takes no press, and
+ * shows its name and the reason in a tooltip of its own, so it needs no
+ * `Tooltip` around it.
+ *
+ * ```tsx
+ * <IconButton aria-label="Search" unavailableReason="Needs a connection">
+ *   <SearchGlyph />
+ * </IconButton>
+ * ```
+ *
  * The two sizes under 48dp, `xs` and `md`, take presses over a 48dp target
  * through `hitSlop`, which a `hitSlop` of the call site's own replaces.
  * `style`, `ref` and `testID` land on the `Pressable`.
  */
-function IconButton({
+function IconButton(props: IconButtonProps) {
+  const messages = useMessages()
+  const group = use(ButtonGroupItemContext)
+  const disabled = props.isDisabled === true || group?.isDisabled === true
+  const toggled = groupSelectionOf(group, props.id) !== undefined
+  const { unavailableReason } = props
+
+  if (unavailableReason === undefined || disabled || toggled) {
+    return <IconButtonBody {...props} />
+  }
+
+  // The tooltip shows the reason after the name, as Button draws it after
+  // its label. It names nothing to a screen reader, since the button
+  // describes itself, so it is the tooltip of a name, which hands the button
+  // no hint; see the header.
+  return (
+    <Tooltip
+      label={`${props['aria-label']}${messages.reasonSeparator}${unavailableReason}`}
+    >
+      <IconButtonBody {...props} />
+    </Tooltip>
+  )
+}
+
+// The icon button itself, inside the tooltip an unavailable one shows.
+function IconButtonBody({
   accessibilityHint,
   children,
   defaultSelected,
@@ -299,23 +372,35 @@ function IconButton({
   slot,
   style,
   type,
+  unavailableReason,
   variant = 'standard',
   ...props
 }: IconButtonProps) {
   const theme = useTheme()
+  const reasonId = useId()
+  const forced = useForcedColors()
   // A ButtonGroup around the button hands it a size, which one named here
   // still beats, and its part in the group; src/button's group.ts sets it out.
   const group = use(ButtonGroupItemContext)
   const size = drawnSize(ownSize ?? group?.size ?? 'md', 'IconButton')
   const isDisabled = ownDisabled || group?.isDisabled === true
   const membership = groupSelectionOf(group, id)
-  // A link is never pending, as on web, where its props have no such state.
-  const pending = href === undefined && isPending
+  // Unavailable only where it is not disabled already and not a selecting
+  // group's toggle, which is disabled instead; see the header.
+  const reasoned = unavailableReason !== undefined
+  const isUnavailable = reasoned && !isDisabled && membership === undefined
+  const disabled = isDisabled || (reasoned && membership !== undefined)
+  // A link is never pending, as on web, where its props have no such state,
+  // and nor is an unavailable button, which the types refuse it beside.
+  const pending = href === undefined && !reasoned && isPending
   const ringLabel = usePending(pending, pendingLabel)
 
   // The three props that make this a toggle, read as web reads them. A group
-  // that selects keeps the selection itself, so they mean nothing there.
+  // that selects keeps the selection itself, so they mean nothing there. An
+  // unavailable button is never a toggle: the types refuse the two together,
+  // and one that slips past them is the unavailable button.
   const isToggle =
+    !reasoned &&
     membership === undefined &&
     (defaultSelected !== undefined ||
       isSelected !== undefined ||
@@ -341,6 +426,7 @@ function IconButton({
     accessibilityHint,
     delayLongPress,
     href,
+    isUnavailable,
     onHoverIn,
     onHoverOut,
     onLongPress,
@@ -352,7 +438,7 @@ function IconButton({
   const toggles = isToggle || membership !== undefined
   const selected = toggles && (membership?.selected ?? action.selected)
   const surfaceColor = use(StandardIconColorContext)
-  const paletteName = paletteOf(variant, isDisabled, toggles, selected)
+  const paletteName = paletteOf(variant, disabled, toggles, selected)
   // A surface that gives its standard icon buttons a colour of its own, as a
   // vibrant Toolbar does, draws the icon and its state layer in it, in
   // either state of a standard toggle.
@@ -361,10 +447,12 @@ function IconButton({
   // Button's; see src/button/slots.ts.
   const own = use(ButtonStylesContext)
   const colors = paletteWith(
-    surfaceColor !== null &&
-      (paletteName === 'standard' || paletteName === 'standardToggle')
-      ? palette(surfaceColor)
-      : palettesOf(theme)[paletteName],
+    isUnavailable
+      ? unavailablePalette(theme, forced)
+      : surfaceColor !== null &&
+          (paletteName === 'standard' || paletteName === 'standardToggle')
+        ? palette(surfaceColor)
+        : palettesOf(theme)[paletteName],
     own,
   )
   const iconStyle = iconStyleOf(colors.content, theme.sizing, size)
@@ -374,7 +462,7 @@ function IconButton({
   const width = useSharedValue(0)
   const feedback = usePressFeedback({
     color: colors.content,
-    disabled: isDisabled,
+    disabled,
     disableRipple,
     kanso: true,
     onBlur,
@@ -382,7 +470,9 @@ function IconButton({
     onHoverIn: hoverIn,
     onHoverOut: hoverOut,
     ...groupPressHandlers(group, width, pressIn, pressOut),
-    pending,
+    // An unavailable button keeps its focus and ring and draws no layer, as
+    // a pending one does.
+    pending: pending || isUnavailable,
   })
 
   const { radii, sizing } = theme
@@ -395,9 +485,10 @@ function IconButton({
     groupWidthThen(group, width, onLayout),
   )
   const shift = useGroupShift(group, edge, 'width')
-  // Outlined draws its ring, and a tonal toggle its edge, transparent until
-  // it is selected.
-  const edged = variant === 'outlined' || (variant === 'tonal' && toggles)
+  // Outlined draws its ring, a tonal toggle its edge, transparent until it is
+  // selected, and an unavailable button its dashed one.
+  const edged =
+    isUnavailable || variant === 'outlined' || (variant === 'tonal' && toggles)
   // A connected group's two smallest sizes are 48dp wide, which leaves the
   // target nothing to add across.
   const keepsTarget = group?.keepsTarget === true
@@ -411,8 +502,21 @@ function IconButton({
       {...(pending ? BUSY : undefined)}
       {...props}
       {...triggerProps}
+      {...(reasoned
+        ? unavailableProps(
+            unavailableReason,
+            reasonId,
+            {
+              accessibilityHint: triggerProps.accessibilityHint,
+              'aria-describedby': describedByOf(props),
+            },
+            isUnavailable,
+          )
+        : undefined)}
       {...feedback.handlers}
-      disabled={isDisabled}
+      // Left out rather than false while unavailable, since a `disabled` of
+      // false would clear the `aria-disabled` the state is read from.
+      disabled={isUnavailable ? undefined : disabled}
       hitSlop={
         ownHitSlop ??
         hitSlop(edge, keepsTarget ? Math.max(edge, TARGET_SIZE) : edge)
@@ -420,7 +524,7 @@ function IconButton({
       onLayout={shaped.onLayout}
       onLongPress={pending ? undefined : longPress}
       onPress={
-        pending
+        pending || isUnavailable
           ? undefined
           : membership === undefined
             ? action.onPress
@@ -431,7 +535,9 @@ function IconButton({
         sizesOf(theme)[size],
         edged ? styles.edged : undefined,
         colors.container,
-        paletteName === 'selectedLifted' ? shadowsOf(theme).raised : undefined,
+        !isUnavailable && paletteName === 'selectedLifted'
+          ? shadowsOf(theme).raised
+          : undefined,
         shaped.corner,
         shift,
         keepsTarget ? groupStyles.target : undefined,
@@ -453,6 +559,11 @@ function IconButton({
       </PendingContent>
       {pending ? (
         <PendingRing color={colors.content} label={ringLabel} />
+      ) : null}
+      {reasoned && Platform.OS === 'web' ? (
+        <NativeText aria-hidden id={reasonId} style={styles.reason}>
+          {unavailableReason}
+        </NativeText>
       ) : null}
     </AnimatedPressable>
   )
