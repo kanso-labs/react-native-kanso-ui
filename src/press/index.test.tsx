@@ -467,6 +467,36 @@ describe('the ripple', () => {
     const written = new Set(mockWrites.flat())
     expect(mockWrites.length).toBeGreaterThan(10)
     expect([...written].sort()).toEqual(['opacity', 'transform'])
+    // Nor does the press lay the disc out again through React.
+    expect(rippleStyle().width).toBe(covering)
+  })
+
+  // A control can change size while its ripple still fades, as one whose
+  // label changes on a press does. The disc is laid out at the new side, and
+  // the ripple keeps the circle the press drew.
+  it('keeps its place and size when the control changes size while it fades', async () => {
+    const wider = Math.hypot(140, 40) + spacing.sm
+    await render(<Control />)
+    await layOut(100, 40)
+    await fireEvent(control(), 'pressIn', pressAt(30, 30))
+    await advance(motion.durationLong1)
+    await fireEvent(control(), 'pressOut', {})
+    await advance(motion.durationMedium1 + 100)
+
+    await layOut(140, 40)
+    await advance(0)
+
+    expect(rippleStyle().width).toBeCloseTo(wider)
+    expect(getAnimatedStyle(drawnRipple()).opacity).toBeGreaterThan(0)
+    expectDisc({ diameter: covering, x: 50, y: 20 })
+  })
+
+  it('is laid out on a control that was disabled when it was laid out', async () => {
+    await render(<Control disabled />)
+    await layOut(100, 40)
+    await screen.rerender(<Control />)
+
+    expect(rippleStyle()).toMatchObject({ height: covering, width: covering })
   })
 
   it('lays the disc out again when the control changes size, and a second press covers it', async () => {

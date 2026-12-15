@@ -118,13 +118,12 @@ type PressFeedbackOptions = Handlers & {
 }
 
 /**
- * Where the ripple's centre starts and ends for one press, the side the disc
- * is laid out at, and the scales of that side it starts and ends at.
+ * Where the ripple's centre starts and ends for one press, and the diameters
+ * it starts and ends at.
  */
 type RippleGeometry = {
   readonly end: number
   readonly from: Point
-  readonly side: number
   readonly start: number
   readonly to: Point
 }
@@ -155,10 +154,9 @@ const FADE_IN = 105
 const FADE_OUT = 375
 
 const NO_RIPPLE: RippleGeometry = {
-  end: 1,
+  end: 0,
   from: { x: 0, y: 0 },
-  side: 0,
-  start: 1,
+  start: 0,
   to: { x: 0, y: 0 },
 }
 
@@ -321,6 +319,10 @@ function usePressFeedback({
   // The side the disc is laid out at across the control, from the surface's
   // own layout.
   const [laidOut, setLaidOut] = useState(0)
+  // The same side, for the animation to move and scale the disc by: a control
+  // laid out at a new size while its ripple still shows draws the disc at the
+  // new side, and the ripple keeps its place and its size on it.
+  const drawnSide = useSharedValue(0)
   const geometry = useSharedValue(NO_RIPPLE)
   const grow = useSharedValue(0)
   const fade = useSharedValue(0)
@@ -342,17 +344,21 @@ function usePressFeedback({
     fixed === undefined ? laidOut : coveringSide(fixed.width, fixed.height)
   const rippleMotion = useAnimatedStyle(() => {
     'worklet'
-    const { end, from, side: drawn, start, to } = geometry.get()
+    const { end, from, start, to } = geometry.get()
+    const drawn = drawnSide.get()
     const progress = grow.get()
 
     // The disc sits at the surface's corner and scales about its own centre,
-    // so it is moved by its centre's offset less half its side.
+    // so it is moved by its centre's offset less half its side, and scaled
+    // from its side to the diameter the press has reached.
     return {
       opacity: fade.get(),
       transform: [
         { translateX: from.x + (to.x - from.x) * progress - drawn / 2 },
         { translateY: from.y + (to.y - from.y) * progress - drawn / 2 },
-        { scale: start + (end - start) * progress },
+        {
+          scale: drawn === 0 ? 0 : (start + (end - start) * progress) / drawn,
+        },
       ],
     }
   })
@@ -381,11 +387,11 @@ function usePressFeedback({
       drawn = size
       setLaidOut(size)
     }
+    drawnSide.set(drawn)
     geometry.set({
-      end: size / drawn,
+      end: size,
       from: origin,
-      side: drawn,
-      start: initial / drawn,
+      start: initial,
       to: { x: width / 2, y: height / 2 },
     })
     grow.set(0)
@@ -405,9 +411,15 @@ function usePressFeedback({
   }
 
   // Lays the disc out at the side that covers the surface, as the surface is
-  // laid out and whenever it changes size.
+  // laid out and whenever it changes size, and hands the animation that side,
+  // so a ripple still showing keeps its place and size on the new disc. The
+  // surface is laid out whether or not the ripple is on, so a control that
+  // turns it on, as a disabled one does once it is enabled, has its size.
   function layOut({ nativeEvent: { layout } }: LayoutChangeEvent) {
-    setLaidOut(coveringSide(layout.width, layout.height))
+    const covering = coveringSide(layout.width, layout.height)
+
+    setLaidOut(covering)
+    drawnSide.set(covering)
   }
 
   // Fades the ripple out, once it has been shown for `durationMedium1`.
@@ -561,7 +573,7 @@ function usePressFeedback({
       <View
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
-        onLayout={rippled && fixed === undefined ? layOut : undefined}
+        onLayout={fixed === undefined ? layOut : undefined}
         style={surface}
       >
         <View style={state} />
