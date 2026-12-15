@@ -310,6 +310,13 @@ const SHOWCASE_SERIES = [
 const SHOWCASE_GOAL = { label: 'Goal', metLabel: 'Goal met', value: 4 }
 
 const EMPTY_ICON = <PlusGlyph />
+// A done list's second line, holding a link to what comes next.
+const EMPTY_DETAIL = (
+  <>
+    Supporting line <Link href="#next">Label</Link>
+  </>
+)
+
 const EMPTY_ACTION = { label: 'Label', onPress: () => {} }
 
 // The reorderable list's rows.
@@ -2046,7 +2053,7 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="The four status marks and the title read Kanso's ink, the line its ink-muted and the t-section and t-body type steps, and the button the accent, or the container for a status, that a scheme sets."
+        description="The four status marks and the title read Kanso's ink, the line its ink-muted and the t-section and t-body type steps, a done list's detail line ink-muted at t-body-small, and the button the accent, or the container for a status, that a scheme sets."
         title="EmptyState"
       >
         <Stack gap="lg">
@@ -2061,6 +2068,11 @@ function Showcase({ name }: ShowcaseProps) {
             size="inline"
           />
           <EmptyState description="Supporting line" kind="done" />
+          <EmptyState
+            description="Supporting line"
+            detail={EMPTY_DETAIL}
+            kind="done"
+          />
           <EmptyState
             action={EMPTY_ACTION}
             description="Supporting line"
