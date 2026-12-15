@@ -34,6 +34,7 @@ import type { OverlayAlign, OverlaySide } from '../../overlay'
 import type { ResolvedTheme } from '../../theme/scope'
 
 import { ButtonSlotContext } from '../../button/slots'
+import { useForcedColors } from '../../field/contrast'
 import { Ground } from '../../ground'
 import { ModalWindow, panelRoleOf, useTitleName } from '../../modal'
 import { Overlay, useAnchoredPlacement } from '../../overlay'
@@ -49,15 +50,28 @@ import { refsOf } from '../../ref'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 import { useTypeRole } from '../../typography/roles'
+import { ARROW_REACH, PanelArrow } from './arrow'
 
 // kanso-ui's Popover, a panel anchored to the control that opened it. It has
 // no Material Design page of its own, so it follows the tooltips page's rich
 // tooltip, as web's does: a panel on surface container with the 12dp corner
 // and the second elevation, inset 12dp above, 8dp below and 16dp at the
 // sides, holding a subhead in title small over supporting text in body
-// medium, both in on-surface variant, with no caret drawn between it and its
-// anchor. It is as wide as its content, up to 320dp at `md` and 240dp at
-// `sm`.
+// medium, both in on-surface variant. It is as wide as its content, up to
+// 320dp at `md` and 240dp at `sm`.
+//
+// **`arrow` draws a point toward the trigger**, a deliberate departure from
+// that page, which draws no caret, and opt-in, as web's is: a panel that has
+// opened on its own, beside a control the reader did not press, has to say
+// which control it belongs to, and the gap alone does not. A panel the reader
+// opened has no such question, so the default stays the rich tooltip's plain
+// panel. ./arrow.tsx draws it. With it the panel lets the point out past its
+// edge, and the scrolling content takes over the corner's clip.
+//
+// **Under forced colours on the web** the panel's fill is painted over, so
+// it keeps a 1dp edge in its place, which the mode recolours, as web's
+// overlay popup does, and an arrow's outline runs on from it. iOS and
+// Android keep the fill under their own contrast settings.
 //
 // **It is placed by src/overlay's anchored placement**: on `side`, lined up
 // by `align`, flipped to the opposite side at the edge of the window and kept
@@ -114,6 +128,12 @@ const UNSEEN: ViewStyle = { opacity: 0 }
 const stylesOf = themedStyles(
   ({ colors, radii, shadows, spacing }: ResolvedTheme) =>
     StyleSheet.create({
+      // The panel's corner on its content, for a panel with an arrow, which
+      // lets the point out past its own edge.
+      clipped: {
+        borderRadius: radii.md,
+        overflow: 'hidden',
+      },
       // The rich tooltip's inset: 12dp above, 8dp below and 16dp at the
       // sides.
       content: {
@@ -123,6 +143,15 @@ const stylesOf = themedStyles(
       },
       description: {
         color: colors.onSurfaceVariant,
+      },
+      // The panel's edge under forced colours on the web; see the header.
+      forcedEdge: {
+        borderColor: 'CanvasText',
+        borderWidth: 1,
+      },
+      // A panel with an arrow lets the point out past its edge.
+      opened: {
+        overflow: 'visible',
       },
       // Only as tall as its content until the panel's room runs out, where
       // it scrolls.
@@ -177,6 +206,14 @@ type PopoverContentProps = Omit<ViewProps, 'children' | 'role' | 'style'> & {
   readonly align?: PopoverAlign
   /** Moves the panel along that side, in dp: right or down when positive. */
   readonly alignOffset?: number
+  /**
+   * Draws a point on the panel's edge facing the trigger, aimed at its
+   * middle: for a panel that opened on its own, beside a control the reader
+   * did not press, which has to say which control it belongs to. The gap
+   * `sideOffset` sets runs to the point.
+   * @default false
+   */
+  readonly arrow?: boolean
   readonly children?: ReactNode
   readonly ref?: Ref<HostInstance>
   /**
@@ -186,7 +223,8 @@ type PopoverContentProps = Omit<ViewProps, 'children' | 'role' | 'style'> & {
    */
   readonly side?: PopoverSide
   /**
-   * The gap between the trigger and the panel, in dp.
+   * The gap between the trigger and the panel, in dp, or between the
+   * trigger and the arrow's point on a panel with one.
    * @default spacing.sm
    */
   readonly sideOffset?: number
@@ -467,6 +505,7 @@ function PopoverPanel({
   align,
   alignOffset,
   anchor,
+  arrow = false,
   byPointer,
   children,
   close,
@@ -488,13 +527,18 @@ function PopoverPanel({
 }: PanelProps) {
   const theme = useTheme()
   const styles = stylesOf(theme)
+  const forced = useForcedColors()
   const placement = useAnchoredPlacement({
     align,
     alignOffset,
     anchor,
     side,
-    sideOffset,
+    sideOffset: arrow
+      ? (sideOffset ?? theme.spacing.sm) + ARROW_REACH
+      : sideOffset,
   })
+  const fill =
+    StyleSheet.flatten(style)?.backgroundColor ?? theme.colors.surfaceContainer
   const [panel, setPanel] = useState<HostInstance | null>(null)
   const motion = usePanelMotion(isOpen, placement.placed, setPresent)
   const slots = useMemo<ButtonSlots>(() => ({ close }), [close])
@@ -521,6 +565,8 @@ function PopoverPanel({
         ref={refsOf(setPanel, ref)}
         style={composeStyles<AnimatedStyle<ViewStyle>>(
           styles.surface,
+          arrow ? styles.opened : undefined,
+          forced ? styles.forcedEdge : undefined,
           { maxWidth: WIDTHS[size] },
           placement.style,
           { transformOrigin: PANEL_ORIGINS[placement.side] },
@@ -528,9 +574,23 @@ function PopoverPanel({
           style,
         )}
       >
+        {arrow &&
+        placement.anchorFrame !== undefined &&
+        placement.surfaceFrame !== undefined ? (
+          <PanelArrow
+            anchor={placement.anchorFrame}
+            edged={forced}
+            fill={fill}
+            panel={placement.surfaceFrame}
+            side={placement.side}
+          />
+        ) : null}
         <ScrollView
           contentContainerStyle={styles.content}
-          style={styles.scroll}
+          style={composeStyles<ViewStyle>(
+            styles.scroll,
+            arrow ? styles.clipped : undefined,
+          )}
         >
           <Ground fill={theme.colors.surfaceContainer}>
             <TitleContext value={titled}>

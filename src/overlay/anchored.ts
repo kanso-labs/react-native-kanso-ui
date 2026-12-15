@@ -51,6 +51,12 @@ type AnchoredPlacement = {
    * Until it has been placed it is laid out out of sight, to be measured.
    */
   readonly style: ViewStyle
+  /**
+   * Where the surface sits in the overlay layer, in physical coordinates, at
+   * the size it laid itself out at, for a part drawn against its edge, such
+   * as a popover's arrow, and undefined until it has been placed.
+   */
+  readonly surfaceFrame: Rect | undefined
 }
 
 type AnchoredPlacementOptions = {
@@ -199,6 +205,7 @@ function useAnchoredPlacement({
       placed: false,
       side,
       style: HIDDEN,
+      surfaceFrame: undefined,
     }
   }
 
@@ -221,6 +228,7 @@ function useAnchoredPlacement({
     surface,
   })
   const x = placement.x - measured.origin.x
+  const y = placement.y - measured.origin.y
 
   return {
     anchorFrame: {
@@ -236,7 +244,7 @@ function useAnchoredPlacement({
     style: {
       maxHeight: placement.maxHeight,
       position: 'absolute',
-      top: placement.y - measured.origin.y,
+      top: y,
       // The placement is in physical coordinates, as the measurements
       // report them. React Native swaps `left` and `right` in a right-to-left
       // layout unless an app turns that off, so there `right` is what puts
@@ -245,6 +253,7 @@ function useAnchoredPlacement({
         ? { right: x }
         : { left: x }),
     },
+    surfaceFrame: { height: surface.height, width: surface.width, x, y },
   }
 }
 
