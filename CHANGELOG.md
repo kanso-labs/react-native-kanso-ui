@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.28.0](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.27.0...v0.28.0) (2026-12-15)
+
+
+### Features
+
+* **button:** an unavailable state that says why in words ([#1091](https://github.com/kanso-labs/react-native-kanso-ui/issues/1091)) ([805efdd](https://github.com/kanso-labs/react-native-kanso-ui/commit/805efdd597f8b230964c7224f71b651b410193c4))
+* **empty-state:** a detail line under the done kind's sentence ([#1092](https://github.com/kanso-labs/react-native-kanso-ui/issues/1092)) ([9c6e0a9](https://github.com/kanso-labs/react-native-kanso-ui/commit/9c6e0a9dbc32e9a3e90076f2e4b4fef0193db686))
+* **popover:** an arrow on the panel pointing at its trigger ([#1093](https://github.com/kanso-labs/react-native-kanso-ui/issues/1093)) ([debfb38](https://github.com/kanso-labs/react-native-kanso-ui/commit/debfb38f12d277569f05bc16fcd95e404406f909))
+* **text-field:** a password Show/Hide toggle and a one-time-code preset ([#1088](https://github.com/kanso-labs/react-native-kanso-ui/issues/1088)) ([0c2dfa8](https://github.com/kanso-labs/react-native-kanso-ui/commit/0c2dfa8f38b94caba3205c13ac06d02d2948f00c))
+
+
+### Bug Fixes
+
+* **popover:** an edge under forced colours on the web ([#1095](https://github.com/kanso-labs/react-native-kanso-ui/issues/1095)) ([d7ce7d8](https://github.com/kanso-labs/react-native-kanso-ui/commit/d7ce7d8f0ed3c0d42f66b6fa3e78fe6ca7a7fd49))
+
+
+### Dependencies
+
+* update dependency vite to v8.4.4 ([#1089](https://github.com/kanso-labs/react-native-kanso-ui/issues/1089)) ([5d39bbb](https://github.com/kanso-labs/react-native-kanso-ui/commit/5d39bbb5913f3aa2ab5a54baef39b91de58aa13c))
+
 ## [0.27.0](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.26.5...v0.27.0) (2026-12-15)
 
 
