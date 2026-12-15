@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.27.0](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.26.5...v0.27.0) (2026-12-15)
+
+
+### ⚠ BREAKING CHANGES
+
+* **tag:** a dashed variant for what is not settled yet, with a glyph ([#1087](https://github.com/kanso-labs/react-native-kanso-ui/issues/1087))
+
+### Features
+
+* **key-value-list:** add KeyValueList, label and value pairs for details, with a figure style, a tag and a Copy button ([#1080](https://github.com/kanso-labs/react-native-kanso-ui/issues/1080)) ([487db07](https://github.com/kanso-labs/react-native-kanso-ui/commit/487db0783ae03445c91b1e6e997dcd82e79a5394))
+* **reorderable-list:** add ReorderableList, rows put in order by a drag handle, move buttons and accessibility actions ([#1085](https://github.com/kanso-labs/react-native-kanso-ui/issues/1085)) ([9a4b683](https://github.com/kanso-labs/react-native-kanso-ui/commit/9a4b683c2d0f4d864d47763129d944856d7c1c37))
+* **tag:** a dashed variant for what is not settled yet, with a glyph ([#1087](https://github.com/kanso-labs/react-native-kanso-ui/issues/1087)) ([9937c55](https://github.com/kanso-labs/react-native-kanso-ui/commit/9937c55e1dd34c0a2323aafa9dcacb11bc945341))
+
+
+### Dependencies
+
+* update dependency vite to v8.4.3 ([#1081](https://github.com/kanso-labs/react-native-kanso-ui/issues/1081)) ([b431c6e](https://github.com/kanso-labs/react-native-kanso-ui/commit/b431c6eccb66ef67cceddd981ea56c5a40141c5e))
+
 ## [0.26.5](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.26.4...v0.26.5) (2026-12-13)
 
 
