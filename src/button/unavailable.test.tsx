@@ -697,10 +697,14 @@ describe('an unavailable IconButton', () => {
 
   it('shows its tooltip on a long press, which presses nothing', async () => {
     const onLongPress = jest.fn()
+    const onPressIn = jest.fn()
+    const onPressOut = jest.fn()
     await renderIconButton(
       <IconButton
         aria-label="Search"
         onLongPress={onLongPress}
+        onPressIn={onPressIn}
+        onPressOut={onPressOut}
         testID="button"
         unavailableReason={REASON}
       >
@@ -712,6 +716,29 @@ describe('an unavailable IconButton', () => {
 
     expect(screen.getByText(`Search · ${REASON}`, HIDDEN)).toBeTruthy()
     expect(onLongPress).not.toHaveBeenCalled()
+    expect(onPressIn).not.toHaveBeenCalled()
+    expect(onPressOut).not.toHaveBeenCalled()
+  })
+
+  // The call site's press handlers are dropped, and its own tooltip's kept:
+  // the held press ending is what closes it.
+  it('closes its tooltip once the held press ends', async () => {
+    await renderIconButton(
+      <IconButton
+        aria-label="Search"
+        testID="button"
+        unavailableReason={REASON}
+      >
+        {ICON}
+      </IconButton>,
+    )
+
+    await user().longPress(button())
+    // The close waits out the Tooltip's delay, then its exit runs.
+    await advance(1000)
+    await advance(1000)
+
+    expect(screen.queryByText(`Search · ${REASON}`, HIDDEN)).toBeNull()
   })
 
   // Its own tooltip is the one that shows, so a hint the call site's Tooltip

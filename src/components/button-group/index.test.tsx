@@ -42,8 +42,8 @@ const PRESS = {
   nativeEvent: {},
 }
 
-// What the responder hands a view it grants a touch to, for a press held
-// past the reach of Testing Library's events.
+// What the responder hands a view it grants a touch to, which starts a
+// press and holds it.
 const GRANT = {
   currentTarget: { measure: () => undefined },
   dispatchConfig: { registrationName: 'onResponderGrant' },
@@ -61,7 +61,7 @@ const GRANT = {
   persist: () => undefined,
 }
 
-// A layout at the width below, for a button Testing Library's events skip.
+// A layout at the width below, handed to a button directly.
 const LAYOUT = {
   nativeEvent: { layout: { height: 40, width: 100, x: 0, y: 0 } },
 }
@@ -649,10 +649,9 @@ describe('the standard group', () => {
       </ButtonGroup>,
     )
     const [first, second] = buttons()
-    // Testing Library fires nothing on a button that reports itself
-    // disabled, as an unavailable one does on iOS and Android, while React
-    // Native still lays it out and its responder still hands it a press: so
-    // both are handed to it here, the press granted and held.
+    // Handed its layout and the responder's grant directly, as React Native
+    // hands a finger's press, so the press runs through the Pressable's own
+    // responder rather than a bubbling handler, and is held.
     const { onLayout, onResponderGrant } = first.props as {
       onLayout?: (event: typeof LAYOUT) => void
       onResponderGrant?: (event: typeof GRANT) => void
@@ -687,10 +686,9 @@ describe('the standard group', () => {
       </ButtonGroup>,
     )
     const [first, second] = buttons()
-    // Testing Library fires nothing on a button that reports itself
-    // disabled, as an unavailable one does on iOS and Android, while React
-    // Native still lays it out and its responder still hands it a press: so
-    // both are handed to it here, the press granted and held.
+    // Handed its layout and the responder's grant directly, as React Native
+    // hands a finger's press, so the press runs through the Pressable's own
+    // responder rather than a bubbling handler, and is held.
     const { onLayout, onResponderGrant } = first.props as {
       onLayout?: (event: typeof LAYOUT) => void
       onResponderGrant?: (event: typeof GRANT) => void
