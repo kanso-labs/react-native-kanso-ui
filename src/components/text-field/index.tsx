@@ -204,9 +204,11 @@ type TextFieldProps = Omit<
    * the password shows; its name stays the same, `showPasswordLabel`.
    *
    * A press on it leaves focus, the caret and the selection in the input, so
-   * a reader checking what they typed carries on typing. While the password
-   * shows, the input is plain text with spellcheck, autocorrect and capitals
-   * off, so what it holds is not sent to a spelling service. `autoComplete`
+   * a reader checking what they typed carries on typing. On a password field
+   * spellcheck, autocorrect and capitals are off, so what it holds is not
+   * sent to a spelling service once it shows. On iOS, once the password is
+   * hidden again, the next keystroke replaces what the field holds, as iOS
+   * does for any password field. `autoComplete`
    * passes through as written: `current-password` to sign in,
    * `new-password` to set one, which iOS reads as its `password` and
    * `newPassword` content types.
@@ -282,8 +284,10 @@ const KEEPS_FOCUS = {
   },
 } as const
 
-// A shown password is plain text, which a keyboard would otherwise check,
-// correct and capitalise, and a spelling service read.
+// A password field's own keyboard settings. A shown password is plain text,
+// which a keyboard would otherwise check, correct and capitalise, and a
+// spelling service read; a hidden one has them off already, so they are set
+// on the field whichever it is.
 const PLAIN_TEXT = {
   autoCapitalize: 'none',
   autoCorrect: false,
@@ -394,7 +398,7 @@ function isError(result: ValidationResult) {
  * The button that shows and hides a password: an `xs` standard toggle in the
  * trailing slot, the eye struck through while the password is hidden and
  * open while it shows. One name, whichever it is, with the selected state
- * saying whether it is on. Under React Native Web its wrapper keeps a
+ * saying whether it is on. Under React Native Web a wrapper keeps a
  * mouse's press from moving focus out of the input; a keyboard reaches the
  * toggle by Tab, after the input, and it keeps focus when pressed.
  */
@@ -411,19 +415,21 @@ function PasswordToggle({
 }) {
   const messages = useMessages()
 
-  return (
-    <View {...(Platform.OS === 'web' ? KEEPS_FOCUS : undefined)}>
-      <IconButton
-        aria-label={label ?? messages.showPassword}
-        isDisabled={isDisabled}
-        isSelected={shown}
-        onChange={onChange}
-        size="xs"
-      >
-        {shown ? <VisibilityGlyph /> : <VisibilityOffGlyph />}
-      </IconButton>
-    </View>
+  const button = (
+    <IconButton
+      aria-label={label ?? messages.showPassword}
+      isDisabled={isDisabled}
+      isSelected={shown}
+      onChange={onChange}
+      size="xs"
+    >
+      {shown ? <VisibilityGlyph /> : <VisibilityOffGlyph />}
+    </IconButton>
   )
+
+  // The wrapper is the web's alone, so on iOS and Android the button's
+  // `hitSlop` reaches past no parent smaller than itself.
+  return Platform.OS === 'web' ? <View {...KEEPS_FOCUS}>{button}</View> : button
 }
 
 /**
@@ -607,7 +613,11 @@ function TextField({
                 },
               },
         )}
-        onSelectionChange={selectionInto(shown.selection, onSelectionChange)}
+        onSelectionChange={
+          passwordToggle
+            ? selectionInto(shown.selection, onSelectionChange)
+            : onSelectionChange
+        }
         prefix={prefix}
         ref={control}
         suffix={suffix}
@@ -653,11 +663,12 @@ function TextField({
 /**
  * Whether the password shows, the change of it, and where the caret was
  * last. Turning `secureTextEntry` over is not promised to keep the caret:
- * Android puts it back at the start. So where it sits is kept as it moves,
- * and put back once the input has turned over, while the input holds focus,
- * since a press on the toggle leaves it there and the caret should be where
- * the reader left it. React Native Web keeps the selection across the change
- * itself.
+ * iOS resets the input's text as it turns, which moves the caret to the
+ * end. So where it sits is kept as it moves, and put back once the input
+ * has turned over, while the input holds focus, since a press on the toggle
+ * leaves it there and the caret should be where the reader left it. Android
+ * keeps the selection across the change itself, so putting it back there
+ * changes nothing, and React Native Web keeps it too.
  */
 function useShownPassword(control: {
   readonly current: ComponentRef<typeof TextInput> | null

@@ -200,8 +200,10 @@ type FieldInputProps = Omit<
   /**
    * Whether the value reads left to right whatever the layout's direction,
    * as a code of digits does. React Native Web sets `dir="ltr"` on the
-   * control and iOS its writing direction; Android lays digits out left to
-   * right by itself.
+   * control and iOS its writing direction, so the value sits at the box's
+   * left in either layout. Android lays digits out left to right by itself
+   * and aligns them by the layout's direction, so under right to left the
+   * value keeps its order and sits at the box's end.
    * @default false
    */
   readonly leftToRight?: boolean

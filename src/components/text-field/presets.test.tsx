@@ -208,26 +208,31 @@ describe('a password field', () => {
     expect(preventDefault).toHaveBeenCalledTimes(1)
   })
 
-  // Android puts the caret back at the start when the input turns over, so
-  // the field puts it back where it was while the input holds focus.
-  it('puts the caret back where it was, on iOS and Android', async () => {
-    const inputRef = createRef<ComponentRef<typeof TextInput>>()
-    await renderField({ inputRef, passwordToggle: true })
-    const control = inputRef.current
-    if (control === null) {
-      throw new Error('expected the input')
-    }
-    jest.spyOn(control, 'isFocused').mockReturnValue(true)
-    // React Native's mock of the input has no setSelection to spy on.
-    const setSelection = jest.fn()
-    Object.assign(control, { setSelection })
-    await fireEvent(input(), 'selectionChange', {
-      nativeEvent: { selection: { end: 7, start: 2 } },
-    })
-    await fireEvent.press(toggle())
+  // iOS moves the caret to the end when the input turns over, so the field
+  // puts it back where it was while the input holds focus. Android keeps it
+  // itself, and the field puts it back there too, which changes nothing.
+  it.each(['ios', 'android'] as const)(
+    'puts the caret back where it was, on %s',
+    async (os) => {
+      jest.replaceProperty(Platform, 'OS', os)
+      const inputRef = createRef<ComponentRef<typeof TextInput>>()
+      await renderField({ inputRef, passwordToggle: true })
+      const control = inputRef.current
+      if (control === null) {
+        throw new Error('expected the input')
+      }
+      jest.spyOn(control, 'isFocused').mockReturnValue(true)
+      // React Native's mock of the input has no setSelection to spy on.
+      const setSelection = jest.fn()
+      Object.assign(control, { setSelection })
+      await fireEvent(input(), 'selectionChange', {
+        nativeEvent: { selection: { end: 7, start: 2 } },
+      })
+      await fireEvent.press(toggle())
 
-    expect(setSelection).toHaveBeenLastCalledWith(2, 7)
-  })
+      expect(setSelection).toHaveBeenLastCalledWith(2, 7)
+    },
+  )
 
   it('leaves the caret alone without focus', async () => {
     const inputRef = createRef<ComponentRef<typeof TextInput>>()
@@ -246,6 +251,15 @@ describe('a password field', () => {
     await fireEvent.press(toggle())
 
     expect(setSelection).not.toHaveBeenCalled()
+  })
+
+  // Only a password field keeps where the caret is, so any other field's
+  // input takes the call site's handler as it is, or none.
+  it("hands a field without the toggle the call site's onSelectionChange as it is", async () => {
+    const onSelectionChange = jest.fn()
+    await renderField({ onSelectionChange })
+
+    expect(input().props.onSelectionChange).toBe(onSelectionChange)
   })
 
   it("hands the call site's onSelectionChange the event", async () => {

@@ -1495,28 +1495,32 @@ confirmation screens:
   the `I18nProvider`'s locale or `showPasswordLabel`, and reports its state:
   selected on iOS, on or off as a toggle button on Android, `aria-pressed` under
   React Native Web. A press leaves focus, the caret and the selection in the
-  input. While it shows, spellcheck, autocorrect and capitals are off.
-  `autoComplete` passes through, so `current-password` and `new-password` reach
-  the platform's password autofill, which iOS reads as its `password` and
-  `newPassword` content types. It is disabled with the field.
+  input. On a password field spellcheck, autocorrect and capitals are off. On
+  iOS, once the password is hidden again, the next keystroke replaces what the
+  field holds, as iOS does for any password field. `autoComplete` passes
+  through, so `current-password` and `new-password` reach the platform's
+  password autofill, which iOS reads as its `password` and `newPassword` content
+  types. It is disabled with the field.
 - **`oneTimeCode`** is the code's length. The input takes the platform's
   autofill for a code sent by text message, `textContentType="oneTimeCode"` on
   iOS, `autoComplete="sms-otp"` on Android and `one-time-code` on the web, the
   number pad, and the digits in the mono face with tabular figures, left to
-  right in any layout. A code typed or pasted with a space or a hyphen goes in
-  as its digits, no more than the length. Once the field has been left, a value
-  that is not the code's length in digits shows "Enter the 6-digit code", after
-  any `validate` of the call site's own; emptying the field starts that over.
-  Anything the call site writes itself wins.
+  right in any layout: at the box's left on iOS and the web, and at its end
+  under right to left on Android, which aligns them by the layout. A code typed
+  or pasted with a space or a hyphen goes in as its digits, no more than the
+  length. Once the field has been left, a value that is not the code's length in
+  digits shows "Enter the 6-digit code", after any `validate` of the call site's
+  own; emptying the field starts that over. Anything the call site writes itself
+  wins.
 - **What they refuse, as on web, with a development warning:** a `trailingIcon`
   beside `passwordToggle` is not drawn, `secureTextEntry={false}` beside it is
   not used, and `oneTimeCode` is ignored on a password field.
 - **Where it differs from the web:** a password field is React Native's
   `secureTextEntry` rather than `type="password"`. The code's length is held by
   the field rather than by `maxLength`, which iOS and Android apply before the
-  field could take a pasted separator out. On Android the caret goes back to
-  where it was after the password turns over, which the platform would otherwise
-  put at the start. In a `ScrollView`, pass
+  field could take a pasted separator out. On iOS the caret goes back to where
+  it was after the password turns over, which the platform would otherwise put
+  at the end; Android keeps it itself. In a `ScrollView`, pass
   `keyboardShouldPersistTaps="handled"`, or a tap on the toggle first closes the
   keyboard, as it does for any button there.
 
