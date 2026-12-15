@@ -208,8 +208,10 @@ describe("a done EmptyState's detail line, laid out", () => {
         testID="state"
       />,
     )
-    const link = [...container.querySelectorAll('a')].find(
-      (each) => each.textContent === 'Label',
+    // A Link is a focusable span with the link role under React Native Web.
+    const link = [...container.querySelectorAll('[role="link"]')].find(
+      (each): each is HTMLElement =>
+        each instanceof HTMLElement && each.textContent === 'Label',
     )
 
     expect(link?.tabIndex).toBe(0)
