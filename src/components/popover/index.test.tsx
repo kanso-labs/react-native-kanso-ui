@@ -122,7 +122,6 @@ function expanded() {
     : undefined
 }
 
-// The layer a press outside the panel lands on, drawn just before it.
 // Answers the browser's forced-colours media query with `matches`.
 function forceColors(matches: boolean) {
   Object.defineProperty(globalThis, 'matchMedia', {
@@ -169,6 +168,7 @@ async function laidOut(width = 200, height = 100) {
   })
 }
 
+// The layer a press outside the panel lands on, drawn just before it.
 function layer() {
   const siblings = panel().parent?.children ?? []
 
