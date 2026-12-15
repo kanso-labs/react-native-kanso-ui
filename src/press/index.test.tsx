@@ -20,27 +20,32 @@ import { scopeFor } from '../theme/scope'
 // What the next control the device draws is told about reduced motion.
 let mockReducedMotion = false
 
-jest.mock('react-native-reanimated', () => ({
-  __esModule: true,
-  ...jest.requireActual<object>('react-native-reanimated'),
-  useReducedMotion: () => mockReducedMotion,
-}))
-
-// The props each animated style writes to its view, one list of names a
-// write, as Reanimated hands them to the view on a device.
+// The props each run of an animated style writes to its view, one list of
+// names a run: what its updater returns is what Reanimated writes.
 const mockWrites: string[][] = []
 
-jest.mock('react-native-reanimated/lib/module/updateProps', () => {
+// `useAnimatedStyle` is wrapped through Reanimated's public module rather
+// than its internal `updateProps`. The recorder carries the updater's own
+// properties, its closure among them, since Reanimated finds the shared
+// values a style follows there.
+jest.mock('react-native-reanimated', () => {
   const actual = jest.requireActual<{
-    updateProps: (...values: [unknown, object, ...unknown[]]) => void
-  }>('react-native-reanimated/lib/module/updateProps')
+    useAnimatedStyle: (updater: () => object, ...rest: unknown[]) => unknown
+  }>('react-native-reanimated')
 
   return {
+    __esModule: true,
     ...actual,
-    updateProps: (...values: [unknown, object, ...unknown[]]) => {
-      mockWrites.push(Object.keys(values[1]))
-      actual.updateProps(...values)
+    useAnimatedStyle: (updater: () => object, ...rest: unknown[]) => {
+      const recorded = Object.assign(() => {
+        const style = updater()
+        mockWrites.push(Object.keys(style))
+        return style
+      }, updater)
+
+      return actual.useAnimatedStyle(recorded, ...rest)
     },
+    useReducedMotion: () => mockReducedMotion,
   }
 })
 
@@ -122,6 +127,14 @@ function layerOpacity() {
   return styleOf(parts().layer).opacity
 }
 
+// Lays the control out at `width` by `height`, as the device does once it is
+// drawn and whenever its size changes.
+async function layOut(width: number, height: number) {
+  await fireEvent(parts().surface, 'layout', {
+    nativeEvent: { layout: { height, width, x: 0, y: 0 } },
+  })
+}
+
 function numberOf(value: unknown): number {
   if (typeof value !== 'number') {
     throw new TypeError(`expected a number, not ${String(value)}`)
@@ -151,7 +164,11 @@ function parts() {
 // A press at a point on the page, on a control measured at another. A control
 // 100 by 40 whose corner is at (10, 20), pressed at (30, 30), is pressed 20
 // in and 10 down.
-function pressAt(pageX?: number, pageY?: number) {
+function pressAt(
+  pageX?: number,
+  pageY?: number,
+  { height, width } = { height: 40, width: 100 },
+) {
   return {
     currentTarget: {
       measure: (
@@ -159,7 +176,7 @@ function pressAt(pageX?: number, pageY?: number) {
           ...values: [number, number, number, number, number, number]
         ) => void,
       ) => {
-        callback(0, 0, 100, 40, 10, 20)
+        callback(0, 0, width, height, 10, 20)
       },
     },
     nativeEvent: { pageX, pageY },
@@ -428,15 +445,21 @@ describe('the ripple', () => {
   })
 
   // A frame that wrote a layout prop would go through a commit of the view
-  // tree, which Reanimated holds back while React commits a screen.
-  it('writes only its transform and opacity as it grows and fades', async () => {
+  // tree, which Reanimated holds back while React commits a screen, so the
+  // disc is laid out with the control and a press writes none, from its first
+  // frame to its last.
+  it('writes only its transform and opacity, from the first frame of a press', async () => {
     await render(<Control />)
+    await layOut(100, 40)
 
-    await fireEvent(control(), 'pressIn', pressAt(30, 30))
-    // The press lays the disc out at its full size, once.
-    await advance(0)
+    expect(rippleStyle()).toMatchObject({
+      borderRadius: covering / 2,
+      height: covering,
+      width: covering,
+    })
+
     mockWrites.length = 0
-
+    await fireEvent(control(), 'pressIn', pressAt(30, 30))
     await advance(motion.durationLong1)
     await fireEvent(control(), 'pressOut', {})
     await advance(motion.durationMedium1 + 375)
@@ -444,6 +467,55 @@ describe('the ripple', () => {
     const written = new Set(mockWrites.flat())
     expect(mockWrites.length).toBeGreaterThan(10)
     expect([...written].sort()).toEqual(['opacity', 'transform'])
+  })
+
+  it('lays the disc out again when the control changes size, and a second press covers it', async () => {
+    const wider = Math.hypot(200, 80) + spacing.sm
+    await render(<Control />)
+    await layOut(100, 40)
+    await fireEvent(control(), 'pressIn', pressAt(30, 30))
+    await fireEvent(control(), 'pressOut', {})
+    await advance(motion.durationLong1 + 375)
+
+    await layOut(200, 80)
+
+    expect(rippleStyle()).toMatchObject({ height: wider, width: wider })
+
+    mockWrites.length = 0
+    await fireEvent(
+      control(),
+      'pressIn',
+      pressAt(30, 30, { height: 80, width: 200 }),
+    )
+    await advance(0)
+
+    expectDisc({ diameter: 40, x: 20, y: 10 })
+
+    await advance(motion.durationLong1)
+
+    expectDisc({ diameter: wider, x: 100, y: 40 })
+    expect([...new Set(mockWrites.flat())].sort()).toEqual([
+      'opacity',
+      'transform',
+    ])
+  })
+
+  // A press can measure the control before its new layout arrives. The disc
+  // keeps the side it was laid out at and is scaled to the new size.
+  it('covers a control measured at a size its layout has not caught up with', async () => {
+    const wider = Math.hypot(200, 80) + spacing.sm
+    await render(<Control />)
+    await layOut(100, 40)
+
+    await fireEvent(
+      control(),
+      'pressIn',
+      pressAt(30, 30, { height: 80, width: 200 }),
+    )
+    await advance(motion.durationLong1)
+
+    expect(rippleStyle().width).toBeCloseTo(covering)
+    expectDisc({ diameter: wider, x: 100, y: 40 })
   })
 
   it('grows from the centre of a disc wherever the press lands, measuring nothing', async () => {
