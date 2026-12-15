@@ -469,8 +469,9 @@ describe("a popover's arrow", () => {
       })
       expect(styleOf(diamond()).borderRightWidth).toBeUndefined()
       expect(styleOf(diamond()).borderBottomWidth).toBeUndefined()
-      // Its clip starts at the outer side of the panel's edge, so the point
-      // covers the edge where the two cross.
+      // Its clip starts at the outer side of the panel's 1dp edge, so the
+      // point covers the edge where the two cross.
+      expect(styleOf(panel()).borderWidth).toBe(1)
       expect(styleOf(arrow()).top).toBe(-41)
     })
 
