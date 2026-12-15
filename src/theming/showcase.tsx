@@ -769,7 +769,7 @@ function Showcase({ name }: ShowcaseProps) {
       <GroupHeading title="Actions" />
 
       <Section
-        description="Every variant reads its container off one of Kanso's roles, ink for the filled button and the accent for the accent and text ones, so a scheme that sets those moves all of them at once. The pill, a square button's corner and a selected toggle's traded shape are Kanso's radius steps, and the lifted surface Kanso's shadow, which a scheme reaches through the --kui-radius-kanso-* and --kui-shadow-kanso-* properties rather than the Material Design scales."
+        description="Every variant reads its container off one of Kanso's roles, ink for the filled button and the accent for the accent and text ones, so a scheme that sets those moves all of them at once, and an unavailable one draws its dashed edge in the outline role and its label and reason in ink-muted. The pill, a square button's corner and a selected toggle's traded shape are Kanso's radius steps, and the lifted surface Kanso's shadow, which a scheme reaches through the --kui-radius-kanso-* and --kui-shadow-kanso-* properties rather than the Material Design scales."
         title="Button"
       >
         <View style={styles.row}>
@@ -794,6 +794,7 @@ function Showcase({ name }: ShowcaseProps) {
           </Button>
           <Button isDisabled>Label</Button>
           <Button isPending>Label</Button>
+          <Button unavailableReason="Supporting line">Label</Button>
         </View>
       </Section>
 
@@ -854,7 +855,7 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="The button's variants again at the icon's own size, then toggles off and on. A toggle that is on keeps its variant: it fills ink, turns its ring ink, lifts to the surface inside an ink edge, or turns its muted icon ink, and rests at a corner off Kanso's radius steps."
+        description="The button's variants again at the icon's own size, then toggles off and on, then unavailable inside a dashed ring in the outline role. A toggle that is on keeps its variant: it fills ink, turns its ring ink, lifts to the surface inside an ink edge, or turns its muted icon ink, and rests at a corner off Kanso's radius steps."
         title="IconButton"
       >
         <View style={styles.row}>
@@ -878,6 +879,9 @@ function Showcase({ name }: ShowcaseProps) {
             {PLUS}
           </IconButton>
           <IconButton aria-label="Add" defaultSelected>
+            {PLUS}
+          </IconButton>
+          <IconButton aria-label="Add" unavailableReason="Supporting line">
             {PLUS}
           </IconButton>
         </View>

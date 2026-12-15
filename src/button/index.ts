@@ -401,14 +401,19 @@ function useCriticalMark(critical: boolean) {
  * link, keeps its own props untouched. A button inside a `Tooltip` takes the
  * tooltip's node, hover, press and long press handlers on top of either, and
  * its label as the hint, unless the call site gave a hint of its own.
+ *
+ * An unavailable button, which takes no press, keeps none of the call site's
+ * long press and none of the overlay's but its node, so nothing opens from
+ * it; a Tooltip's handlers stay, so it still opens on a long press.
  */
 function useSlotTrigger({
   accessibilityHint,
   delayLongPress,
   href,
+  isUnavailable = false,
   onHoverIn,
   onHoverOut,
-  onLongPress,
+  onLongPress: ownLongPress,
   onPressIn,
   onPressOut,
   ref,
@@ -417,6 +422,7 @@ function useSlotTrigger({
   readonly accessibilityHint: string | undefined
   readonly delayLongPress: PressableProps['delayLongPress']
   readonly href: string | undefined
+  readonly isUnavailable?: boolean
   readonly onHoverIn: PressableProps['onHoverIn']
   readonly onHoverOut: PressableProps['onHoverOut']
   readonly onLongPress: PressableProps['onLongPress']
@@ -429,6 +435,12 @@ function useSlotTrigger({
   const tooltip = use(ButtonTooltipContext) ?? undefined
   const trigger =
     href === undefined && slot === undefined ? slots?.trigger : undefined
+  // An unavailable button takes no press of its own: only the Tooltip's
+  // handlers, which show its reason, stay.
+  const onLongPress = isUnavailable ? undefined : ownLongPress
+  const ownPressIn = isUnavailable ? undefined : onPressIn
+  const ownPressOut = isUnavailable ? undefined : onPressOut
+  const opens = isUnavailable ? undefined : trigger
 
   return {
     accessibilityHint: accessibilityHint ?? tooltip?.hint,
@@ -436,21 +448,21 @@ function useSlotTrigger({
       ? undefined
       : { 'aria-expanded': trigger.expanded }),
     delayLongPress:
-      trigger?.delayLongPress ?? tooltip?.delayLongPress ?? delayLongPress,
+      opens?.delayLongPress ?? tooltip?.delayLongPress ?? delayLongPress,
     onHoverIn: andThen(
-      andThen(onHoverIn, trigger?.onHoverIn),
+      andThen(onHoverIn, opens?.onHoverIn),
       tooltip?.onHoverIn,
     ),
     onHoverOut: andThen(
-      andThen(onHoverOut, trigger?.onHoverOut),
+      andThen(onHoverOut, opens?.onHoverOut),
       tooltip?.onHoverOut,
     ),
     onLongPress: andThen(
-      andThen(onLongPress, trigger?.onLongPress),
+      andThen(onLongPress, opens?.onLongPress),
       tooltip?.onLongPress,
     ),
-    onPressIn: andThen(onPressIn, tooltip?.onPressIn),
-    onPressOut: andThen(onPressOut, tooltip?.onPressOut),
+    onPressIn: andThen(ownPressIn, tooltip?.onPressIn),
+    onPressOut: andThen(ownPressOut, tooltip?.onPressOut),
     ref:
       trigger === undefined && tooltip === undefined
         ? ref
