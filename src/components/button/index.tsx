@@ -386,6 +386,11 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     justifyContent: 'center',
   },
+  // A reason that wraps starts its lines at the mark rather than centring
+  // them in the room beside it.
+  reasonText: {
+    textAlign: 'auto',
+  },
   // The label of a button that can be selected, over a copy of it in bold:
   // a column takes the wider of the two, so the label's weight changes as
   // the button is selected and its width does not. The copy has no height,
@@ -785,7 +790,11 @@ function Button({
             <ButtonLabel concealed={false} style={labelStyle}>
               {messages.reasonSeparator}
             </ButtonLabel>
-            <ButtonLabel concealed={false} id={reasonId} style={labelStyle}>
+            <ButtonLabel
+              concealed={false}
+              id={reasonId}
+              style={composeStyles<TextStyle>(labelStyle, styles.reasonText)}
+            >
               {unavailableReason}
             </ButtonLabel>
           </View>

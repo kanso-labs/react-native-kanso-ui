@@ -59,7 +59,18 @@ function elementOf(container: HTMLElement, id: string) {
   return found
 }
 
-// The texts a button draws, by what they hold.
+// Where the first letter of `text` is drawn.
+function firstLetterOf(text: HTMLElement) {
+  const range = document.createRange()
+  const node = text.firstChild
+  if (node === null) {
+    throw new TypeError('expected a text')
+  }
+  range.setStart(node, 0)
+  range.setEnd(node, 1)
+  return range.getBoundingClientRect()
+}
+
 // Where the middle dot of the mark between the label and the reason is
 // drawn: the box of that one character, not of the text holding it.
 function markOf(container: HTMLElement) {
@@ -117,6 +128,7 @@ async function settled() {
   await new Promise((resolve) => requestAnimationFrame(resolve))
 }
 
+// The texts a button draws, by what they hold.
 function textOf(container: HTMLElement, text: string) {
   const found = [...container.querySelectorAll('div, span')].find(
     (each) =>
@@ -332,6 +344,11 @@ describe("an unavailable button's layout", () => {
         expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth)
       }
       expect(reason.textContent).toBe(LONG_REASON)
+      // The wrapped reason's first word sits against the mark, a space
+      // away, not across the room the reason's lines are centred in.
+      expect(firstLetterOf(reason).left - markOf(button).right).toBeLessThan(
+        Number.parseFloat(getComputedStyle(reason).fontSize) / 2,
+      )
     },
   )
 })

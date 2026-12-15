@@ -280,6 +280,12 @@ describe('an unavailable Button', () => {
     })
   })
 
+  it('starts the reason’s lines at its start edge, beside the mark', async () => {
+    await render(<Button unavailableReason={REASON}>Search</Button>)
+
+    expect(styleOf(reason()).textAlign).toBe('auto')
+  })
+
   it('joins them with the mark of the I18nProvider’s locale', async () => {
     await render(
       <I18nProvider locale="ja-JP">
