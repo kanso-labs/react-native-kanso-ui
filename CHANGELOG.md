@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.28.1](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.28.0...v0.28.1) (2026-12-15)
+
+
+### Performance Improvements
+
+* **press:** draw the ripple with transform and opacity only ([#1102](https://github.com/kanso-labs/react-native-kanso-ui/issues/1102)) ([69f452b](https://github.com/kanso-labs/react-native-kanso-ui/commit/69f452b4327f3427eea7220a7413f38aa3699c35))
+
 ## [0.28.0](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.27.0...v0.28.0) (2026-12-15)
 
 
