@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Insets, PressableProps, ViewStyle } from 'react-native'
+import type { AnimatedStyle } from 'react-native-reanimated'
 
 import { useRef, useState } from 'react'
 import { Platform, View } from 'react-native'
@@ -111,12 +112,15 @@ type PressFeedbackOptions = Handlers & {
   readonly pressedColor?: string | undefined
 }
 
-/** Where the ripple starts and ends, and how far it grows, for one press. */
+/**
+ * Where the ripple's centre starts and ends, how big it is once grown, and the
+ * part of that it starts at, for one press.
+ */
 type RippleGeometry = {
-  readonly end: Point
+  readonly from: Point
   readonly scale: number
   readonly size: number
-  readonly start: Point
+  readonly to: Point
 }
 
 // Where the ripple of the latest press is: waiting on the control's
@@ -145,10 +149,10 @@ const FADE_IN = 105
 const FADE_OUT = 375
 
 const NO_RIPPLE: RippleGeometry = {
-  end: { x: 0, y: 0 },
+  from: { x: 0, y: 0 },
   scale: 1,
   size: 0,
-  start: { x: 0, y: 0 },
+  to: { x: 0, y: 0 },
 }
 
 /**
@@ -308,6 +312,9 @@ function usePressFeedback({
   // The size a key's ripple is drawn at, measured as the key goes down.
   const keySize = useRef<Size>(undefined)
   const geometry = useSharedValue(NO_RIPPLE)
+  // The side the disc is laid out at, apart from the rest of the geometry so
+  // that a press on a control the size it was leaves the layout alone.
+  const side = useSharedValue(0)
   const grow = useSharedValue(0)
   const fade = useSharedValue(0)
 
@@ -317,44 +324,55 @@ function usePressFeedback({
   const interactive = active && pending !== true
   const rippled = interactive && !disableRipple && !reduceMotion
 
+  // The disc is laid out once a press, at the size it grows to, and every
+  // frame after that moves, scales and fades it and changes nothing else. A
+  // frame that changed its size or place would go through a commit of the view
+  // tree, which Reanimated holds back while React commits, so the ripple of a
+  // press that opens a screen would stop while that screen mounts. The size is
+  // a style of its own, so it is written when a press finds the control a new
+  // size and never as the ripple grows.
+  const rippleShape = useAnimatedStyle(() => {
+    'worklet'
+    const size = side.get()
+
+    return { borderRadius: size / 2, height: size, width: size }
+  })
   const rippleMotion = useAnimatedStyle(() => {
     'worklet'
-    const { end, scale, size, start } = geometry.get()
+    const { from, scale, size, to } = geometry.get()
     const progress = grow.get()
 
-    // The whole style is the animation's, so the view takes the one object it
-    // hands back.
+    // The disc sits at the surface's corner and scales about its own centre,
+    // so it is moved by its centre's offset less half its side.
     return {
-      backgroundColor: pressedColor,
-      borderRadius: size / 2,
-      height: size,
-      left: 0,
       opacity: fade.get(),
-      position: 'absolute',
-      top: 0,
       transform: [
-        { translateX: start.x + (end.x - start.x) * progress },
-        { translateY: start.y + (end.y - start.y) * progress },
-        { scale: 1 + (scale - 1) * progress },
+        { translateX: from.x + (to.x - from.x) * progress - size / 2 },
+        { translateY: from.y + (to.y - from.y) * progress - size / 2 },
+        { scale: scale + (1 - scale) * progress },
       ],
-      width: size,
     }
   })
 
   // Grows a disc a fifth of the control's longer side from the press point
   // to the centre, until it covers the control and `spacing.sm` beyond its
-  // corners, as web's does.
+  // corners, as web's does. The disc is drawn at that last size and scaled
+  // down to the first.
   function ripple(width: number, height: number, origin: Point) {
-    const size = Math.max(
+    const initial = Math.max(
       1,
       Math.floor(Math.max(width, height) * INITIAL_ORIGIN_SCALE),
     )
+    const size = Math.hypot(width, height) + spacing.sm
 
+    if (side.get() !== size) {
+      side.set(size)
+    }
     geometry.set({
-      end: { x: (width - size) / 2, y: (height - size) / 2 },
-      scale: (Math.hypot(width, height) + spacing.sm) / size,
+      from: origin,
+      scale: initial / size,
       size,
-      start: { x: origin.x - size / 2, y: origin.y - size / 2 },
+      to: { x: width / 2, y: height / 2 },
     })
     grow.set(0)
     grow.set(
@@ -506,6 +524,12 @@ function usePressFeedback({
     backgroundColor: pressedLayer ? pressedColor : color,
     opacity: layerOpacity,
   })
+  const rippleStyle = composeStyles<AnimatedStyle<ViewStyle>>(
+    styles.ripple,
+    { backgroundColor: pressedColor },
+    rippleShape,
+    rippleMotion,
+  )
 
   return {
     handlers,
@@ -517,7 +541,7 @@ function usePressFeedback({
         style={surface}
       >
         <View style={state} />
-        {rippled ? <Animated.View style={rippleMotion} /> : null}
+        {rippled ? <Animated.View style={rippleStyle} /> : null}
       </View>
     ),
     pressed: interactive && pressed,

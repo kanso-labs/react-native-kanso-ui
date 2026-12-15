@@ -651,10 +651,16 @@ describe('NavigationRail', () => {
       })
 
       const surface = child(pillOf('Second item').children[1])
-      const side = Math.floor(56 * 0.2)
+      // Grown to cover the indicator, 56 by 32, about its centre.
+      const side = Math.hypot(56, 32) + spacing.sm
       expect(measure).not.toHaveBeenCalled()
       expect(getAnimatedStyle(child(surface.children[1]))).toMatchObject({
         height: side,
+        transform: [
+          { translateX: 28 - side / 2 },
+          { translateY: 16 - side / 2 },
+          { scale: 1 },
+        ],
       })
     })
   })

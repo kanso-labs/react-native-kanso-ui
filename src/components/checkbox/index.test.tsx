@@ -558,13 +558,20 @@ describe('Checkbox', () => {
       })
       await advance(0)
 
-      // A disc a fifth of the layer's side, centred in the layer.
+      const ripple = child(parts().ripple)
+      // A disc a fifth of the layer's side, centred in the layer: laid out at
+      // the size it grows to and scaled down to that.
       const size = 40 * 0.2
-      const start = (40 - size) / 2
-      expect(getAnimatedStyle(child(parts().ripple))).toMatchObject({
-        backgroundColor: colors.ink,
-        height: size,
-        transform: [{ translateX: start }, { translateY: start }, { scale: 1 }],
+      const side = Math.hypot(40, 40) + spacing.sm
+      expect(styleOf(ripple).backgroundColor).toBe(colors.ink)
+      expect(getAnimatedStyle(ripple)).toMatchObject({
+        height: side,
+        transform: [
+          { translateX: 20 - side / 2 },
+          { translateY: 20 - side / 2 },
+          { scale: size / side },
+        ],
+        width: side,
       })
     })
 
