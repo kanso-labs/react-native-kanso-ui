@@ -1653,6 +1653,40 @@ its fill, which the mode paints over, in `CanvasText`, as kanso-ui's popover and
 this library's Tooltip and Dialog already do. Before, a popover had no edge in
 that mode. iOS and Android have no such mode, and draw the popover as before.
 
+### Popover's arrow
+
+`Popover.Content` takes `arrow`, kanso-ui's point on the panel's edge, aimed at
+the middle of its trigger. It is for a panel that opened on its own, beside a
+control the reader did not press, which has to say which control it belongs to.
+A panel the reader opened needs none, so it is off by default.
+
+```tsx
+<Popover isOpen={hintShown} onOpenChange={setHintShown}>
+  <Button>Label</Button>
+  <Popover.Content arrow side="bottom">
+    <Popover.Title>Headline</Popover.Title>
+  </Popover.Content>
+</Popover>
+```
+
+- **What it draws:** a 14dp square with a 2dp corner, turned 45°, half of it out
+  past the panel's edge facing the trigger, in the panel's fill, the one a
+  `style` gives it included, and casting the panel's shadow. Nothing of it is
+  drawn over the panel or what the panel holds, and it is hidden from a screen
+  reader.
+- **Where it goes:** on every side, on the trigger's middle, as the panel shifts
+  along its side to fit the window and when it flips to the other side. It stays
+  16dp past its half width from either end of the edge, clear of the corner.
+  `align="start"` and `"end"` follow a right-to-left layout, and the arrow
+  follows the panel.
+- **The gap:** the point reaches 9dp past the panel, and the panel moves 9dp
+  further out, so `sideOffset` is still the gap from the trigger to the point.
+- **Under forced colours on the web** the arrow's outline runs out from the
+  panel's 1dp edge, round the point and back. iOS and Android have no such mode.
+- **The panel's content** keeps its corner: with an arrow the panel lets the
+  point out past its edge, and the scrolling content takes over the corner's
+  clip.
+
 ### Upgrading to a product's own colour
 
 From 0.20.0 the library carries no product's colours. `ThemeScope`'s `product`

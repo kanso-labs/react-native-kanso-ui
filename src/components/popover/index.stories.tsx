@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native'
 
 import { Popover } from '.'
 import { PersonGlyph } from '../../glyphs'
+import { atWidth, largeText, rightToLeft } from '../../theming/samples'
 import { Button } from '../button'
 import { IconButton } from '../icon-button'
 import { Stack } from '../stack'
@@ -154,6 +155,80 @@ const Sides: Story = {
   ),
 }
 
+// The arrow on each side, the four held open as `Sides` holds its panels.
+// Each points at the middle of its trigger, so the four show the point
+// centred on the panel's edge.
+const WithArrow: Story = {
+  render: (args) => (
+    <View style={styles.sides}>
+      {SIDES.map((side) => (
+        <Popover {...args} defaultOpen key={side}>
+          <Button variant="outlined">{side}</Button>
+          <Popover.Content arrow side={side}>
+            <Popover.Title>{side}</Popover.Title>
+          </Popover.Content>
+        </Popover>
+      ))}
+    </View>
+  ),
+}
+
+// A panel with an arrow holding long words at a phone's width, wrapping
+// inside the panel, and a wide trigger, where the arrow still finds its
+// middle.
+const WithArrowLongWords: Story = {
+  decorators: [atWidth('phone')],
+  render: (args) => (
+    <View style={styles.frame}>
+      <Popover {...args} defaultOpen>
+        <Button variant="outlined">Internationalisation settings</Button>
+        <Popover.Content arrow>
+          <Popover.Title>Internationalisation and accessibility</Popover.Title>
+          <Popover.Description>
+            Supporting line describing what the popover is for, long enough to
+            wrap across several lines of the panel.
+          </Popover.Description>
+        </Popover.Content>
+      </Popover>
+    </View>
+  ),
+}
+
+// Right to left, with the panels lined up at `start` and `end`. On a device
+// in a right-to-left locale `start` lines a panel up with its trigger's right
+// edge; each arrow points at its trigger's middle wherever the panel lands.
+const WithArrowRightToLeft: Story = {
+  decorators: [rightToLeft],
+  render: (args) => (
+    <View style={styles.sides}>
+      {(['start', 'end'] as const).map((align) => (
+        <Popover {...args} defaultOpen key={align}>
+          <Button variant="outlined">{align}</Button>
+          <Popover.Content align={align} arrow>
+            <Popover.Title>{align}</Popover.Title>
+          </Popover.Content>
+        </Popover>
+      ))}
+    </View>
+  ),
+}
+
+// A panel with an arrow at a large text size, the panel growing to hold its
+// words and the point the same 14dp square.
+const WithArrowLargeText: Story = {
+  decorators: [largeText],
+  render: (args) => (
+    <View style={styles.frame}>
+      <Popover {...args} defaultOpen>
+        <Button variant="outlined">Open</Button>
+        <Popover.Content arrow>
+          <PanelContents />
+        </Popover.Content>
+      </Popover>
+    </View>
+  ),
+}
+
 // The narrower panel, which wraps the same supporting line sooner.
 const Small: Story = {
   args: { size: 'sm' },
@@ -161,4 +236,15 @@ const Small: Story = {
 }
 
 export default meta
-export { Default, HoverTrigger, Modal, OnAnIconButton, Sides, Small }
+export {
+  Default,
+  HoverTrigger,
+  Modal,
+  OnAnIconButton,
+  Sides,
+  Small,
+  WithArrow,
+  WithArrowLargeText,
+  WithArrowLongWords,
+  WithArrowRightToLeft,
+}
