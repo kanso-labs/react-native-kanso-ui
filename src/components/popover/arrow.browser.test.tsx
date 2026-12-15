@@ -3,7 +3,7 @@ import type { ReactElement } from 'react'
 import type { RootTag } from 'react-native'
 
 import { AppRegistry, View } from 'react-native'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { PopoverSide } from '.'
 
@@ -20,6 +20,9 @@ import { Button } from '../button'
 const containers: HTMLElement[] = []
 
 const SIDES: readonly PopoverSide[] = ['top', 'right', 'bottom', 'left']
+
+// Longer than the panel's entry, the short3 duration.
+const MOTION_SETTLED = 600
 
 // Leaves the panel room on every side of a trigger in the middle.
 const FRAME = { alignItems: 'center', padding: 200 } as const
@@ -92,6 +95,12 @@ describe("a popover's arrow, laid out", () => {
           </View>
         </ThemeScope>,
       )
+      // The panel is placed once it and its trigger are measured, then fades
+      // and scales in; it is measured once it has come to rest.
+      await vi.waitFor(() => elementOf(container, 'popover-arrow'), {
+        timeout: 5000,
+      })
+      await new Promise((resolve) => setTimeout(resolve, MOTION_SETTLED))
       const trigger = elementOf(container, 'trigger').getBoundingClientRect()
       const panel = elementOf(container, 'panel').getBoundingClientRect()
       const clip = elementOf(container, 'popover-arrow').getBoundingClientRect()
