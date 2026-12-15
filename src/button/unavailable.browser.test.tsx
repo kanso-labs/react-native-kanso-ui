@@ -209,6 +209,8 @@ describe("an unavailable button's layout", () => {
     expect(reason.left).toBeGreaterThanOrEqual(label.right)
   })
 
+  // The glyph keeps the outlined button's inset from the edge it starts
+  // at, since the dashed edge comes out of the padding.
   it('draws the reason to the left of the label, and the glyph at the right, right to left', async () => {
     const container = await mounted(
       'unavailable-rtl',
@@ -220,16 +222,25 @@ describe("an unavailable button's layout", () => {
         >
           Search
         </Button>
+        <Button icon={CLOUD_OFF} testID="outlined" variant="outlined">
+          Search
+        </Button>
       </View>,
     )
-    const button = elementOf(container, 'unavailable').getBoundingClientRect()
-    const label = textOf(container, 'Search').getBoundingClientRect()
-    const reason = textOf(container, REASON).getBoundingClientRect()
-    const glyph = container.querySelector('svg')?.getBoundingClientRect()
+    const insetOf = (id: string) => {
+      const button = elementOf(container, id)
+      const glyph = button.querySelector('svg')?.getBoundingClientRect()
+
+      return button.getBoundingClientRect().right - (glyph?.right ?? 0)
+    }
+    const unavailable = elementOf(container, 'unavailable')
+    const label = textOf(unavailable, 'Search').getBoundingClientRect()
+    const reason = textOf(unavailable, REASON).getBoundingClientRect()
+    const glyph = unavailable.querySelector('svg')?.getBoundingClientRect()
 
     expect(reason.right).toBeLessThanOrEqual(label.left)
     expect(glyph?.left).toBeGreaterThan(label.right)
-    expect(button.right - (glyph?.right ?? 0)).toBe(19)
+    expect(insetOf('unavailable')).toBe(insetOf('outlined'))
   })
 
   it.each([

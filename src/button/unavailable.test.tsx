@@ -354,7 +354,27 @@ describe('an unavailable Button', () => {
 
     expect(ids[0]).toBe('own')
     expect(byId(ids[1]).props.children).toBe(REASON)
-    expect(button().props.accessibilityDisabled).toBe(true)
+  })
+
+  // React Native Web writes the `<button>` element's own `disabled`, which
+  // takes it out of the tab order, for any disabled state the Pressable is
+  // handed, so it is handed none, and its name comes from its content, as
+  // web's does. ./unavailable.browser.test.tsx reads the element.
+  it('hands the Pressable no disabled state and no aria-label on the web', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web')
+    await render(
+      <Button testID="button" unavailableReason={REASON}>
+        Search
+      </Button>,
+    )
+
+    expect(button().props.accessibilityState).not.toMatchObject({
+      disabled: true,
+    })
+    expect(button().props['aria-disabled']).toBeUndefined()
+    expect(button().props.accessibilityDisabled).toBeUndefined()
+    expect(button().props.accessibilityLabel).toBeUndefined()
+    expect(button().props['aria-label']).toBeUndefined()
   })
 
   it('takes focus, and draws its ring', async () => {
@@ -582,11 +602,17 @@ describe('an unavailable Button’s look', () => {
 
   // Neither text is ever cut short: a long reason wraps onto a line of its
   // own beside the label, at any text size.
-  it('sets no line limit on the label or the reason', async () => {
+  // The row wraps the reason onto a line of its own, which is no wider than
+  // the row, so it wraps inside the button rather than running past it.
+  it('sets no line limit on the label or the reason, and wraps both inside the button', async () => {
     await render(<Button unavailableReason={REASON}>Search</Button>)
 
     expect(screen.getByText('Search').props.numberOfLines).toBeUndefined()
     expect(reason().props.numberOfLines).toBeUndefined()
+    expect(styleOf(reason().parent ?? reason())).toMatchObject({
+      flexShrink: 1,
+      maxWidth: '100%',
+    })
     expect(styleOf(reason().parent?.parent ?? reason())).toMatchObject({
       flexWrap: 'wrap',
     })
@@ -620,7 +646,12 @@ describe('an unavailable IconButton', () => {
     const id = String(button().props['aria-describedby'])
 
     expect(byId(id).props.children).toBe(REASON)
-    expect(button().props.accessibilityDisabled).toBe(true)
+    expect(StyleSheet.flatten(byId(id).props.style)).toMatchObject({
+      display: 'none',
+    })
+    expect(button().props.accessibilityState).not.toMatchObject({
+      disabled: true,
+    })
   })
 
   it('draws no copy of the reason on iOS and Android', async () => {

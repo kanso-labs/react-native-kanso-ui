@@ -8,7 +8,7 @@ import type {
 import type { AnimatedStyle } from 'react-native-reanimated'
 
 import { use, useId } from 'react'
-import { Text as NativeText, StyleSheet, View } from 'react-native'
+import { Text as NativeText, Platform, StyleSheet, View } from 'react-native'
 import Animated, { useSharedValue } from 'react-native-reanimated'
 
 import type {
@@ -61,6 +61,7 @@ import {
   describedByOf,
   unavailablePalette,
   unavailableProps,
+  useUnavailableMark,
 } from '../../button/unavailable'
 import { useForcedColors } from '../../field/contrast'
 import { IconStyleContext } from '../../glyphs/icon-style'
@@ -363,6 +364,13 @@ const styles = StyleSheet.create({
   // An unavailable button's label and its reason, side by side, each its own
   // text so the reason stays out of the name; see the header. A reason too
   // long for the row wraps onto a line of its own.
+  // The reason after the label, no wider than the row, so a long one wraps
+  // inside the button: React Native Web lays a view out at the width of its
+  // text on one line, where Yoga hands the text the room left.
+  reason: {
+    flexShrink: 1,
+    maxWidth: '100%',
+  },
   reasoned: {
     alignItems: 'baseline',
     flexDirection: 'row',
@@ -567,6 +575,7 @@ function Button({
   // A destructive action tells the dialog or sheet around it, which never
   // opens with focus on it.
   const criticalMark = useCriticalMark(variant === 'critical')
+  const unavailableMark = useUnavailableMark(isUnavailable)
 
   // The three props that make this a toggle, read as web reads them. The
   // types keep them off an `accent`, `critical` or `text` button; the check
@@ -686,7 +695,9 @@ function Button({
       role={href === undefined ? 'button' : 'link'}
       {...(isToggle ? toggleState(action.selected) : undefined)}
       {...membership?.accessibility}
-      {...(selectable || reasoned ? nameOf(children, props) : undefined)}
+      {...(selectable || (reasoned && Platform.OS !== 'web')
+        ? nameOf(children, props)
+        : undefined)}
       {...(pending ? busyAs(ringLabel) : undefined)}
       {...props}
       {...triggerProps}
@@ -717,7 +728,7 @@ function Button({
             ? action.onPress
             : pressThen(action.onPress, membership.toggle)
       }
-      ref={refsOf(triggerProps.ref, criticalMark)}
+      ref={refsOf(triggerProps.ref, criticalMark, unavailableMark)}
       style={composeStyles<AnimatedStyle<ViewStyle>>(
         styles.base,
         sizesOf(theme)[size],
@@ -755,7 +766,7 @@ function Button({
           <ButtonLabel concealed={false} style={labelStyle}>
             {children}
           </ButtonLabel>
-          <View {...HIDDEN_COPY}>
+          <View {...HIDDEN_COPY} style={styles.reason}>
             <ButtonLabel concealed={false} style={labelStyle}>
               {messages.reasonSeparator}
               <NativeText id={reasonId}>{unavailableReason}</NativeText>

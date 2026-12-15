@@ -1,5 +1,6 @@
 import type { PressableProps } from 'react-native'
 
+import { useCallback, useRef } from 'react'
 import { Platform } from 'react-native'
 
 import type { ResolvedTheme } from '../theme/scope'
@@ -24,21 +25,24 @@ import { palette } from './palettes'
 //   disabled, with the reason as its hint. Android turns the view's enabled
 //   state off for either, so a hardware keyboard passes over it as it passes
 //   over a disabled one.
-// - On the web React Native Web gives a disabled Pressable a `tabIndex` of
-//   -1, which takes it out of the tab order, so an unavailable one is never
-//   handed `disabled`. Its Pressable also writes its own `disabled` over an
-//   `aria-disabled` it is handed, so the state goes in as
-//   `accessibilityDisabled`, which `createDOMProps` reads beside it and
-//   writes onto the element as `aria-disabled="true"`, and the button keeps
-//   its `tabIndex` of 0, as web's unavailable button keeps its place in the
-//   tab order.
+// - On the web React Native Web takes a disabled button out of the tab
+//   order: it gives a disabled Pressable a `tabIndex` of -1, and for any
+//   disabled state it is handed, `disabled` or `aria-disabled` alike, it
+//   also writes the `<button>` element's own `disabled` attribute, which no
+//   `tabIndex` brings back. So the Pressable is told nothing of the state,
+//   and `useUnavailableMark` writes `aria-disabled="true"` onto the element
+//   itself, which keeps its `tabIndex` of 0, as web's unavailable button
+//   keeps its place in the tab order.
 //
 // **The reason describes the button.** On iOS and Android it is the
 // accessibility hint, after any hint the call site or a Tooltip gives, which
 // VoiceOver and TalkBack read after the name and the state: "Search, dimmed,
 // button, Needs a connection". React Native Web drops the hint, so there the
 // button points at the drawn reason with `aria-describedby`, after any id the
-// call site names, as web's does.
+// call site names, as web's does. There the button also takes its name from
+// its content, as web's does, with the reason hidden from it, rather than
+// from an `aria-label`: a label that leaves out text drawn inside the button
+// is what axe's `label-content-name-mismatch` refuses.
 //
 // **It is drawn one way for every variant**, as web's is: over no fill,
 // inside a 1dp dashed `outline` edge, with its label and icon in
@@ -83,7 +87,6 @@ type ButtonAvailability =
 
 /** What describes an unavailable button, to spread onto its Pressable. */
 type UnavailableProps = Pick<PressableProps, 'accessibilityHint'> & {
-  readonly accessibilityDisabled?: true
   readonly 'aria-describedby'?: string
   readonly 'aria-disabled'?: true
 }
@@ -122,6 +125,16 @@ const forcedUnavailablePalette = palette('GrayText', {
   borderStyle: DASHED,
 })
 
+// Whether a node is a DOM element, as React Native Web's host nodes are.
+function isElement(node: unknown): node is Element {
+  return (
+    typeof node === 'object' &&
+    node !== null &&
+    'setAttribute' in node &&
+    typeof node.setAttribute === 'function'
+  )
+}
+
 function joined(
   first: string | undefined,
   second: string,
@@ -137,14 +150,6 @@ function unavailablePalette(theme: ResolvedTheme, forced: boolean): Palette {
   return forced ? forcedUnavailablePalette : unavailablePaletteOf(theme)
 }
 
-/**
- * What a button with a reason hands its Pressable: the reason as its
- * description, after the hint or the ids that already describe it, and,
- * while it is unavailable rather than disabled, its state; see the header.
- * `reasonId` is the id of the drawn reason, which the web points at. A
- * selecting ButtonGroup's button with a reason is disabled instead, and is
- * still described by it, as web's is.
- */
 function unavailableProps(
   reason: string,
   reasonId: string,
@@ -159,7 +164,6 @@ function unavailableProps(
 ): UnavailableProps {
   if (Platform.OS === 'web') {
     return {
-      ...(isUnavailable ? { accessibilityDisabled: true } : undefined),
       accessibilityHint,
       'aria-describedby': joined(describedBy, reasonId, ' '),
     }
@@ -171,5 +175,44 @@ function unavailableProps(
   }
 }
 
-export { describedByOf, unavailablePalette, unavailableProps }
+/**
+ * What a button with a reason hands its Pressable: the reason as its
+ * description, after the hint or the ids that already describe it, and,
+ * while it is unavailable rather than disabled, its state; see the header.
+ * `reasonId` is the id of the drawn reason, which the web points at. A
+ * selecting ButtonGroup's button with a reason is disabled instead, and is
+ * still described by it, as web's is.
+ */
+/**
+ * A ref for an unavailable button's node, which writes `aria-disabled` onto
+ * the element on the web while the button is unavailable, and takes it off
+ * again when it no longer is; see the header. It touches the attribute only
+ * while it set it, so a disabled button's own, which React writes, is left
+ * alone. iOS and Android take the state from `unavailableProps`.
+ */
+function useUnavailableMark(isUnavailable: boolean) {
+  const marked = useRef<Element | null>(null)
+
+  return useCallback(
+    (node: unknown) => {
+      if (Platform.OS !== 'web') {
+        return
+      }
+      marked.current?.removeAttribute('aria-disabled')
+      marked.current = null
+      if (isUnavailable && isElement(node)) {
+        node.setAttribute('aria-disabled', 'true')
+        marked.current = node
+      }
+    },
+    [isUnavailable],
+  )
+}
+
+export {
+  describedByOf,
+  unavailablePalette,
+  unavailableProps,
+  useUnavailableMark,
+}
 export type { ButtonAvailability, UnavailableProps }

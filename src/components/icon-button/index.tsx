@@ -53,11 +53,13 @@ import {
   describedByOf,
   unavailablePalette,
   unavailableProps,
+  useUnavailableMark,
 } from '../../button/unavailable'
 import { useForcedColors } from '../../field/contrast'
 import { IconStyleContext } from '../../glyphs/icon-style'
 import { useMessages } from '../../i18n/provider'
 import { hitSlop, TARGET_SIZE, usePressFeedback } from '../../press'
+import { refsOf } from '../../ref'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 import { Tooltip } from '../tooltip'
@@ -259,13 +261,12 @@ const styles = StyleSheet.create({
     borderWidth: OUTLINE_WIDTH,
   },
   // The copy of an unavailable button's reason the web describes it by,
-  // which takes no room and draws nothing; see the header.
+  // which is not drawn, as web's `hidden` copy is not: a description is
+  // read from an element that is not displayed, and text drawn inside the
+  // button but left out of its `aria-label` is what axe's
+  // `label-content-name-mismatch` refuses.
   reason: {
-    height: 0,
-    opacity: 0,
-    overflow: 'hidden',
-    position: 'absolute',
-    width: 0,
+    display: 'none',
   },
 })
 
@@ -389,6 +390,7 @@ function IconButtonBody({
   // group's toggle, which is disabled instead; see the header.
   const reasoned = unavailableReason !== undefined
   const isUnavailable = reasoned && !isDisabled && membership === undefined
+  const unavailableMark = useUnavailableMark(isUnavailable)
   const disabled = isDisabled || (reasoned && membership !== undefined)
   // A link is never pending, as on web, where its props have no such state,
   // and nor is an unavailable button, which the types refuse it beside.
@@ -502,6 +504,7 @@ function IconButtonBody({
       {...(pending ? BUSY : undefined)}
       {...props}
       {...triggerProps}
+      ref={refsOf(triggerProps.ref, unavailableMark)}
       {...(reasoned
         ? unavailableProps(
             unavailableReason,
