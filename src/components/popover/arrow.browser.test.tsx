@@ -24,8 +24,19 @@ const SIDES: readonly PopoverSide[] = ['top', 'right', 'bottom', 'left']
 // Longer than the panel's entry, the short3 duration.
 const MOTION_SETTLED = 600
 
-// Leaves the panel room on every side of a trigger in the middle.
-const FRAME = { alignItems: 'center', padding: 200 } as const
+// Leaves the panel room on the side it asks for, whatever the width of the
+// browser's window: the trigger in the middle for `top` and `bottom`, at
+// the start for `right` and at the end for `left`.
+const FRAMES = {
+  bottom: { alignItems: 'center', paddingVertical: 200 },
+  left: { alignItems: 'flex-end', paddingHorizontal: 16, paddingVertical: 200 },
+  right: {
+    alignItems: 'flex-start',
+    paddingHorizontal: 16,
+    paddingVertical: 200,
+  },
+  top: { alignItems: 'center', paddingVertical: 200 },
+} as const
 
 afterEach(() => {
   for (const container of containers.splice(0)) {
@@ -44,7 +55,6 @@ function elementOf(container: HTMLElement, id: string) {
 // Renders `element` into a container of its own.
 async function mounted(name: string, element: ReactElement) {
   const container = document.createElement('div')
-  container.style.width = '600px'
   document.body.append(container)
   containers.push(container)
   AppRegistry.registerComponent(name, () => () => element)
@@ -83,7 +93,7 @@ describe("a popover's arrow, laid out", () => {
       const container = await mounted(
         `arrow-${side}`,
         <ThemeScope>
-          <View style={FRAME}>
+          <View style={FRAMES[side]}>
             <Popover defaultOpen>
               <Button testID="trigger" variant="outlined">
                 Open
