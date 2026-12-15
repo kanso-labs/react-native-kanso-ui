@@ -97,10 +97,11 @@ describe('a password field', () => {
   it('reports the toggle selected while the password shows, under one name', async () => {
     await renderField({ passwordToggle: true })
 
-    expect(toggle().props['aria-selected']).toBe(false)
+    // The host view carries `aria-selected` in its accessibility state.
+    expect(toggle().props.accessibilityState).toMatchObject({ selected: false })
     await fireEvent.press(toggle())
 
-    expect(toggle().props['aria-selected']).toBe(true)
+    expect(toggle().props.accessibilityState).toMatchObject({ selected: true })
     expect(toggle().props['aria-label']).toBe('Show password')
   })
 
@@ -110,10 +111,10 @@ describe('a password field', () => {
     jest.replaceProperty(Platform, 'OS', 'android')
     await renderField({ passwordToggle: true })
 
-    expect(toggle().props['aria-checked']).toBe(false)
+    expect(toggle().props.accessibilityState).toMatchObject({ checked: false })
     await fireEvent.press(toggle())
 
-    expect(toggle().props['aria-checked']).toBe(true)
+    expect(toggle().props.accessibilityState).toMatchObject({ checked: true })
   })
 
   it('reports the toggle pressed under React Native Web', async () => {
@@ -211,7 +212,9 @@ describe('a password field', () => {
       throw new Error('expected the input')
     }
     jest.spyOn(control, 'isFocused').mockReturnValue(true)
-    const setSelection = jest.spyOn(control, 'setSelection')
+    // React Native's mock of the input has no setSelection to spy on.
+    const setSelection = jest.fn()
+    Object.assign(control, { setSelection })
     await fireEvent(input(), 'selectionChange', {
       nativeEvent: { selection: { end: 7, start: 2 } },
     })
@@ -228,7 +231,9 @@ describe('a password field', () => {
       throw new Error('expected the input')
     }
     jest.spyOn(control, 'isFocused').mockReturnValue(false)
-    const setSelection = jest.spyOn(control, 'setSelection')
+    // React Native's mock of the input has no setSelection to spy on.
+    const setSelection = jest.fn()
+    Object.assign(control, { setSelection })
     await fireEvent(input(), 'selectionChange', {
       nativeEvent: { selection: { end: 7, start: 2 } },
     })
@@ -350,9 +355,9 @@ describe('a one-time code', () => {
       fontVariant: ['tabular-nums'],
       writingDirection: 'ltr',
     })
-    expect(styleOf(input()).fontFamily).toBe(
-      scopeFor('light', {}).theme.typography.fontFamilyMono,
-    )
+    // iOS's monospaced face, since the mono list's first family is not
+    // registered here.
+    expect(styleOf(input()).fontFamily).toBe('ui-monospace')
   })
 
   it.each([

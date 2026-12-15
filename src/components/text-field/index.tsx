@@ -307,15 +307,16 @@ function blurThen(
 // length is held by `codeOf` rather than `maxLength`, which would cut a pasted
 // code with its separator before the field could take the separator out.
 function codeInputOf(): TextInputProps {
-  return Platform.select<TextInputProps>({
-    android: { autoComplete: 'sms-otp', inputMode: 'numeric' },
-    default: { autoComplete: 'one-time-code', inputMode: 'numeric' },
-    ios: {
-      autoComplete: 'one-time-code',
-      inputMode: 'numeric',
-      textContentType: 'oneTimeCode',
-    },
-  })
+  if (Platform.OS === 'android') {
+    return { autoComplete: 'sms-otp', inputMode: 'numeric' }
+  }
+  return Platform.OS === 'ios'
+    ? {
+        autoComplete: 'one-time-code',
+        inputMode: 'numeric',
+        textContentType: 'oneTimeCode',
+      }
+    : { autoComplete: 'one-time-code', inputMode: 'numeric' }
 }
 
 /**
