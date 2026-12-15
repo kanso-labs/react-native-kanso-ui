@@ -587,9 +587,14 @@ The [Kanso UI project](https://github.com/orgs/kanso-labs/projects/1) holds the
 plan, for this repository, kanso-ui and kanso-ui-core together. Its fields,
 views and workflows are the organization's
 [project standard](https://github.com/kanso-labs/.github/blob/main/PROJECTS.md),
-and its README lists the Area options, so neither is restated here. The port's
-items are the sub-issues of one epic in this repository,
-[#323](https://github.com/kanso-labs/react-native-kanso-ui/issues/323).
+and its README lists the Area options, so neither is restated here.
+
+**New items go under epic
+[#1099](https://github.com/kanso-labs/react-native-kanso-ui/issues/1099)**,
+React Native's parity with kanso-ui after the port. The port's own items are the
+sub-issues of
+[#323](https://github.com/kanso-labs/react-native-kanso-ui/issues/323), which is
+closed and holds GitHub's limit of 100 sub-issues, so it takes no more.
 
 **An item is one issue per pull request**, titled with the Conventional Commit
 it will merge as. It has an issue type, a Priority, an Effort and an Area, the

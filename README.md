@@ -1568,6 +1568,84 @@ confirmation screens:
   `keyboardShouldPersistTaps="handled"`, or a tap on the toggle first closes the
   keyboard, as it does for any button there.
 
+### Button's unavailable state
+
+Button and IconButton take `unavailableReason`, kanso-ui's state for an action
+that can't be taken for now, with the reason in words. A disabled button greys
+out and says nothing.
+
+```tsx
+<Button icon={<CloudOffIcon />} unavailableReason="Needs a connection">
+  Search
+</Button>
+<IconButton aria-label="Search" unavailableReason="Needs a connection">
+  <SearchGlyph />
+</IconButton>
+<Button href="/search" unavailableReason={offline ? 'Needs a connection' : undefined}>
+  Search
+</Button>
+```
+
+- **What it draws, on every variant:** no fill, no shadow and no state layer, a
+  1dp dashed edge in `outline`, and the label and icon in `ink-muted`, so the
+  state doesn't rest on colour. The edge comes out of the padding, so the button
+  keeps its height. Under forced colours on the web the dashes stay, and the
+  edge, label and icon take `GrayText`.
+- **Button** draws the reason after its label, joined by the locale's mark, " ·
+  " in English and "・" in Japanese: "Search · Needs a connection". The reason
+  is a text of its own, so a long one wraps onto a line of its own, never cut
+  off.
+- **IconButton** has no room for words, so it shows its name and the reason in a
+  tooltip of its own while a pointer rests on it or a press is held on it. It
+  needs no `Tooltip` around it.
+- **What a screen reader reads:** the name, then the reason as the button's
+  description: its accessibility hint on iOS and Android, after any hint of the
+  call site's, and `aria-describedby` under React Native Web, after any id the
+  call site names. It reports itself disabled, dimmed on VoiceOver and disabled
+  on TalkBack. A VoiceOver user with Speak Hints turned off doesn't hear the
+  reason, since it is read as the hint.
+- **It takes no press.** None of `onPress`, `onLongPress`, `onPressIn` and
+  `onPressOut` is called, a standard ButtonGroup neither widens it nor narrows
+  its neighbours, a submit button submits nothing, a link goes nowhere, and a
+  Popover or Menu it triggers doesn't open. IconButton's own tooltip still opens
+  on a held press.
+- **Where it is reached:** on iOS and Android a disabled button is already
+  reached by VoiceOver and TalkBack, so there an unavailable one is the disabled
+  state with its reason. Android turns the view's enabled state off either way,
+  so a hardware keyboard passes over both. Under React Native Web it keeps its
+  place in the tab order, where a disabled button leaves it.
+- **What the types refuse:** a reason beside `isDisabled`, `isPending` or a
+  toggle's props. It takes `string | undefined`, so a call site can pass one
+  only while it holds. In a selecting ButtonGroup a button with a reason is
+  disabled instead, and still draws and is described by its reason.
+
+### EmptyState's detail line
+
+A done EmptyState, a list emptied, takes `detail`, kanso-ui's second line under
+the sentence: what was just done, or where to go next.
+
+```tsx
+<EmptyState description="Nothing left here" detail="The last one was done just now." kind="done" />
+<EmptyState
+  description="Nothing left here"
+  detail={<>Next: <Link href="/next">Label</Link></>}
+  kind="done"
+/>
+```
+
+- **What it draws:** the line in `ink-muted` at `t-body-small`, under the
+  sentence and starting where it starts, beside the check, at the check's side
+  right to left. The row grows from 56dp to the 72dp ListItem's two-line row
+  takes, and further at a large text size: neither line is ever cut short.
+- **What it holds:** it is a Text, so words and nested Text, a `Link` among
+  them, as web's `<p>` takes phrasing content; a view inside it is not drawn as
+  one. A Link there is read as a link by its name and takes its press as any
+  Link does.
+- **Leaving it out:** `''`, `null`, `false` and `undefined` draw nothing and
+  keep the one-line row, so `detail={next && …}` works.
+- **Only `done` takes it.** `detail` on `first`, `status` or the inline row is a
+  type error.
+
 ### Popover's edge under forced colours
 
 Under forced colours on the web, every popover now keeps a 1dp edge in place of

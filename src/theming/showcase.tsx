@@ -310,6 +310,13 @@ const SHOWCASE_SERIES = [
 const SHOWCASE_GOAL = { label: 'Goal', metLabel: 'Goal met', value: 4 }
 
 const EMPTY_ICON = <PlusGlyph />
+// A done list's second line, holding a link to what comes next.
+const EMPTY_DETAIL = (
+  <>
+    Supporting line <Link href="#next">Label</Link>
+  </>
+)
+
 const EMPTY_ACTION = { label: 'Label', onPress: () => {} }
 
 // The reorderable list's rows.
@@ -762,7 +769,7 @@ function Showcase({ name }: ShowcaseProps) {
       <GroupHeading title="Actions" />
 
       <Section
-        description="Every variant reads its container off one of Kanso's roles, ink for the filled button and the accent for the accent and text ones, so a scheme that sets those moves all of them at once. The pill, a square button's corner and a selected toggle's traded shape are Kanso's radius steps, and the lifted surface Kanso's shadow, which a scheme reaches through the --kui-radius-kanso-* and --kui-shadow-kanso-* properties rather than the Material Design scales."
+        description="Every variant reads its container off one of Kanso's roles, ink for the filled button and the accent for the accent and text ones, so a scheme that sets those moves all of them at once, and an unavailable one draws its dashed edge in the outline role and its label and reason in ink-muted. The pill, a square button's corner and a selected toggle's traded shape are Kanso's radius steps, and the lifted surface Kanso's shadow, which a scheme reaches through the --kui-radius-kanso-* and --kui-shadow-kanso-* properties rather than the Material Design scales."
         title="Button"
       >
         <View style={styles.row}>
@@ -787,6 +794,7 @@ function Showcase({ name }: ShowcaseProps) {
           </Button>
           <Button isDisabled>Label</Button>
           <Button isPending>Label</Button>
+          <Button unavailableReason="Supporting line">Label</Button>
         </View>
       </Section>
 
@@ -847,7 +855,7 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="The button's variants again at the icon's own size, then toggles off and on. A toggle that is on keeps its variant: it fills ink, turns its ring ink, lifts to the surface inside an ink edge, or turns its muted icon ink, and rests at a corner off Kanso's radius steps."
+        description="The button's variants again at the icon's own size, then toggles off and on, then unavailable inside a dashed ring in the outline role. A toggle that is on keeps its variant: it fills ink, turns its ring ink, lifts to the surface inside an ink edge, or turns its muted icon ink, and rests at a corner off Kanso's radius steps."
         title="IconButton"
       >
         <View style={styles.row}>
@@ -871,6 +879,9 @@ function Showcase({ name }: ShowcaseProps) {
             {PLUS}
           </IconButton>
           <IconButton aria-label="Add" defaultSelected>
+            {PLUS}
+          </IconButton>
+          <IconButton aria-label="Add" unavailableReason="Supporting line">
             {PLUS}
           </IconButton>
         </View>
@@ -2046,7 +2057,7 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="The four status marks and the title read Kanso's ink, the line its ink-muted and the t-section and t-body type steps, and the button the accent, or the container for a status, that a scheme sets."
+        description="The four status marks and the title read Kanso's ink, the line its ink-muted and the t-section and t-body type steps, a done list's detail line ink-muted at t-body-small, and the button the accent, or the container for a status, that a scheme sets."
         title="EmptyState"
       >
         <Stack gap="lg">
@@ -2061,6 +2072,11 @@ function Showcase({ name }: ShowcaseProps) {
             size="inline"
           />
           <EmptyState description="Supporting line" kind="done" />
+          <EmptyState
+            description="Supporting line"
+            detail={EMPTY_DETAIL}
+            kind="done"
+          />
           <EmptyState
             action={EMPTY_ACTION}
             description="Supporting line"

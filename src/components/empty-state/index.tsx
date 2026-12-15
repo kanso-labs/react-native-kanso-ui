@@ -10,6 +10,7 @@ import { ButtonStylesContext } from '../../button/slots'
 import { warnDeprecated } from '../../deprecation'
 import { CheckGlyph } from '../../glyphs'
 import { IconStyleContext } from '../../glyphs/icon-style'
+import { hasContent } from '../../row'
 import { rowStylesOf } from '../../row/styles'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
@@ -39,7 +40,10 @@ import { StatusMark } from '../status-mark'
 //   lists page's 72dp row, drawn on src/row's styles as ListItem's row is.
 // - **`done`**, a list some things were in and none are left: a 24dp check
 //   in `ink` and the line, in the 56dp row, lined up where the rows were. No
-//   title and no button: nothing is wrong.
+//   title and no button: nothing is wrong. `detail` adds a second line under
+//   it, in `ink-muted` at the body-small role, and the row grows to the 72dp
+//   row ListItem's two-line row takes. It is a Text, so it holds words and
+//   nested Text, a Link among them, as web's `<p>` holds phrasing content.
 //
 // Each form's props are its own, so a part a layout does not draw, such as
 // a title on `done`, does not compile. The marks are decorative and hidden
@@ -94,6 +98,7 @@ type EmptyStateBaseProps = Omit<ViewProps, 'children' | 'style'> & {
 // known.
 type EmptyStateFields = EmptyStateBaseProps &
   EmptyStateScreenParts & {
+    readonly detail?: ReactNode
     readonly kind?: EmptyStateKind
     readonly size?: EmptyStateSize
   }
@@ -102,6 +107,8 @@ type EmptyStateKind = 'done' | 'first' | 'status'
 
 type EmptyStateProps = (
   | (EmptyStateScreenParts & {
+      /** Only `done` draws a second line. */
+      readonly detail?: never
       /**
        * `first`, nothing there yet; `done`, nothing left; `status`, what
        * was opened cannot be shown.
@@ -119,6 +126,13 @@ type EmptyStateProps = (
       readonly action?: never
       /** The line saying the list is done. */
       readonly description: ReactNode
+      /**
+       * A second line under `description`, in `ink-muted` at the body-small
+       * role: what was just done, or where to go next. It is drawn in a
+       * Text, so it takes words and nested Text, such as a `Link`, but no
+       * view. The row grows to its 72dp two-line height.
+       */
+      readonly detail?: ReactNode
       /** `done` draws a check of its own. */
       readonly icon?: never
       readonly kind: 'done'
@@ -129,6 +143,7 @@ type EmptyStateProps = (
       readonly action?: never
       /** The line saying what is empty. */
       readonly description: ReactNode
+      readonly detail?: never
       /**
        * The glyph in the row's 40dp circle, which takes `ink` and 20dp
        * through `useIconStyle()`.
@@ -179,6 +194,12 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     minWidth: 0,
   },
+  // A list done's two lines, stacked in the room the line would take.
+  rowLines: {
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0,
+  },
 })
 
 const stylesOf = themedStyles(({ colors, radii, sizing, spacing }) =>
@@ -189,6 +210,10 @@ const stylesOf = themedStyles(({ colors, radii, sizing, spacing }) =>
       gap: spacing.kansoMd,
       paddingHorizontal: spacing.kansoXl,
       paddingVertical: spacing.kanso3xl,
+    },
+    // The second line of a list done: body-small in `ink-muted`.
+    detail: {
+      color: colors.inkMuted,
     },
     // The 40dp circle of a section's row.
     inlineMark: {
@@ -250,6 +275,18 @@ function actionStylesOf(height: number): ButtonStyles {
   return { height }
 }
 
+// The second line of a list done: `t-body-small` in `ink-muted`.
+function Detail({ children }: { readonly children: ReactNode }) {
+  const theme = useTheme()
+  const role = useTypeRole('tBodySmall')
+
+  return (
+    <NativeText style={composeStyles<TextStyle>(role, stylesOf(theme).detail)}>
+      {children}
+    </NativeText>
+  )
+}
+
 /**
  * What a screen, a list or a section draws when it has nothing to show.
  *
@@ -273,6 +310,7 @@ function EmptyState(props: EmptyStateProps) {
   const {
     action,
     description,
+    detail,
     icon,
     kind = 'first',
     size = 'default',
@@ -286,13 +324,27 @@ function EmptyState(props: EmptyStateProps) {
   const { colors, sizing } = theme
 
   if (kind === 'done') {
+    const detailed = hasContent(detail)
+
     return (
       <View
         {...rest}
-        style={composeStyles<ViewStyle>(row.base, row.list, style)}
+        style={composeStyles<ViewStyle>(
+          row.base,
+          row.list,
+          detailed ? row.twoLine : undefined,
+          style,
+        )}
       >
         <CheckGlyph color={colors.ink} size={sizing[CHECK]} />
-        <Line style={styles.rowLine}>{description}</Line>
+        {detailed ? (
+          <View style={styles.rowLines}>
+            <Line>{description}</Line>
+            <Detail>{detail}</Detail>
+          </View>
+        ) : (
+          <Line style={styles.rowLine}>{description}</Line>
+        )}
       </View>
     )
   }
