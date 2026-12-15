@@ -122,7 +122,7 @@ function texts() {
 }
 
 describe("EmptyState's done kind with a detail line", () => {
-  it('draws `detail` under the line, in t-body-small on ink-muted, in the 72dp row', async () => {
+  it('draws `detail` under the line, in t-body-small and ink-muted, in the 72dp row', async () => {
     await render(
       <EmptyState
         description="Supporting line"
@@ -169,7 +169,7 @@ describe("EmptyState's done kind with a detail line", () => {
     },
   )
 
-  it('sets no line limit on either line, so a large text size wraps them', async () => {
+  it('sets no line limit on either line', async () => {
     await render(
       <EmptyState
         description="Supporting line"
