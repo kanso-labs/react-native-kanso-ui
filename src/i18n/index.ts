@@ -32,6 +32,57 @@ const RTL_SCRIPTS = new Set([
   'Syrc',
   'Thaa',
 ])
+// CLDR's plural rules for whole numbers, in the shipped languages whose
+// one-time code wording needs more forms than English's two: where Hermes has
+// no `Intl.PluralRules`, a six-digit code would otherwise take the form for
+// 11 to 99 in Arabic and a wrong case in Croatian and Romanian.
+const FALLBACK_PLURALS = new Map<
+  string,
+  (count: number) => Intl.LDMLPluralRule
+>([
+  [
+    'ar',
+    (count) => {
+      const hundreds = count % 100
+
+      if (count <= 2) {
+        return (['zero', 'one', 'two'] as const)[count]
+      }
+      if (hundreds >= 3 && hundreds <= 10) {
+        return 'few'
+      }
+
+      return hundreds >= 11 ? 'many' : 'other'
+    },
+  ],
+  [
+    'hr',
+    (count) => {
+      const tens = count % 10
+      const hundreds = count % 100
+
+      if (tens === 1 && hundreds !== 11) {
+        return 'one'
+      }
+
+      return tens >= 2 && tens <= 4 && (hundreds < 12 || hundreds > 14)
+        ? 'few'
+        : 'other'
+    },
+  ],
+  [
+    'ro',
+    (count) => {
+      const hundreds = count % 100
+
+      if (count === 1) {
+        return 'one'
+      }
+
+      return count === 0 || (hundreds >= 1 && hundreds <= 19) ? 'few' : 'other'
+    },
+  ],
+])
 const RTL_LANGUAGES = new Set([
   'ae',
   'ar',
@@ -268,10 +319,19 @@ function outOfFor(
 
 // The plural form a count takes in `locale`. Hermes has no
 // `Intl.PluralRules`, and where it is missing a count of one takes the
-// singular and any other the plural, which is English's rule.
+// singular and any other the plural, which is English's rule, except in the
+// languages `FALLBACK_PLURALS` gives their own.
 function pluralOf(locale: string, count: number) {
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- typed as always there, which a runtime without it is not
   if (Intl.PluralRules === undefined) {
+    const rule = FALLBACK_PLURALS.get(
+      (locale.split(/[-_]/u)[0] ?? '').toLowerCase(),
+    )
+
+    if (rule !== undefined && Number.isInteger(count) && count >= 0) {
+      return rule(count)
+    }
+
     return count === 1 ? 'one' : 'other'
   }
 

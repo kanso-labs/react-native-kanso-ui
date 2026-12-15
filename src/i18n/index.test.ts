@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals'
 
 import {
+  codeDigitsFor,
   columnSizeFor,
   countOfFor,
   directionOf,
@@ -398,5 +399,67 @@ describe('a reorderable row’s place', () => {
     ['zh-CN', '第 3 项，共 5 项'],
   ])('says a place in %s', (locale, expected) => {
     expect(reorderPositionFor(3, 5, locale)).toBe(expected)
+  })
+})
+
+describe('what a one-time code of a given length asks for', () => {
+  it('reads in the locale’s plural form', () => {
+    expect(codeDigitsFor(6, 'en-US')).toBe('Enter the 6-digit code')
+    expect(codeDigitsFor(6, 'ro-RO')).toBe('Introduceți codul de 6 cifre')
+  })
+
+  // Hermes has no `Intl.PluralRules`. Arabic, Croatian and Romanian word a
+  // short code in a form English has no rule for, so the fallback gives them
+  // CLDR's own, and it is checked against the runtime's rules here before
+  // those are set aside.
+  it.each(['ar-AE', 'hr-HR', 'ro-RO'])(
+    'reads right in %s without plural rules',
+    (locale) => {
+      const expected = Array.from({ length: 121 }, (_, count) =>
+        codeDigitsFor(count, locale),
+      )
+      const rules = Object.getOwnPropertyDescriptor(Intl, 'PluralRules')
+      Object.defineProperty(Intl, 'PluralRules', {
+        configurable: true,
+        value: undefined,
+      })
+
+      try {
+        expect(
+          Array.from({ length: 121 }, (_, count) =>
+            codeDigitsFor(count, locale),
+          ),
+        ).toEqual(expected)
+      } finally {
+        if (rules !== undefined) {
+          Object.defineProperty(Intl, 'PluralRules', rules)
+        }
+      }
+    },
+  )
+
+  it('reads the forms a short code takes without plural rules', () => {
+    const rules = Object.getOwnPropertyDescriptor(Intl, 'PluralRules')
+    Object.defineProperty(Intl, 'PluralRules', {
+      configurable: true,
+      value: undefined,
+    })
+
+    try {
+      expect(codeDigitsFor(6, 'ar-AE')).toBe(
+        `أدخل الرمز المكوّن من ${new Intl.NumberFormat('ar-AE').format(6)} أرقام`,
+      )
+      expect(codeDigitsFor(4, 'hr-HR')).toBe('Unesite kôd od 4 znamenke')
+      expect(codeDigitsFor(6, 'hr-HR')).toBe('Unesite kôd od 6 znamenki')
+      expect(codeDigitsFor(6, 'ro-RO')).toBe('Introduceți codul de 6 cifre')
+      expect(codeDigitsFor(20, 'ro-RO')).toBe(
+        'Introduceți codul de 20 de cifre',
+      )
+      expect(codeDigitsFor(6, 'en-US')).toBe('Enter the 6-digit code')
+    } finally {
+      if (rules !== undefined) {
+        Object.defineProperty(Intl, 'PluralRules', rules)
+      }
+    }
   })
 })
