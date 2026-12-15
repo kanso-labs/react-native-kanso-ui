@@ -346,9 +346,13 @@ describe("an unavailable button's layout", () => {
       expect(reason.textContent).toBe(LONG_REASON)
       // The wrapped reason's first word sits against the mark, a space
       // away, not across the room the reason's lines are centred in.
-      expect(firstLetterOf(reason).left - markOf(button).right).toBeLessThan(
-        Number.parseFloat(getComputedStyle(reason).fontSize) / 2,
-      )
+      const size = Number.parseFloat(getComputedStyle(reason).fontSize)
+      const first = firstLetterOf(reason)
+      const mark = markOf(button)
+
+      expect(first.left - mark.right).toBeLessThan(size / 2)
+      // And on the reason's first line, not beside its last.
+      expect(Math.abs(mark.top - first.top)).toBeLessThan(size / 2)
     },
   )
 })

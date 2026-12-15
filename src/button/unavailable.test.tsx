@@ -280,6 +280,12 @@ describe('an unavailable Button', () => {
     })
   })
 
+  it('keeps the mark at its own width, never shrunk', async () => {
+    await render(<Button unavailableReason={REASON}>Search</Button>)
+
+    expect(styleOf(screen.getByText(' · ', HIDDEN)).flexShrink).toBe(0)
+  })
+
   it('starts the reason’s lines at its start edge, beside the mark', async () => {
     await render(<Button unavailableReason={REASON}>Search</Button>)
 

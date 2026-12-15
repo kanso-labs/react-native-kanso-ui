@@ -361,6 +361,11 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     textAlign: 'center',
   },
+  // The mark before a reason, kept whole: shrunk, its spaces would wrap
+  // and carry the dot down a line.
+  mark: {
+    flexShrink: 0,
+  },
   // The reason after the label, no wider than the row, so a long one wraps
   // inside the button: React Native Web lays a view out at the width of its
   // text on one line, where Yoga hands the text the room left.
@@ -369,7 +374,8 @@ const styles = StyleSheet.create({
   // the row's direction keeps it between the label and the reason right to
   // left as well: inside the reason's text it would sit where that text's
   // script starts, so a Latin reason right to left would carry it to the far
-  // side. The reason's text wraps in the room the mark leaves it.
+  // side. The reason's text wraps in the room the mark leaves it, and the
+  // mark sits on its first line.
   reason: {
     alignItems: 'baseline',
     flexDirection: 'row',
@@ -787,7 +793,10 @@ function Button({
             {children}
           </ButtonLabel>
           <View {...HIDDEN_COPY} style={styles.reason}>
-            <ButtonLabel concealed={false} style={labelStyle}>
+            <ButtonLabel
+              concealed={false}
+              style={composeStyles<TextStyle>(labelStyle, styles.mark)}
+            >
               {messages.reasonSeparator}
             </ButtonLabel>
             <ButtonLabel
