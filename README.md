@@ -1505,13 +1505,13 @@ confirmation screens:
   autofill for a code sent by text message, `textContentType="oneTimeCode"` on
   iOS, `autoComplete="sms-otp"` on Android and `one-time-code` on the web, the
   number pad, and the digits in the mono face with tabular figures, left to
-  right in any layout: at the box's left on iOS and the web, and at its end
-  under right to left on Android, which aligns them by the layout. A code typed
-  or pasted with a space or a hyphen goes in as its digits, no more than the
-  length. Once the field has been left, a value that is not the code's length in
-  digits shows "Enter the 6-digit code", after any `validate` of the call site's
-  own; emptying the field starts that over. Anything the call site writes itself
-  wins.
+  right in any layout: at the box's left on iOS and the web, and at the box's
+  right, its start, under right to left on Android, which aligns them by the
+  layout. A code typed or pasted with a space or a hyphen goes in as its digits,
+  no more than the length. Once the field has been left, a value that is not the
+  code's length in digits shows "Enter the 6-digit code", after any `validate`
+  of the call site's own; emptying the field starts that over. Anything the call
+  site writes itself wins.
 - **What they refuse, as on web, with a development warning:** a `trailingIcon`
   beside `passwordToggle` is not drawn, `secureTextEntry={false}` beside it is
   not used, and `oneTimeCode` is ignored on a password field.

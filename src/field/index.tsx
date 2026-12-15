@@ -203,7 +203,7 @@ type FieldInputProps = Omit<
    * control and iOS its writing direction, so the value sits at the box's
    * left in either layout. Android lays digits out left to right by itself
    * and aligns them by the layout's direction, so under right to left the
-   * value keeps its order and sits at the box's end.
+   * value keeps its order and sits at the box's right, its start.
    * @default false
    */
   readonly leftToRight?: boolean
