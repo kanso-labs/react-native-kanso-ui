@@ -435,7 +435,11 @@ function useSlotTrigger({
   const tooltip = use(ButtonTooltipContext) ?? undefined
   const trigger =
     href === undefined && slot === undefined ? slots?.trigger : undefined
+  // An unavailable button takes no press of its own: only the Tooltip's
+  // handlers, which show its reason, stay.
   const onLongPress = isUnavailable ? undefined : ownLongPress
+  const ownPressIn = isUnavailable ? undefined : onPressIn
+  const ownPressOut = isUnavailable ? undefined : onPressOut
   const opens = isUnavailable ? undefined : trigger
 
   return {
@@ -457,8 +461,8 @@ function useSlotTrigger({
       andThen(onLongPress, opens?.onLongPress),
       tooltip?.onLongPress,
     ),
-    onPressIn: andThen(onPressIn, tooltip?.onPressIn),
-    onPressOut: andThen(onPressOut, tooltip?.onPressOut),
+    onPressIn: andThen(ownPressIn, tooltip?.onPressIn),
+    onPressOut: andThen(ownPressOut, tooltip?.onPressOut),
     ref:
       trigger === undefined && tooltip === undefined
         ? ref

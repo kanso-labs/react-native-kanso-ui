@@ -42,6 +42,30 @@ const PRESS = {
   nativeEvent: {},
 }
 
+// What the responder hands a view it grants a touch to, for a press held
+// past the reach of Testing Library's events.
+const GRANT = {
+  currentTarget: { measure: () => undefined },
+  dispatchConfig: { registrationName: 'onResponderGrant' },
+  nativeEvent: {
+    changedTouches: [],
+    identifier: 0,
+    locationX: 0,
+    locationY: 0,
+    pageX: 0,
+    pageY: 0,
+    target: 0,
+    timestamp: 0,
+    touches: [],
+  },
+  persist: () => undefined,
+}
+
+// A layout at the width below, for a button Testing Library's events skip.
+const LAYOUT = {
+  nativeEvent: { layout: { height: 40, width: 100, x: 0, y: 0 } },
+}
+
 // The width every button is laid out at before a case presses one, so the
 // share a press moves is a round 15.
 const WIDTH = 100
@@ -615,6 +639,75 @@ describe('the standard group', () => {
 
     expect(widthOf(first)).toBeCloseTo(sizing.kansoControlMd * 1.15)
     expect(widthOf(second)).toBeCloseTo(sizing.kansoControlMd * 0.85)
+  })
+
+  it('widens and narrows nothing for a held press on an unavailable button', async () => {
+    await render(
+      <ButtonGroup aria-label="Label">
+        <Button unavailableReason="Needs a connection">First item</Button>
+        <Button>Second item</Button>
+      </ButtonGroup>,
+    )
+    const [first, second] = buttons()
+    // Testing Library fires nothing on a button that reports itself
+    // disabled, as an unavailable one does on iOS and Android, while React
+    // Native still lays it out and its responder still hands it a press: so
+    // both are handed to it here, the press granted and held.
+    const { onLayout, onResponderGrant } = first.props as {
+      onLayout?: (event: typeof LAYOUT) => void
+      onResponderGrant?: (event: typeof GRANT) => void
+    }
+    await act(() => {
+      onLayout?.(LAYOUT)
+    })
+    await layOut([second])
+
+    await act(() => {
+      onResponderGrant?.(GRANT)
+    })
+    await advance(motion.durationShort2)
+
+    // A text button widens and narrows through its padding.
+    expect(paddingOf(second)).toBe(spacing.kansoXl)
+  })
+
+  it('widens and narrows nothing for a held press on an unavailable icon button', async () => {
+    await render(
+      <ButtonGroup aria-label="Label">
+        <IconButton
+          aria-label="First item"
+          unavailableReason="Needs a connection"
+          variant="filled"
+        >
+          {null}
+        </IconButton>
+        <IconButton aria-label="Second item" variant="filled">
+          {null}
+        </IconButton>
+      </ButtonGroup>,
+    )
+    const [first, second] = buttons()
+    // Testing Library fires nothing on a button that reports itself
+    // disabled, as an unavailable one does on iOS and Android, while React
+    // Native still lays it out and its responder still hands it a press: so
+    // both are handed to it here, the press granted and held.
+    const { onLayout, onResponderGrant } = first.props as {
+      onLayout?: (event: typeof LAYOUT) => void
+      onResponderGrant?: (event: typeof GRANT) => void
+    }
+    await act(() => {
+      onLayout?.(LAYOUT)
+    })
+    await layOut([second])
+    const resting = widthOf(second)
+
+    await act(() => {
+      onResponderGrant?.(GRANT)
+    })
+    await advance(motion.durationShort2)
+
+    // An icon button widens and narrows through its width.
+    expect(widthOf(second)).toBe(resting)
   })
 
   it("calls a button's own press handlers as well", async () => {

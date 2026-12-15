@@ -389,13 +389,17 @@ describe('an unavailable Button', () => {
     expect(styleOf(button()).outlineColor).toBe(colors.focusRing)
   })
 
-  it('takes no press and no long press', async () => {
+  it('takes no press, no long press and no press in or out', async () => {
     const onPress = jest.fn()
     const onLongPress = jest.fn()
+    const onPressIn = jest.fn()
+    const onPressOut = jest.fn()
     await render(
       <Button
         onLongPress={onLongPress}
         onPress={onPress}
+        onPressIn={onPressIn}
+        onPressOut={onPressOut}
         testID="button"
         unavailableReason={REASON}
       >
@@ -408,6 +412,8 @@ describe('an unavailable Button', () => {
 
     expect(onPress).not.toHaveBeenCalled()
     expect(onLongPress).not.toHaveBeenCalled()
+    expect(onPressIn).not.toHaveBeenCalled()
+    expect(onPressOut).not.toHaveBeenCalled()
   })
 
   it('submits no form', async () => {
@@ -600,10 +606,9 @@ describe('an unavailable Button’s look', () => {
     },
   )
 
-  // Neither text is ever cut short: a long reason wraps onto a line of its
-  // own beside the label, at any text size.
-  // The row wraps the reason onto a line of its own, which is no wider than
-  // the row, so it wraps inside the button rather than running past it.
+  // Neither text is ever cut short: the row wraps a long reason onto a line
+  // of its own, no wider than the row, so it wraps inside the button rather
+  // than running past it, at any text size.
   it('sets no line limit on the label or the reason, and wraps both inside the button', async () => {
     await render(<Button unavailableReason={REASON}>Search</Button>)
 

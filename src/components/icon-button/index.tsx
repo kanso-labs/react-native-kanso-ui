@@ -471,7 +471,14 @@ function IconButtonBody({
     onFocus,
     onHoverIn: hoverIn,
     onHoverOut: hoverOut,
-    ...groupPressHandlers(group, width, pressIn, pressOut),
+    // A group is told of no press on an unavailable button, so it neither
+    // widens it nor squeezes its neighbours.
+    ...groupPressHandlers(
+      isUnavailable ? null : group,
+      width,
+      pressIn,
+      pressOut,
+    ),
     // An unavailable button keeps its focus and ring and draws no layer, as
     // a pending one does.
     pending: pending || isUnavailable,

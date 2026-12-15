@@ -72,10 +72,13 @@ type ButtonAvailability =
       /**
        * Why the button cannot be used for now, in words, such as "Needs a
        * connection". Given one, the button is unavailable rather than
-       * disabled: a screen reader and the keyboard still reach it, it is
-       * read with the reason after its name, and it takes no press, so
-       * neither `onPress` nor `onLongPress` is called, a submit button
-       * submits nothing and a link goes nowhere. It is drawn over no fill
+       * disabled: a screen reader still reaches it, and so does the
+       * keyboard, except a hardware keyboard on Android, which passes over
+       * it as it passes over a disabled button. It is read with the reason
+       * after its name, and it takes no press, so none of `onPress`,
+       * `onLongPress`, `onPressIn` and `onPressOut` is called, a standard
+       * ButtonGroup does not widen it, a submit button submits nothing and
+       * a link goes nowhere. It is drawn over no fill
        * inside a dashed 1dp edge, with its label in `ink-muted`, so the
        * state does not rest on colour.
        *
@@ -150,6 +153,14 @@ function unavailablePalette(theme: ResolvedTheme, forced: boolean): Palette {
   return forced ? forcedUnavailablePalette : unavailablePaletteOf(theme)
 }
 
+/**
+ * What a button with a reason hands its Pressable: the reason as its
+ * description, after the hint or the ids that already describe it, and,
+ * while it is unavailable rather than disabled, its state; see the header.
+ * `reasonId` is the id of the drawn reason, which the web points at. A
+ * selecting ButtonGroup's button with a reason is disabled instead, and is
+ * still described by it, as web's is.
+ */
 function unavailableProps(
   reason: string,
   reasonId: string,
@@ -175,14 +186,6 @@ function unavailableProps(
   }
 }
 
-/**
- * What a button with a reason hands its Pressable: the reason as its
- * description, after the hint or the ids that already describe it, and,
- * while it is unavailable rather than disabled, its state; see the header.
- * `reasonId` is the id of the drawn reason, which the web points at. A
- * selecting ButtonGroup's button with a reason is disabled instead, and is
- * still described by it, as web's is.
- */
 /**
  * A ref for an unavailable button's node, which writes `aria-disabled` onto
  * the element on the web while the button is unavailable, and takes it off

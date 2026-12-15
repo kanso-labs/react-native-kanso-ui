@@ -1602,10 +1602,13 @@ out and says nothing.
   description: its accessibility hint on iOS and Android, after any hint of the
   call site's, and `aria-describedby` under React Native Web, after any id the
   call site names. It reports itself disabled, dimmed on VoiceOver and disabled
-  on TalkBack.
-- **It takes no press.** Neither `onPress` nor `onLongPress` is called, a submit
-  button submits nothing, a link goes nowhere, and a Popover or Menu it triggers
-  doesn't open.
+  on TalkBack. A VoiceOver user with Speak Hints turned off doesn't hear the
+  reason, since it is read as the hint.
+- **It takes no press.** None of `onPress`, `onLongPress`, `onPressIn` and
+  `onPressOut` is called, a standard ButtonGroup neither widens it nor narrows
+  its neighbours, a submit button submits nothing, a link goes nowhere, and a
+  Popover or Menu it triggers doesn't open. IconButton's own tooltip still opens
+  on a held press.
 - **Where it is reached:** on iOS and Android a disabled button is already
   reached by VoiceOver and TalkBack, so there an unavailable one is the disabled
   state with its reason. Android turns the view's enabled state off either way,

@@ -13,8 +13,9 @@
 // calls itself, its items and its two buttons, a table's sorting, resize
 // handles and select-all checkbox, how many of a segmented meter's segments
 // are late, a reorderable list's buttons, places and what it says of a move,
-// and the mark between an unavailable button's label and its reason. Each one a call site might want in other words stands behind a prop
-// that names it otherwise: `pendingLabel` for the ring, `aria-label` for the
+// and the mark between an unavailable button's label and its reason. Each
+// one a call site might want in other words stands behind a prop that names
+// it otherwise: `pendingLabel` for the ring, `aria-label` for the
 // handle, the picker, a trail and a carousel's item, `label` for the
 // loading-more row, `renderEmptyState` for the empty one, `selectLabel` for
 // the selection, `placeholder` for a Select's empty value,

@@ -361,9 +361,6 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     textAlign: 'center',
   },
-  // An unavailable button's label and its reason, side by side, each its own
-  // text so the reason stays out of the name; see the header. A reason too
-  // long for the row wraps onto a line of its own.
   // The reason after the label, no wider than the row, so a long one wraps
   // inside the button: React Native Web lays a view out at the width of its
   // text on one line, where Yoga hands the text the room left.
@@ -371,6 +368,9 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     maxWidth: '100%',
   },
+  // An unavailable button's label and its reason, side by side, each its own
+  // text so the reason stays out of the name; see the header. A reason too
+  // long for the row wraps onto a line of its own.
   reasoned: {
     alignItems: 'baseline',
     flexDirection: 'row',
@@ -648,7 +648,14 @@ function Button({
     onFocus,
     onHoverIn: hoverIn,
     onHoverOut: hoverOut,
-    ...groupPressHandlers(group, width, pressIn, pressOut),
+    // A group is told of no press on an unavailable button, so it neither
+    // widens it nor squeezes its neighbours.
+    ...groupPressHandlers(
+      isUnavailable ? null : group,
+      width,
+      pressIn,
+      pressOut,
+    ),
     // An unavailable button keeps its focus and ring and draws no layer, as
     // a pending one does.
     pending: pending || isUnavailable,
