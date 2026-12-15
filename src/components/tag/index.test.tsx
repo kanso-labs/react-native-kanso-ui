@@ -1,4 +1,4 @@
-import type { ComponentRef } from 'react'
+import type { ComponentRef, ReactNode } from 'react'
 import type { StyleProp, TextStyle, ViewStyle } from 'react-native'
 
 import {
@@ -19,7 +19,7 @@ import type { KuiTheme, ProductTheme, Scheme } from '../../tokens/defaults'
 import { Tag } from '.'
 import { useIconStyle } from '../../glyphs/icon-style'
 import { ThemeScope } from '../../theme-scope'
-import { scopeFor } from '../../theme/scope'
+import { scopeFor, useTheme } from '../../theme/scope'
 import { demoProductThemes, demoThemes } from '../../theming/themes'
 import { nativeWeight } from '../../typography/roles'
 
@@ -72,6 +72,27 @@ function Probe() {
 
 const PROBE = <Probe />
 
+// The two grounds a tag is drawn on: the page, and a surface such as a card.
+const GROUNDS = ['paper', 'kansoSurface'] as const
+
+// A view filled with one of the scope's grounds, as a page or a card is, so a
+// test reads the colour under the tag off what is drawn.
+function Ground({
+  children,
+  ground,
+}: {
+  readonly children: ReactNode
+  readonly ground: (typeof GROUNDS)[number]
+}) {
+  const { colors: scoped } = useTheme()
+
+  return (
+    <View style={fillOf(scoped[ground])} testID="ground">
+      {children}
+    </View>
+  )
+}
+
 afterEach(() => {
   jest.restoreAllMocks()
 })
@@ -90,6 +111,12 @@ function contrastOf(one: unknown, two: unknown) {
   const b = luminanceOf(two)
 
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+}
+
+// A fill, built by a call rather than written inline, which is what
+// react-perf's jsx-no-new-object-as-prop is after.
+function fillOf(backgroundColor: string): ViewStyle {
+  return { backgroundColor }
 }
 
 function labels() {
@@ -237,6 +264,127 @@ describe.each(SCHEMES)('a tag in %s', (_name, scheme, product, map) => {
   )
 })
 
+describe('a dashed tag', () => {
+  // An outline and no fill: the tone's container is replaced, so whatever the
+  // tag sits on shows through.
+  it('draws a 1dp dashed border in the outline role, and no fill', async () => {
+    await setup({ variant: 'dashed' })
+
+    expect(styleOf(tag())).toMatchObject({
+      backgroundColor: 'transparent',
+      borderColor: colors.outline,
+      borderStyle: 'dashed',
+      borderWidth: 1,
+    })
+  })
+
+  it('draws its words and its icon in ink', async () => {
+    await setup({ icon: PROBE, variant: 'dashed' })
+
+    expect(styleOf(screen.getByText('Label')).color).toBe(colors.ink)
+    expect(
+      screen.getByTestId('probe', { includeHiddenElements: true }).props,
+    ).toMatchObject({ color: colors.ink, size: sizing.kansoIconSm })
+  })
+
+  // The border comes out of the padding, so the words sit where a filled
+  // tag's do and the two are the same size with the same words.
+  it("gives its border's width back out of the padding", async () => {
+    await setup({ variant: 'dashed' })
+
+    expect(styleOf(tag())).toMatchObject({
+      borderRadius: radii.kansoPill,
+      minHeight: 26,
+      paddingHorizontal: 9,
+      paddingVertical: 4,
+    })
+  })
+
+  // Yoga counts the border inside the height, so a line of `t-caption`
+  // between the border and padding at each end is still Kanso's 26dp.
+  it('keeps one line at 26dp with its border', async () => {
+    await setup({ variant: 'dashed' })
+    const { borderWidth, paddingVertical } = styleOf(tag())
+    const { lineHeight } = styleOf(screen.getByText('Label'))
+
+    expect(
+      Number(lineHeight) + 2 * (Number(paddingVertical) + Number(borderWidth)),
+    ).toBe(26)
+  })
+
+  it('takes no role and no press', async () => {
+    await setup({ variant: 'dashed' })
+
+    expect(tag().props.role).toBeUndefined()
+    expect(tag().props.accessibilityRole).toBeUndefined()
+    expect(tag().props.accessible).toBeUndefined()
+  })
+
+  it('hides its icon from a screen reader, which reads the words alone', async () => {
+    await setup({ icon: PROBE, variant: 'dashed' })
+
+    expect(screen.queryByTestId('probe')).toBeNull()
+    expect(screen.getByText('Label')).toBeTruthy()
+  })
+
+  it('does not warn', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    await setup({ variant: 'dashed' })
+
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  // It reads by its outline and glyph, not by colour, so the types refuse a
+  // tone on it.
+  it('takes the neutral tone alone, and draws any other in ink', async () => {
+    await setup({ tone: 'neutral', variant: 'dashed' })
+    // @ts-expect-error -- a dashed tag takes the neutral tone alone
+    await setup({ icon: PROBE, tone: 'caution', variant: 'dashed' })
+
+    expect(styleOf(tag())).toMatchObject({
+      backgroundColor: 'transparent',
+      borderStyle: 'dashed',
+    })
+    expect(styleOf(screen.getByText('Label')).color).toBe(colors.ink)
+    expect(
+      screen.getByTestId('probe', { includeHiddenElements: true }).props,
+    ).toMatchObject({ color: colors.ink })
+  })
+})
+
+describe.each(SCHEMES)('a dashed tag in %s', (_name, scheme, product, map) => {
+  // Read off what is drawn: the dashed tag has no fill, so its words and its
+  // border are read against the ground it sits on, the page or a surface.
+  // The border is checked to be the 1dp dashed one first, so the test fails
+  // when the dashed style is missing rather than reading the filled tag.
+  it.each(GROUNDS)(
+    'holds its words at 4.5:1 and its border at 3:1 on %s',
+    async (ground) => {
+      await render(
+        <ThemeScope productTheme={product} scheme={scheme} theme={map}>
+          <Ground ground={ground}>
+            <Tag testID="tag" variant="dashed">
+              Label
+            </Tag>
+          </Ground>
+        </ThemeScope>,
+      )
+      const under = styleOf(screen.getByTestId('ground')).backgroundColor
+      const drawn = styleOf(tag())
+
+      expect(drawn).toMatchObject({
+        backgroundColor: 'transparent',
+        borderStyle: 'dashed',
+        borderWidth: 1,
+      })
+      expect(
+        contrastOf(styleOf(screen.getByText('Label')).color, under),
+      ).toBeGreaterThanOrEqual(4.5)
+      expect(contrastOf(drawn.borderColor, under)).toBeGreaterThanOrEqual(3)
+    },
+  )
+})
+
 describe('the words', () => {
   it('are 12/16 at weight 700, in tabular figures', async () => {
     await setup()
@@ -378,9 +526,7 @@ describe('the deprecated values', () => {
 
   it('draws outlined as the filled tag, and warns once in development', async () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
-    // oxlint-disable-next-line typescript/no-deprecated -- pins what the deprecated value draws
     await setup({ variant: 'outlined' })
-    // oxlint-disable-next-line typescript/no-deprecated -- pins what the deprecated value draws
     await setup({ variant: 'outlined' })
 
     expect(styleOf(tag()).backgroundColor).toBe(colors.container)
@@ -418,6 +564,22 @@ describe('a tag under forced colours on the web', () => {
 
     expect(styleOf(tag())).toMatchObject({
       borderColor: colors.ink,
+      borderWidth: 1,
+      paddingHorizontal: 9,
+      paddingVertical: 4,
+    })
+  })
+
+  // The dashed tag's border is already drawn, so the mode keeps it dashed,
+  // in `ink`, which the mode recolours, and it stays apart from a filled tag.
+  it('keeps a dashed tag dashed, in ink', async () => {
+    await setup({ variant: 'dashed' })
+    await act(async () => {})
+
+    expect(styleOf(tag())).toMatchObject({
+      backgroundColor: 'transparent',
+      borderColor: colors.ink,
+      borderStyle: 'dashed',
       borderWidth: 1,
       paddingHorizontal: 9,
       paddingVertical: 4,

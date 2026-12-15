@@ -6,6 +6,10 @@ import type { TagTone } from '.'
 
 import { Tag } from '.'
 import { ClockGlyph } from '../../glyphs'
+import {
+  CloudUploadSample,
+  RateReviewSample,
+} from '../../theming/sample-glyphs'
 import { atWidth, largeText, rightToLeft } from '../../theming/samples'
 import { Card } from '../card'
 import { Divider } from '../divider'
@@ -51,12 +55,29 @@ const WORDS = {
 // Hoisted so each slot is one stable element per render, which is what
 // react-perf's no-jsx-as-prop is after.
 const CLOCK = <ClockGlyph />
+const CLOUD_UPLOAD = <CloudUploadSample />
+const RATE_REVIEW = <RateReviewSample />
 const FIRST = <Tag>01</Tag>
 const SECOND = <Tag>02</Tag>
 const THIRD = <Tag tone="positive">03</Tag>
 const LATE = (
   <Tag icon={CLOCK} tone="caution">
     Late
+  </Tag>
+)
+const NOT_SENT = (
+  <Tag icon={CLOUD_UPLOAD} variant="dashed">
+    Not sent yet
+  </Tag>
+)
+const NOT_JOINED = (
+  <Tag icon={CLOCK} variant="dashed">
+    Not joined yet
+  </Tag>
+)
+const NEEDS_REVIEW = (
+  <Tag icon={RATE_REVIEW} tone="caution">
+    Needs review
   </Tag>
 )
 
@@ -152,9 +173,68 @@ const Deprecated: Story = {
       {/* oxlint-disable-next-line typescript/no-deprecated -- the story shows what the deprecated value draws */}
       <Tag tone="primary">Label</Tag>
       <Tag tone="accent-soft">Label</Tag>
-      {/* oxlint-disable-next-line typescript/no-deprecated -- the story shows what the deprecated value draws */}
       <Tag variant="outlined">Label</Tag>
       <Tag>Label</Tag>
+    </Stack>
+  ),
+}
+
+// What is not settled yet: an outline and no fill, with a glyph saying how, a
+// cloud for something not sent and a clock for something not joined. It reads
+// by its outline and its glyph, so it takes the neutral tone alone.
+const Pending: Story = {
+  render: () => (
+    <Stack align="center" direction="row" gap="sm" wrap>
+      {NOT_SENT}
+      {NOT_JOINED}
+    </Stack>
+  ),
+}
+
+// The two quiet warnings side by side: the dashed tag for what has not
+// happened yet, and the caution tone for what needs a look. The outline, the
+// fill and the glyphs tell them apart, as much as the words do.
+const PendingBesideCaution: Story = {
+  render: () => (
+    <Stack align="center" direction="row" gap="sm" wrap>
+      {NOT_SENT}
+      {NEEDS_REVIEW}
+    </Stack>
+  ),
+}
+
+// Words longer than a phone's column has room for on one line: the dashed
+// tag stays whole, and the words wrap inside the outline.
+const PendingLongWords: Story = {
+  decorators: [atWidth('phone')],
+  render: () => (
+    <Tag icon={CLOUD_UPLOAD} variant="dashed">
+      Not sent yet, waiting for a connection to come back before it goes
+    </Tag>
+  ),
+}
+
+// Right to left, each glyph before the words at the start edge, which is the
+// right.
+const PendingRightToLeft: Story = {
+  decorators: [rightToLeft],
+  render: () => (
+    <Stack align="center" direction="row" gap="sm" wrap>
+      {NOT_SENT}
+      {NEEDS_REVIEW}
+    </Stack>
+  ),
+}
+
+// At a large text size the outline grows with its words, and the row wraps
+// rather than squeezing them.
+const PendingLargeText: Story = {
+  decorators: [atWidth('phone'), largeText],
+  render: () => (
+    <Stack align="start" gap="sm">
+      {NOT_SENT}
+      {NOT_JOINED}
+      {NEEDS_REVIEW}
     </Stack>
   ),
 }
@@ -217,6 +297,11 @@ export {
   InListRow,
   LargeText,
   LongWords,
+  Pending,
+  PendingBesideCaution,
+  PendingLargeText,
+  PendingLongWords,
+  PendingRightToLeft,
   Phone,
   RightToLeft,
   Tablet,
