@@ -1479,6 +1479,50 @@ const [rows, setRows] = useState([
   Android. iOS has no live region, so during a drag the list announces each new
   place there, once per place.
 
+### Upgrading to Tag's dashed variant
+
+Tag takes `variant="dashed"`, kanso-ui's tag for what is not settled yet:
+something not sent, someone not joined. It reads by its outline and its glyph,
+not by colour.
+
+```tsx
+<Tag icon={<CloudUploadIcon />} variant="dashed">
+  Not sent yet
+</Tag>
+```
+
+- **What it draws:** no fill, a 1dp dashed border in `outline` and `ink` words,
+  at the filled tag's 26dp height, width and type. The border comes out of the
+  padding, 9dp beside it and 4dp above and below, so a dashed tag is as wide as
+  a filled one with the same words. Under forced colours on the web the border
+  stays dashed, in `ink`, which the mode recolours.
+- **The icon says how it is unsettled**, a cloud for not sent or a clock for not
+  joined, in `ink` at 16dp, hidden from a screen reader as any tag's is. Place
+  it beside the `caution` tone with a glyph, for what needs a look.
+- **`variant` is no longer deprecated as a whole.** Only `"outlined"` still
+  warns, and still draws the filled tag.
+
+**Breaking changes.** `TagVariant` is now `'dashed' | 'filled' | 'outlined'`,
+and `TagProps` is a union: a dashed tag takes the `neutral` tone alone, so
+`<Tag tone="caution" variant="dashed">` is a type error. Calls that pass a
+literal `variant`, or none, compile as before. Three shapes no longer do:
+
+- **A variable typed `TagVariant`, forwarded beside a tone**, as in
+  `<Tag tone={tone} variant={variant}>`. Type the variable as
+  `Exclude<TagVariant, 'dashed'>`.
+- **`TagProps` spread, then `tone` overridden**, as in
+  `<Tag {...props} tone="caution">`. Narrow the props first, with
+  `props.variant !== 'dashed'`, or drop the `tone` and let the spread decide it.
+- **`Omit` or `Pick` of `TagProps`, spread into `Tag`**, as in
+  `type WrapperProps = Omit<TagProps, 'style'>` and then `<Tag {...props} />`.
+  Neither distributes over a union, so the result has no dashed case left to
+  narrow on. Omit through a distributive type instead,
+  `type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never`,
+  or build the wrapper's props from `TagProps` itself.
+
+A tone that reaches a dashed tag anyway, from plain JavaScript or a cast, is
+drawn as `neutral`, in `ink`.
+
 ### Upgrading to a product's own colour
 
 From 0.20.0 the library carries no product's colours. `ThemeScope`'s `product`

@@ -124,6 +124,7 @@ import {
 import { useIconStyle } from '../glyphs/icon-style'
 import { useTheme } from '../theme/scope'
 import { themedStyles } from '../theme/styles'
+import { CloudUploadSample } from './sample-glyphs'
 import { demoThemes } from './themes'
 
 // The page every story under Theming renders, as on web. Those files hold a
@@ -361,6 +362,9 @@ const HIGHLIGHTED_LINE = (
 // The icon the icon buttons hold, the library's own plus, which reads its
 // colour and size from the button around it.
 const PLUS = <PlusGlyph />
+
+// The dashed tag's glyph for not sent, a cloud an app would bring itself.
+const CLOUD_UPLOAD = <CloudUploadSample />
 
 // The text field's leading icon, the library's own search, which reads its
 // colour and size from the slot it sits in.
@@ -1750,7 +1754,7 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="Kanso's status pill at each tone: the plain container under ink, the solid accent kept for “Now”, then the soft accent, positive, caution, negative and critical containers under their own on-colours, so a scheme that sets the accent moves the two accent tags and nothing else."
+        description="Kanso's status pill at each tone: the plain container under ink, the solid accent kept for “Now”, then the soft accent, positive, caution, negative and critical containers under their own on-colours, so a scheme that sets the accent moves the two accent tags and nothing else. Last, the dashed tag for what is not settled yet, whose border is the scheme's outline role."
         title="Tag"
       >
         <View style={styles.row}>
@@ -1759,6 +1763,9 @@ function Showcase({ name }: ShowcaseProps) {
               {TAG_WORDS[tone]}
             </Tag>
           ))}
+          <Tag icon={CLOUD_UPLOAD} variant="dashed">
+            Not sent yet
+          </Tag>
         </View>
       </Section>
 
