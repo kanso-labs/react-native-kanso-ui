@@ -3,11 +3,12 @@ import type {
   StyleProp,
   TextInput,
   TextInputProps,
+  TextInputSelectionChangeEvent,
   ViewStyle,
 } from 'react-native'
 
-import { useId, useImperativeHandle, useRef, useState } from 'react'
-import { View } from 'react-native'
+import { useEffect, useId, useImperativeHandle, useRef, useState } from 'react'
+import { Platform, View } from 'react-native'
 
 // oxlint-disable-next-line typescript/no-deprecated -- the deprecated prop names the deprecated type
 import type { FieldVariant } from '../../field'
@@ -22,8 +23,12 @@ import {
   useFieldFocus,
   warnFieldDeprecations,
 } from '../../field'
+import { warnOnce } from '../../deprecation'
 import { useFieldValidation } from '../../form'
-import { useLocaleOf } from '../../i18n/provider'
+import { VisibilityGlyph, VisibilityOffGlyph } from '../../glyphs'
+import { codeDigitsFor } from '../../i18n'
+import { useLocaleOf, useMessages } from '../../i18n/provider'
+import { IconButton } from '../icon-button'
 
 // kanso-ui's TextField, Kanso's text field, drawn through the field chrome in
 // src/field: the label above the box, the box with its icons, the control on
@@ -41,6 +46,16 @@ import { useLocaleOf } from '../../i18n/provider'
 // state a screen reader reads following from it, so a field cannot be
 // invalid with nothing to say why. The error shown is `error`, or what the
 // field's `validate` and the `Form` around it say, which src/form decides.
+//
+// **Two presets, as on web.** `passwordToggle` makes it a password field with
+// an `xs` standard IconButton toggle in the trailing slot, the eye struck
+// through while the password is hidden and open while it shows. It keeps one
+// name, "Show password", and reports its selected state, which is how a
+// toggle's state is told; a name that changed with it would contradict that
+// state half the time. `oneTimeCode` is the length of a code sent by text
+// message or email: the platform's autofill for such a code, the number pad,
+// the code's digits in the mono face read left to right, and "Enter the
+// 6-digit code" once it has been left short.
 
 type TextFieldProps = Omit<
   TextInputProps,
@@ -156,6 +171,50 @@ type TextFieldProps = Omit<
   /** Called with the new value as it is edited. */
   readonly onChange?: (value: string) => void
   /**
+   * Makes the field the entry for a one-time code of this many digits, one a
+   * service sends by text message or email to confirm a sign-in. The input
+   * takes the platform's autofill for such a code, which lets the phone offer
+   * one it has just received above its keyboard: `textContentType` of
+   * `oneTimeCode` on iOS, `autoComplete` of `sms-otp` on Android and
+   * `one-time-code` on the web. It takes the number pad, through `inputMode`
+   * of `numeric`, and the `numeric` look, so the digits are mono, tabular
+   * and left to right in any layout. Any of those the call site writes
+   * itself wins.
+   *
+   * What is typed or pasted goes in as the code's digits, no more than the
+   * length: a space or a hyphen with them, as in "123 456" or "123-456", is
+   * dropped, so a code pasted with its separator is not cut short into the
+   * wrong one. Anything else goes in as written, cut at the length. Once the
+   * reader has left the field, a value that is not the code's length in
+   * digits shows "Enter the 6-digit code" under it, in the `I18nProvider`'s
+   * locale, after any `validate` of the call site's own, which runs first.
+   * Emptying the field starts that over.
+   *
+   * It is ignored on a password field: a code is read back, not kept
+   * secret.
+   */
+  readonly oneTimeCode?: number
+  /**
+   * Makes the field a password field with a button at its end that shows
+   * and hides what was typed: an `xs` toggle whose eye is struck through
+   * while the password is hidden. The toggle's selected state says whether
+   * the password shows; its name stays the same, `showPasswordLabel`.
+   *
+   * A press on it leaves focus, the caret and the selection in the input, so
+   * a reader checking what they typed carries on typing. While the password
+   * shows, the input is plain text with spellcheck, autocorrect and capitals
+   * off, so what it holds is not sent to a spelling service. `autoComplete`
+   * passes through as written: `current-password` to sign in,
+   * `new-password` to set one, which iOS reads as its `password` and
+   * `newPassword` content types.
+   *
+   * The button takes the trailing slot, so a `trailingIcon` beside it is not
+   * drawn, and the field is a password field whatever `secureTextEntry`
+   * says; both warn in development.
+   * @default false
+   */
+  readonly passwordToggle?: boolean
+  /**
    * An example value, shown in `ink-muted` while the field is empty, as
    * Kanso's page draws it: "Ada Lovelace", say. It never stands in for the
    * label, which stays above the box: it vanishes at the first keystroke and
@@ -166,6 +225,12 @@ type TextFieldProps = Omit<
   /** Text before the value on its line, in `ink-muted`. */
   readonly prefix?: ReactNode
   readonly ref?: Ref<ComponentRef<typeof View>>
+  /**
+   * The name of the `passwordToggle` button, for a screen reader. Left out,
+   * it is the words for it in the `I18nProvider`'s locale, "Show password"
+   * in English.
+   */
+  readonly showPasswordLabel?: string
   /** Positions and sizes the field as a whole. */
   readonly style?: StyleProp<ViewStyle>
   /** Text after the value on its line, in `ink-muted`. */
@@ -201,6 +266,30 @@ type TextFieldProps = Omit<
   readonly variant?: FieldVariant
 }
 
+/** Where the caret or the selection sits in the input. */
+type Selection = { readonly end: number; readonly start: number }
+
+// What a press on the toggle's wrapper does under React Native Web: nothing
+// that moves focus. A mouse's press focuses the button it lands on by
+// default, which would take focus, the caret and the selection out of the
+// input; cancelling it leaves the press itself, which fires on the click.
+// iOS and Android give a press no focus, so the input keeps it there as it
+// is. React Native's types carry no `onMouseDown`, which React Native Web's
+// View takes.
+const KEEPS_FOCUS = {
+  onMouseDown: (event: { readonly preventDefault: () => void }) => {
+    event.preventDefault()
+  },
+} as const
+
+// A shown password is plain text, which a keyboard would otherwise check,
+// correct and capitalise, and a spelling service read.
+const PLAIN_TEXT = {
+  autoCapitalize: 'none',
+  autoCorrect: false,
+  spellCheck: false,
+} as const satisfies TextInputProps
+
 // The field's own blur handling, then the call site's.
 function blurThen(
   onBlur: () => void,
@@ -212,19 +301,159 @@ function blurThen(
   }
 }
 
+/**
+ * What a one-time code of `length` digits makes of what was typed or pasted:
+ * its digits, with the spaces and hyphens a code is sent with taken out,
+ * where what is left is digits, and otherwise the text as written, cut at the
+ * length either way. A code pasted as "123 456" would otherwise reach the
+ * length with its separator and be cut to "123 45", the wrong code, with
+ * nothing to say so.
+ */
+function codeOf(text: string, length: number) {
+  const digits = text.replace(/[\s-]/gu, '')
+
+  return (/^\d*$/u.test(digits) ? digits : text).slice(0, length)
+}
+
+// What a one-time code puts on the input, for a code of `length` digits: the
+// platform's own autofill for a code sent by text message, which iOS reads
+// from its content type and Android from `sms-otp`, and the number pad. The
+// length is held by `codeOf` rather than `maxLength`, which would cut a pasted
+// code with its separator before the field could take the separator out.
+function codeInputOf(): TextInputProps {
+  return Platform.select<TextInputProps>({
+    android: { autoComplete: 'sms-otp', inputMode: 'numeric' },
+    default: { autoComplete: 'one-time-code', inputMode: 'numeric' },
+    ios: {
+      autoComplete: 'one-time-code',
+      inputMode: 'numeric',
+      textContentType: 'oneTimeCode',
+    },
+  })
+}
+
+// The check a one-time code adds to the field's validation, after the call
+// site's own `validate`, whose error wins where it has one. An empty field is
+// left to `isRequired`, and nothing is said until the reader has left the
+// field once: a code is short at every keystroke until its last.
+function codeValidation(
+  length: number,
+  message: string,
+  left: boolean,
+  validate: ((value: string) => ValidationResult) | undefined,
+) {
+  return (value: string): ValidationResult => {
+    const own = validate?.(value)
+    if (isError(own)) {
+      return own
+    }
+    if (
+      !left ||
+      value === '' ||
+      (value.length === length && /^\d+$/u.test(value))
+    ) {
+      return own
+    }
+    return message
+  }
+}
+
 // Keeps an edit as the field's own value and reports it, so a field the call
 // site controls is told and one it does not still shows what was typed, and
-// tells the field's validation it was edited.
+// tells the field's validation it was edited. A one-time code's edit is its
+// digits, and emptying it starts its check over, so a fresh code is not
+// called short while it is typed.
 function editInto(
   setOwn: (value: string) => void,
   onChange: ((value: string) => void) | undefined,
   onEdit: () => void,
+  code: { readonly length: number; readonly restart: () => void } | undefined,
 ) {
-  return (text: string) => {
+  return (typed: string) => {
+    const text = code === undefined ? typed : codeOf(typed, code.length)
+    if (code !== undefined && text === '') {
+      code.restart()
+    }
     setOwn(text)
     onEdit()
     onChange?.(text)
   }
+}
+
+// Whether what a `validate` returned is an error: a message, or a list
+// holding one.
+function isError(result: ValidationResult) {
+  if (typeof result === 'string') {
+    return result !== ''
+  }
+  return Array.isArray(result) && result.length > 0
+}
+
+// Where the caret is, kept as it moves, then the call site's handler.
+function selectionInto(
+  selection: { current: null | Selection },
+  then: TextInputProps['onSelectionChange'],
+): TextInputProps['onSelectionChange'] {
+  return (event: TextInputSelectionChangeEvent) => {
+    selection.current = event.nativeEvent.selection
+    then?.(event)
+  }
+}
+
+/**
+ * The button that shows and hides a password: an `xs` standard toggle in the
+ * trailing slot, the eye struck through while the password is hidden and
+ * open while it shows. One name, whichever it is, with the selected state
+ * saying whether it is on. Under React Native Web its wrapper keeps a
+ * mouse's press from moving focus out of the input; a keyboard reaches the
+ * toggle by Tab, after the input, and it keeps focus when pressed.
+ */
+function PasswordToggle({
+  isDisabled,
+  label,
+  onChange,
+  shown,
+}: {
+  readonly isDisabled: boolean
+  readonly label: string | undefined
+  readonly onChange: (shown: boolean) => void
+  readonly shown: boolean
+}) {
+  const messages = useMessages()
+
+  return (
+    <View {...(Platform.OS === 'web' ? KEEPS_FOCUS : undefined)}>
+      <IconButton
+        aria-label={label ?? messages.showPassword}
+        isDisabled={isDisabled}
+        isSelected={shown}
+        onChange={onChange}
+        size="xs"
+      >
+        {shown ? <VisibilityGlyph /> : <VisibilityOffGlyph />}
+      </IconButton>
+    </View>
+  )
+}
+
+/**
+ * The toggle for the trailing slot. Built by a call rather than written at
+ * the prop, which is what react-perf's no-jsx-as-prop is after.
+ */
+function passwordToggleOf(
+  isDisabled: boolean,
+  label: string | undefined,
+  onChange: (shown: boolean) => void,
+  shown: boolean,
+) {
+  return (
+    <PasswordToggle
+      isDisabled={isDisabled}
+      label={label}
+      onChange={onChange}
+      shown={shown}
+    />
+  )
 }
 
 /**
@@ -242,6 +471,14 @@ function editInto(
  *
  * ```tsx
  * <TextField label="Label" description="Supporting line" />
+ * ```
+ *
+ * A password field takes `passwordToggle`, which draws a show and hide
+ * toggle for itself; a one-time code takes `oneTimeCode`, its length:
+ *
+ * ```tsx
+ * <TextField autoComplete="current-password" label="Password" passwordToggle />
+ * <TextField label="Code" oneTimeCode={6} />
  * ```
  */
 function TextField({
@@ -263,8 +500,12 @@ function TextField({
   onBlur,
   onChange,
   onFocus,
+  onSelectionChange,
+  oneTimeCode,
+  passwordToggle = false,
   prefix,
   ref,
+  showPasswordLabel,
   style,
   suffix,
   trailingIcon,
@@ -274,10 +515,26 @@ function TextField({
   variant,
   ...props
 }: TextFieldProps) {
+  warnConflicts(
+    passwordToggle,
+    oneTimeCode,
+    trailingIcon,
+    props.secureTextEntry,
+  )
   const id = useId()
   const control = useRef<ComponentRef<typeof TextInput>>(null)
   const [own, setOwn] = useState(defaultValue)
   const current = value ?? own
+  const locale = useLocaleOf(undefined)
+  const [shown, setShown] = useShownPassword(control)
+  const [left, setLeft] = useState(false)
+  const length =
+    oneTimeCode === undefined ||
+    passwordToggle ||
+    props.secureTextEntry === true
+      ? undefined
+      : oneTimeCode
+  const maxLength = props.maxLength ?? (characterCount ? length : undefined)
   const validation = useFieldValidation({
     control,
     error,
@@ -287,15 +544,27 @@ function TextField({
     isRequired,
     name,
     submitted: current,
-    validate,
+    validate:
+      length === undefined
+        ? validate
+        : codeValidation(length, codeDigitsFor(length, locale), left, validate),
     value: current,
   })
   const focus = useFieldFocus({
-    onBlur: blurThen(validation.onBlur, onBlur),
+    onBlur: blurThen(
+      length === undefined
+        ? validation.onBlur
+        : () => {
+            // Once a one-time code has been left, its length is checked as
+            // it changes.
+            setLeft(true)
+            validation.onBlur()
+          },
+      onBlur,
+    ),
     onFocus,
   })
   const shownError = validation.error
-  const locale = useLocaleOf(undefined)
 
   warnFieldDeprecations('TextField', floatingLabel, variant)
 
@@ -307,7 +576,11 @@ function TextField({
   return (
     <View ref={ref} style={style}>
       <FieldInputScope
+        {...(length === undefined ? undefined : codeInputOf())}
         {...props}
+        {...(passwordToggle
+          ? { ...PLAIN_TEXT, secureTextEntry: !shown }
+          : undefined)}
         {...focus.handlers}
         aria-label={label}
         described={describedBy(id, {
@@ -315,11 +588,25 @@ function TextField({
           description,
           error: shownError,
           locale,
-          maxLength: props.maxLength,
+          maxLength,
         })}
         editable={!isDisabled && !isReadOnly}
-        numeric={numeric}
-        onChangeText={editInto(setOwn, onChange, validation.onEdit)}
+        leftToRight={length !== undefined}
+        numeric={numeric || length !== undefined}
+        onChangeText={editInto(
+          setOwn,
+          onChange,
+          validation.onEdit,
+          length === undefined
+            ? undefined
+            : {
+                length,
+                restart: () => {
+                  setLeft(false)
+                },
+              },
+        )}
+        onSelectionChange={selectionInto(shown.selection, onSelectionChange)}
         prefix={prefix}
         ref={control}
         suffix={suffix}
@@ -334,7 +621,16 @@ function TextField({
           isRequired={isRequired}
           label={label}
           leading={leadingIcon}
-          trailing={trailingIcon}
+          trailing={
+            passwordToggle
+              ? passwordToggleOf(
+                  isDisabled,
+                  showPasswordLabel,
+                  setShown,
+                  shown.value,
+                )
+              : trailingIcon
+          }
         >
           <ScopedFieldInput />
         </FieldBox>
@@ -347,10 +643,75 @@ function TextField({
         id={id}
         isDisabled={isDisabled}
         length={characterCount ? current.length : undefined}
-        maxLength={props.maxLength}
+        maxLength={maxLength}
       />
     </View>
   )
+}
+
+/**
+ * Whether the password shows, the change of it, and where the caret was
+ * last. Turning `secureTextEntry` over is not promised to keep the caret:
+ * Android puts it back at the start. So where it sits is kept as it moves,
+ * and put back once the input has turned over, while the input holds focus,
+ * since a press on the toggle leaves it there and the caret should be where
+ * the reader left it. React Native Web keeps the selection across the change
+ * itself.
+ */
+function useShownPassword(control: {
+  readonly current: ComponentRef<typeof TextInput> | null
+}) {
+  const [value, setValue] = useState(false)
+  const selection = useRef<null | Selection>(null)
+
+  useEffect(() => {
+    const input = control.current
+    const kept = selection.current
+    if (
+      Platform.OS !== 'web' &&
+      input !== null &&
+      kept !== null &&
+      input.isFocused()
+    ) {
+      input.setSelection(kept.start, kept.end)
+    }
+  }, [control, value])
+
+  return [{ selection, value }, setValue] as const
+}
+
+// The combinations the two presets refuse. Each still draws something: the
+// toggle wins over a trailing icon, since the slot holds one control, and a
+// one-time code is left out of a password field, since a code is read back
+// rather than kept secret.
+function warnConflicts(
+  passwordToggle: boolean,
+  oneTimeCode: number | undefined,
+  trailingIcon: ReactNode,
+  secureTextEntry: boolean | undefined,
+) {
+  // A wrapper forwarding `null` draws nothing there, so it is not a conflict.
+  if (passwordToggle && trailingIcon !== undefined && trailingIcon !== null) {
+    warnOnce(
+      'TextField:passwordToggle:trailingIcon',
+      "TextField's passwordToggle takes the trailing slot, so its trailingIcon is not drawn; pass one or the other",
+    )
+  }
+  if (passwordToggle && secureTextEntry === false) {
+    warnOnce(
+      'TextField:passwordToggle:secureTextEntry',
+      "TextField's passwordToggle makes it a password field, so its secureTextEntry={false} is not used; leave secureTextEntry out",
+    )
+  }
+  if (
+    oneTimeCode !== undefined &&
+    (passwordToggle || secureTextEntry === true)
+  ) {
+    warnOnce(
+      'TextField:oneTimeCode:password',
+      "TextField's oneTimeCode is for a code read back from a message, not a password, so it is ignored on a password field",
+    )
+  }
 }
 
 export { TextField }

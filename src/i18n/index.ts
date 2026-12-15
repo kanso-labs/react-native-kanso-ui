@@ -90,6 +90,20 @@ function directionOf(locale?: string): 'ltr' | 'rtl' {
 }
 
 /**
+ * What a one-time code of `count` digits says once it has been left short or
+ * holding more than digits, "Enter the 6-digit code" in English, in `locale`
+ * or the device's: the length in the locale's digits, in the plural form its
+ * rules give it.
+ */
+function codeDigitsFor(count: number, locale?: string): string {
+  const resolved = localeOf(locale)
+  const forms = messagesFor(resolved).codeDigits
+  const form = forms[pluralOf(resolved, count)] ?? forms.other
+
+  return form.replace('{count}', formatCount(count, resolved))
+}
+
+/**
  * How many done rows a timeline's earlier part holds, "5 done", in `locale`
  * or the device's: the count in the locale's digits, in the plural form its
  * rules give it.
@@ -336,6 +350,7 @@ function sortedFor(
 }
 
 export {
+  codeDigitsFor,
   columnSizeFor,
   countOfFor,
   directionOf,

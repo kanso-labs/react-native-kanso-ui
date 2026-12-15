@@ -1339,7 +1339,7 @@ function Showcase({ name }: ShowcaseProps) {
       </Section>
 
       <Section
-        description="Kanso's field: a label above a bordered box on the raised surface, the border in the outline role at 3:1, turning ink and ringed in the focus colour while focused, or 2dp of critical once there is a message, which carries its own icon. A read-only field sinks into the sunken surface."
+        description="Kanso's field: a label above a bordered box on the raised surface, the border in the outline role at 3:1, turning ink and ringed in the focus colour while focused, or 2dp of critical once there is a message, which carries its own icon. A read-only field sinks into the sunken surface. A password field's show toggle is a standard icon button in the trailing slot, its icon in the muted ink until it is pressed."
         title="TextField"
       >
         <Stack gap="md">
@@ -1365,6 +1365,7 @@ function Showcase({ name }: ShowcaseProps) {
             maxLength={20}
             suffix="Suffix"
           />
+          <TextField defaultValue="Label" label="Label" passwordToggle />
           <TextField defaultValue="Label" isReadOnly label="Label" />
         </Stack>
       </Section>

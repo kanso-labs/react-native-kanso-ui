@@ -3,28 +3,31 @@
 // selecting a list's row is called, what a Select shows while nothing is
 // chosen, the names of a ComboBox's list and the button opening it, how many
 // rows a search leaves, a calendar's, a date's segments, a field's character
-// limit, what a required field says, CopyField's button, the names of
-// SearchField's clear button, a SearchView's back button, a Breadcrumbs trail's
-// name and what its current item reads as, Snackbar's close button, a chip's
-// remove button, NumberField's steppers, what opening and closing a tree's row
-// is called, a TimePicker's two headlines and two actions, what a ColorSwatch
-// of a fully transparent colour is called, a ColorSwatchPicker's name, what a
-// carousel calls itself, its items and its two buttons, a table's sorting,
-// resize handles and select-all checkbox, how many of a segmented meter's
-// segments are late, and a reorderable list's buttons, places and what it
-// says of a move. Each one a call site might want in
-// other words stands behind a prop that names it otherwise: `pendingLabel` for
-// the ring, `aria-label` for the handle, the picker, a trail and a carousel's
-// item, `label` for the loading-more row, `renderEmptyState` for the empty one,
-// `selectLabel` for the selection, `placeholder` for a Select's empty value,
-// `characterLimitLabel` for the limit, `copyLabel` and `copiedLabel` for
-// CopyField, `clearLabel`, `backLabel`, `closeLabel` and `removeLabel` for the
-// four buttons, `decrementLabel` and `incrementLabel` for the steppers,
-// `selectTimeLabel`, `enterTimeLabel`, `cancelLabel` and `confirmLabel` for the
-// time picker, `colorName` for the swatch, `previousLabel` and `nextLabel` for
-// the carousel, `resizeLabel` and `selectAllLabel` for a table's handles
-// and its select-all checkbox, `caption` and `valueText` for a meter's
-// late count, and `labels` for a reorderable list's words.
+// limit, a password field's toggle, what a short one-time code says, what a
+// required field says, CopyField's button, the names of SearchField's clear
+// button, a SearchView's back button, a Breadcrumbs trail's name and what its
+// current item reads as, Snackbar's close button, a chip's remove button,
+// NumberField's steppers, what opening and closing a tree's row is called, a
+// TimePicker's two headlines and two actions, what a ColorSwatch of a fully
+// transparent colour is called, a ColorSwatchPicker's name, what a carousel
+// calls itself, its items and its two buttons, a table's sorting, resize
+// handles and select-all checkbox, how many of a segmented meter's segments
+// are late, and a reorderable list's buttons, places and what it says of a
+// move. Each one a call site might want in other words stands behind a prop
+// that names it otherwise: `pendingLabel` for the ring, `aria-label` for the
+// handle, the picker, a trail and a carousel's item, `label` for the
+// loading-more row, `renderEmptyState` for the empty one, `selectLabel` for
+// the selection, `placeholder` for a Select's empty value,
+// `characterLimitLabel` for the limit, `showPasswordLabel` for the toggle, a
+// `validate` of the call site's own for the code, `copyLabel` and
+// `copiedLabel` for CopyField, `clearLabel`, `backLabel`, `closeLabel` and
+// `removeLabel` for the four buttons, `decrementLabel` and `incrementLabel`
+// for the steppers, `selectTimeLabel`, `enterTimeLabel`, `cancelLabel` and
+// `confirmLabel` for the time picker, `colorName` for the swatch,
+// `previousLabel` and `nextLabel` for the carousel, `resizeLabel` and
+// `selectAllLabel` for a table's handles and its select-all checkbox,
+// `caption` and `valueText` for a meter's late count, and `labels` for a
+// reorderable list's words.
 //
 // Copied from kanso-ui's src/i18n/messages.ts, one entry per locale React Aria
 // ships, and kept in step with it by hand: the web library publishes no copy of
@@ -144,6 +147,12 @@ type LibraryMessages = {
   readonly clearSearch: string
   /** What Snackbar's close button is called. */
   readonly close: string
+  /**
+   * What a TextField's one-time code says once it has been left short or
+   * holding more than digits, in the plural forms the locale's rules give
+   * it; `{count}` is the code's length.
+   */
+  readonly codeDigits: PluralForms
   /** What closing a tree's open row is called, for a screen reader. */
   readonly collapse: string
   /** What a ColorSwatchPicker is called, unless it is named otherwise. */
@@ -316,6 +325,11 @@ type LibraryMessages = {
    * one that switches its boxes back to the dial.
    */
   readonly selectTime: string
+  /**
+   * What a TextField's password toggle is called. It keeps the name whether
+   * the password shows or not, and its selected state says which.
+   */
+  readonly showPassword: string
   /** What the button opening a ComboBox's list is called, before its label. */
   readonly showSuggestions: string
   /**
@@ -405,6 +419,13 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: 'مسح البحث',
     close: 'إغلاق',
+    codeDigits: {
+      few: 'أدخل الرمز المكوّن من {count} أرقام',
+      many: 'أدخل الرمز المكوّن من {count} رقمًا',
+      one: 'أدخل الرمز المكوّن من رقم واحد',
+      other: 'أدخل الرمز المكوّن من {count} رقم',
+      two: 'أدخل الرمز المكوّن من رقمين',
+    },
     collapse: 'طي',
     colorSwatches: 'تغييرات الألوان',
     confirm: 'موافق',
@@ -484,6 +505,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: 'اختر التاريخ',
     selectPlaceholder: 'حدد عنصرًا',
     selectTime: 'اختر الوقت',
+    showPassword: 'إظهار كلمة المرور',
     showSuggestions: 'عرض المقترحات',
     slide: 'شريحة',
     slideLabel: '{index} من {count}',
@@ -531,6 +553,10 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: 'Изчистване на търсене',
     close: 'Затвори',
+    codeDigits: {
+      one: 'Въведете кода от {count} цифра',
+      other: 'Въведете кода от {count} цифри',
+    },
     collapse: 'Свиване',
     colorSwatches: 'Цветови мостри',
     confirm: 'OK',
@@ -600,6 +626,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: 'Изберете дата',
     selectPlaceholder: 'Изберете предмет',
     selectTime: 'Изберете час',
+    showPassword: 'Показване на паролата',
     showSuggestions: 'Покажи предложения',
     slide: 'слайд',
     slideLabel: '{index} от {count}',
@@ -647,6 +674,9 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: 'Vymazat hledání',
     close: 'Zavřít',
+    codeDigits: {
+      other: 'Zadejte {count}místný kód',
+    },
     collapse: 'Sbalit',
     colorSwatches: 'Vzorky barev',
     confirm: 'OK',
@@ -720,6 +750,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: 'Vyberte datum',
     selectPlaceholder: 'Vyberte položku',
     selectTime: 'Vyberte čas',
+    showPassword: 'Zobrazit heslo',
     showSuggestions: 'Zobrazit doporučení',
     slide: 'snímek',
     slideLabel: '{index} z {count}',
@@ -764,6 +795,9 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: 'Ryd søgning',
     close: 'Luk',
+    codeDigits: {
+      other: 'Indtast den {count}-cifrede kode',
+    },
     collapse: 'Skjul',
     colorSwatches: 'Farveprøver',
     confirm: 'OK',
@@ -829,6 +863,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: 'Vælg dato',
     selectPlaceholder: 'Vælg et element',
     selectTime: 'Vælg tidspunkt',
+    showPassword: 'Vis adgangskode',
     showSuggestions: 'Vis forslag',
     slide: 'dias',
     slideLabel: '{index} af {count}',
@@ -877,6 +912,9 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: 'Suche zurücksetzen',
     close: 'Schließen',
+    codeDigits: {
+      other: 'Gib den {count}-stelligen Code ein',
+    },
     collapse: 'Reduzieren',
     colorSwatches: 'Farbfelder',
     confirm: 'OK',
@@ -942,6 +980,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: 'Datum auswählen',
     selectPlaceholder: 'Element wählen',
     selectTime: 'Uhrzeit auswählen',
+    showPassword: 'Passwort anzeigen',
     showSuggestions: 'Empfehlungen anzeigen',
     slide: 'Folie',
     slideLabel: '{index} von {count}',
@@ -991,6 +1030,10 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: 'Απαλοιφή αναζήτησης',
     close: 'Κλείσιμο',
+    codeDigits: {
+      one: 'Εισαγάγετε τον κωδικό {count} ψηφίου',
+      other: 'Εισαγάγετε τον κωδικό {count} ψηφίων',
+    },
     collapse: 'Σύμπτυξη',
     colorSwatches: 'Χρωματικά δείγματα',
     confirm: 'OK',
@@ -1060,6 +1103,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: 'Επιλογή ημερομηνίας',
     selectPlaceholder: 'Επιλέξτε ένα αντικείμενο',
     selectTime: 'Επιλογή ώρας',
+    showPassword: 'Εμφάνιση κωδικού πρόσβασης',
     showSuggestions: 'Προβολή προτάσεων',
     slide: 'διαφάνεια',
     slideLabel: '{index} από {count}',
@@ -1105,6 +1149,9 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: 'Clear search',
     close: 'Close',
+    codeDigits: {
+      other: 'Enter the {count}-digit code',
+    },
     collapse: 'Collapse',
     colorSwatches: 'Color swatches',
     confirm: 'OK',
@@ -1169,6 +1216,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: 'Select date',
     selectPlaceholder: 'Select an item',
     selectTime: 'Select time',
+    showPassword: 'Show password',
     showSuggestions: 'Show suggestions',
     slide: 'slide',
     slideLabel: '{index} of {count}',
@@ -1216,6 +1264,10 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: 'Borrar búsqueda',
     close: 'Cerrar',
+    codeDigits: {
+      one: 'Introduce el código de {count} dígito',
+      other: 'Introduce el código de {count} dígitos',
+    },
     collapse: 'Contraer',
     colorSwatches: 'Muestras de colores',
     confirm: 'Aceptar',
@@ -1284,6 +1336,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: 'Seleccionar fecha',
     selectPlaceholder: 'Seleccionar un artículo',
     selectTime: 'Seleccionar hora',
+    showPassword: 'Mostrar contraseña',
     showSuggestions: 'Mostrar sugerencias',
     slide: 'diapositiva',
     slideLabel: '{index} de {count}',
@@ -1330,6 +1383,9 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: 'Tühjenda otsing',
     close: 'Sule',
+    codeDigits: {
+      other: 'Sisesta {count}-kohaline kood',
+    },
     collapse: 'Ahenda',
     colorSwatches: 'Värvinäidised',
     confirm: 'OK',
@@ -1419,6 +1475,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: 'Vali kuupäev',
     selectPlaceholder: 'Valige üksus',
     selectTime: 'Vali kellaaeg',
+    showPassword: 'Kuva parool',
     showSuggestions: 'Kuva soovitused',
     slide: 'slaid',
     slideLabel: '{index}/{count}',
@@ -1466,6 +1523,9 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: 'Tyhjennä haku',
     close: 'Sulje',
+    codeDigits: {
+      other: 'Anna {count}-numeroinen koodi',
+    },
     collapse: 'Pienennä',
     colorSwatches: 'Värimallit',
     confirm: 'OK',
@@ -1558,6 +1618,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: 'Valitse päivämäärä',
     selectPlaceholder: 'Valitse kohde',
     selectTime: 'Valitse aika',
+    showPassword: 'Näytä salasana',
     showSuggestions: 'Näytä ehdotukset',
     slide: 'dia',
     slideLabel: '{index}/{count}',
@@ -1607,6 +1668,10 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: 'Effacer la recherche',
     close: 'Fermer',
+    codeDigits: {
+      one: 'Saisissez le code à {count} chiffre',
+      other: 'Saisissez le code à {count} chiffres',
+    },
     collapse: 'Réduire',
     colorSwatches: 'Échantillons de couleurs',
     confirm: 'OK',
@@ -1675,6 +1740,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: 'Sélectionner une date',
     selectPlaceholder: 'Sélectionner un élément',
     selectTime: 'Sélectionner l’heure',
+    showPassword: 'Afficher le mot de passe',
     showSuggestions: 'Afficher les suggestions',
     slide: 'diapositive',
     slideLabel: '{index} sur {count}',
@@ -1723,6 +1789,9 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: 'נקה חיפוש',
     close: 'סגור',
+    codeDigits: {
+      other: 'הזינו את הקוד בן {count} הספרות',
+    },
     collapse: 'כווץ',
     colorSwatches: 'דוגמיות צבע',
     confirm: 'אישור',
@@ -1790,6 +1859,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: 'בחירת תאריך',
     selectPlaceholder: 'בחר פריט',
     selectTime: 'בחירת שעה',
+    showPassword: 'הצגת הסיסמה',
     showSuggestions: 'הצג הצעות',
     slide: 'שקופית',
     slideLabel: '{index} מתוך {count}',
@@ -1838,6 +1908,11 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: 'Obriši pretragu',
     close: 'Zatvori',
+    codeDigits: {
+      few: 'Unesite kôd od {count} znamenke',
+      one: 'Unesite kôd od {count} znamenke',
+      other: 'Unesite kôd od {count} znamenki',
+    },
     collapse: 'Sažmi',
     colorSwatches: 'Uzorci boja',
     confirm: 'U redu',
@@ -1909,6 +1984,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: 'Odaberite datum',
     selectPlaceholder: 'Odaberite stavku',
     selectTime: 'Odaberite vrijeme',
+    showPassword: 'Prikaži lozinku',
     showSuggestions: 'Prikaži prijedloge',
     slide: 'slajd',
     slideLabel: '{index} od {count}',
@@ -1957,6 +2033,9 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: 'Keresés törlése',
     close: 'Bezárás',
+    codeDigits: {
+      other: 'Adja meg a {count} jegyű kódot',
+    },
     collapse: 'Összecsukás',
     colorSwatches: 'Színtárak',
     confirm: 'OK',
@@ -2022,6 +2101,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: 'Dátum kiválasztása',
     selectPlaceholder: 'Válasszon ki egy elemet',
     selectTime: 'Időpont kiválasztása',
+    showPassword: 'Jelszó megjelenítése',
     showSuggestions: 'Javaslatok megjelenítése',
     slide: 'dia',
     slideLabel: '{index}/{count}',
@@ -2071,6 +2151,10 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: 'Cancella ricerca',
     close: 'Chiudi',
+    codeDigits: {
+      one: 'Inserisci il codice di {count} cifra',
+      other: 'Inserisci il codice di {count} cifre',
+    },
     collapse: 'Comprimi',
     colorSwatches: 'Campioni di colore',
     confirm: 'OK',
@@ -2138,6 +2222,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: 'Seleziona la data',
     selectPlaceholder: 'Seleziona un elemento',
     selectTime: 'Seleziona l’ora',
+    showPassword: 'Mostra password',
     showSuggestions: 'Mostra suggerimenti',
     slide: 'diapositiva',
     slideLabel: '{index} di {count}',
@@ -2182,6 +2267,9 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: '検索をクリア',
     close: '閉じる',
+    codeDigits: {
+      other: '{count} 桁のコードを入力してください',
+    },
     collapse: '折りたたむ',
     colorSwatches: 'カラースウォッチ',
     confirm: 'OK',
@@ -2246,6 +2334,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: '日付を選択',
     selectPlaceholder: '項目を選択',
     selectTime: '時刻を選択',
+    showPassword: 'パスワードを表示',
     showSuggestions: '候補を表示',
     slide: 'スライド',
     slideLabel: '{index}/{count}',
@@ -2290,6 +2379,9 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: '검색 지우기',
     close: '닫기',
+    codeDigits: {
+      other: '{count}자리 코드를 입력하세요',
+    },
     collapse: '접기',
     colorSwatches: '색상 견본',
     confirm: '확인',
@@ -2354,6 +2446,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: '날짜 선택',
     selectPlaceholder: '항목 선택',
     selectTime: '시간 선택',
+    showPassword: '비밀번호 표시',
     showSuggestions: '제안 사항 표시',
     slide: '슬라이드',
     slideLabel: '{index}/{count}',
@@ -2403,6 +2496,10 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: 'Išvalyti iešką',
     close: 'Uždaryti',
+    codeDigits: {
+      one: 'Įveskite {count} skaitmens kodą',
+      other: 'Įveskite {count} skaitmenų kodą',
+    },
     collapse: 'Sutraukti',
     colorSwatches: 'Spalvų pavyzdžiai',
     confirm: 'Gerai',
@@ -2473,6 +2570,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: 'Pasirinkite datą',
     selectPlaceholder: 'Pasirinkite elementą',
     selectTime: 'Pasirinkite laiką',
+    showPassword: 'Rodyti slaptažodį',
     showSuggestions: 'Rodyti pasiūlymus',
     slide: 'skaidrė',
     slideLabel: '{index} iš {count}',
@@ -2522,6 +2620,10 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: 'Notīrīt meklēšanu',
     close: 'Aizvērt',
+    codeDigits: {
+      one: 'Ievadiet {count} cipara kodu',
+      other: 'Ievadiet {count} ciparu kodu',
+    },
     collapse: 'Sakļaut',
     colorSwatches: 'Krāsu paraugi',
     confirm: 'Labi',
@@ -2591,6 +2693,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: 'Izvēlieties datumu',
     selectPlaceholder: 'Izvēlēties vienumu',
     selectTime: 'Izvēlieties laiku',
+    showPassword: 'Rādīt paroli',
     showSuggestions: 'Rādīt ieteikumus',
     slide: 'slaids',
     slideLabel: '{index} no {count}',
@@ -2635,6 +2738,9 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: 'Tøm søk',
     close: 'Lukk',
+    codeDigits: {
+      other: 'Skriv inn den {count}-sifrede koden',
+    },
     collapse: 'Skjul',
     colorSwatches: 'Fargekart',
     confirm: 'OK',
@@ -2700,6 +2806,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: 'Velg dato',
     selectPlaceholder: 'Velg et element',
     selectTime: 'Velg klokkeslett',
+    showPassword: 'Vis passord',
     showSuggestions: 'Vis forslag',
     slide: 'lysbilde',
     slideLabel: '{index} av {count}',
@@ -2747,6 +2854,9 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: 'Zoekactie wissen',
     close: 'Sluiten',
+    codeDigits: {
+      other: 'Voer de {count}-cijferige code in',
+    },
     collapse: 'Samenvouwen',
     colorSwatches: 'kleurstalen',
     confirm: 'OK',
@@ -2812,6 +2922,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: 'Datum selecteren',
     selectPlaceholder: 'Selecteer een item',
     selectTime: 'Tijd selecteren',
+    showPassword: 'Wachtwoord tonen',
     showSuggestions: 'Suggesties weergeven',
     slide: 'dia',
     slideLabel: '{index} van {count}',
@@ -2859,6 +2970,9 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: 'Wyczyść zawartość wyszukiwania',
     close: 'Zamknij',
+    codeDigits: {
+      other: 'Wpisz {count}-cyfrowy kod',
+    },
     collapse: 'Zwiń',
     colorSwatches: 'Próbki kolorów',
     confirm: 'OK',
@@ -2932,6 +3046,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: 'Wybierz datę',
     selectPlaceholder: 'Wybierz element',
     selectTime: 'Wybierz godzinę',
+    showPassword: 'Pokaż hasło',
     showSuggestions: 'Wyświetlaj sugestie',
     slide: 'slajd',
     slideLabel: '{index} z {count}',
@@ -2981,6 +3096,10 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: 'Limpar pesquisa',
     close: 'Fechar',
+    codeDigits: {
+      one: 'Digite o código de {count} dígito',
+      other: 'Digite o código de {count} dígitos',
+    },
     collapse: 'Recolher',
     colorSwatches: 'Amostras de cores',
     confirm: 'OK',
@@ -3050,6 +3169,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: 'Selecione a data',
     selectPlaceholder: 'Selecione um item',
     selectTime: 'Selecione o horário',
+    showPassword: 'Mostrar senha',
     showSuggestions: 'Mostrar sugestões',
     slide: 'slide',
     slideLabel: '{index} de {count}',
@@ -3098,6 +3218,10 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: 'Limpar pesquisa',
     close: 'Fechar',
+    codeDigits: {
+      one: 'Introduza o código de {count} dígito',
+      other: 'Introduza o código de {count} dígitos',
+    },
     collapse: 'Colapsar',
     colorSwatches: 'Amostras de cores',
     confirm: 'OK',
@@ -3167,6 +3291,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: 'Selecionar a data',
     selectPlaceholder: 'Selecione um item',
     selectTime: 'Selecionar a hora',
+    showPassword: 'Mostrar palavra-passe',
     showSuggestions: 'Apresentar sugestões',
     slide: 'diapositivo',
     slideLabel: '{index} de {count}',
@@ -3215,6 +3340,11 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: 'Ştergeţi căutarea',
     close: 'Închideţi',
+    codeDigits: {
+      few: 'Introduceți codul de {count} cifre',
+      one: 'Introduceți codul de {count} cifră',
+      other: 'Introduceți codul de {count} de cifre',
+    },
     collapse: 'Restrângeți',
     colorSwatches: 'Specimene de culoare',
     confirm: 'OK',
@@ -3286,6 +3416,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: 'Selectați data',
     selectPlaceholder: 'Selectați un element',
     selectTime: 'Selectați ora',
+    showPassword: 'Afișează parola',
     showSuggestions: 'Afișare sugestii',
     slide: 'diapozitiv',
     slideLabel: '{index} din {count}',
@@ -3335,6 +3466,9 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: 'Очистить поиск',
     close: 'Закрыть',
+    codeDigits: {
+      other: 'Введите {count}-значный код',
+    },
     collapse: 'Свернуть',
     colorSwatches: 'Цветовые образцы',
     confirm: 'ОК',
@@ -3408,6 +3542,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: 'Выберите дату',
     selectPlaceholder: 'Выберите элемент',
     selectTime: 'Выберите время',
+    showPassword: 'Показать пароль',
     showSuggestions: 'Показать предложения',
     slide: 'слайд',
     slideLabel: '{index} из {count}',
@@ -3455,6 +3590,9 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: 'Vymazať vyhľadávanie',
     close: 'Zatvoriť',
+    codeDigits: {
+      other: 'Zadajte {count}-miestny kód',
+    },
     collapse: 'Zbaliť',
     colorSwatches: 'Vzorkovníky farieb',
     confirm: 'OK',
@@ -3528,6 +3666,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: 'Vyberte dátum',
     selectPlaceholder: 'Vyberte položku',
     selectTime: 'Vyberte čas',
+    showPassword: 'Zobraziť heslo',
     showSuggestions: 'Zobraziť návrhy',
     slide: 'snímka',
     slideLabel: '{index} z {count}',
@@ -3576,6 +3715,9 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: 'Počisti iskanje',
     close: 'Zapri',
+    codeDigits: {
+      other: 'Vnesite {count}-mestno kodo',
+    },
     collapse: 'Strni',
     colorSwatches: 'Barvne palete',
     confirm: 'V redu',
@@ -3649,6 +3791,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: 'Izberite datum',
     selectPlaceholder: 'Izberite element',
     selectTime: 'Izberite čas',
+    showPassword: 'Pokaži geslo',
     showSuggestions: 'Prikaži predloge',
     slide: 'diapozitiv',
     slideLabel: '{index} od {count}',
@@ -3697,6 +3840,9 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: 'Obriši pretragu',
     close: 'Zatvori',
+    codeDigits: {
+      other: 'Unesite {count}-cifreni kod',
+    },
     collapse: ' Skupi',
     colorSwatches: 'Uzorci boje',
     confirm: 'U redu',
@@ -3768,6 +3914,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: 'Izaberite datum',
     selectPlaceholder: 'Izaberite stavku',
     selectTime: 'Izaberite vreme',
+    showPassword: 'Prikaži lozinku',
     showSuggestions: 'Prikaži predloge',
     slide: 'slajd',
     slideLabel: '{index} od {count}',
@@ -3813,6 +3960,9 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: 'Rensa sökning',
     close: 'Stäng',
+    codeDigits: {
+      other: 'Ange den {count}-siffriga koden',
+    },
     collapse: 'Dölj',
     colorSwatches: 'Färgrutor',
     confirm: 'OK',
@@ -3881,6 +4031,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: 'Välj datum',
     selectPlaceholder: 'Välj en artikel',
     selectTime: 'Välj tid',
+    showPassword: 'Visa lösenord',
     showSuggestions: 'Visa förslag',
     slide: 'bild',
     slideLabel: '{index} av {count}',
@@ -3927,6 +4078,9 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: 'Aramayı temizle',
     close: 'Kapat',
+    codeDigits: {
+      other: '{count} haneli kodu girin',
+    },
     collapse: 'Daralt',
     colorSwatches: 'Renk örnekleri',
     confirm: 'Tamam',
@@ -4016,6 +4170,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: 'Tarihi seçin',
     selectPlaceholder: 'Bir öğe seçin',
     selectTime: 'Saati seçin',
+    showPassword: 'Şifreyi göster',
     showSuggestions: 'Önerileri göster',
     slide: 'slayt',
     slideLabel: '{index}/{count}',
@@ -4064,6 +4219,9 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: 'Очистити пошук',
     close: 'Закрити',
+    codeDigits: {
+      other: 'Введіть {count}-значний код',
+    },
     collapse: 'Згорнути',
     colorSwatches: 'Зразки кольорів',
     confirm: 'Гаразд',
@@ -4137,6 +4295,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: 'Виберіть дату',
     selectPlaceholder: 'Виберіть елемент',
     selectTime: 'Виберіть час',
+    showPassword: 'Показати пароль',
     showSuggestions: 'Показати пропозиції',
     slide: 'слайд',
     slideLabel: '{index} з {count}',
@@ -4183,6 +4342,9 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: '清除搜索',
     close: '关闭',
+    codeDigits: {
+      other: '请输入 {count} 位验证码',
+    },
     collapse: '折叠',
     colorSwatches: '颜色色板',
     confirm: '确定',
@@ -4247,6 +4409,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: '选择日期',
     selectPlaceholder: '选择一个项目',
     selectTime: '选择时间',
+    showPassword: '显示密码',
     showSuggestions: '显示建议',
     slide: '幻灯片',
     slideLabel: '第 {index} 项，共 {count} 项',
@@ -4291,6 +4454,9 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     },
     clearSearch: '清除搜尋條件',
     close: '關閉',
+    codeDigits: {
+      other: '請輸入 {count} 位驗證碼',
+    },
     collapse: '收合',
     colorSwatches: '色票',
     confirm: '確定',
@@ -4355,6 +4521,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     selectDate: '選取日期',
     selectPlaceholder: '選取項目',
     selectTime: '選取時間',
+    showPassword: '顯示密碼',
     showSuggestions: '顯示建議',
     slide: '投影片',
     slideLabel: '第 {index} 項，共 {count} 項',

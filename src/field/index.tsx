@@ -198,6 +198,14 @@ type FieldInputProps = Omit<
    */
   readonly endRoom?: number
   /**
+   * Whether the value reads left to right whatever the layout's direction,
+   * as a code of digits does. React Native Web sets `dir="ltr"` on the
+   * control and iOS its writing direction; Android lays digits out left to
+   * right by itself.
+   * @default false
+   */
+  readonly leftToRight?: boolean
+  /**
    * Whether the control holds several lines rather than one, the return key
    * starting a new one.
    * @default false
@@ -558,6 +566,7 @@ function FieldInput({
   chosen = '',
   described = NO_PARTS,
   endRoom = 0,
+  leftToRight = false,
   multiline = false,
   numeric = false,
   prefix,
@@ -599,7 +608,11 @@ function FieldInput({
 
   const control = (
     <TextInput
-      {...(Platform.OS === 'web' ? INHERITS_DIRECTION : undefined)}
+      {...(Platform.OS === 'web'
+        ? leftToRight
+          ? LEFT_TO_RIGHT
+          : INHERITS_DIRECTION
+        : undefined)}
       {...props}
       {...descriptionOf([
         ...affixPart(`${id}-chosen`, holdsChosen ? chosen : undefined),
@@ -632,6 +645,7 @@ function FieldInput({
         styles.input,
         colorOf(content),
         numeric ? numericOf(mono) : undefined,
+        leftToRight ? WRITTEN_LEFT_TO_RIGHT : undefined,
         multiline ? styles.inputMultiline : undefined,
         copied ? styles.inputOverCopy : extent,
         holdsChosen
@@ -1087,6 +1101,11 @@ const HIDDEN = { 'aria-hidden': true } as const
 // from its label. Null rather than left out, since left out is what it writes
 // `auto` for. React Native's types carry no `dir`.
 const INHERITS_DIRECTION = { dir: null } as const
+
+// A control whose value reads left to right in any layout: React Native Web's
+// attribute, and the writing direction iOS reads.
+const LEFT_TO_RIGHT = { dir: 'ltr' } as const
+const WRITTEN_LEFT_TO_RIGHT: TextStyle = { writingDirection: 'ltr' }
 
 // A box around a control of its own: the press lands on the box and moves
 // focus to the control, which is what a screen reader and a keyboard reach.

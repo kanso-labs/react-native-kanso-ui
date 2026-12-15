@@ -7,6 +7,7 @@ import { TextField } from '.'
 import { CloseGlyph, SearchGlyph } from '../../glyphs'
 import { useTheme } from '../../theme/scope'
 import { themedStyles } from '../../theme/styles'
+import { atWidth, largeText, rightToLeft } from '../../theming/samples'
 
 // The library's own glyphs stand in for an icon set, so the stories stay a
 // demonstration of the field alone. Each reads its colour and size from the
@@ -132,6 +133,91 @@ function Columns({ children }: { readonly children: ReactNode }) {
   return <View style={styles.columns}>{children}</View>
 }
 
+// A password field: what is typed hidden, and a toggle at the box's end that
+// shows it, its eye struck through while the password is hidden. The toggle
+// keeps one name and reports whether it is on; a press leaves focus and the
+// caret in the input. `autoComplete` passes through, so the platform offers
+// a saved password.
+const Password: Story = {
+  args: {
+    autoComplete: 'current-password',
+    defaultValue: 'Value',
+    label: 'Password',
+    passwordToggle: true,
+  },
+}
+
+// The entry for a one-time code of six digits: the platform's autofill for a
+// code sent by text message, the number pad, and the digits mono and left to
+// right. A code pasted with a space or a hyphen goes in as its digits.
+const OneTimeCode: Story = {
+  args: {
+    defaultValue: '123456',
+    description: 'Supporting line',
+    label: 'Code',
+    oneTimeCode: 6,
+  },
+}
+
+function Presets() {
+  return (
+    <Columns>
+      <Column>
+        <TextField
+          autoComplete="current-password"
+          defaultValue="Value"
+          label="Password"
+          passwordToggle
+        />
+      </Column>
+      <Column>
+        <TextField defaultValue="123456" label="Code" oneTimeCode={6} />
+      </Column>
+    </Columns>
+  )
+}
+
+// Right to left, the toggle at the box's start edge, which is the left, and
+// the code still reading left to right.
+const PresetsRightToLeft: Story = {
+  decorators: [rightToLeft],
+  render: () => <Presets />,
+}
+
+// At a large text size in a phone's column the box grows with its line, the
+// toggle keeps its place, and the code's six digits stay whole.
+const PresetsLargeText: Story = {
+  decorators: [atWidth('phone'), largeText],
+  render: () => <Presets />,
+}
+
+// Labels and a supporting line longer than the column wrap rather than
+// being cut off, beside the toggle and above the code.
+const PresetsLongLabels: Story = {
+  decorators: [atWidth('phone')],
+  render: () => (
+    <Columns>
+      <Column>
+        <TextField
+          autoComplete="new-password"
+          defaultValue="Value"
+          description="A supporting line long enough to need a second line"
+          label={LONG_LABEL}
+          passwordToggle
+        />
+      </Column>
+      <Column>
+        <TextField
+          defaultValue="123456"
+          description="A supporting line long enough to need a second line"
+          label={LONG_LABEL}
+          oneTimeCode={6}
+        />
+      </Column>
+    </Columns>
+  ),
+}
+
 // A label above the box wraps rather than being cut off, so a long or
 // translated one stays whole, with or without a trailing icon in the box.
 const LongLabels: Story = {
@@ -157,6 +243,11 @@ export {
   Empty,
   LongLabels,
   Numeric,
+  OneTimeCode,
+  Password,
+  PresetsLargeText,
+  PresetsLongLabels,
+  PresetsRightToLeft,
   ReadOnly,
   WithCharacterCount,
   WithDescription,
