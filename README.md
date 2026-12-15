@@ -1374,6 +1374,57 @@ clock counting down, or an amount toward a goal. It takes kanso-ui's props.
   from kanso-ui-core 0.10.0, are type roles here as everywhere else, so
   `useTypeRole('tFigureHero')` reads them.
 
+### KeyValueList
+
+`KeyValueList` is new, kanso-ui's label and value pairs for the details of one
+thing: a token's access and expiry, a build's version and licence. It takes
+kanso-ui's props.
+
+```tsx
+<KeyValueList
+  aria-label="Build details"
+  items={[
+    { label: 'Access', value: 'Read and change' },
+    {
+      label: 'Expires',
+      tag: <Tag tone="caution">Expires in 9 days</Tag>,
+      value: '2026-12-14',
+    },
+    { isFigure: true, label: 'Version', value: '2.8.1' },
+    {
+      copyValue: 'b7e1c04f9a2d',
+      isFigure: true,
+      label: 'Commit',
+      value: 'b7e1c04f9a2d',
+    },
+  ]}
+/>
+```
+
+- **What it draws:** each label in `ink-muted` beside its value in `ink`, at
+  `t-label`'s 13/18 at the regular weight, a figure in `t-figure-small` with
+  tabular figures, a Tag 8dp after its value, and a Copy button at the end of a
+  pair with `copyValue`. The label column is the widest label, at least 96dp and
+  at most 40% of the list; a longer label wraps.
+- **Beside on a wide list, above on a narrow one.** Below 286dp, or below 22
+  times the list's own text, each label stands above its value. The text is the
+  type role's size times the device's font scale, so the largest text sizes
+  stack it at a wider width. Nothing is truncated.
+- **A screen reader reads each pair as one element**, label then value, the
+  Tag's words included, then the pair's Copy button, named "Copy Commit" and
+  "Copied Commit" while it confirms. The value stays out of its name. A name for
+  the list makes it a group.
+- **The Copy button is CopyField's**, from the same module, so the two say and
+  do the same, and it needs expo-clipboard as CopyField does: without it a pair
+  draws no button.
+- **Where it differs from the web:** React Native has no description list, no
+  grid and no container query. Each pair is one `accessible` view rather than a
+  `dt` and `dd`, the label column lines up by measure, and the list decides
+  where its labels go from its own width rather than a container query. A pair
+  with a Copy button is 48dp tall, the button's touch target, which sits in the
+  layout because Android delivers no touch outside a view's parent; web's is the
+  button's 32px.
+
 ### ReorderableList
 
 `ReorderableList` is new, kanso-ui's rows a reader puts in order: a playlist, a

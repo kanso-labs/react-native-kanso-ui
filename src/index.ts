@@ -176,6 +176,11 @@ export type {
   InlineAlertProps,
   InlineAlertTone,
 } from './components/inline-alert'
+export { KeyValueList } from './components/key-value-list'
+export type {
+  KeyValueListItem,
+  KeyValueListProps,
+} from './components/key-value-list'
 export { Keycap } from './components/keycap'
 export type { KeycapProps } from './components/keycap'
 export { Link } from './components/link'

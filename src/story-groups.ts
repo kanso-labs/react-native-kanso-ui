@@ -91,6 +91,7 @@ const COMPONENT_GROUP: Readonly<Partial<Record<string, ComponentGroup>>> = {
   IconButton: 'Actions',
   InlineAlert: 'Status',
   Keycap: 'Content',
+  KeyValueList: 'Content',
   Link: 'Actions',
   List: 'Content',
   ListBox: 'Selection',
