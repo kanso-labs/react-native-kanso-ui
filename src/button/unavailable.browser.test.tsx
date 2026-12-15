@@ -78,6 +78,20 @@ async function mounted(name: string, element: ReactElement, width = 360) {
   return container
 }
 
+// The text a browser names an element by from its content: every text in
+// it but those inside an `aria-hidden` element.
+function nameFromContentOf(element: HTMLElement) {
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+  const texts: string[] = []
+
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    if (node.parentElement?.closest('[aria-hidden="true"]') === null) {
+      texts.push(node.textContent ?? '')
+    }
+  }
+  return texts.join('').trim()
+}
+
 // A frame for React Native Web to apply the styles a render set, and one for
 // the browser to lay them out, once the fonts load.
 async function settled() {
@@ -164,7 +178,9 @@ describe('an unavailable button in the tab order', () => {
     const icon = elementOf(container, 'icon')
 
     expect(descriptionOf(button)).toBe(REASON)
-    expect(button.getAttribute('aria-label')).toBe('Search')
+    // Named by its content, as web's is, with the reason hidden from it.
+    expect(button.hasAttribute('aria-label')).toBe(false)
+    expect(nameFromContentOf(button)).toBe('Search')
     expect(descriptionOf(icon)).toBe(REASON)
     expect(icon.getAttribute('aria-label')).toBe('Search')
   })
