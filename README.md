@@ -1619,6 +1619,33 @@ out and says nothing.
   only while it holds. In a selecting ButtonGroup a button with a reason is
   disabled instead, and still draws and is described by its reason.
 
+### EmptyState's detail line
+
+A done EmptyState, a list emptied, takes `detail`, kanso-ui's second line under
+the sentence: what was just done, or where to go next.
+
+```tsx
+<EmptyState description="Nothing left here" detail="The last one was done just now." kind="done" />
+<EmptyState
+  description="Nothing left here"
+  detail={<>Next: <Link href="/next">Label</Link></>}
+  kind="done"
+/>
+```
+
+- **What it draws:** the line in `ink-muted` at `t-body-small`, under the
+  sentence and starting where it starts, beside the check, at the check's side
+  right to left. The row grows from 56dp to the 72dp ListItem's two-line row
+  takes, and further at a large text size: neither line is ever cut short.
+- **What it holds:** it is a Text, so words and nested Text, a `Link` among
+  them, as web's `<p>` takes phrasing content; a view inside it is not drawn as
+  one. A Link there is read as a link by its name and takes its press as any
+  Link does.
+- **Leaving it out:** `''`, `null`, `false` and `undefined` draw nothing and
+  keep the one-line row, so `detail={next && …}` works.
+- **Only `done` takes it.** `detail` on `first`, `status` or the inline row is a
+  type error.
+
 ### Upgrading to a product's own colour
 
 From 0.20.0 the library carries no product's colours. `ThemeScope`'s `product`

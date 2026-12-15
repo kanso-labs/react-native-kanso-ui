@@ -7,7 +7,9 @@ import type { KuiTheme } from '../../tokens/defaults'
 import { EmptyState } from '.'
 import { PersonGlyph } from '../../glyphs'
 import { ThemeScope } from '../../theme-scope'
+import { atWidth, largeText, rightToLeft } from '../../theming/samples'
 import { Card } from '../card'
+import { Link } from '../link'
 import { Stack } from '../stack'
 
 const styles = StyleSheet.create({
@@ -24,6 +26,13 @@ const styles = StyleSheet.create({
 const noop = () => {}
 const ADD = { label: 'Label', onPress: noop }
 const PERSON = <PersonGlyph />
+
+// A second line that leads somewhere: words, then a link to what comes next.
+const LINKED_DETAIL = (
+  <>
+    Next: <Link href="#next">Label</Link>
+  </>
+)
 
 // A part of an app with colours of its own, as a module's scope hands them:
 // the accent pair pointed at the positive one and the container at the
@@ -68,6 +77,79 @@ const Done: Story = {
   ),
 }
 
+// A list emptied, with a second line under the sentence: once as plain
+// words, once holding a link to what comes next. The row grows to its
+// two-line height either way.
+const DoneWithDetail: Story = {
+  render: () => (
+    <Stack gap="md" style={styles.width}>
+      <Card padding="none" variant="outlined">
+        <EmptyState
+          description="Nothing left here"
+          detail="The last one was done just now."
+          kind="done"
+        />
+      </Card>
+      <Card padding="none" variant="outlined">
+        <EmptyState
+          description="Nothing left here"
+          detail={LINKED_DETAIL}
+          kind="done"
+        />
+      </Card>
+    </Stack>
+  ),
+}
+
+// The two lines with long words, at a phone's width, wrapping rather than
+// cut off.
+const DoneWithDetailLongWords: Story = {
+  decorators: [atWidth('phone')],
+  render: () => (
+    <Card padding="none" variant="outlined">
+      <EmptyState
+        description="Everything in this list has been taken care of"
+        detail={
+          <>
+            Internationalisation, accessibility and documentation are next:{' '}
+            <Link href="#next">Open the next list</Link>
+          </>
+        }
+        kind="done"
+      />
+    </Card>
+  ),
+}
+
+// The two lines right to left: the check at the right, the lines beside it.
+const DoneWithDetailRightToLeft: Story = {
+  decorators: [rightToLeft],
+  render: () => (
+    <Card padding="none" style={styles.width} variant="outlined">
+      <EmptyState
+        description="Nothing left here"
+        detail={LINKED_DETAIL}
+        kind="done"
+      />
+    </Card>
+  ),
+}
+
+// The two lines at a large text size, the row growing past 72dp to hold
+// them.
+const DoneWithDetailLargeText: Story = {
+  decorators: [largeText],
+  render: () => (
+    <Card padding="none" style={styles.width} variant="outlined">
+      <EmptyState
+        description="Nothing left here"
+        detail={LINKED_DETAIL}
+        kind="done"
+      />
+    </Card>
+  ),
+}
+
 // A screen that cannot show what it was opened for.
 const Status: Story = {
   args: {
@@ -99,6 +181,16 @@ const InAScope: Story = {
   ),
 }
 
-export { Default, Done, InAScope, Inline, Status }
+export {
+  Default,
+  Done,
+  DoneWithDetail,
+  DoneWithDetailLargeText,
+  DoneWithDetailLongWords,
+  DoneWithDetailRightToLeft,
+  InAScope,
+  Inline,
+  Status,
+}
 
 export default meta
