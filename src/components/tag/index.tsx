@@ -36,6 +36,16 @@ import { useTypeRole, useWeightFace } from '../../typography/roles'
 // `accent-soft` its quiet container. Avatar's page names its soft fill
 // `accent`, so the same word draws differently on the two components.
 //
+// The `dashed` variant is the tag for what is not settled yet: no fill, a 1dp
+// dashed `outline` border and `ink` words, at the filled tag's height, width
+// and type, with a glyph that says how it is unsettled, a cloud for not sent
+// or a clock for not joined. It reads by its outline and its glyph, never by
+// colour, so it takes the `neutral` tone alone and the types refuse any
+// other. A state that needs a look is the `caution` tone with a glyph
+// instead, and the two sit side by side. The border comes out of the
+// padding, 9dp beside it and 4dp above and below, so a dashed tag is as wide
+// and as tall as a filled one with the same words.
+//
 // Material Design's `primary` tone and `outlined` variant are deprecated, as
 // on web. They draw the `accent-soft` tone and the filled tag, and say so once
 // in development.
@@ -51,7 +61,9 @@ import { useTypeRole, useWeightFace } from '../../typography/roles'
 // a 1dp border in `ink`, which the mode recolours, as web's draws one in
 // `CanvasText`. Unlike web's, which keeps its padding beside the border and
 // grows 2dp wider, it gives the border's width back out of the padding, so a
-// tag keeps its size whatever the mode. iOS and Android have no such mode.
+// tag keeps its size whatever the mode. A dashed tag keeps its border dashed
+// there, so it stays apart from a filled one in that mode too. iOS and
+// Android have no such mode.
 //
 // A line of `t-caption` is 16dp, so 5dp above and below it makes the 26dp
 // pill: one line is exactly 26dp, and words that wrap or a large text size
@@ -64,6 +76,8 @@ const INLINE_PADDING = 10
 // How far the icon is tucked into the padding before it.
 const ICON_TUCK = 2
 const FORCED_BORDER = 1
+// The dashed tag's border, given back out of the padding as the forced one is.
+const DASHED_BORDER = 1
 
 const styles = StyleSheet.create({
   label: {
@@ -85,6 +99,16 @@ const stylesOf = themedStyles(({ colors, radii, sizing, spacing }) =>
       minHeight: HEIGHT,
       paddingHorizontal: INLINE_PADDING,
       paddingVertical: BLOCK_PADDING,
+    },
+    // What is not settled yet: an outline and no fill. Applied after the
+    // tone, so its transparent fill wins over the neutral container.
+    dashed: {
+      backgroundColor: 'transparent',
+      borderColor: colors.outline,
+      borderStyle: 'dashed',
+      borderWidth: DASHED_BORDER,
+      paddingHorizontal: INLINE_PADDING - DASHED_BORDER,
+      paddingVertical: BLOCK_PADDING - DASHED_BORDER,
     },
     forced: {
       borderColor: colors.ink,
@@ -128,7 +152,9 @@ const tonesOf = themedStyles(
 // `accent-soft`.
 type DrawnTone = Exclude<TagTone, 'primary'>
 
-type TagProps = ViewProps & {
+// What every tag takes, whichever look it has. Shared through one type, so
+// the props table describes each prop once.
+type TagBaseProps = ViewProps & {
   /**
    * What the tag says. A string or a number is drawn as its words, and runs
    * of them as one label; anything else is drawn as given, handed the tag's
@@ -138,10 +164,21 @@ type TagProps = ViewProps & {
   /**
    * An icon before the words, which the words already say: hidden from a
    * screen reader. It takes the tag's colour and Kanso's small icon size,
-   * 16dp, through `useIconStyle()`.
+   * 16dp, through `useIconStyle()`. A dashed tag wants one, to say how it is
+   * not settled: a cloud for not sent, a clock for not joined.
    */
   readonly icon?: ReactNode
   readonly ref?: Ref<ComponentRef<typeof View>>
+}
+
+// The dashed tag, whose tone is `neutral` alone.
+type TagDashedProps = {
+  readonly tone?: 'neutral'
+  readonly variant: 'dashed'
+}
+
+// The filled tag, in any tone.
+type TagFilledProps = {
   /**
    * Which state the tag names. `neutral` states without ranking, an
    * attribute; `accent` spends the product colour, and is for "Now" alone;
@@ -158,13 +195,20 @@ type TagProps = ViewProps & {
    */
   readonly tone?: TagTone
   /**
-   * Kanso's tag is filled, so `outlined` draws the filled tag and warns once
-   * in development.
+   * How the tag is drawn. `filled` is the tone's container; `dashed` is an
+   * outline with no fill, for what is not settled yet, something not sent or
+   * not joined, with a glyph that says how, beside the `caution` tone and a
+   * glyph for what needs a look. A dashed tag takes the `neutral` tone alone,
+   * since it reads by its outline and glyph rather than by colour.
+   *
+   * `outlined` is deprecated, draws the filled tag, and warns once in
+   * development.
    * @default 'filled'
-   * @deprecated Leave `variant` out: the tag is filled.
    */
-  readonly variant?: TagVariant
+  readonly variant?: Exclude<TagVariant, 'dashed'>
 }
+
+type TagProps = TagBaseProps & (TagDashedProps | TagFilledProps)
 
 type TagTone =
   | 'accent'
@@ -176,7 +220,7 @@ type TagTone =
   | 'positive'
   | 'primary'
 
-type TagVariant = 'filled' | 'outlined'
+type TagVariant = 'dashed' | 'filled' | 'outlined'
 
 /** One tone's styles: the fill, the words' colour, and that colour alone. */
 type ToneStyles = {
@@ -247,6 +291,9 @@ function iconStyleOf(color: string, size: number): IconStyle {
  * <Tag icon={<ClockGlyph />} tone="caution">
  *   Late
  * </Tag>
+ * <Tag icon={<CloudUploadGlyph />} variant="dashed">
+ *   Not sent yet
+ * </Tag>
  * ```
  *
  * The words are set at 12/16 and weight 700 in tabular figures, on one line
@@ -265,7 +312,6 @@ function Tag({
   icon,
   style,
   tone = 'neutral',
-  // oxlint-disable-next-line typescript/no-deprecated -- read only to warn that it is deprecated
   variant = 'filled',
   ...props
 }: TagProps) {
@@ -297,6 +343,7 @@ function Tag({
       style={composeStyles<ViewStyle>(
         own.base,
         toned.container,
+        variant === 'dashed' ? own.dashed : undefined,
         forced ? own.forced : undefined,
         style,
       )}

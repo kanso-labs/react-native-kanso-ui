@@ -11,7 +11,7 @@ import { ThemeScope } from '../../theme-scope'
 import { LARGE_TEXT, RIGHT_TO_LEFT } from '../../theming/samples'
 
 // The tag's measurements, which need layout: Kanso's 26dp pill and its 10dp
-// sides, the 16dp icon tucked 2dp into them at the start edge, either way
+// sides, which a dashed tag keeps with its border inside them, the 16dp icon tucked 2dp into them at the start edge, either way
 // round, and words that wrap inside the pill rather than run past a phone's
 // column or be cut off, at the default text size and at a large one. Jest
 // lays nothing out, so this is pinned here, in Chromium through
@@ -147,6 +147,81 @@ describe("the tag's layout", () => {
       expect(tag.width).toBeLessThanOrEqual(NARROW)
       expect(tag.height).toBeGreaterThan(26)
       // 5dp between the words and the fill's top and bottom edges.
+      expect(Math.round(box.top - tag.top)).toBe(5)
+      expect(Math.round(tag.bottom - box.bottom)).toBe(5)
+      expect(words.scrollWidth).toBeLessThanOrEqual(words.clientWidth)
+      expect(words.textContent).toBe(LONG)
+    },
+  )
+
+  // The dashed tag's border comes out of the padding, so it is the filled
+  // tag's size with the same words, its icon and words where the filled
+  // tag's are.
+  it("is a filled tag's size, with its border inside the padding", async () => {
+    const container = await mounted(
+      'tag-dashed',
+      <View style={AT_OWN_WIDTH}>
+        <Tag icon={CLOCK} testID="tag" variant="dashed">
+          Not joined yet
+        </Tag>
+        <Tag icon={CLOCK} testID="filled">
+          Not joined yet
+        </Tag>
+      </View>,
+    )
+    const { icon, tag, words } = partsOf(container)
+    const text = words.getBoundingClientRect()
+    const filled = elementOf(container, 'filled').getBoundingClientRect()
+
+    expect(getComputedStyle(elementOf(container, 'tag')).borderTopStyle).toBe(
+      'dashed',
+    )
+    expect(tag.height).toBe(26)
+    expect(tag.width).toBe(filled.width)
+    expect(icon.left - tag.left).toBe(8)
+    expect(tag.right - text.right).toBe(10)
+  })
+
+  it("puts a dashed tag's icon on the right, right to left", async () => {
+    const container = await mounted(
+      'tag-dashed-rtl',
+      <View {...RIGHT_TO_LEFT} style={AT_OWN_WIDTH}>
+        <Tag icon={CLOCK} testID="tag" variant="dashed">
+          Not joined yet
+        </Tag>
+      </View>,
+    )
+    const { icon, tag, words } = partsOf(container)
+    const text = words.getBoundingClientRect()
+
+    expect(tag.right - icon.right).toBe(8)
+    expect(icon.left).toBeGreaterThan(text.right)
+    expect(text.left - tag.left).toBe(10)
+  })
+
+  it.each([
+    ['the default text size', {}],
+    ['a large text size', LARGE_TEXT],
+  ] as const)(
+    "wraps a dashed tag's long words inside its outline, at %s",
+    async (name, theme) => {
+      const container = await mounted(
+        `tag-dashed-long-${name}`,
+        <ThemeScope theme={theme}>
+          <View style={AT_OWN_WIDTH}>
+            <Tag icon={CLOCK} testID="tag" variant="dashed">
+              {LONG}
+            </Tag>
+          </View>
+        </ThemeScope>,
+        NARROW,
+      )
+      const { tag, words } = partsOf(container)
+      const box = words.getBoundingClientRect()
+
+      expect(tag.width).toBeLessThanOrEqual(NARROW)
+      expect(tag.height).toBeGreaterThan(26)
+      // The 1dp border and 4dp of padding, the filled tag's 5dp.
       expect(Math.round(box.top - tag.top)).toBe(5)
       expect(Math.round(tag.bottom - box.bottom)).toBe(5)
       expect(words.scrollWidth).toBeLessThanOrEqual(words.clientWidth)
