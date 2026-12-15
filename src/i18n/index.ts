@@ -55,19 +55,6 @@ const RTL_LANGUAGES = new Set([
 ])
 
 /**
- * A column's width as its resize handle reads it, "120 pixels" in English,
- * in `locale` or the device's, with the width in the locale's digits.
- */
-function columnSizeFor(value: number, locale?: string): string {
-  const resolved = localeOf(locale)
-
-  return messagesFor(resolved).table.columnSize.replace(
-    '{value}',
-    formatCount(value, resolved),
-  )
-}
-
-/**
  * What a one-time code of `count` digits says once it has been left short or
  * holding more than digits, "Enter the 6-digit code" in English, in `locale`
  * or the device's: the length in the locale's digits, in the plural form its
@@ -79,6 +66,19 @@ function codeDigitsFor(count: number, locale?: string): string {
   const form = forms[pluralOf(resolved, count)] ?? forms.other
 
   return form.replace('{count}', formatCount(count, resolved))
+}
+
+/**
+ * A column's width as its resize handle reads it, "120 pixels" in English,
+ * in `locale` or the device's, with the width in the locale's digits.
+ */
+function columnSizeFor(value: number, locale?: string): string {
+  const resolved = localeOf(locale)
+
+  return messagesFor(resolved).table.columnSize.replace(
+    '{value}',
+    formatCount(value, resolved),
+  )
 }
 
 /**
