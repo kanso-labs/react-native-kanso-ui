@@ -282,14 +282,14 @@ const UnavailableLongWords: Story = {
   render: () => (
     <Stack align="start" gap="md">
       <Button icon={CLOUD_OFF} unavailableReason="Needs a connection">
-        Invite link
+        Share link
       </Button>
       <Button
         icon={CLOUD_OFF}
         unavailableReason="Waiting for a connection to come back before it can be sent"
         variant="outlined"
       >
-        Send the invitation
+        Send the file
       </Button>
     </Stack>
   ),
@@ -321,7 +321,7 @@ const UnavailableLargeText: Story = {
         Search
       </Button>
       <Button unavailableReason="Needs a connection" variant="outlined">
-        Invite link
+        Share link
       </Button>
     </Stack>
   ),

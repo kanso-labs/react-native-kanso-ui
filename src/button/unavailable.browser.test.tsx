@@ -247,7 +247,7 @@ describe("an unavailable button's layout", () => {
               testID="unavailable"
               unavailableReason={LONG_REASON}
             >
-              Send the invitation
+              Send the file
             </Button>
           </View>
         </ThemeScope>,
@@ -255,7 +255,7 @@ describe("an unavailable button's layout", () => {
       )
       const button = elementOf(container, 'unavailable')
       const box = button.getBoundingClientRect()
-      const label = textOf(container, 'Send the invitation')
+      const label = textOf(container, 'Send the file')
       const reason = textOf(container, LONG_REASON)
 
       expect(box.width).toBeLessThanOrEqual(NARROW)
