@@ -579,7 +579,7 @@ function TextField({
         {...(length === undefined ? undefined : codeInputOf())}
         {...props}
         {...(passwordToggle
-          ? { ...PLAIN_TEXT, secureTextEntry: !shown }
+          ? { ...PLAIN_TEXT, secureTextEntry: !shown.value }
           : undefined)}
         {...focus.handlers}
         aria-label={label}
@@ -663,11 +663,17 @@ function useShownPassword(control: {
 }) {
   const [value, setValue] = useState(false)
   const selection = useRef<null | Selection>(null)
+  // What the input showed when the caret was last put back, so it is put
+  // back only once the password has turned over, and not as the field opens.
+  const turned = useRef(value)
 
   useEffect(() => {
+    const changed = turned.current !== value
+    turned.current = value
     const input = control.current
     const kept = selection.current
     if (
+      changed &&
       Platform.OS !== 'web' &&
       input !== null &&
       kept !== null &&

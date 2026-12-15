@@ -143,9 +143,7 @@ describe('a password field', () => {
     await renderField({ passwordToggle: true })
     const pathOf = () =>
       toggle()
-        .queryAll((node) => node.type === 'RNSVGPath', {
-          includeHiddenElements: true,
-        })
+        .queryAll((node) => node.type === 'RNSVGPath')
         .map((node): unknown => node.props.d)
         .at(0)
     const hidden = pathOf()
@@ -196,9 +194,7 @@ describe('a password field', () => {
     jest.replaceProperty(Platform, 'OS', 'web')
     await renderField({ passwordToggle: true })
     const preventDefault = jest.fn()
-    const wrapper = toggle().parent
-
-    wrapper?.props.onMouseDown({ preventDefault })
+    await fireEvent(toggle(), 'mouseDown', { preventDefault })
 
     expect(preventDefault).toHaveBeenCalledTimes(1)
   })
