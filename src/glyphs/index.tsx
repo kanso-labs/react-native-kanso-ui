@@ -41,8 +41,10 @@ import { glyphStyles } from './styles'
 // Material Symbols on their 24-unit grid, which is what the checkbox page draws
 // at 18dp, the icon buttons page at 20 and the search, menus, date picker and
 // time picker pages at 24. The package is a devDependency, so the build writes
-// them into dist. The pause a progress ring draws is the one exception, written
-// here as kanso-ui writes it until kanso-ui-core carries it; see `PAUSE_PATH`.
+// them into dist. The pause a progress ring draws, and the handle and the swap
+// a reorderable list draws, are the exceptions, written here as kanso-ui
+// writes them until kanso-ui-core carries them; see `PAUSE_PATH`,
+// `DRAG_INDICATOR_PATH` and `SWAP_VERT_PATH`.
 
 type GlyphProps = {
   /** The fill. Defaults to the colour of the slot the glyph sits in. */
@@ -239,6 +241,21 @@ function MinusGlyph(props: GlyphProps) {
 
 const IndeterminateGlyph = MinusGlyph
 
+// What a reorderable list's handle draws: two columns of three dots. Drawn
+// here until kanso-ui-core carries the path, as kanso-ui draws it; Material
+// Symbols' drag indicator on the same grid. It is symmetric, so it does not
+// mirror.
+const DRAG_INDICATOR_PATH =
+  'M9 20q-.825 0-1.412-.587T7 18t.588-1.412T9 16t1.413.588T11 18t-.587 1.413T9 20m6 0q-.825 0-1.412-.587T13 18t.588-1.412T15 16t1.413.588T17 18t-.587 1.413T15 20m-6-6q-.825 0-1.412-.587T7 12t.588-1.412T9 10t1.413.588T11 12t-.587 1.413T9 14m6 0q-.825 0-1.412-.587T13 12t.588-1.412T15 10t1.413.588T17 12t-.587 1.413T15 14M9 8q-.825 0-1.412-.587T7 6t.588-1.412T9 4t1.413.588T11 6t-.587 1.413T9 8m6 0q-.825 0-1.412-.587T13 6t.588-1.412T15 4t1.413.588T17 6t-.587 1.413T15 8'
+
+function DragIndicatorGlyph(props: GlyphProps) {
+  return (
+    <Glyph {...props}>
+      <Path d={DRAG_INDICATOR_PATH} />
+    </Glyph>
+  )
+}
+
 // What a paused progress ring draws before its word: two upright bars. Drawn
 // here until kanso-ui-core carries the path, as kanso-ui draws it; it is
 // Material Symbols' filled pause on the same grid.
@@ -251,6 +268,13 @@ function PauseGlyph(props: GlyphProps) {
     </Glyph>
   )
 }
+
+// What a reorderable list's status line draws while a row moves: an arrow up
+// beside an arrow down. Drawn here until kanso-ui-core carries the path, as
+// kanso-ui draws it; Material Symbols' swap vert on the same grid. Up and
+// down do not flip, so it does not mirror.
+const SWAP_VERT_PATH =
+  'M8 13V5.825L5.425 8.4L4 7l5-5l5 5l-1.425 1.4L10 5.825V13zm7 9l-5-5l1.425-1.4L14 18.175V11h2v7.175l2.575-2.575L20 17z'
 
 // What an avatar with no name to take initials from draws: Material Design's
 // anonymous person, a head over shoulders.
@@ -278,6 +302,14 @@ function SearchGlyph(props: GlyphProps) {
   )
 }
 
+function SwapVertGlyph(props: GlyphProps) {
+  return (
+    <Glyph {...props}>
+      <Path d={SWAP_VERT_PATH} />
+    </Glyph>
+  )
+}
+
 // What an inline alert that warns leads with: an exclamation mark in a
 // filled triangle, an outline of its own, so it differs from the error glyph
 // by its shape as well as by its colour.
@@ -301,6 +333,7 @@ export {
   ChevronEndGlyph,
   ClockGlyph,
   CloseGlyph,
+  DragIndicatorGlyph,
   ErrorGlyph,
   IndeterminateGlyph,
   InfoGlyph,
@@ -310,6 +343,7 @@ export {
   PersonGlyph,
   PlusGlyph,
   SearchGlyph,
+  SwapVertGlyph,
   WarningGlyph,
 }
 export type { GlyphProps }

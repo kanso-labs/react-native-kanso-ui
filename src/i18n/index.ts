@@ -1,4 +1,4 @@
-import type { LibraryMessages } from './messages'
+import type { CountForms, LibraryMessages } from './messages'
 
 import { formatCount } from '../number/count'
 import { localeOf } from '../number/locale'
@@ -168,20 +168,8 @@ const separators = new Map<string, string>()
  */
 function countOfFor(part: number, count: number, locale?: string): string {
   const resolved = localeOf(locale)
-  const message = messagesFor(resolved).countOf
-  const written = formatCount(part, resolved)
 
-  if (typeof message === 'string') {
-    return message
-      .replace('{part}', written)
-      .replace('{count}', formatCount(count, resolved))
-  }
-  const of =
-    Number.isInteger(count) && count >= 1 ? message.forms[count - 1] : undefined
-
-  return of === undefined
-    ? `${written}/${formatCount(count, resolved)}`
-    : message.pattern.replace('{part}', written).replace('{of}', of)
+  return outOfFor(messagesFor(resolved).countOf, part, count, resolved)
 }
 
 /**
@@ -240,6 +228,30 @@ function messagesFor(locale?: string): LibraryMessages {
   return messages
 }
 
+// A part out of a count in `message`'s words: a pattern of `{part}` and
+// `{count}`, or a case of the whole count looked up in `forms`, in figures
+// past the eight it names.
+function outOfFor(
+  message: CountForms | string,
+  part: number,
+  count: number,
+  resolved: string,
+): string {
+  const written = formatCount(part, resolved)
+
+  if (typeof message === 'string') {
+    return message
+      .replace('{part}', written)
+      .replace('{count}', formatCount(count, resolved))
+  }
+  const of =
+    Number.isInteger(count) && count >= 1 ? message.forms[count - 1] : undefined
+
+  return of === undefined
+    ? `${written}/${formatCount(count, resolved)}`
+    : message.pattern.replace('{part}', written).replace('{of}', of)
+}
+
 // The plural form a count takes in `locale`. Hermes has no
 // `Intl.PluralRules`, and where it is missing a count of one takes the
 // singular and any other the plural, which is English's rule.
@@ -250,6 +262,27 @@ function pluralOf(locale: string, count: number) {
   }
 
   return new Intl.PluralRules(locale).select(count)
+}
+
+/**
+ * A ReorderableList row's place, "3 of 5" in English, in `locale` or the
+ * device's, in the locale's digits: an ordinal where Japanese, Korean and
+ * Chinese write one, and the meter's case of the count in Finnish, Estonian
+ * and Turkish, in figures past the eight those name.
+ */
+function reorderPositionFor(
+  position: number,
+  count: number,
+  locale?: string,
+): string {
+  const resolved = localeOf(locale)
+
+  return outOfFor(
+    messagesFor(resolved).reorderPosition,
+    position,
+    count,
+    resolved,
+  )
 }
 
 /**
@@ -313,6 +346,7 @@ export {
   listSeparatorFor,
   messagesFor,
   nowFor,
+  reorderPositionFor,
   resultsFor,
   slideLabelFor,
   sortedFor,

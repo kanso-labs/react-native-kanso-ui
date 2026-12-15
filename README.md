@@ -1425,6 +1425,60 @@ kanso-ui's props.
   layout because Android delivers no touch outside a view's parent; web's is the
   button's 32px.
 
+### ReorderableList
+
+`ReorderableList` is new, kanso-ui's rows a reader puts in order: a playlist, a
+dashboard's widgets, a set of tabs. It takes kanso-ui's props, and one more,
+`scrollRef`.
+
+```tsx
+const [rows, setRows] = useState([
+  { id: 'first', label: 'First item' },
+  { id: 'second', label: 'Second item' },
+  { id: 'third', label: 'Third item' },
+])
+
+<ReorderableList
+  aria-label="Order"
+  items={rows}
+  onMove={({ keys }) => {
+    setRows((current) => keys.flatMap((key) => current.filter((row) => row.id === key)))
+  }}
+/>
+```
+
+- **What it draws:** each row at least 64dp tall, a divider above all but the
+  first, holding a drag handle, the row's glyph at 24dp, its name in
+  `t-body-strong` over its place, "3 of 5", in `t-label` and `ink-muted`, and
+  move up and move down buttons, the first row's up and the last row's down
+  disabled. A dragged row lies on `surface` inside a 2dp `accent` outline,
+  reaching 8dp past the list either side, and a status line under the list says
+  where it is.
+- **It is controlled.** The list calls `onMove` once for each move, with `from`,
+  `to`, the row's `id` and every id in the new order as `keys`, and draws the
+  order it is handed next. A drag that ends where it began, or that the platform
+  cancels, calls nothing.
+- **A screen reader reads each row as one element**, its name and its place,
+  with a "Move First item up" and a "Move First item down" action, leaving out
+  the one an end disables, so VoiceOver's actions rotor and TalkBack's actions
+  menu move a row without finding the buttons. After a move the list says "First
+  item: now 3 of 5." once, and focus stays on the button that moved the row, or
+  goes to the row's other arrow where an end has disabled that one.
+- **In a ScrollView, pass its ref as `scrollRef`.** A drag then turns the scroll
+  view's scrolling off until the finger lifts, so Android cannot take the pan
+  for a scroll, and scrolls it while the finger is near its top or bottom edge.
+  Without it a drag never scrolls.
+- **Under reduced motion** the rows jump to their places rather than sliding.
+- **Where it differs from the web:** a drag is a finger's alone, through React
+  Native's PanResponder, so the list takes no gesture library. iOS and Android
+  have no Space key to pick a row up with, so the handle is hidden from
+  assistive technology, and the up and down buttons and the row's actions are
+  the single-pointer alternative. `instructions`, and the `handle` and
+  `useArrows` words, describe the web's keyboard handle; the list takes them so
+  both libraries accept the same props, and reads nothing from them on iOS and
+  Android. iOS has no live region, so during a drag the list announces each new
+  place there, once per place.
+
 ### Upgrading to a product's own colour
 
 From 0.20.0 the library carries no product's colours. `ThemeScope`'s `product`

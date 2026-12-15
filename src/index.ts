@@ -321,6 +321,13 @@ export type {
 } from './components/radio-group'
 export { RangeCalendar } from './components/range-calendar'
 export type { RangeCalendarProps } from './components/range-calendar'
+export { ReorderableList } from './components/reorderable-list'
+export type {
+  ReorderableListItem,
+  ReorderableListLabels,
+  ReorderableListMove,
+  ReorderableListProps,
+} from './components/reorderable-list'
 export { SearchField } from './components/search-field'
 export type { SearchFieldProps } from './components/search-field'
 export { SearchView, SearchViewContent } from './components/search-view'
