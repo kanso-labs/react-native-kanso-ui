@@ -102,7 +102,10 @@ describe('a password field', () => {
     await fireEvent.press(toggle())
 
     expect(toggle().props.accessibilityState).toMatchObject({ selected: true })
-    expect(toggle().props['aria-label']).toBe('Show password')
+    expect(screen.getAllByRole('button', { name: 'Show password' })).toHaveLength(
+      1,
+    )
+    expect(screen.queryByRole('button', { name: 'Hide password' })).toBeNull()
   })
 
   // TalkBack reads a toggle button as on or off rather than selected, which
