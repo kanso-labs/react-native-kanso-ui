@@ -12,9 +12,10 @@
 // transparent colour is called, a ColorSwatchPicker's name, what a carousel
 // calls itself, its items and its two buttons, a table's sorting, resize
 // handles and select-all checkbox, how many of a segmented meter's segments
-// are late, and a reorderable list's buttons, places and what it says of a
-// move. Each one a call site might want in other words stands behind a prop
-// that names it otherwise: `pendingLabel` for the ring, `aria-label` for the
+// are late, a reorderable list's buttons, places and what it says of a move,
+// and the mark between an unavailable button's label and its reason. Each
+// one a call site might want in other words stands behind a prop that names
+// it otherwise: `pendingLabel` for the ring, `aria-label` for the
 // handle, the picker, a trail and a carousel's item, `label` for the
 // loading-more row, `renderEmptyState` for the empty one, `selectLabel` for
 // the selection, `placeholder` for a Select's empty value,
@@ -226,6 +227,12 @@ type LibraryMessages = {
   readonly now: string
   /** What a carousel's button moving to the previous rest is called. */
   readonly previousSlide: string
+  /**
+   * The mark between an unavailable button's label and the reason it
+   * cannot be used for now, " · " in English: "Search · Needs a
+   * connection".
+   */
+  readonly reasonSeparator: string
   /**
    * What a removable chip's remove button is called, before the chip's own
    * text.
@@ -467,6 +474,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: 'لا توجد نتائج',
     now: 'الآن، {time}',
     previousSlide: 'الشريحة السابقة',
+    reasonSeparator: ' · ',
     remove: 'إزالة',
     reorderHandle: 'اسحب لإعادة ترتيب {name}',
     reorderInstructions:
@@ -586,6 +594,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: 'Няма резултати',
     now: 'Сега, {time}',
     previousSlide: 'Предишен слайд',
+    reasonSeparator: ' · ',
     remove: 'Премахване',
     reorderHandle: 'Плъзнете, за да преместите {name}',
     reorderInstructions:
@@ -710,6 +719,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: 'Žádné výsledky',
     now: 'Teď, {time}',
     previousSlide: 'Předchozí snímek',
+    reasonSeparator: ' · ',
     remove: 'Odebrat',
     reorderHandle: 'Přetažením změníte pořadí: {name}',
     reorderInstructions:
@@ -823,6 +833,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: 'Ingen resultater',
     now: 'Nu, {time}',
     previousSlide: 'Forrige dias',
+    reasonSeparator: ' · ',
     remove: 'Fjern',
     reorderHandle: 'Træk for at flytte {name}',
     reorderInstructions:
@@ -940,6 +951,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: 'Keine Ergebnisse',
     now: 'Jetzt, {time}',
     previousSlide: 'Vorherige Folie',
+    reasonSeparator: ' · ',
     remove: 'Entfernen',
     reorderHandle: 'Ziehen, um {name} zu verschieben',
     reorderInstructions:
@@ -1063,6 +1075,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: 'Δεν υπάρχουν αποτελέσματα',
     now: 'Τώρα, {time}',
     previousSlide: 'Προηγούμενη διαφάνεια',
+    reasonSeparator: ' · ',
     remove: 'Κατάργηση',
     reorderHandle: 'Σύρετε για αναδιάταξη: {name}',
     reorderInstructions:
@@ -1177,6 +1190,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: 'No results',
     now: 'Now, {time}',
     previousSlide: 'Previous slide',
+    reasonSeparator: ' · ',
     remove: 'Remove',
     reorderHandle: 'Drag to reorder {name}',
     reorderInstructions:
@@ -1296,6 +1310,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: 'No hay resultados',
     now: 'Ahora, {time}',
     previousSlide: 'Diapositiva anterior',
+    reasonSeparator: ' · ',
     remove: 'Quitar',
     reorderHandle: 'Arrastra para reordenar {name}',
     reorderInstructions:
@@ -1423,6 +1438,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: 'Tulemusi pole',
     now: 'Praegu, {time}',
     previousSlide: 'Eelmine slaid',
+    reasonSeparator: ' · ',
     remove: 'Eemalda',
     reorderHandle: 'Lohista, et muuta järjestust: {name}',
     reorderInstructions:
@@ -1566,6 +1582,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: 'Ei tuloksia',
     now: 'Nyt, {time}',
     previousSlide: 'Edellinen dia',
+    reasonSeparator: ' · ',
     remove: 'Poista',
     reorderHandle: 'Muuta järjestystä vetämällä: {name}',
     reorderInstructions:
@@ -1700,6 +1717,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: 'Aucun résultat',
     now: 'Maintenant, {time}',
     previousSlide: 'Diapositive précédente',
+    reasonSeparator: ' · ',
     remove: 'Supprimer',
     reorderHandle: 'Faire glisser pour réordonner {name}',
     reorderInstructions:
@@ -1820,6 +1838,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: 'אין תוצאות',
     now: 'עכשיו, {time}',
     previousSlide: 'השקופית הקודמת',
+    reasonSeparator: ' · ',
     remove: 'הסר',
     reorderHandle: 'גררו כדי לשנות את הסדר: {name}',
     reorderInstructions:
@@ -1944,6 +1963,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: 'Nema rezultata',
     now: 'Sada, {time}',
     previousSlide: 'Prethodni slajd',
+    reasonSeparator: ' · ',
     remove: 'Ukloni',
     reorderHandle: 'Povucite za promjenu redoslijeda: {name}',
     reorderInstructions:
@@ -2061,6 +2081,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: 'Nincs találat',
     now: 'Most, {time}',
     previousSlide: 'Előző dia',
+    reasonSeparator: ' · ',
     remove: 'Eltávolítás',
     reorderHandle: 'Húzza az átrendezéshez: {name}',
     reorderInstructions:
@@ -2183,6 +2204,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: 'Nessun risultato',
     now: 'Ora, {time}',
     previousSlide: 'Diapositiva precedente',
+    reasonSeparator: ' · ',
     remove: 'Rimuovi',
     reorderHandle: 'Trascina per riordinare {name}',
     reorderInstructions:
@@ -2295,6 +2317,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: '結果がありません',
     now: '現在 {time}',
     previousSlide: '前のスライド',
+    reasonSeparator: '・',
     remove: '削除',
     reorderHandle: 'ドラッグして{name}を並べ替え',
     reorderInstructions:
@@ -2407,6 +2430,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: '결과 없음',
     now: '지금, {time}',
     previousSlide: '이전 슬라이드',
+    reasonSeparator: ' · ',
     remove: '제거',
     reorderHandle: '{name} 순서를 바꾸려면 드래그',
     reorderInstructions:
@@ -2530,6 +2554,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: 'Rezultatų nėra',
     now: 'Dabar, {time}',
     previousSlide: 'Ankstesnė skaidrė',
+    reasonSeparator: ' · ',
     remove: 'Pašalinti',
     reorderHandle: 'Vilkite, kad pakeistumėte tvarką: {name}',
     reorderInstructions:
@@ -2653,6 +2678,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: 'Nav rezultātu',
     now: 'Tagad, {time}',
     previousSlide: 'Iepriekšējais slaids',
+    reasonSeparator: ' · ',
     remove: 'Noņemt',
     reorderHandle: 'Velciet, lai mainītu secību: {name}',
     reorderInstructions:
@@ -2766,6 +2792,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: 'Ingen resultater',
     now: 'Nå, {time}',
     previousSlide: 'Forrige lysbilde',
+    reasonSeparator: ' · ',
     remove: 'Fjern',
     reorderHandle: 'Dra for å endre rekkefølgen på {name}',
     reorderInstructions:
@@ -2882,6 +2909,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: 'Geen resultaten',
     now: 'Nu, {time}',
     previousSlide: 'Vorige dia',
+    reasonSeparator: ' · ',
     remove: 'Verwijderen',
     reorderHandle: 'Sleep om {name} te verplaatsen',
     reorderInstructions:
@@ -3006,6 +3034,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: 'Brak wyników',
     now: 'Teraz, {time}',
     previousSlide: 'Poprzedni slajd',
+    reasonSeparator: ' · ',
     remove: 'Usuń',
     reorderHandle: 'Przeciągnij, aby zmienić kolejność: {name}',
     reorderInstructions:
@@ -3129,6 +3158,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: 'Nenhum resultado',
     now: 'Agora, {time}',
     previousSlide: 'Slide anterior',
+    reasonSeparator: ' · ',
     remove: 'Remover',
     reorderHandle: 'Arraste para reordenar {name}',
     reorderInstructions:
@@ -3251,6 +3281,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: 'Nenhum resultado',
     now: 'Agora, {time}',
     previousSlide: 'Diapositivo anterior',
+    reasonSeparator: ' · ',
     remove: 'Eliminar',
     reorderHandle: 'Arraste para reordenar {name}',
     reorderInstructions:
@@ -3376,6 +3407,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: 'Niciun rezultat',
     now: 'Acum, {time}',
     previousSlide: 'Diapozitivul anterior',
+    reasonSeparator: ' · ',
     remove: 'Îndepărtaţi',
     reorderHandle: 'Trageți pentru a reordona {name}',
     reorderInstructions:
@@ -3502,6 +3534,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: 'Нет результатов',
     now: 'Сейчас, {time}',
     previousSlide: 'Предыдущий слайд',
+    reasonSeparator: ' · ',
     remove: 'Удалить',
     reorderHandle: 'Перетащите, чтобы изменить порядок: {name}',
     reorderInstructions:
@@ -3626,6 +3659,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: 'Žiadne výsledky',
     now: 'Teraz, {time}',
     previousSlide: 'Predchádzajúca snímka',
+    reasonSeparator: ' · ',
     remove: 'Odstrániť',
     reorderHandle: 'Presunutím zmeníte poradie: {name}',
     reorderInstructions:
@@ -3751,6 +3785,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: 'Ni rezultatov',
     now: 'Zdaj, {time}',
     previousSlide: 'Prejšnji diapozitiv',
+    reasonSeparator: ' · ',
     remove: 'Odstrani',
     reorderHandle: 'Povlecite za spremembo vrstnega reda: {name}',
     reorderInstructions:
@@ -3874,6 +3909,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: 'Nema rezultata',
     now: 'Sada, {time}',
     previousSlide: 'Prethodni slajd',
+    reasonSeparator: ' · ',
     remove: 'Ukloni',
     reorderHandle: 'Prevucite da promenite redosled: {name}',
     reorderInstructions:
@@ -3992,6 +4028,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: 'Inga resultat',
     now: 'Nu, {time}',
     previousSlide: 'Föregående bild',
+    reasonSeparator: ' · ',
     remove: 'Ta bort',
     reorderHandle: 'Dra för att ändra ordningen på {name}',
     reorderInstructions:
@@ -4118,6 +4155,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: 'Sonuç yok',
     now: 'Şimdi, {time}',
     previousSlide: 'Önceki slayt',
+    reasonSeparator: ' · ',
     remove: 'Kaldır',
     reorderHandle: 'Yeniden sıralamak için sürükleyin: {name}',
     reorderInstructions:
@@ -4255,6 +4293,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: 'Немає результатів',
     now: 'Зараз, {time}',
     previousSlide: 'Попередній слайд',
+    reasonSeparator: ' · ',
     remove: 'Вилучити',
     reorderHandle: 'Перетягніть, щоб змінити порядок: {name}',
     reorderInstructions:
@@ -4370,6 +4409,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: '没有结果',
     now: '现在 {time}',
     previousSlide: '上一张',
+    reasonSeparator: ' · ',
     remove: '删除',
     reorderHandle: '拖动以重新排列{name}',
     reorderInstructions:
@@ -4482,6 +4522,7 @@ const MESSAGES: Readonly<Record<string, LibraryMessages>> = {
     noResults: '沒有結果',
     now: '現在 {time}',
     previousSlide: '上一張',
+    reasonSeparator: ' · ',
     remove: '移除',
     reorderHandle: '拖曳以重新排列{name}',
     reorderInstructions:
