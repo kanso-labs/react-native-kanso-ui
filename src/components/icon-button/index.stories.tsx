@@ -3,7 +3,9 @@ import type { Decorator, Meta, StoryObj } from '@storybook/react'
 import { StyleSheet, View } from 'react-native'
 
 import { IconButton } from '.'
-import { PlusGlyph } from '../../glyphs'
+import { PlusGlyph, SearchGlyph } from '../../glyphs'
+import { CloudOffSample } from '../../theming/sample-glyphs'
+import { largeText, rightToLeft } from '../../theming/samples'
 import { Button } from '../button'
 import { Stack } from '../stack'
 
@@ -24,6 +26,8 @@ const styles = StyleSheet.create({
 // stable element per render, which is what react-perf's no-jsx-as-prop is
 // after.
 const PLUS = <PlusGlyph />
+const SEARCH = <SearchGlyph />
+const CLOUD_OFF = <CloudOffSample />
 
 const Hugged: Decorator = (Story) => (
   <View style={styles.hug}>
@@ -170,6 +174,60 @@ const BesideButton: Story = {
   ),
 }
 
+// Unavailable rather than disabled, on every variant: each stays reachable,
+// is read with the reason after its name, and takes no press, drawn over no
+// fill inside a dashed ring. An icon has no room for words, so a pointer
+// resting on one, or a press held on it, opens a tooltip with its name and
+// the reason, "Search · Needs a connection".
+const Unavailable: Story = {
+  render: () => (
+    <Stack direction="row" gap="md" wrap>
+      {VARIANTS.map((variant) => (
+        <IconButton
+          aria-label="Search"
+          key={variant}
+          unavailableReason="Needs a connection"
+          variant={variant}
+        >
+          {SEARCH}
+        </IconButton>
+      ))}
+    </Stack>
+  ),
+}
+
+// An unavailable icon button beside an unavailable button, right to left:
+// the row runs from the right, and the button's glyph and reason mirror.
+const UnavailableRightToLeft: Story = {
+  decorators: [rightToLeft],
+  render: () => (
+    <Stack align="center" direction="row" gap="md" wrap>
+      <IconButton aria-label="Search" unavailableReason="Needs a connection">
+        {SEARCH}
+      </IconButton>
+      <Button icon={CLOUD_OFF} unavailableReason="Needs a connection">
+        Search
+      </Button>
+    </Stack>
+  ),
+}
+
+// At a large text size the icon button keeps its 40dp circle, since it holds
+// no words, while the button beside it grows with its label and reason.
+const UnavailableLargeText: Story = {
+  decorators: [largeText],
+  render: () => (
+    <Stack align="center" direction="row" gap="md" wrap>
+      <IconButton aria-label="Search" unavailableReason="Needs a connection">
+        {SEARCH}
+      </IconButton>
+      <Button icon={CLOUD_OFF} unavailableReason="Needs a connection">
+        Search
+      </Button>
+    </Stack>
+  ),
+}
+
 export {
   BesideButton,
   Default,
@@ -179,6 +237,9 @@ export {
   Toggle,
   TogglePending,
   ToggleSelected,
+  Unavailable,
+  UnavailableLargeText,
+  UnavailableRightToLeft,
   Variants,
 }
 

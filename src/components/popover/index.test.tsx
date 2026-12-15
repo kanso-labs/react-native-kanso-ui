@@ -122,6 +122,18 @@ function expanded() {
     : undefined
 }
 
+// Answers the browser's forced-colours media query with `matches`.
+function forceColors(matches: boolean) {
+  Object.defineProperty(globalThis, 'matchMedia', {
+    configurable: true,
+    value: () => ({
+      addEventListener() {},
+      matches,
+      removeEventListener() {},
+    }),
+  })
+}
+
 // A popover whose open state the call site holds, opened from a press on
 // something other than its trigger.
 function Held() {
@@ -716,6 +728,42 @@ describe('Popover', () => {
       await renderPopover({ defaultOpen: true }, { style: { minWidth: 120 } })
 
       expect(styleOf(panel()).minWidth).toBe(120)
+    })
+
+    // The fill is painted over under forced colours, so the panel keeps an
+    // edge the mode recolours, as Tooltip and Dialog do.
+    describe('under forced colours', () => {
+      afterEach(() => {
+        Reflect.deleteProperty(globalThis, 'matchMedia')
+      })
+
+      it('keeps a 1dp edge on the web', async () => {
+        jest.replaceProperty(Platform, 'OS', 'web')
+        forceColors(true)
+        await renderPopover({ defaultOpen: true })
+
+        expect(styleOf(panel())).toMatchObject({
+          borderColor: 'CanvasText',
+          borderWidth: 1,
+        })
+      })
+
+      it('keeps no edge on the web while the mode is off', async () => {
+        jest.replaceProperty(Platform, 'OS', 'web')
+        forceColors(false)
+        await renderPopover({ defaultOpen: true })
+
+        expect(styleOf(panel()).borderWidth).toBeUndefined()
+      })
+
+      // iOS and Android have no such mode, so the media query a browser
+      // answers is never read there.
+      it('keeps no edge on iOS, which reads no forced colours', async () => {
+        forceColors(true)
+        await renderPopover({ defaultOpen: true })
+
+        expect(styleOf(panel()).borderWidth).toBeUndefined()
+      })
     })
   })
 

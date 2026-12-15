@@ -5,6 +5,8 @@ import { StyleSheet, View } from 'react-native'
 
 import { Button } from '.'
 import { PlusGlyph } from '../../glyphs'
+import { CloudOffSample } from '../../theming/sample-glyphs'
+import { atWidth, largeText, rightToLeft } from '../../theming/samples'
 import { Stack } from '../stack'
 import { Text } from '../text'
 
@@ -53,6 +55,7 @@ function Column({ children }: { readonly children: ReactNode }) {
 // one stable element per render, which is what react-perf's no-jsx-as-prop is
 // after.
 const PLUS = <PlusGlyph />
+const CLOUD_OFF = <CloudOffSample />
 
 const Hugged: Decorator = (Story) => (
   <View style={styles.hug}>
@@ -247,6 +250,83 @@ const FullWidth: Story = {
   ),
 }
 
+// Unavailable rather than disabled: each button says why after its label,
+// stays reachable and is read with the reason after its name, and takes no
+// press. One look for every variant, over no fill inside a dashed edge, so
+// the state does not rest on colour; the first carries a glyph, as an action
+// that needs a connection does.
+const Unavailable: Story = {
+  render: () => (
+    <Stack direction="row" gap="md" wrap>
+      <Button icon={CLOUD_OFF} unavailableReason="Needs a connection">
+        Search
+      </Button>
+      {VARIANTS.map((variant) => (
+        <Button
+          key={variant}
+          unavailableReason="Needs a connection"
+          variant={variant}
+        >
+          Save
+        </Button>
+      ))}
+    </Stack>
+  ),
+}
+
+// A reason longer than a phone's column has room for beside its label: the
+// reason wraps onto a line of its own inside the dashed edge, and the button
+// grows to hold it rather than cutting it off.
+const UnavailableLongWords: Story = {
+  decorators: [atWidth('phone')],
+  render: () => (
+    <Stack align="start" gap="md">
+      <Button icon={CLOUD_OFF} unavailableReason="Needs a connection">
+        Share link
+      </Button>
+      <Button
+        icon={CLOUD_OFF}
+        unavailableReason="Waiting for a connection to come back before it can be sent"
+        variant="outlined"
+      >
+        Send the file
+      </Button>
+    </Stack>
+  ),
+}
+
+// Right to left, the glyph at the start edge, which is the right, and the
+// reason after the label, to its left.
+const UnavailableRightToLeft: Story = {
+  decorators: [rightToLeft],
+  render: () => (
+    <Stack direction="row" gap="md" wrap>
+      <Button icon={CLOUD_OFF} unavailableReason="Needs a connection">
+        Search
+      </Button>
+      <Button unavailableReason="Needs a connection" variant="tonal">
+        Save
+      </Button>
+    </Stack>
+  ),
+}
+
+// At a large text size the button grows with its words, and the reason
+// wraps onto a line of its own rather than being cut off.
+const UnavailableLargeText: Story = {
+  decorators: [atWidth('phone'), largeText],
+  render: () => (
+    <Stack align="start" gap="md">
+      <Button icon={CLOUD_OFF} unavailableReason="Needs a connection">
+        Search
+      </Button>
+      <Button unavailableReason="Needs a connection" variant="outlined">
+        Share link
+      </Button>
+    </Stack>
+  ),
+}
+
 export {
   Default,
   Elevated,
@@ -257,6 +337,10 @@ export {
   PendingSizes,
   Square,
   Toggle,
+  Unavailable,
+  UnavailableLargeText,
+  UnavailableLongWords,
+  UnavailableRightToLeft,
   Variants,
   WithIcon,
 }
