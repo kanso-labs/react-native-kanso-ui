@@ -17,7 +17,13 @@ import {
 } from '@jest/globals'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { useRef } from 'react'
-import { Dimensions, I18nManager, StyleSheet, View } from 'react-native'
+import {
+  Dimensions,
+  I18nManager,
+  Platform,
+  StyleSheet,
+  View,
+} from 'react-native'
 
 import type { PopoverContentProps, PopoverSide } from '.'
 import type { KuiTheme, ProductTheme, Scheme } from '../../tokens/defaults'
@@ -44,18 +50,11 @@ type MockedView = Pick<HostInstance, 'measureInWindow'> & {
 }
 
 let mockReducedMotion = false
-let mockForced = false
 
 jest.mock('react-native-reanimated', () => ({
   __esModule: true,
   ...jest.requireActual<object>('react-native-reanimated'),
   useReducedMotion: () => mockReducedMotion,
-}))
-
-jest.mock('../../field/contrast', () => ({
-  __esModule: true,
-  ...jest.requireActual<object>('../../field/contrast'),
-  useForcedColors: () => mockForced,
 }))
 
 const { theme } = scopeFor('light', {})
@@ -77,6 +76,9 @@ const FRAMES: Readonly<Record<string, Frame>> = {
   wide: [100, 300, 120, 40],
 }
 const LAYER: Frame = [0, 0, 400, 800]
+
+// The width every case lays the panel out at unless it names another.
+const PANEL_WIDTH = 200
 
 // How far the point reaches past the panel's edge, which the panel moves
 // further from its trigger.
@@ -112,6 +114,18 @@ function diamond() {
   })
 }
 
+// Answers the browser's forced-colours media query with `matches`.
+function forceColors(matches: boolean) {
+  Object.defineProperty(globalThis, 'matchMedia', {
+    configurable: true,
+    value: () => ({
+      addEventListener() {},
+      matches,
+      removeEventListener() {},
+    }),
+  })
+}
+
 function isMockedView(value: unknown): value is MockedView {
   return (
     typeof value === 'object' && value !== null && 'measureInWindow' in value
@@ -119,7 +133,7 @@ function isMockedView(value: unknown): value is MockedView {
 }
 
 // Reports the panel's size, which is what places it.
-async function laidOut(width = 200, height = 100) {
+async function laidOut(width = PANEL_WIDTH, height = 100) {
   await fireEvent(panel(), 'layout', {
     nativeEvent: { layout: { height, width, x: 0, y: 0 } },
   })
@@ -180,6 +194,13 @@ async function renderPlaced(
   await laidOut(...size)
 }
 
+// The right edge of the frame `at` names, in the window.
+function rightEdgeOf(at: string) {
+  const [x, , width] = FRAMES[at] ?? LAYER
+
+  return x + width
+}
+
 function styleOf(element: {
   props: { style?: StyleProp<ViewStyle> }
 }): ViewStyle {
@@ -206,7 +227,6 @@ beforeEach(() => {
 
 afterEach(() => {
   mockReducedMotion = false
-  mockForced = false
   Dimensions.set(INITIAL)
   jest.restoreAllMocks()
   jest.useRealTimers()
@@ -392,10 +412,13 @@ describe("a popover's arrow", () => {
       jest.replaceProperty(I18nManager, 'doLeftAndRightSwapInRTL', true)
       await renderPlaced({ at: 'wide', content: { align: 'start' } })
 
-      const left = Number(styleOf(panel()).right)
+      // Swapped, `right` holds the panel's physical left edge.
+      const physicalLeft = Number(styleOf(panel()).right)
 
-      expect(left + 200).toBe(220)
-      expect(styleOf(arrow()).right).toBe(middleOf('wide', true) - left - 40)
+      expect(physicalLeft + PANEL_WIDTH).toBe(rightEdgeOf('wide'))
+      expect(styleOf(arrow()).right).toBe(
+        middleOf('wide', true) - physicalLeft - 40,
+      )
       expect(styleOf(arrow()).left).toBeUndefined()
       expect(styleOf(diamond()).right).toBe(33)
     })
@@ -404,10 +427,15 @@ describe("a popover's arrow", () => {
       jest.replaceProperty(I18nManager, 'doLeftAndRightSwapInRTL', false)
       await renderPlaced({ at: 'wide', content: { align: 'end' } })
 
-      const left = Number(styleOf(panel()).left)
+      const physicalLeft = Number(styleOf(panel()).left)
 
-      expect(left).toBe(100)
-      expect(styleOf(arrow()).left).toBe(middleOf('wide', true) - left - 40)
+      const [triggerLeft] = FRAMES.wide
+
+      // `end` in a right-to-left layout is the trigger's left edge.
+      expect(physicalLeft).toBe(triggerLeft)
+      expect(styleOf(arrow()).left).toBe(
+        middleOf('wide', true) - physicalLeft - 40,
+      )
     })
   })
 
@@ -423,16 +451,17 @@ describe("a popover's arrow", () => {
 
   describe('under forced colours on the web', () => {
     beforeEach(() => {
-      mockForced = true
+      jest.replaceProperty(Platform, 'OS', 'web')
+      forceColors(true)
     })
 
-    it('outlines the panel, and the two edges of the point facing away from it', async () => {
+    afterEach(() => {
+      Reflect.deleteProperty(globalThis, 'matchMedia')
+    })
+
+    it('outlines the two edges of the point facing away from the panel', async () => {
       await renderPlaced({ content: { side: 'bottom' } })
 
-      expect(styleOf(panel())).toMatchObject({
-        borderColor: 'CanvasText',
-        borderWidth: 1,
-      })
       expect(styleOf(diamond())).toMatchObject({
         borderColor: 'CanvasText',
         borderLeftWidth: 1,
@@ -459,11 +488,11 @@ describe("a popover's arrow", () => {
     )
 
     it('draws no outline when the mode is off', async () => {
-      mockForced = false
+      forceColors(false)
       await renderPlaced()
 
-      expect(styleOf(panel()).borderWidth).toBeUndefined()
       expect(styleOf(diamond()).borderTopWidth).toBeUndefined()
+      expect(styleOf(arrow()).top).toBe(-40)
     })
   })
 

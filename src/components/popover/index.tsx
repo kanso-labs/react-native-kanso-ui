@@ -68,10 +68,9 @@ import { ARROW_REACH, PanelArrow } from './arrow'
 // panel. ./arrow.tsx draws it. With it the panel lets the point out past its
 // edge, and the scrolling content takes over the corner's clip.
 //
-// **Under forced colours on the web** the panel's fill is painted over, so
-// it keeps a 1dp edge in its place, which the mode recolours, as web's
-// overlay popup does, and an arrow's outline runs on from it. iOS and
-// Android keep the fill under their own contrast settings.
+// **Under forced colours on the web** an arrow's outline runs out round the
+// point from the panel's 1dp edge; see ./arrow.tsx. iOS and Android have no
+// such mode.
 //
 // **It is placed by src/overlay's anchored placement**: on `side`, lined up
 // by `align`, flipped to the opposite side at the edge of the window and kept
@@ -143,11 +142,6 @@ const stylesOf = themedStyles(
       },
       description: {
         color: colors.onSurfaceVariant,
-      },
-      // The panel's edge under forced colours on the web; see the header.
-      forcedEdge: {
-        borderColor: 'CanvasText',
-        borderWidth: 1,
       },
       // A panel with an arrow lets the point out past its edge.
       opened: {
@@ -566,7 +560,6 @@ function PopoverPanel({
         style={composeStyles<AnimatedStyle<ViewStyle>>(
           styles.surface,
           arrow ? styles.opened : undefined,
-          forced ? styles.forcedEdge : undefined,
           { maxWidth: WIDTHS[size] },
           placement.style,
           { transformOrigin: PANEL_ORIGINS[placement.side] },

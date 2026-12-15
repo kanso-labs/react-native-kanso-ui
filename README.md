@@ -1596,9 +1596,8 @@ A panel the reader opened needs none, so it is off by default.
   follows the panel.
 - **The gap:** the point reaches 9dp past the panel, and the panel moves 9dp
   further out, so `sideOffset` is still the gap from the trigger to the point.
-- **Under forced colours on the web** every popover now keeps a 1dp edge in
-  place of its fill, as Tooltip and Dialog do, and an arrow's outline runs out
-  round the point and back. iOS and Android have no such mode.
+- **Under forced colours on the web** the arrow's outline runs out from the
+  panel's 1dp edge, round the point and back. iOS and Android have no such mode.
 - **The panel's content** keeps its corner: with an arrow the panel lets the
   point out past its edge, and the scrolling content takes over the corner's
   clip.
