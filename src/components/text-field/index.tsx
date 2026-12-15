@@ -14,6 +14,7 @@ import { Platform, View } from 'react-native'
 import type { FieldVariant } from '../../field'
 import type { ValidationResult } from '../../form'
 
+import { warnOnce } from '../../deprecation'
 import {
   describedBy,
   FieldBox,
@@ -23,7 +24,6 @@ import {
   useFieldFocus,
   warnFieldDeprecations,
 } from '../../field'
-import { warnOnce } from '../../deprecation'
 import { useFieldValidation } from '../../form'
 import { VisibilityGlyph, VisibilityOffGlyph } from '../../glyphs'
 import { codeDigitsFor } from '../../i18n'
@@ -56,6 +56,9 @@ import { IconButton } from '../icon-button'
 // message or email: the platform's autofill for such a code, the number pad,
 // the code's digits in the mono face read left to right, and "Enter the
 // 6-digit code" once it has been left short.
+
+/** Where the caret or the selection sits in the input. */
+type Selection = { readonly end: number; readonly start: number }
 
 type TextFieldProps = Omit<
   TextInputProps,
@@ -266,9 +269,6 @@ type TextFieldProps = Omit<
   readonly variant?: FieldVariant
 }
 
-/** Where the caret or the selection sits in the input. */
-type Selection = { readonly end: number; readonly start: number }
-
 // What a press on the toggle's wrapper does under React Native Web: nothing
 // that moves focus. A mouse's press focuses the button it lands on by
 // default, which would take focus, the caret and the selection out of the
@@ -301,20 +301,6 @@ function blurThen(
   }
 }
 
-/**
- * What a one-time code of `length` digits makes of what was typed or pasted:
- * its digits, with the spaces and hyphens a code is sent with taken out,
- * where what is left is digits, and otherwise the text as written, cut at the
- * length either way. A code pasted as "123 456" would otherwise reach the
- * length with its separator and be cut to "123 45", the wrong code, with
- * nothing to say so.
- */
-function codeOf(text: string, length: number) {
-  const digits = text.replace(/[\s-]/gu, '')
-
-  return (/^\d*$/u.test(digits) ? digits : text).slice(0, length)
-}
-
 // What a one-time code puts on the input, for a code of `length` digits: the
 // platform's own autofill for a code sent by text message, which iOS reads
 // from its content type and Android from `sms-otp`, and the number pad. The
@@ -330,6 +316,20 @@ function codeInputOf(): TextInputProps {
       textContentType: 'oneTimeCode',
     },
   })
+}
+
+/**
+ * What a one-time code of `length` digits makes of what was typed or pasted:
+ * its digits, with the spaces and hyphens a code is sent with taken out,
+ * where what is left is digits, and otherwise the text as written, cut at the
+ * length either way. A code pasted as "123 456" would otherwise reach the
+ * length with its separator and be cut to "123 45", the wrong code, with
+ * nothing to say so.
+ */
+function codeOf(text: string, length: number) {
+  const digits = text.replace(/[\s-]/gu, '')
+
+  return (/^\d*$/u.test(digits) ? digits : text).slice(0, length)
 }
 
 // The check a one-time code adds to the field's validation, after the call
@@ -367,7 +367,7 @@ function editInto(
   setOwn: (value: string) => void,
   onChange: ((value: string) => void) | undefined,
   onEdit: () => void,
-  code: { readonly length: number; readonly restart: () => void } | undefined,
+  code: undefined | { readonly length: number; readonly restart: () => void },
 ) {
   return (typed: string) => {
     const text = code === undefined ? typed : codeOf(typed, code.length)
@@ -387,17 +387,6 @@ function isError(result: ValidationResult) {
     return result !== ''
   }
   return Array.isArray(result) && result.length > 0
-}
-
-// Where the caret is, kept as it moves, then the call site's handler.
-function selectionInto(
-  selection: { current: null | Selection },
-  then: TextInputProps['onSelectionChange'],
-): TextInputProps['onSelectionChange'] {
-  return (event: TextInputSelectionChangeEvent) => {
-    selection.current = event.nativeEvent.selection
-    then?.(event)
-  }
 }
 
 /**
@@ -456,6 +445,17 @@ function passwordToggleOf(
   )
 }
 
+// Where the caret is, kept as it moves, then the call site's handler.
+function selectionInto(
+  selection: { current: null | Selection },
+  then: TextInputProps['onSelectionChange'],
+): TextInputProps['onSelectionChange'] {
+  return (event: TextInputSelectionChangeEvent) => {
+    selection.current = event.nativeEvent.selection
+    then?.(event)
+  }
+}
+
 /**
  * A labelled single-line input, Kanso's text field: the label above a 48dp
  * box with a 1dp `outline` border, the value in `ink`, and a hint or an error
@@ -499,9 +499,9 @@ function TextField({
   numeric = false,
   onBlur,
   onChange,
+  oneTimeCode,
   onFocus,
   onSelectionChange,
-  oneTimeCode,
   passwordToggle = false,
   prefix,
   ref,

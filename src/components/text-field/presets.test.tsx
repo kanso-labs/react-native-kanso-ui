@@ -185,7 +185,9 @@ describe('a password field', () => {
   it('disables the toggle with the field', async () => {
     await renderField({ isDisabled: true, passwordToggle: true })
 
-    expect(toggle().props['aria-disabled']).toBe(true)
+    expect(
+      screen.getByRole('button', { disabled: true, name: 'Show password' }),
+    ).toBeTruthy()
   })
 
   // A mouse's press would focus the button it lands on, taking focus, the
@@ -362,7 +364,7 @@ describe('a one-time code', () => {
     ['12a45678', '12a456'],
   ])('takes %j in as %j', async (typed, kept) => {
     const onChange = jest.fn()
-    await renderField({ oneTimeCode: 6, onChange })
+    await renderField({ onChange, oneTimeCode: 6 })
     await fireEvent.changeText(input(), typed)
 
     expect(input().props.value).toBe(kept)

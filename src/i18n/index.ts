@@ -68,6 +68,20 @@ function columnSizeFor(value: number, locale?: string): string {
 }
 
 /**
+ * What a one-time code of `count` digits says once it has been left short or
+ * holding more than digits, "Enter the 6-digit code" in English, in `locale`
+ * or the device's: the length in the locale's digits, in the plural form its
+ * rules give it.
+ */
+function codeDigitsFor(count: number, locale?: string): string {
+  const resolved = localeOf(locale)
+  const forms = messagesFor(resolved).codeDigits
+  const form = forms[pluralOf(resolved, count)] ?? forms.other
+
+  return form.replace('{count}', formatCount(count, resolved))
+}
+
+/**
  * The direction `locale` writes in: right to left for a script or, where the
  * locale names none, a language written that way, and left to right
  * otherwise. Text says this for itself through the bidirectional algorithm,
@@ -87,20 +101,6 @@ function directionOf(locale?: string): 'ltr' | 'rtl' {
   }
 
   return RTL_LANGUAGES.has(language.toLowerCase()) ? 'rtl' : 'ltr'
-}
-
-/**
- * What a one-time code of `count` digits says once it has been left short or
- * holding more than digits, "Enter the 6-digit code" in English, in `locale`
- * or the device's: the length in the locale's digits, in the plural form its
- * rules give it.
- */
-function codeDigitsFor(count: number, locale?: string): string {
-  const resolved = localeOf(locale)
-  const forms = messagesFor(resolved).codeDigits
-  const form = forms[pluralOf(resolved, count)] ?? forms.other
-
-  return form.replace('{count}', formatCount(count, resolved))
 }
 
 /**
