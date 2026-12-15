@@ -364,7 +364,15 @@ const styles = StyleSheet.create({
   // The reason after the label, no wider than the row, so a long one wraps
   // inside the button: React Native Web lays a view out at the width of its
   // text on one line, where Yoga hands the text the room left.
+  //
+  // The mark is a text of its own before the reason's, in the same row, so
+  // the row's direction keeps it between the label and the reason right to
+  // left as well: inside the reason's text it would sit where that text's
+  // script starts, so a Latin reason right to left would carry it to the far
+  // side. The reason's text wraps in the room the mark leaves it.
   reason: {
+    alignItems: 'baseline',
+    flexDirection: 'row',
     flexShrink: 1,
     maxWidth: '100%',
   },
@@ -776,7 +784,9 @@ function Button({
           <View {...HIDDEN_COPY} style={styles.reason}>
             <ButtonLabel concealed={false} style={labelStyle}>
               {messages.reasonSeparator}
-              <NativeText id={reasonId}>{unavailableReason}</NativeText>
+            </ButtonLabel>
+            <ButtonLabel concealed={false} id={reasonId} style={labelStyle}>
+              {unavailableReason}
             </ButtonLabel>
           </View>
         </View>
@@ -826,15 +836,18 @@ const HIDDEN_COPY = {
 function ButtonLabel({
   children,
   concealed,
+  id,
   style,
 }: {
   readonly children: ReactNode
   readonly concealed: boolean
+  readonly id?: string
   readonly style: StyleProp<TextStyle>
 }) {
   return (
     <NativeText
       {...(concealed ? CONCEALED : undefined)}
+      id={id}
       style={style}
       textBreakStrategy="simple"
     >

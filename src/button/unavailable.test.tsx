@@ -215,9 +215,9 @@ function luminanceOf(colour: string) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
-// The reason a Button draws after its label, with the mark before it.
+// The text of the reason a Button draws after its label.
 function reason() {
-  return screen.getByText(` · ${REASON}`, HIDDEN)
+  return screen.getByText(REASON, HIDDEN)
 }
 
 // An unavailable icon button, or `element`, inside a scope, which the
@@ -267,6 +267,19 @@ describe('an unavailable Button', () => {
     expect(reason()).toBeTruthy()
   })
 
+  // The row's direction then sets the mark between the two right to left as
+  // well, whichever way the reason's script runs.
+  it('draws the mark as a text of its own, beside the reason in one row', async () => {
+    await render(<Button unavailableReason={REASON}>Search</Button>)
+
+    const mark = screen.getByText(' · ', HIDDEN)
+
+    expect(mark.parent).toBe(reason().parent)
+    expect(styleOf(mark.parent ?? mark)).toMatchObject({
+      flexDirection: 'row',
+    })
+  })
+
   it('joins them with the mark of the I18nProvider’s locale', async () => {
     await render(
       <I18nProvider locale="ja-JP">
@@ -274,7 +287,7 @@ describe('an unavailable Button', () => {
       </I18nProvider>,
     )
 
-    expect(screen.getByText(`・${REASON}`, HIDDEN)).toBeTruthy()
+    expect(screen.getByText('・', HIDDEN)).toBeTruthy()
   })
 
   // iOS and Android build a button's name from the views inside it, and
@@ -282,7 +295,7 @@ describe('an unavailable Button', () => {
   it('keeps the reason out of what a screen reader reads as the name', async () => {
     await render(<Button unavailableReason={REASON}>Search</Button>)
 
-    expect(screen.queryByText(` · ${REASON}`)).toBeNull()
+    expect(screen.queryByText(REASON)).toBeNull()
     expect(screen.queryByRole('button', { name: /Needs/u })).toBeNull()
   })
 

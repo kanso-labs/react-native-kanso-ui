@@ -59,6 +59,23 @@ function elementOf(container: HTMLElement, id: string) {
   return found
 }
 
+// The texts a button draws, by what they hold.
+// Where the middle dot of the mark between the label and the reason is
+// drawn: the box of that one character, not of the text holding it.
+function markOf(container: HTMLElement) {
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT)
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    const at = node.textContent?.indexOf('·') ?? -1
+    if (at !== -1) {
+      const range = document.createRange()
+      range.setStart(node, at)
+      range.setEnd(node, at + 1)
+      return range.getBoundingClientRect()
+    }
+  }
+  throw new TypeError('expected the mark')
+}
+
 // Renders `element` into a container of its own, `width` wide.
 async function mounted(name: string, element: ReactElement, width = 360) {
   const container = document.createElement('div')
@@ -100,7 +117,6 @@ async function settled() {
   await new Promise((resolve) => requestAnimationFrame(resolve))
 }
 
-// The texts a button draws, by what they hold.
 function textOf(container: HTMLElement, text: string) {
   const found = [...container.querySelectorAll('div, span')].find(
     (each) =>
@@ -257,6 +273,26 @@ describe("an unavailable button's layout", () => {
     expect(reason.right).toBeLessThanOrEqual(label.left)
     expect(glyph?.left).toBeGreaterThan(label.right)
     expect(insetOf('unavailable')).toBe(insetOf('outlined'))
+  })
+
+  // The mark sits between the two, with a space on either side of it, though
+  // the reason's Latin script runs left to right inside the mirrored row.
+  it('draws the mark between the reason and the label, right to left', async () => {
+    const container = await mounted(
+      'unavailable-rtl-mark',
+      <View {...RIGHT_TO_LEFT} style={AT_OWN_WIDTH}>
+        <Button testID="unavailable" unavailableReason={REASON}>
+          Search
+        </Button>
+      </View>,
+    )
+    const unavailable = elementOf(container, 'unavailable')
+    const label = textOf(unavailable, 'Search').getBoundingClientRect()
+    const reason = textOf(unavailable, REASON).getBoundingClientRect()
+    const mark = markOf(unavailable)
+
+    expect(mark.left).toBeGreaterThan(reason.right)
+    expect(mark.right).toBeLessThan(label.left)
   })
 
   it.each([
