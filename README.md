@@ -1646,6 +1646,13 @@ the sentence: what was just done, or where to go next.
 - **Only `done` takes it.** `detail` on `first`, `status` or the inline row is a
   type error.
 
+### Popover's edge under forced colours
+
+Under forced colours on the web, every popover now keeps a 1dp edge in place of
+its fill, which the mode paints over, in `CanvasText`, as kanso-ui's popover and
+this library's Tooltip and Dialog already do. Before, a popover had no edge in
+that mode. iOS and Android have no such mode, and draw the popover as before.
+
 ### Upgrading to a product's own colour
 
 From 0.20.0 the library carries no product's colours. `ThemeScope`'s `product`

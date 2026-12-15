@@ -34,6 +34,7 @@ import type { OverlayAlign, OverlaySide } from '../../overlay'
 import type { ResolvedTheme } from '../../theme/scope'
 
 import { ButtonSlotContext } from '../../button/slots'
+import { useForcedColors } from '../../field/contrast'
 import { Ground } from '../../ground'
 import { ModalWindow, panelRoleOf, useTitleName } from '../../modal'
 import { Overlay, useAnchoredPlacement } from '../../overlay'
@@ -58,6 +59,11 @@ import { useTypeRole } from '../../typography/roles'
 // medium, both in on-surface variant, with no caret drawn between it and its
 // anchor. It is as wide as its content, up to 320dp at `md` and 240dp at
 // `sm`.
+//
+// **Under forced colours on the web** the panel's fill is painted over, so
+// it keeps a 1dp edge in its place, which the mode recolours, as web's
+// overlay popup does and as this library's Tooltip and Dialog do. iOS and
+// Android keep the fill under their own contrast settings.
 //
 // **It is placed by src/overlay's anchored placement**: on `side`, lined up
 // by `align`, flipped to the opposite side at the edge of the window and kept
@@ -123,6 +129,11 @@ const stylesOf = themedStyles(
       },
       description: {
         color: colors.onSurfaceVariant,
+      },
+      // The panel's edge under forced colours on the web; see the header.
+      forcedEdge: {
+        borderColor: 'CanvasText',
+        borderWidth: 1,
       },
       // Only as tall as its content until the panel's room runs out, where
       // it scrolls.
@@ -488,6 +499,7 @@ function PopoverPanel({
 }: PanelProps) {
   const theme = useTheme()
   const styles = stylesOf(theme)
+  const forced = useForcedColors()
   const placement = useAnchoredPlacement({
     align,
     alignOffset,
@@ -521,6 +533,7 @@ function PopoverPanel({
         ref={refsOf(setPanel, ref)}
         style={composeStyles<AnimatedStyle<ViewStyle>>(
           styles.surface,
+          forced ? styles.forcedEdge : undefined,
           { maxWidth: WIDTHS[size] },
           placement.style,
           { transformOrigin: PANEL_ORIGINS[placement.side] },
