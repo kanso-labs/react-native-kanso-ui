@@ -64,9 +64,12 @@ function styleOf(element: {
 
 // The toggle, by its one name.
 function toggle(name = 'Show password') {
-  return screen.getByRole(Platform.OS === 'android' ? 'togglebutton' : 'button', {
-    name,
-  })
+  return screen.getByRole(
+    Platform.OS === 'android' ? 'togglebutton' : 'button',
+    {
+      name,
+    },
+  )
 }
 
 beforeEach(() => {
@@ -102,9 +105,9 @@ describe('a password field', () => {
     await fireEvent.press(toggle())
 
     expect(toggle().props.accessibilityState).toMatchObject({ selected: true })
-    expect(screen.getAllByRole('button', { name: 'Show password' })).toHaveLength(
-      1,
-    )
+    expect(
+      screen.getAllByRole('button', { name: 'Show password' }),
+    ).toHaveLength(1)
     expect(screen.queryByRole('button', { name: 'Hide password' })).toBeNull()
   })
 
@@ -447,9 +450,7 @@ describe('a one-time code', () => {
     await fireEvent.changeText(input(), '123')
     await fireEvent(input(), 'blur')
 
-    expect(input().props.accessibilityHint).toBe(
-      'Gib den 6-stelligen Code ein',
-    )
+    expect(input().props.accessibilityHint).toBe('Gib den 6-stelligen Code ein')
   })
 
   // "Up to 6 characters" alone is a vaguer "6-digit code", so the limit is
@@ -466,5 +467,4 @@ describe('a one-time code', () => {
       screen.getByText('0/6', { includeHiddenElements: true }),
     ).toBeTruthy()
   })
-
 })

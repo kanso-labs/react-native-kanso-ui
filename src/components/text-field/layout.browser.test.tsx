@@ -181,11 +181,7 @@ describe('a password field at a large text size', () => {
     const container = await mounted(
       'password-long',
       <ThemeScope theme={LARGE_TEXT}>
-        <TextField
-          defaultValue="Value"
-          label={label}
-          passwordToggle
-        />
+        <TextField defaultValue="Value" label={label} passwordToggle />
       </ThemeScope>,
     )
     const drawn = [...container.querySelectorAll('div')].find(
@@ -196,8 +192,8 @@ describe('a password field at a large text size', () => {
     }
 
     expect(drawn.scrollWidth).toBeLessThanOrEqual(drawn.clientWidth)
-    expect(toggleOf(container).getBoundingClientRect().right).toBeLessThanOrEqual(
-      container.getBoundingClientRect().right,
-    )
+    expect(
+      toggleOf(container).getBoundingClientRect().right,
+    ).toBeLessThanOrEqual(container.getBoundingClientRect().right)
   })
 })

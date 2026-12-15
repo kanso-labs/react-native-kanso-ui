@@ -1491,8 +1491,8 @@ confirmation screens:
 
 - **`passwordToggle`** makes the field a password field, with an `xs` standard
   IconButton toggle in the trailing slot: the eye struck through while the
-  password is hidden, open while it shows. It keeps one name, "Show password"
-  in the `I18nProvider`'s locale or `showPasswordLabel`, and reports its state:
+  password is hidden, open while it shows. It keeps one name, "Show password" in
+  the `I18nProvider`'s locale or `showPasswordLabel`, and reports its state:
   selected on iOS, on or off as a toggle button on Android, `aria-pressed` under
   React Native Web. A press leaves focus, the caret and the selection in the
   input. While it shows, spellcheck, autocorrect and capitals are off.
@@ -1515,10 +1515,10 @@ confirmation screens:
   `secureTextEntry` rather than `type="password"`. The code's length is held by
   the field rather than by `maxLength`, which iOS and Android apply before the
   field could take a pasted separator out. On Android the caret goes back to
-  where it was after the password turns over, which the platform would
-  otherwise put at the start. In a `ScrollView`, pass
-  `keyboardShouldPersistTaps="handled"`, or a tap on the toggle first closes
-  the keyboard, as it does for any button there.
+  where it was after the password turns over, which the platform would otherwise
+  put at the start. In a `ScrollView`, pass
+  `keyboardShouldPersistTaps="handled"`, or a tap on the toggle first closes the
+  keyboard, as it does for any button there.
 
 ### Upgrading to a product's own colour
 

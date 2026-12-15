@@ -337,9 +337,7 @@ describe.each(SCHEMES)('the inputs family in %s', (_name, scheme, product) => {
       )
 
       expect(inputOf().props.inputMode).toBe('numeric')
-      expect(contrastOf(look(inputOf()).color, box)).toBeGreaterThanOrEqual(
-        4.5,
-      )
+      expect(contrastOf(look(inputOf()).color, box)).toBeGreaterThanOrEqual(4.5)
     })
 
     it("draws Select's placeholder in the box", async () => {
@@ -442,24 +440,16 @@ describe.each(SCHEMES)('the inputs family in %s', (_name, scheme, product) => {
     // The standard toggle's eye rests in muted ink while the password is
     // hidden and turns ink once it shows, on the box either way.
     it("draws the password toggle's eye in the box, hidden and shown", async () => {
-      await drawn(
-        scheme,
-        product,
-        <TextField label="Label" passwordToggle />,
-      )
+      await drawn(scheme, product, <TextField label="Label" passwordToggle />)
       const ground = String(boxOf().backgroundColor)
 
       expect(glyphColours()).toHaveLength(1)
-      expect(contrastOf(glyphColours().at(0), ground)).toBeGreaterThanOrEqual(
-        3,
-      )
+      expect(contrastOf(glyphColours().at(0), ground)).toBeGreaterThanOrEqual(3)
       await fireEvent.press(screen.getByLabelText('Show password'))
       await advance()
 
       expect(glyphColours()).toHaveLength(1)
-      expect(contrastOf(glyphColours().at(0), ground)).toBeGreaterThanOrEqual(
-        3,
-      )
+      expect(contrastOf(glyphColours().at(0), ground)).toBeGreaterThanOrEqual(3)
     })
 
     it("draws the leading icon's muted ink in the box", async () => {
