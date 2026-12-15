@@ -19,7 +19,7 @@ import { SearchGlyph } from '../glyphs'
 import { ThemeScope } from '../theme-scope'
 import { withOpacity } from '../theme/color'
 import { scopeFor } from '../theme/scope'
-import { demoProductThemes } from '../theming/themes'
+import { demoProductThemes, demoThemes } from '../theming/themes'
 import { Checkbox } from './checkbox'
 import { CheckboxGroup } from './checkbox-group'
 import { ComboBox } from './combo-box'
@@ -329,6 +329,17 @@ describe.each(SCHEMES)('the inputs family in %s', (_name, scheme, product) => {
       ).toBeGreaterThanOrEqual(4.5)
     })
 
+    it("draws a one-time code's digits in the box", async () => {
+      await drawn(
+        scheme,
+        product,
+        <TextField defaultValue="123456" label="Label" oneTimeCode={6} />,
+      )
+
+      expect(inputOf().props.inputMode).toBe('numeric')
+      expect(contrastOf(look(inputOf()).color, box)).toBeGreaterThanOrEqual(4.5)
+    })
+
     it("draws Select's placeholder in the box", async () => {
       await drawn(
         scheme,
@@ -424,6 +435,21 @@ describe.each(SCHEMES)('the inputs family in %s', (_name, scheme, product) => {
       expect(
         contrastOf(glyphColours(up).at(0), pressed),
       ).toBeGreaterThanOrEqual(3)
+    })
+
+    // The standard toggle's eye rests in muted ink while the password is
+    // hidden and turns ink once it shows, on the box either way.
+    it("draws the password toggle's eye in the box, hidden and shown", async () => {
+      await drawn(scheme, product, <TextField label="Label" passwordToggle />)
+      const ground = String(boxOf().backgroundColor)
+
+      expect(glyphColours()).toHaveLength(1)
+      expect(contrastOf(glyphColours().at(0), ground)).toBeGreaterThanOrEqual(3)
+      await fireEvent.press(screen.getByLabelText('Show password'))
+      await advance()
+
+      expect(glyphColours()).toHaveLength(1)
+      expect(contrastOf(glyphColours().at(0), ground)).toBeGreaterThanOrEqual(3)
     })
 
     it("draws the leading icon's muted ink in the box", async () => {
@@ -718,3 +744,43 @@ describe('the inputs family’s deprecations', () => {
     expect(warn).toHaveBeenCalledTimes(1)
   })
 })
+
+// The two presets' marks in every demo scheme as well, read off the box they
+// are drawn in, since axe reads no glyph's contrast and the schemes' rows in
+// the table would otherwise be a one-off reading.
+describe.each(Object.entries(demoThemes))(
+  "TextField's presets in the %s demo scheme",
+  (_name, { theme: map }) => {
+    async function drawnIn(element: ReactElement) {
+      await render(
+        <ThemeScope scheme="light" theme={map}>
+          {element}
+        </ThemeScope>,
+      )
+      await advance()
+    }
+
+    it("draws a one-time code's digits at 4.5:1 in the box", async () => {
+      await drawnIn(
+        <TextField defaultValue="123456" label="Label" oneTimeCode={6} />,
+      )
+
+      expect(
+        contrastOf(look(inputOf()).color, String(boxOf().backgroundColor)),
+      ).toBeGreaterThanOrEqual(4.5)
+    })
+
+    it("draws the password toggle's eye at 3:1 in the box, hidden and shown", async () => {
+      await drawnIn(<TextField label="Label" passwordToggle />)
+      const ground = String(boxOf().backgroundColor)
+
+      expect(glyphColours()).toHaveLength(1)
+      expect(contrastOf(glyphColours().at(0), ground)).toBeGreaterThanOrEqual(3)
+      await fireEvent.press(screen.getByLabelText('Show password'))
+      await advance()
+
+      expect(glyphColours()).toHaveLength(1)
+      expect(contrastOf(glyphColours().at(0), ground)).toBeGreaterThanOrEqual(3)
+    })
+  },
+)
