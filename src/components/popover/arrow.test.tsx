@@ -369,6 +369,12 @@ describe("a popover's arrow", () => {
       expect(styleOf(arrow()).left).toBe(centre - 40)
     })
 
+    it('sits in the middle of an edge too short to keep 16dp from both ends', async () => {
+      await renderPlaced({ content: { side: 'right' } }, [120, 40])
+
+      expect(styleOf(arrow()).top).toBe(20 - 40)
+    })
+
     it('stops 16dp past its half width from the end of the edge', async () => {
       await renderPlaced({ at: 'leftEdge' })
 
