@@ -11,12 +11,12 @@ import { ThemeScope } from '../../theme-scope'
 import { LARGE_TEXT, RIGHT_TO_LEFT } from '../../theming/samples'
 
 // The tag's measurements, which need layout: Kanso's 26dp pill and its 10dp
-// sides, which a dashed tag keeps with its border inside them, the 16dp icon tucked 2dp into them at the start edge, either way
-// round, and words that wrap inside the pill rather than run past a phone's
-// column or be cut off, at the default text size and at a large one. Jest
-// lays nothing out, so this is pinned here, in Chromium through
-// `npm run test:storybook`, where React Native Web draws the tag and the
-// browser measures it.
+// sides, which a dashed tag keeps with its border inside them; the 16dp icon,
+// tucked 2dp into those sides at the start edge, either way round; and words
+// that wrap inside the pill rather than run past a phone's column or be cut
+// off, at the default text size and at a large one. Jest lays nothing out, so
+// this is pinned here, in Chromium through `npm run test:storybook`, where
+// React Native Web draws the tag and the browser measures it.
 
 const containers: HTMLElement[] = []
 

@@ -336,12 +336,19 @@ describe('a dashed tag', () => {
 
   // It reads by its outline and glyph, not by colour, so the types refuse a
   // tone on it.
-  it('takes the neutral tone', async () => {
+  it('takes the neutral tone alone, and draws any other in ink', async () => {
     await setup({ tone: 'neutral', variant: 'dashed' })
     // @ts-expect-error -- a dashed tag takes the neutral tone alone
-    await setup({ tone: 'caution', variant: 'dashed' })
+    await setup({ icon: PROBE, tone: 'caution', variant: 'dashed' })
 
-    expect(styleOf(tag()).borderStyle).toBe('dashed')
+    expect(styleOf(tag())).toMatchObject({
+      backgroundColor: 'transparent',
+      borderStyle: 'dashed',
+    })
+    expect(styleOf(screen.getByText('Label')).color).toBe(colors.ink)
+    expect(
+      screen.getByTestId('probe', { includeHiddenElements: true }).props,
+    ).toMatchObject({ color: colors.ink })
   })
 })
 

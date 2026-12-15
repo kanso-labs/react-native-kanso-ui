@@ -41,7 +41,9 @@ import { useTypeRole, useWeightFace } from '../../typography/roles'
 // and type, with a glyph that says how it is unsettled, a cloud for not sent
 // or a clock for not joined. It reads by its outline and its glyph, never by
 // colour, so it takes the `neutral` tone alone and the types refuse any
-// other. A state that needs a look is the `caution` tone with a glyph
+// other; a tone that reaches it anyway, from plain JavaScript or a cast, is
+// drawn as `neutral`, as on web, where the variant sets `ink` over any tone.
+// A state that needs a look is the `caution` tone with a glyph
 // instead, and the two sit side by side. The border comes out of the
 // padding, 9dp beside it and 4dp above and below, so a dashed tag is as wide
 // and as tall as a filled one with the same words.
@@ -334,7 +336,14 @@ function Tag({
   const bold = useWeightFace('tCaption', theme.typography.weightBold)
   const forced = useForcedColors()
   const own = stylesOf(theme)
-  const toned = tonesOf(theme)[tone === 'primary' ? 'accent-soft' : tone]
+  const toned =
+    tonesOf(theme)[
+      variant === 'dashed'
+        ? 'neutral'
+        : tone === 'primary'
+          ? 'accent-soft'
+          : tone
+    ]
   const iconStyle = iconStyleOf(toned.content, theme.sizing.kansoIconSm)
 
   return (

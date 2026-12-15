@@ -1505,7 +1505,7 @@ not by colour.
 **Breaking changes.** `TagVariant` is now `'dashed' | 'filled' | 'outlined'`,
 and `TagProps` is a union: a dashed tag takes the `neutral` tone alone, so
 `<Tag tone="caution" variant="dashed">` is a type error. Calls that pass a
-literal `variant`, or none, compile as before. Two shapes no longer do:
+literal `variant`, or none, compile as before. Three shapes no longer do:
 
 - **A variable typed `TagVariant`, forwarded beside a tone**, as in
   `<Tag tone={tone} variant={variant}>`. Type the variable as
@@ -1513,6 +1513,15 @@ literal `variant`, or none, compile as before. Two shapes no longer do:
 - **`TagProps` spread, then `tone` overridden**, as in
   `<Tag {...props} tone="caution">`. Narrow the props first, with
   `props.variant !== 'dashed'`, or drop the `tone` and let the spread decide it.
+- **`Omit` or `Pick` of `TagProps`, spread into `Tag`**, as in
+  `type WrapperProps = Omit<TagProps, 'style'>` and then `<Tag {...props} />`.
+  Neither distributes over a union, so the result has no dashed case left to
+  narrow on. Omit through a distributive type instead,
+  `type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never`,
+  or build the wrapper's props from `TagProps` itself.
+
+A tone that reaches a dashed tag anyway, from plain JavaScript or a cast, is
+drawn as `neutral`, in `ink`.
 
 ### Upgrading to a product's own colour
 
