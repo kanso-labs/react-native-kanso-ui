@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.28.2](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.28.1...v0.28.2) (2026-12-16)
+
+
+### Dependencies
+
+* update dependency @babel/core to v7.29.20 ([#1107](https://github.com/kanso-labs/react-native-kanso-ui/issues/1107)) ([a36fd92](https://github.com/kanso-labs/react-native-kanso-ui/commit/a36fd926a4c252ae40df991f8c9a4e551e9bbc4c))
+* update storybook to v11.0.6 ([#1109](https://github.com/kanso-labs/react-native-kanso-ui/issues/1109)) ([6dce65a](https://github.com/kanso-labs/react-native-kanso-ui/commit/6dce65a646b1703cab7e314d25dac31def184c89))
+* update storybook to v11.0.7 ([#1120](https://github.com/kanso-labs/react-native-kanso-ui/issues/1120)) ([56811df](https://github.com/kanso-labs/react-native-kanso-ui/commit/56811df15253f03a2de50773a4987081942de155))
+
 ## [0.28.1](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.28.0...v0.28.1) (2026-12-15)
 
 
