@@ -19,6 +19,11 @@
       "matchPackageNames": ["@jest/**", "jest"]
     },
     {
+      "allowedVersions": "<0.22.0",
+      "description": "@storybook/react-native-web-vite peers on react-native-web ^0.19.12 || ^0.20.0 || ^0.21.0, in 11.0.7 (latest) and 11.1.0-alpha.2 (next) alike, as its package.json on Storybook's next branch still declares (https://github.com/storybookjs/storybook/blob/next/code/frameworks/react-native-web-vite/package.json), so Renovate's lockfile update for react-native-web 0.22 fails with ERESOLVE and the pull request fails npm ci (https://github.com/kanso-labs/react-native-kanso-ui/pull/1083). No Storybook issue or pull request tracked 0.22 support when this was written. Lift this once a released @storybook/react-native-web-vite accepts react-native-web 0.22.",
+      "matchPackageNames": ["react-native-web"]
+    },
+    {
       "allowedVersions": "<7",
       "description": "typescript-eslint peers on typescript >=4.8.4 <6.1.0, so Renovate's lockfile update for TypeScript 7 fails on the conflict and the pull request fails npm ci. Lift this once a released typescript-eslint admits TypeScript 7.",
       "matchPackageNames": ["typescript"]
