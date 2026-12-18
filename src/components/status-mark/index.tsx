@@ -398,7 +398,7 @@ function Drawing({
         // transform rather than `x` and `y`: react-native-svg's `RectProps`
         // redeclares those two without a comment of its own, so they take the
         // `@deprecated` of the translate props of the same names.
-        transform={[{ translateX: outline / 2 }, { translateY: outline / 2 }]}
+        transform={`translate(${outline / 2} ${outline / 2})`}
         width={width - outline}
       />
     </Svg>

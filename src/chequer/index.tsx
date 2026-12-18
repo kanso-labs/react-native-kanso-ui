@@ -60,7 +60,7 @@ function Chequer() {
             // hands them the `@deprecated` its `TransformProps` writes on the
             // translate props of the same names. A rectangle at the origin
             // translated covers the same pixels.
-            transform={[{ translateX: HALF }, { translateY: HALF }]}
+            transform={`translate(${HALF} ${HALF})`}
             width={HALF}
           />
         </Pattern>
