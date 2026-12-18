@@ -11,7 +11,7 @@ import {
   jest,
 } from '@jest/globals'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
-import { useCallback, useState } from 'react'
+import { Profiler, useCallback, useState } from 'react'
 import {
   AccessibilityInfo,
   Dimensions,
@@ -214,7 +214,7 @@ function landingOf(
   index: number,
   offset: number,
 ) {
-  return landing({ heights, index, offset, to: index, tops }, offset)
+  return landing({ heights, index, to: index, tops }, offset)
 }
 
 // Lays every row out, one under another, as a device does once it is drawn.
@@ -752,6 +752,60 @@ describe('ReorderableList', () => {
       expect(sliding).toBeLessThan(12)
       jest.advanceTimersByTime(1000)
       expect(shiftOf(2)).toBe(0)
+    })
+
+    // A shift set from JavaScript reaches the screen after the commit it is
+    // set in, so a view the drag shifted would be drawn for a frame in the
+    // new order with its old shift: two rows gone and an empty place.
+    it('draws the rows a drop moves by new views, each starting at its new place', async () => {
+      await renderList()
+      const before = rows()
+
+      const handle = await drag(0, 140)
+      await fireEvent(handle, 'responderRelease', touch(172, 172, 3))
+
+      const after = rows()
+      for (const index of [0, 1, 2]) {
+        expect(nth(after, index)).not.toBe(nth(before, index))
+      }
+      expect(nth(after, 3)).toBe(nth(before, 3))
+      expect(nth(after, 4)).toBe(nth(before, 4))
+      // What the new order's commit itself draws, before any frame runs.
+      expect(after.map((row) => look(row).transform)).toEqual([
+        [{ translateY: 0 }],
+        [{ translateY: 0 }],
+        [{ translateY: 12 }],
+        [{ translateY: 0 }],
+        [{ translateY: 0 }],
+      ])
+    })
+
+    it('draws a row the finger carries without drawing the list again', async () => {
+      const onRender = jest.fn()
+      await render(
+        <Profiler id="list" onRender={onRender}>
+          <Ordered aria-label="Order" items={ROWS} />
+        </Profiler>,
+      )
+      await layOut()
+
+      // Each move 4dp on from the last, from 10dp down to 30dp.
+      const handle = await drag(0, 10)
+      onRender.mockClear()
+      for (const step of [1, 2, 3, 4, 5]) {
+        const y = 42 + step * 4
+        // oxlint-disable-next-line no-await-in-loop -- one move after another
+        await fireEvent(handle, 'responderMove', touch(y - 4, y, 2 + step))
+      }
+      jest.advanceTimersByTime(0)
+      expect(onRender).not.toHaveBeenCalled()
+      expect(shiftOf(0)).toBe(30)
+
+      // Past the second row's middle the row lands somewhere new, which the
+      // list draws once.
+      await fireEvent(handle, 'responderMove', touch(62, 72, 8))
+      expect(onRender).toHaveBeenCalledTimes(1)
+      expect(textOf(status())).toContain('now 2 of 5')
     })
 
     it('slides a row the platform cancels back to where it began', async () => {

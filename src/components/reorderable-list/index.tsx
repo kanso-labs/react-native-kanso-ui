@@ -10,6 +10,7 @@ import type {
   ViewProps,
   ViewStyle,
 } from 'react-native'
+import type { SharedValue } from 'react-native-reanimated'
 
 import {
   useCallback,
@@ -96,7 +97,9 @@ import { IconButton } from '../icon-button'
 // at once and becomes a drag once the finger has moved 4dp, so a tap is not
 // a drag. While it lasts nothing moves in the tree: the lifted row follows
 // the finger and the others slide aside to open the gap, all through
-// transforms. A row passes a row below once its bottom edge is past that
+// transforms. Each move of the finger goes to the lifted row's shift alone,
+// and React draws the list again only when the place the row would land
+// changes, so a drag renders a few times however far it goes. A row passes a row below once its bottom edge is past that
 // row's middle, and a row above once its top edge is, with the places
 // measured as the drag began. A ScrollView around the list would take a
 // vertical pan for its own on Android, so the handle claims the move in the
@@ -136,10 +139,12 @@ import { IconButton } from '../icon-button'
 // during a drag the rows opening the gap slide over the same. The lifted row
 // follows the finger with no easing, and on a drop slides from where the
 // finger left it into its place over the same `short3`; the other rows are
-// already there. The shifts are reset in a layout effect, in the commit that
-// draws the new order, so no row is drawn at its new place and its old shift
-// at once. Under reduced motion every row jumps to
-// its place.
+// already there. A shift set from JavaScript reaches the screen after the
+// commit it is set in, so the rows a drop moves are drawn by new views in
+// the commit that draws the new order, each starting at no shift and the
+// dropped row where the finger left it: no frame shows a row at its new
+// place with its old shift. Under reduced motion every row jumps to its
+// place.
 //
 // Right to left, the row lays out by the direction, so the handle is at the
 // right and the arrows at the left. None of the glyphs mirror: up and down do
@@ -173,13 +178,26 @@ type Current = {
   readonly scrollRef: RefObject<null | ScrollViewInstance> | undefined
 }
 
+/**
+ * A drag as React draws it: the places measured as it began, the row it
+ * lifted and where that row would land. How far the finger has carried the
+ * row is not here: it goes to the row's shift without a render.
+ */
 type Drag = {
   readonly heights: readonly number[]
   readonly index: number
-  /** How far the lifted row is drawn from its own place. */
-  readonly offset: number
   readonly to: number
   readonly tops: readonly number[]
+}
+
+/**
+ * What a drop leaves for React to draw: the row it let go of and how far from
+ * its place the finger left it, and how many times a drop has drawn each row
+ * afresh, which is part of the row's key.
+ */
+type Drop = {
+  readonly dropped: null | { readonly id: Key; readonly residual: number }
+  readonly mounts: ReadonlyMap<Key, number>
 }
 
 type Focusable = ComponentRef<typeof View>
@@ -291,6 +309,8 @@ type RowParts = {
   down: Focusable | null
   height: number
   item: Focusable | null
+  /** The row's shift, which a drag writes to straight from the finger. */
+  shift: null | SharedValue<number>
   up: Focusable | null
   y: number
 }
@@ -310,15 +330,15 @@ type Which = 'down' | 'item' | 'up'
 /**
  * The list's moving parts, outside React: where each row is laid out, the
  * drag as it goes, and where focus goes once the product's order renders.
- * Its handlers run from events and effects, never during a render, and it
- * hands React the drag to draw through `setDrag`.
+ * Its handlers run from events and effects, never during a render. It hands
+ * React the drag to draw through `setDrag`, only when the place the row
+ * would land changes, and what a drop leaves through `setDrop`; the finger's
+ * every move goes to the lifted row's shift alone.
  */
 class Reorder {
   #current: Current
   #drag: Drag | null = null
-  // A drop's lifted row and how far from its new place the finger left it,
-  // for the row to slide in from once the new order is drawn.
-  #dropped: null | { id: Key; residual: number } = null
+  #drop: Drop = { dropped: null, mounts: new Map() }
   #dy = 0
   #focusAfter: null | {
     id: Key
@@ -329,6 +349,8 @@ class Reorder {
   #grabbed: Key | null = null
   #list: Focusable | null = null
   #listHeight = 0
+  // How far the lifted row is drawn from its own place.
+  #offset = 0
   #pageY = 0
   readonly #rerender: () => void
   readonly #rows = new Map<Key, RowParts>()
@@ -336,6 +358,7 @@ class Reorder {
   #scroll: null | Scroll = null
   #scrolled = 0
   readonly #setDrag: (drag: Drag | null) => void
+  readonly #setDrop: (drop: Drop) => void
   readonly #setSlide: (slide: boolean) => void
   // The last place announced on iOS during a drag, so a place is said once.
   #spoken = -1
@@ -346,11 +369,13 @@ class Reorder {
       rerender,
       say,
       setDrag,
+      setDrop,
       setSlide,
     }: {
       readonly rerender: () => void
       readonly say: (text: string) => void
       readonly setDrag: (drag: Drag | null) => void
+      readonly setDrop: (drop: Drop) => void
       readonly setSlide: (slide: boolean) => void
     },
   ) {
@@ -358,12 +383,20 @@ class Reorder {
     this.#rerender = rerender
     this.#say = say
     this.#setDrag = setDrag
+    this.#setDrop = setDrop
     this.#setSlide = setSlide
   }
 
   /** After every commit: the latest props, and focus where a move sent it. */
   afterRender(current: Current) {
     this.#current = current
+    // A row that has left the list takes its place with it.
+    const ids = new Set(current.items.map((item) => item.id))
+    for (const id of this.#rows.keys()) {
+      if (!ids.has(id)) {
+        this.#rows.delete(id)
+      }
+    }
     const wanted = this.#focusAfter
     if (wanted === null) {
       return
@@ -421,16 +454,41 @@ class Reorder {
     if (drag === null) {
       return
     }
-    const id = this.#current.items.at(drag.index)?.id
-    const residual = residualOf(drag, commit ? drag.to : drag.index)
-    this.#dropped = id === undefined || residual === 0 ? null : { id, residual }
+    const { items } = this.#current
+    const id = items.at(drag.index)?.id
+    const moves = commit && drag.to !== drag.index
+    const residual = residualOf(
+      drag,
+      this.#offset,
+      moves ? drag.to : drag.index,
+    )
+    // The rows a drop moves are drawn by new views, in the commit that draws
+    // the product's new order: a shift is written to the screen after the
+    // commit it is set in, so a view drawn with the drag's shifts would show
+    // the new order with the old shifts for a frame. A new view's first
+    // frame is its own, drawn from the shift it starts at.
+    const mounts = new Map(this.#drop.mounts)
+    if (moves) {
+      const low = Math.min(drag.index, drag.to)
+      const high = Math.max(drag.index, drag.to)
+      for (const [index, item] of items.entries()) {
+        if (index >= low && index <= high) {
+          mounts.set(item.id, (mounts.get(item.id) ?? 0) + 1)
+        }
+      }
+    }
+    this.#drop = {
+      dropped: id === undefined || residual === 0 ? null : { id, residual },
+      mounts,
+    }
+    this.#setDrop(this.#drop)
     this.#set(null)
     this.#setSlide(false)
-    if (commit && drag.to !== drag.index) {
+    if (moves) {
       this.#move(drag.index, drag.to)
       return
     }
-    const { items, labels } = this.#current
+    const { labels } = this.#current
     this.#announce(
       labels.moved(
         items.at(drag.index)?.label ?? '',
@@ -473,13 +531,13 @@ class Reorder {
         return
       }
       const boxes = this.#current.items.map((item) => this.#rows.get(item.id))
+      this.#offset = 0
       this.#scrolled = 0
       this.#spoken = -1
       this.#setSlide(false)
       this.#set({
         heights: boxes.map((box) => box?.height ?? 0),
         index,
-        offset: 0,
         to: index,
         tops: boxes.map((box) => box?.y ?? 0),
       })
@@ -500,22 +558,22 @@ class Reorder {
 
   /** Where one of a row's focusable parts is, as React attaches it. */
   setPart(id: Key, part: 'down' | 'item' | 'up', element: Focusable | null) {
-    const parts = this.#partsOf(id)
-    parts[part] = element
-    // A row whose parts have all gone has left the list.
-    if (parts.down === null && parts.item === null && parts.up === null) {
-      this.#rows.delete(id)
-    }
+    this.#partsOf(id)[part] = element
   }
 
-  /** How far from its place the row `id` was dropped, once. */
-  takeDrop(id: Key): number | undefined {
-    const dropped = this.#dropped
-    if (dropped === null || dropped.id !== id) {
-      return undefined
+  /**
+   * A row's shift, as its view mounts, or `null` as it goes. A drop draws a
+   * row by a new view, whose shift arrives before the old one leaves.
+   */
+  setShift(
+    id: Key,
+    shift: null | SharedValue<number>,
+    was?: SharedValue<number>,
+  ) {
+    const parts = this.#partsOf(id)
+    if (shift !== null || parts.shift === was) {
+      parts.shift = shift
     }
-    this.#dropped = null
-    return dropped.residual
   }
 
   // Says `text` once, politely: outright on iOS and Android, through the
@@ -539,8 +597,17 @@ class Reorder {
       Math.max(this.#dy + this.#scrolled, -start),
       Math.max(-start, this.#listHeight - start - height),
     )
+    // The lifted row follows the finger through its shift alone; React
+    // draws the drag again only when the row would land somewhere new.
+    this.#offset = offset
+    const lifted = this.#current.items.at(drag.index)
+    if (lifted !== undefined) {
+      this.#rows.get(lifted.id)?.shift?.set(offset)
+    }
     const to = landing(drag, offset)
-    this.#set({ ...drag, offset, to })
+    if (to !== drag.to) {
+      this.#set({ ...drag, to })
+    }
     if (Platform.OS === 'ios' && to !== this.#spoken) {
       this.#spoken = to
       const { items, labels } = this.#current
@@ -609,7 +676,14 @@ class Reorder {
   #partsOf(id: Key): RowParts {
     let parts = this.#rows.get(id)
     if (parts === undefined) {
-      parts = { down: null, height: 0, item: null, up: null, y: 0 }
+      parts = {
+        down: null,
+        height: 0,
+        item: null,
+        shift: null,
+        up: null,
+        y: 0,
+      }
       this.#rows.set(id, parts)
     }
     return parts
@@ -792,7 +866,10 @@ function landing(drag: Drag, offset: number) {
   return to
 }
 
-/** Each row's place in the order a drag draws, and how far it is moved. */
+/**
+ * Each row's place in the order a drag draws, and how far it is moved: the
+ * lifted row's offset is the finger's, which its shift takes outside React.
+ */
 function placeOf(drag: Drag | null, index: number) {
   if (drag === null) {
     return { offset: 0, position: index }
@@ -800,7 +877,7 @@ function placeOf(drag: Drag | null, index: number) {
   const { index: from, to } = drag
   const height = drag.heights[from] ?? 0
   if (index === from) {
-    return { offset: drag.offset, position: to }
+    return { offset: 0, position: to }
   }
   if (from < to && index > from && index <= to) {
     return { offset: -height, position: index - 1 }
@@ -853,6 +930,7 @@ function ReorderableList({
   const reduceMotion = useReducedMotion()
   const bodySmall = useTypeRole('tBodySmall')
   const [drag, setDrag] = useState<Drag | null>(null)
+  const [drop, setDrop] = useState<Drop>({ dropped: null, mounts: new Map() })
   const [slide, setSlide] = useState(false)
   const [moved, setMoved] = useState<null | { count: number; text: string }>(
     null,
@@ -897,6 +975,7 @@ function ReorderableList({
           },
           say,
           setDrag,
+          setDrop,
           setSlide,
         },
       ),
@@ -962,9 +1041,12 @@ function ReorderableList({
           <Row
             count={count}
             drag={drag}
+            dropped={
+              drop.dropped?.id === item.id ? drop.dropped.residual : undefined
+            }
             index={index}
             item={item}
-            key={item.id}
+            key={`${String(drop.mounts.get(item.id) ?? 0)}:${String(item.id)}`}
             labels={labels}
             layout={layout}
             motion={motion}
@@ -1007,10 +1089,11 @@ function ReorderableList({
 
 /**
  * How far from its place among the others, once landed at `to`, the lifted
- * row of `drag` is drawn: the distance a drop slides it.
+ * row of `drag`, drawn `offset` from its own place, is: the distance a drop
+ * slides it.
  */
-function residualOf(drag: Drag, to: number) {
-  const { heights, index, offset, tops } = drag
+function residualOf(drag: Drag, offset: number, to: number) {
+  const { heights, index, tops } = drag
   const height = heights[index] ?? 0
   const landed =
     to > index ? (tops[to] ?? 0) + (heights[to] ?? 0) - height : (tops[to] ?? 0)
@@ -1021,6 +1104,7 @@ function residualOf(drag: Drag, to: number) {
 function Row({
   count,
   drag,
+  dropped,
   index,
   item,
   labels,
@@ -1031,6 +1115,8 @@ function Row({
 }: {
   readonly count: number
   readonly drag: Drag | null
+  /** How far from its place the finger let this row go, if it was dropped. */
+  readonly dropped: number | undefined
   readonly index: number
   readonly item: ReorderableListItem
   readonly labels: ReorderableListLabels
@@ -1053,26 +1139,31 @@ function Row({
   const written = labels.position(position + 1, count)
 
   // The rows opening the gap slide to their places; the lifted row follows
-  // the finger. A drop sets every row back to no shift in the commit that
-  // draws the product's new order, which draws each row where it was
-  // shifted to, and the dropped row slides in from where the finger left
-  // it. A layout effect, so that commit is never drawn with the old shifts.
-  const shift = useSharedValue(0)
+  // the finger, which the list writes to its shift straight from each move.
+  // A drop draws every row it moved by a new view, in the commit that draws
+  // the product's new order, so each starts with no shift where it was
+  // shifted to, and the dropped row starts where the finger left it and
+  // slides in from there. A row the drop leaves in place keeps its view.
+  const shift = useSharedValue(reduceMotion ? 0 : (dropped ?? 0))
+  useLayoutEffect(() => {
+    reorder.setShift(id, shift)
+    return () => {
+      reorder.setShift(id, null, shift)
+    }
+  }, [id, reorder, shift])
   useLayoutEffect(() => {
     if (drag === null) {
-      const dropped = reorder.takeDrop(id)
-      shift.set(dropped ?? 0)
-      if (dropped !== undefined && !reduceMotion) {
-        shift.set(withTiming(0, motion))
-      } else {
-        shift.set(0)
-      }
-    } else if (isLifted || reduceMotion) {
+      shift.set(
+        dropped === undefined || reduceMotion ? 0 : withTiming(0, motion),
+      )
+    } else if (isLifted) {
+      // The list writes the finger's offset here, outside React.
+    } else if (reduceMotion) {
       shift.set(offset)
     } else {
       shift.set(withTiming(offset, motion))
     }
-  }, [drag, id, isLifted, motion, offset, reduceMotion, reorder, shift])
+  }, [drag, dropped, isLifted, motion, offset, reduceMotion, shift])
   const shifted = useAnimatedStyle(() => ({
     transform: [{ translateY: shift.get() }],
   }))
