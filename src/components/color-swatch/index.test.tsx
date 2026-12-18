@@ -243,8 +243,14 @@ describe('ColorSwatch', () => {
       expect(square.props).toMatchObject({ height: 8, width: 8 })
     }
 
+    // The second square is drawn at the origin and moved half a tile along
+    // each axis, which reaches the host as a translation matrix.
     expect(first.props).toMatchObject({ x: 0, y: 0 })
-    expect(second.props).toMatchObject({ x: 8, y: 8 })
+    expect(second.props).toMatchObject({
+      matrix: [1, 0, 0, 1, 8, 8],
+      x: 0,
+      y: 0,
+    })
 
     const painted = rects(swatch()).filter(
       (rect) => !rects(pattern).includes(rect),

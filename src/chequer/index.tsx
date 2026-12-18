@@ -54,9 +54,14 @@ function Chequer() {
           <Rect
             fill={colors.surfaceContainerHighest}
             height={HALF}
+            // Half a tile along each axis, moved there by a transform rather
+            // than placed by `x` and `y`: react-native-svg's `RectProps`
+            // redeclares those two without a comment of its own, so TypeScript
+            // hands them the `@deprecated` its `TransformProps` writes on the
+            // translate props of the same names. A rectangle at the origin
+            // translated covers the same pixels.
+            transform={`translate(${HALF} ${HALF})`}
             width={HALF}
-            x={HALF}
-            y={HALF}
           />
         </Pattern>
       </Defs>

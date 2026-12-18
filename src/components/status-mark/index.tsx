@@ -394,9 +394,12 @@ function Drawing({
         ry={corner - outline / 2}
         stroke={stroke}
         strokeWidth={outline}
+        // Inset by half the stroke so it falls inside the box, through a
+        // transform rather than `x` and `y`: react-native-svg's `RectProps`
+        // redeclares those two without a comment of its own, so they take the
+        // `@deprecated` of the translate props of the same names.
+        transform={`translate(${outline / 2} ${outline / 2})`}
         width={width - outline}
-        x={outline / 2}
-        y={outline / 2}
       />
     </Svg>
   )

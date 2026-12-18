@@ -118,7 +118,7 @@ function initialFocusOf(
   // A surface whose panel has left the document, as one closed mid-frame
   // has, places nothing.
   const panel = elementOf(parts.panel)
-  if (panel === null || !panel.isConnected) {
+  if (!panel?.isConnected) {
     return null
   }
 
