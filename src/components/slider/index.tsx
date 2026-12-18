@@ -1,6 +1,6 @@
 import type { ComponentRef, ReactNode, Ref } from 'react'
 import type { FocusEvent, StyleProp, TextStyle, ViewStyle } from 'react-native'
-import type { AnimatedStyle } from 'react-native-reanimated'
+import type { AnimatedStyle, SharedValue } from 'react-native-reanimated'
 import type { SliderState } from 'react-stately/useSliderState'
 
 import { NumberFormatter } from '@internationalized/number'
@@ -28,8 +28,8 @@ import {
   keysOf,
   lengthTo,
   percentOf,
-  seatPlaceOf,
   seats,
+  useSeatStyle,
   useTrackGesture,
 } from '../../slider'
 import { withOpacity } from '../../theme/color'
@@ -89,8 +89,11 @@ import { familyStyle, nativeWeight, useTypeRole } from '../../typography/roles'
 // tap a press that moved less, so a slider inside a scroll view still lets a
 // drag across the track's axis scroll it. The pan follows the finger from
 // where it took over, and `onChangeEnd` comes once, when it lets go. The
-// parts and the thumbs follow the value from React's render, since every move
-// changes the value and the words the head row shows. Dragging is never the
+// drag and the press run on the UI thread, and the thumbs and the accent part
+// are placed from a shared value they write, landing on the step React
+// Stately would, so they keep up with the finger while the JavaScript thread
+// is busy; the value, `onChange` and the head row follow from React's render
+// as each move lands on another step. Dragging is never the
 // only way, as Kanso's page asks: a press on the track moves the thumb there,
 // and a screen reader's actions and the keys step it.
 //
@@ -377,6 +380,14 @@ type Part = {
   readonly start: number
 }
 
+// Where a part's ends lie along the track, each on a logical edge, so a
+// right-to-left layout starts the track from the right.
+function endsOf({ end, start }: Part, vertical: boolean): ViewStyle {
+  return vertical
+    ? { bottom: percentOf(start), top: percentOf(end) }
+    : { end: percentOf(end), start: percentOf(start) }
+}
+
 // Whether focus came from the keyboard, read off the element React Native
 // Web hands a focus event, which a browser matches against `:focus-visible`.
 // React Native types the target as a node of its own, so the element is
@@ -390,15 +401,18 @@ function focusVisibleOn(target: unknown): boolean {
 function Handle({
   index,
   name,
+  shown,
   state,
   vertical,
 }: {
   readonly index: number
   readonly name: string | undefined
+  readonly shown: SharedValue<readonly number[]>
   readonly state: SliderState
   readonly vertical: boolean
 }) {
   const theme = useTheme()
+  const seat = useSeatStyle(shown, index, vertical)
   const own = stylesOf(theme)
   // Whether the thumb has focus from the keyboard, under React Native Web.
   const [focusVisible, setFocusVisible] = useState(false)
@@ -412,7 +426,7 @@ function Handle({
       : 0
 
   return (
-    <View
+    <Animated.View
       {...(Platform.OS === 'web'
         ? webHandleOf(state, index, setFocusVisible)
         : undefined)}
@@ -426,9 +440,9 @@ function Handle({
       aria-valuetext={state.getThumbValueLabel(index)}
       onAccessibilityAction={adjustOf(state, index)}
       role="slider"
-      style={composeStyles<ViewStyle>(
+      style={composeStyles<AnimatedStyle<ViewStyle>>(
         vertical ? seats.seatVertical : seats.seat,
-        seatPlaceOf(state.getThumbPercent(index), vertical),
+        seat,
         Platform.OS === 'web' ? styles.frameUnringed : undefined,
       )}
     >
@@ -446,7 +460,7 @@ function Handle({
           growth,
         )}
       />
-    </View>
+    </Animated.View>
   )
 }
 
@@ -540,26 +554,13 @@ function partsOf(state: SliderState): Part[] {
   ]
 }
 
-// Where a part lies along the track, from the track's two ends, each on a
-// logical edge, so a right-to-left layout starts the track from the right,
-// and centred across the strip.
-function placementOf({ end, start }: Part, vertical: boolean): ViewStyle {
+// A part centred across the strip, its ends placed by `endsOf` or, for the
+// accent part, by `useActiveEnds`.
+function placementOf(vertical: boolean): ViewStyle {
   const across = (STRIP - TRACK) / 2
   return vertical
-    ? {
-        borderRadius: TRACK_CORNER,
-        bottom: percentOf(start),
-        start: across,
-        top: percentOf(end),
-        width: TRACK,
-      }
-    : {
-        borderRadius: TRACK_CORNER,
-        end: percentOf(end),
-        height: TRACK,
-        start: percentOf(start),
-        top: across,
-      }
+    ? { borderRadius: TRACK_CORNER, start: across, width: TRACK }
+    : { borderRadius: TRACK_CORNER, height: TRACK, top: across }
 }
 
 /**
@@ -622,13 +623,14 @@ function Slider({
   // the stops are placed by.
   const [length, setLength] = useState(0)
   const vertical = orientation === 'vertical'
-  const gesture = useTrackGesture({
+  const { gesture, shown } = useTrackGesture({
     isDisabled,
     length,
     state,
     testID,
     vertical,
   })
+  const activeEnds = useActiveEnds(shown, vertical)
 
   if (size !== 'xs') {
     warnDeprecated(
@@ -665,12 +667,13 @@ function Slider({
         <GestureDetector gesture={gesture}>
           <View onLayout={lengthTo(setLength, vertical)} style={styles.area}>
             {parts.map((part) => (
-              <View
+              <Animated.View
                 key={part.name}
-                style={composeStyles<ViewStyle>(
+                style={composeStyles<AnimatedStyle<ViewStyle>>(
                   styles.part,
                   partColourOf(own, part.active, isDisabled),
-                  placementOf(part, vertical),
+                  placementOf(vertical),
+                  part.active ? activeEnds : endsOf(part, vertical),
                 )}
               />
             ))}
@@ -689,6 +692,7 @@ function Slider({
                 // oxlint-disable-next-line react/no-array-index-key -- a thumb's position is its identity
                 key={index}
                 name={nameOf(thumbLabels?.[index], group)}
+                shown={shown}
                 state={state}
                 vertical={vertical}
               />
@@ -791,6 +795,24 @@ function stripOf(vertical: boolean): ViewStyle {
   return vertical
     ? { flexGrow: 1, minHeight: 0, width: STRIP }
     : { height: STRIP }
+}
+
+// Where the accent part's ends lie, from the handles as they are drawn, so
+// the part follows a drag on the UI thread with them: from the start up to
+// the handle, or between a range's two handles.
+function useActiveEnds(
+  shown: SharedValue<readonly number[]>,
+  vertical: boolean,
+) {
+  return useAnimatedStyle(() => {
+    'worklet'
+    const fractions = shown.get()
+    const first = fractions.length > 1 ? (fractions[0] ?? 0) : 0
+    const last = fractions[fractions.length - 1] ?? 0
+    const start = `${first * 100}%`
+    const end = `${(1 - last) * 100}%`
+    return vertical ? { bottom: start, top: end } : { end, start }
+  })
 }
 
 // The thumb growing to 28dp while it is dragged, over the short2 duration on

@@ -60,6 +60,32 @@ jest.mock('react-native-gesture-handler', () => {
   })
 })
 
+// What the UI thread has handed the JavaScript thread and is held back, as a
+// busy JavaScript thread holds it, while a test sets this to a list.
+let mockHeld: (() => void)[] | undefined
+
+jest.mock('react-native-worklets', () => {
+  const actual = jest.requireActual<{
+    scheduleOnRN: (
+      run: (...args: unknown[]) => void,
+      ...args: unknown[]
+    ) => void
+  }>('react-native-worklets/src/mock')
+  return {
+    __esModule: true,
+    ...actual,
+    scheduleOnRN: (run: (...args: unknown[]) => void, ...args: unknown[]) => {
+      if (mockHeld === undefined) {
+        actual.scheduleOnRN(run, ...args)
+      } else {
+        mockHeld.push(() => {
+          run(...args)
+        })
+      }
+    },
+  }
+})
+
 const { theme } = scopeFor('light', {})
 const { colors, motion, radii, spacing, stateLayerOpacity, typography } = theme
 
@@ -108,7 +134,9 @@ async function drag(...across: number[]) {
       ...across.map((x) => ({ state: State.ACTIVE, x })),
       { state: State.END, x: last },
     ])
-  })
+  }) // The drag runs on the UI thread and hands what sets React state to the
+  // JavaScript thread after it, which the next frame runs.
+  await advance(0)
 }
 
 // The handle's colour and side as they stand.
@@ -130,6 +158,8 @@ function heldDrag() {
     await act(() => {
       DeviceEventEmitter.emit(name, { handlerTag, ...event })
     })
+    // What the UI thread hands the JavaScript thread, then a frame.
+    await advance(0)
     await advance(FRAME)
   }
   let at = BEGIN
@@ -245,6 +275,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  mockHeld = undefined
   mockReducedMotion = false
   jest.restoreAllMocks()
   jest.useRealTimers()
@@ -517,6 +548,7 @@ describe('Switch', () => {
           { state: State.CANCELLED, x: BEGIN + 15 },
         ])
       })
+      await advance(0)
 
       expect(switchOf()).not.toBeChecked()
       expect(onChange).not.toHaveBeenCalled()
@@ -569,6 +601,50 @@ describe('Switch', () => {
       await drag(BEGIN - 15)
       expect(onChange).toHaveBeenCalledWith(true)
       expect(switchOf()).toBeChecked()
+    })
+
+    // The drag runs on the UI thread, so the seat follows the finger while
+    // the JavaScript thread is busy, and heads for the end it was let go
+    // toward before that thread has flipped the switch.
+    it('follows the finger while the JavaScript thread is busy', async () => {
+      const onChange = jest.fn()
+      await render(
+        <Switch onChange={onChange} testID="switch">
+          Label
+        </Switch>,
+      )
+      mockHeld = []
+      const held = heldDrag()
+
+      await held.begin()
+      await held.move(BEGIN + 12)
+      expect(seatAt()).toBe(12)
+      await held.move(BEGIN + 15)
+      expect(seatAt()).toBe(15)
+
+      await held.end()
+      await advance(motion.durationMedium2)
+      expect(seatAt()).toBe(TRAVEL)
+      expect(switchOf()).not.toBeChecked()
+      expect(onChange).not.toHaveBeenCalled()
+
+      const waiting = mockHeld
+      mockHeld = undefined
+      await act(() => {
+        for (const run of waiting) {
+          run()
+        }
+      })
+
+      expect(switchOf()).toBeChecked()
+      expect(onChange).toHaveBeenCalledWith(true)
+      expect((await settled()).seat).toBe(TRAVEL)
+    })
+
+    it('runs its callbacks on the UI thread', async () => {
+      await render(<Switch testID="switch">Label</Switch>)
+
+      expect(getByGestureTestId('switch-drag').config.runOnJS).not.toBe(true)
     })
 
     it('carries the seat with the drag, and grows the handle while it lasts', async () => {

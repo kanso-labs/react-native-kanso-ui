@@ -41,6 +41,32 @@ jest.mock('react-native-reanimated', () => ({
   useReducedMotion: () => mockReducedMotion,
 }))
 
+// What the UI thread has handed the JavaScript thread and is held back, as a
+// busy JavaScript thread holds it, while a test sets this to a list.
+let mockHeld: (() => void)[] | undefined
+
+jest.mock('react-native-worklets', () => {
+  const actual = jest.requireActual<{
+    scheduleOnRN: (
+      run: (...args: unknown[]) => void,
+      ...args: unknown[]
+    ) => void
+  }>('react-native-worklets/src/mock')
+  return {
+    __esModule: true,
+    ...actual,
+    scheduleOnRN: (run: (...args: unknown[]) => void, ...args: unknown[]) => {
+      if (mockHeld === undefined) {
+        actual.scheduleOnRN(run, ...args)
+      } else {
+        mockHeld.push(() => {
+          run(...args)
+        })
+      }
+    },
+  }
+})
+
 const { theme } = scopeFor('light', {})
 const { colors, motion, radii, spacing, stateLayerOpacity, typography } = theme
 
@@ -132,6 +158,9 @@ async function drag(...along: number[]) {
       { state: State.END, x: last, y: ACROSS },
     ])
   })
+  // The gesture runs on the UI thread and hands each move to the
+  // JavaScript thread after it, which the next frame runs.
+  await advance(0)
 }
 
 function findAll(
@@ -155,6 +184,11 @@ async function focus(fromKeyboard: boolean, index = 0) {
   })
 }
 
+// A thumb's frame, the view placed along the track.
+function frameOf(index = 0) {
+  return child(screen.getAllByRole('slider').at(index))
+}
+
 // The 40dp state layer round a thumb, behind it in its frame.
 function haloOf(index = 0) {
   return child(child(screen.getAllByRole('slider').at(index)).children.at(0))
@@ -170,6 +204,8 @@ function heldDrag() {
     await act(() => {
       DeviceEventEmitter.emit(name, { handlerTag, ...event })
     })
+    // What the UI thread hands the JavaScript thread, then a frame.
+    await advance(0)
     await advance(FRAME)
   }
   let at: number | undefined
@@ -276,6 +312,7 @@ async function tap(x: number, y = ACROSS) {
       { state: State.END, x, y },
     ])
   })
+  await advance(0)
 }
 
 // A thumb's own view inside its frame.
@@ -290,6 +327,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  mockHeld = undefined
   mockReducedMotion = false
   jest.restoreAllMocks()
   jest.useRealTimers()
@@ -872,6 +910,95 @@ describe('Slider', () => {
   })
 
   describe('while dragged', () => {
+    // The drag runs on the UI thread, so the handle follows the finger
+    // while the JavaScript thread is busy, as a heavy `onChange` keeps it,
+    // and React's state catches up once that thread is free.
+    it('follows the finger while the JavaScript thread is busy', async () => {
+      const onChange = jest.fn()
+      await render(
+        <Slider
+          defaultValue={40}
+          label="Label"
+          onChange={onChange}
+          testID="slider"
+        />,
+      )
+      await layOut()
+
+      mockHeld = []
+      const held = heldDrag()
+      await held.begin(160)
+      await held.move(200)
+      await held.move(240)
+
+      expect(getAnimatedStyle(frameOf())).toMatchObject({ start: '60%' })
+      expect(getAnimatedStyle(child(partsOf().at(1)))).toMatchObject({
+        end: '40%',
+        start: '0%',
+      })
+      expect(screen.getByRole('slider')).toHaveAccessibilityValue({ now: 40 })
+      expect(onChange).not.toHaveBeenCalled()
+
+      // Let go before the JavaScript thread is free: the handle stays where
+      // the finger left it rather than going back to the old value.
+      await held.end()
+      expect(getAnimatedStyle(frameOf())).toMatchObject({ start: '60%' })
+
+      const waiting = mockHeld
+      mockHeld = undefined
+      await act(() => {
+        for (const run of waiting) {
+          run()
+        }
+      })
+      await advance(FRAME)
+
+      expect(screen.getByRole('slider')).toHaveAccessibilityValue({ now: 60 })
+      expect(onChange).toHaveBeenLastCalledWith(60)
+      expect(getAnimatedStyle(frameOf())).toMatchObject({ start: '60%' })
+    })
+
+    it('hands the JavaScript thread a move only when it lands on another step', async () => {
+      await render(
+        <Slider defaultValue={40} label="Label" step={10} testID="slider" />,
+      )
+      await layOut()
+
+      mockHeld = []
+      const held = heldDrag()
+      await held.begin(160)
+      await held.move(170)
+      await held.move(176)
+      await held.move(178)
+      await held.move(200)
+
+      // The hold of the handle with its first place, then one move for
+      // 50: the moves that stayed on 40 hand nothing over.
+      expect(mockHeld).toHaveLength(2)
+      expect(getAnimatedStyle(frameOf())).toMatchObject({ start: '50%' })
+      await held.end()
+    })
+
+    it('runs its callbacks on the UI thread', async () => {
+      await render(<Slider defaultValue={40} label="Label" testID="slider" />)
+
+      expect(getByGestureTestId('slider-pan').config.runOnJS).not.toBe(true)
+      expect(getByGestureTestId('slider-tap').config.runOnJS).not.toBe(true)
+    })
+
+    it('moves the handle for a value set any other way', async () => {
+      await render(<Slider defaultValue={40} label="Label" testID="slider" />)
+
+      await ask('increment')
+      await advance(FRAME)
+      expect(getAnimatedStyle(frameOf())).toMatchObject({ start: '41%' })
+
+      await ask('decrement')
+      await ask('decrement')
+      await advance(FRAME)
+      expect(getAnimatedStyle(frameOf())).toMatchObject({ start: '39%' })
+    })
+
     // Every move sets React state and renders the slider again, and a
     // gesture built in render was a new one each time, which Gesture
     // Handler's detector set up again on every move. The detector keeps the

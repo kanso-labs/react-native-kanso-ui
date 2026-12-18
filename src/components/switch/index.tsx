@@ -3,7 +3,7 @@ import type { StyleProp, ViewProps, ViewStyle } from 'react-native'
 import type { AnimatedStyle, SharedValue } from 'react-native-reanimated'
 import type { ToggleState } from 'react-stately/useToggleState'
 
-import { useId, useMemo, useState } from 'react'
+import { useId, useLayoutEffect, useMemo, useState } from 'react'
 import {
   I18nManager,
   Platform,
@@ -23,6 +23,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
+import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets'
 import { useToggleState } from 'react-stately/useToggleState'
 
 import type { IconStep } from '../../glyphs/icon-style'
@@ -396,7 +397,12 @@ function Switch({
       : on
         ? HANDLE_ON
         : HANDLE_OFF
-  const motion = useSwitchMotion(paint, { offset: drag.offset, on, size })
+  const motion = useSwitchMotion(paint, {
+    landing: drag.landing,
+    offset: drag.offset,
+    on,
+    size,
+  })
 
   return (
     <GestureHandlerRootView
@@ -477,10 +483,14 @@ function Switch({
  * of the track, and nothing otherwise, when the seat rests at the end the
  * switch is on.
  *
- * The drag is recognised once it has moved `DRAG_SLOP` across the track, and
- * on the JavaScript thread, since settling sets React state and a drag moves
- * one shared value. The gesture is memoised over what configures it, and
- * reads the switch's state of the latest render through `useLatest`, so the
+ * The drag is recognised once it has moved `DRAG_SLOP` across the track. It
+ * runs on the UI thread, since following the finger moves `offset` alone, a
+ * shared value, so the handle keeps up with the finger while the JavaScript
+ * thread is busy. Only what sets React state is handed to the JavaScript
+ * thread, through `scheduleOnRN`: that a drag began and ended, which grows
+ * and shrinks the handle, and the switch flipping where it is let go. The
+ * gesture is memoised over what configures it, and the JavaScript side reads
+ * the switch's state of the latest render through `useLatest`, so the
  * renders a drag starts and ends do not rebuild it.
  */
 function useHandleDrag({
@@ -508,14 +518,32 @@ function useHandleDrag({
   // distance is taken from here instead, as web's is from the press.
   const began = useSharedValue(0)
 
+  // The end a drag let the seat go toward, from the moment it is let go on
+  // the UI thread until a render has the switch's state after it, so the seat
+  // heads there at once rather than back to the end the switch was at while
+  // the JavaScript thread catches up.
+  const landing = useSharedValue<null | number>(null)
+
   const latest = useLatest({ on, state })
+  const rtl = I18nManager.isRTL
+  const web = Platform.OS === 'web'
   const gesture = useMemo(() => {
     // Puts the seat where the drag has carried it, from the end it started
     // at, and no further than either end.
     function follow(x: number) {
-      const along = I18nManager.isRTL ? began.get() - x : x - began.get()
-      const from = latest.get().on ? TRAVEL : 0
+      'worklet'
+      const along = rtl ? began.get() - x : x - began.get()
+      const from = on ? TRAVEL : 0
       offset.set(Math.min(TRAVEL, Math.max(0, from + along)))
+    }
+
+    // Flips the switch when the drag let the seat go past the middle from
+    // the end it started at.
+    function settle(stopped: number) {
+      const { on: was, state: now } = latest.get()
+      if (stopped > TRAVEL / 2 !== was) {
+        now.setSelected(!was)
+      }
     }
 
     // Gesture Handler 3 deprecates this builder for hooks that version 2
@@ -525,36 +553,54 @@ function useHandleDrag({
     const pan = Gesture.Pan()
       .activeOffsetX([-DRAG_SLOP, DRAG_SLOP])
       .enabled(enabled)
-      .runOnJS(true)
       .onBegin(({ x }) => {
+        'worklet'
         began.set(x)
       })
       .onStart(({ x }) => {
-        took.set(Platform.OS === 'web')
-        setDragging(true)
+        'worklet'
+        took.set(web)
+        scheduleOnRN(setDragging, true)
         follow(x)
       })
       .onUpdate(({ x }) => {
+        'worklet'
         follow(x)
       })
       .onEnd((_event, success) => {
+        'worklet'
         const stopped = offset.get()
-        const { on: was, state: now } = latest.get()
-        if (success && stopped !== null && stopped > TRAVEL / 2 !== was) {
-          now.setSelected(!was)
+        if (success && stopped !== null) {
+          landing.set(stopped > TRAVEL / 2 ? TRAVEL : 0)
+          scheduleOnRN(settle, stopped)
         }
       })
       .onFinalize(() => {
+        'worklet'
         offset.set(null)
-        setDragging(false)
+        scheduleOnRN(setDragging, false)
       })
 
     return testID === undefined ? pan : pan.withTestId(`${testID}-drag`)
-  }, [began, enabled, latest, offset, testID, took])
+  }, [began, enabled, landing, latest, offset, on, rtl, testID, took, web])
+
+  // Once a render has the drag over, and with it any flip it made, the seat
+  // goes back to resting where the switch says, unless a drag has begun since.
+  useLayoutEffect(() => {
+    if (!dragging) {
+      scheduleOnUI(() => {
+        'worklet'
+        if (offset.get() === null) {
+          landing.set(null)
+        }
+      })
+    }
+  })
 
   return {
     dragging,
     gesture,
+    landing,
     offset,
     onPressIn: () => {
       took.set(false)
@@ -567,14 +613,17 @@ function useHandleDrag({
 // eased to as the state changes: the colours over `durationShort2` on the
 // standard curve, and the travel and the size over `durationMedium2` on
 // Kanso's spring. While a drag is under way the seat follows it at once, and
-// once it ends the seat springs from wherever it was let go.
+// once it ends the seat springs from wherever it was let go, toward the end
+// the drag landed on until the switch's state has caught up.
 function useSwitchMotion(
   { fill, handle, rule }: Paint,
   {
+    landing,
     offset,
     on,
     size,
   }: {
+    readonly landing: SharedValue<null | number>
     readonly offset: SharedValue<null | number>
     readonly on: boolean
     readonly size: number
@@ -593,7 +642,7 @@ function useSwitchMotion(
   // A translation is not mirrored under a right-to-left layout, though the
   // seat's start is, so the seat travels the other way there.
   const direction = I18nManager.isRTL ? -1 : 1
-  const rest = (on ? TRAVEL : 0) * direction
+  const rest = on ? TRAVEL : 0
 
   const track = useAnimatedStyle(() => {
     'worklet'
@@ -605,6 +654,7 @@ function useSwitchMotion(
   const seat = useAnimatedStyle(() => {
     'worklet'
     const dragged = offset.get()
+    const to = (landing.get() ?? rest) * direction
     return {
       transform: [
         {
@@ -612,8 +662,8 @@ function useSwitchMotion(
             dragged !== null
               ? dragged * direction
               : reduceMotion
-                ? rest
-                : withTiming(rest, spring),
+                ? to
+                : withTiming(to, spring),
         },
       ],
     }
