@@ -19,12 +19,19 @@ import {
   within,
 } from '@testing-library/react-native'
 import { createRef } from 'react'
-import { Platform, StyleSheet, TextInput, View } from 'react-native'
+import {
+  DeviceEventEmitter,
+  Platform,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native'
 import { State } from 'react-native-gesture-handler'
 import {
   fireGestureHandler,
   getByGestureTestId,
 } from 'react-native-gesture-handler/jest-utils'
+import { getAnimatedStyle } from 'react-native-reanimated'
 
 import type { TimePickerProps } from '.'
 
@@ -35,10 +42,44 @@ import { scopeFor } from '../../theme/scope'
 
 type Point = readonly [x: number, y: number]
 
+// What the UI thread has handed the JavaScript thread and is held back, as a
+// busy JavaScript thread holds it, while a test sets this to a list.
+let mockHeld: (() => void)[] | undefined
+
+jest.mock('react-native-worklets', () => {
+  const actual = jest.requireActual<{
+    scheduleOnRN: (
+      run: (...args: unknown[]) => void,
+      ...args: unknown[]
+    ) => void
+  }>('react-native-worklets/src/mock')
+  return {
+    __esModule: true,
+    ...actual,
+    scheduleOnRN: (run: (...args: unknown[]) => void, ...args: unknown[]) => {
+      if (mockHeld === undefined) {
+        actual.scheduleOnRN(run, ...args)
+      } else {
+        mockHeld.push(() => {
+          run(...args)
+        })
+      }
+    },
+  }
+})
+
 const { theme } = scopeFor('light', {})
 const { colors, motion } = theme
 
 const CALL_SITE = { marginTop: 4 }
+
+// The dial's centre and its outer ring's radius, in its own coordinates.
+const CENTRE = 128
+const OUTER_RING = 101
+
+// One frame at 60 frames a second, in which an animated style follows a
+// shared value.
+const FRAME = 16
 
 // A fixed time, so every case reads the same whenever it runs.
 const TIME = new Time(9, 30)
@@ -109,6 +150,10 @@ async function drag(...along: readonly Point[]) {
       { state: State.END, x: last[0], y: last[1] },
     ])
   })
+  // The gesture runs on the UI thread and hands what it picks to the
+  // JavaScript thread after it, which the next frame runs.
+  await advance(0)
+  await advance(FRAME)
 }
 
 // The field's own segments, outside the modal, by what each shows.
@@ -132,13 +177,68 @@ function findAll(
   ]
 }
 
-// Where the hand's handle sits, the circle the size of a label's square.
+// The hand and the views it is drawn in: the whole hand, turned about the
+// dial's centre, its line, its handle and the dot on the handle.
+function hand() {
+  const whole = child(dial().children.at(1))
+  const line = child(whole.children.at(0))
+  const knob = child(whole.children.at(1))
+  return { between: child(knob.children.at(0)), knob, line, whole }
+}
+
+// Where the hand's handle is drawn, as the UI thread last drew it: its
+// centre in the dial's coordinates, rounded to the dp.
 function handle() {
-  const found = findAll(
-    dial(),
-    (node) => node.type === 'RNSVGCircle' && Number(node.props.r) === 24,
-  )
-  return found.map((node) => [Number(node.props.cx), Number(node.props.cy)])[0]
+  const { knob, whole } = hand()
+  const { rotate } = transformOf(whole)
+  const { translateY = 0 } = transformOf(knob)
+  const angle = (Number.parseFloat(String(rotate)) * Math.PI) / 180
+  const radius = OUTER_RING - Number(translateY)
+  return [
+    Math.round(CENTRE + radius * Math.sin(angle)),
+    Math.round(CENTRE - radius * Math.cos(angle)),
+  ]
+}
+
+// A pan on the dial held part of the way, which a test can look at before it
+// ends.
+function heldDrag() {
+  const { handlerTag } = getByGestureTestId('picker-dial-pan')
+  const send = async (name: string, event: object) => {
+    await act(() => {
+      DeviceEventEmitter.emit(name, { handlerTag, ...event })
+    })
+    await advance(0)
+    await advance(FRAME)
+  }
+
+  return {
+    begin: async ([x, y]: Point) => {
+      await send('onGestureHandlerStateChange', {
+        oldState: State.UNDETERMINED,
+        state: State.BEGAN,
+        x,
+        y,
+      })
+      await send('onGestureHandlerStateChange', {
+        oldState: State.BEGAN,
+        state: State.ACTIVE,
+        x,
+        y,
+      })
+    },
+    end: async ([x, y]: Point) => {
+      await send('onGestureHandlerStateChange', {
+        oldState: State.ACTIVE,
+        state: State.END,
+        x,
+        y,
+      })
+    },
+    move: async ([x, y]: Point) => {
+      await send('onGestureHandlerEvent', { state: State.ACTIVE, x, y })
+    },
+  }
 }
 
 // The hidden input the boxes take their keys through on iOS and Android.
@@ -224,12 +324,27 @@ async function tap([x, y]: Point) {
       { state: State.END, x, y },
     ])
   })
+  await advance(0)
+  await advance(FRAME)
 }
 
 // A segment's or a box's text, its first child's.
 function textOf(segment: TestInstance) {
   const text = child(segment.children.at(0)).children.at(0)
   return typeof text === 'string' ? text : undefined
+}
+
+// An animated view's transform, as one object.
+function transformOf(element: TestInstance): Record<string, unknown> {
+  const { transform }: { transform?: unknown } = getAnimatedStyle(element)
+  const moves: unknown[] = Array.isArray(transform) ? transform : []
+  const merged: Record<string, unknown> = {}
+  for (const move of moves) {
+    if (typeof move === 'object' && move !== null) {
+      Object.assign(merged, move)
+    }
+  }
+  return merged
 }
 
 // Types each key into the boxes' hidden input, as the keyboard hands them
@@ -246,6 +361,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  mockHeld = undefined
   jest.clearAllMocks()
   jest.restoreAllMocks()
   jest.useRealTimers()
@@ -467,6 +583,138 @@ describe('TimePicker', () => {
     })
   })
 
+  // The drag runs on the UI thread, so the hand follows the finger while the
+  // JavaScript thread is busy, and the boxes catch up once it is free.
+  describe('the hand, on the UI thread', () => {
+    it('follows the finger while the JavaScript thread is busy', async () => {
+      await renderPicker()
+      await open()
+
+      mockHeld = []
+      const held = heldDrag()
+      await held.begin(OUTER_TWELVE)
+      await held.move(OUTER_SIX)
+      await held.move(OUTER_THREE)
+
+      expect(handle()).toEqual([229, 128])
+      expect(textOf(boxOf('hour'))).toBe('09')
+
+      // Let go before the JavaScript thread is free: the hand stays where
+      // the finger left it rather than going back to nine.
+      await held.end(OUTER_THREE)
+      expect(handle()).toEqual([229, 128])
+
+      const waiting = mockHeld
+      mockHeld = undefined
+      await act(() => {
+        for (const run of waiting) {
+          run()
+        }
+      })
+      await advance(FRAME)
+
+      // The hour is set, and the dial moves on to the minutes, where the
+      // hand points at half past.
+      expect(textOf(boxOf('hour'))).toBe('03')
+      expect(dialLabels()[0]).toBe('00')
+      expect(handle()).toEqual([128, 229])
+    })
+
+    it('keeps the hand where it was let go while the picks before it catch up', async () => {
+      await renderPicker()
+      await open()
+
+      mockHeld = []
+      const held = heldDrag()
+      await held.begin(OUTER_TWELVE)
+      await held.move(OUTER_SIX)
+      await held.move(OUTER_THREE)
+      await held.end(OUTER_THREE)
+
+      // The JavaScript thread runs the picks one at a time: the first two
+      // render six o'clock in the boxes, and the hand stays at three.
+      const waiting = mockHeld
+      mockHeld = undefined
+      for (const run of waiting.slice(0, 2)) {
+        // oxlint-disable-next-line no-await-in-loop -- each pick is a render of its own, and two acts may not overlap
+        await act(() => {
+          run()
+        })
+        // oxlint-disable-next-line no-await-in-loop -- as above
+        await advance(FRAME)
+      }
+
+      expect(textOf(boxOf('hour'))).toBe('06')
+      expect(handle()).toEqual([229, 128])
+    })
+
+    it('hands the JavaScript thread a move only when it lands on another minute', async () => {
+      await renderPicker()
+      await open()
+      await fireEvent.press(boxOf('minute'))
+
+      mockHeld = []
+      const held = heldDrag()
+      await held.begin(OUTER_THREE)
+      // A degree either way of three o'clock, still on 15.
+      await held.move([229, 126])
+      await held.move([229, 130])
+      // A minute on, at 16.
+      await held.move([
+        CENTRE + OUTER_RING * Math.sin((16 / 60) * 2 * Math.PI),
+        CENTRE - OUTER_RING * Math.cos((16 / 60) * 2 * Math.PI),
+      ])
+
+      // The first pick, then one for 16: the moves that stayed on 15 hand
+      // nothing over.
+      expect(mockHeld).toHaveLength(2)
+      expect(getAnimatedStyle(hand().between).opacity).toBe(1)
+    })
+
+    it('runs its callbacks on the UI thread', async () => {
+      await renderPicker()
+      await open()
+
+      expect(getByGestureTestId('picker-dial-pan').config.runOnJS).not.toBe(
+        true,
+      )
+      expect(getByGestureTestId('picker-dial-tap').config.runOnJS).not.toBe(
+        true,
+      )
+    })
+
+    it('turns the hand to the part a box press picks', async () => {
+      await renderPicker()
+      await open()
+
+      expect(handle()).toEqual([27, 128])
+
+      await fireEvent.press(boxOf('minute'))
+      await advance(FRAME)
+
+      expect(handle()).toEqual([128, 229])
+    })
+
+    it('draws the hand in primary, 2dp wide, shortened for the inner ring', async () => {
+      await renderPicker({ defaultValue: new Time(15), hourCycle: 24 })
+      await open()
+
+      const { knob, line } = hand()
+      expect(styleOf(line)).toMatchObject({
+        backgroundColor: colors.primary,
+        height: OUTER_RING,
+        transformOrigin: 'bottom',
+        width: 2,
+      })
+      expect(styleOf(knob)).toMatchObject({
+        backgroundColor: colors.primary,
+        height: 48,
+        width: 48,
+      })
+      expect(transformOf(line).scaleY).toBeCloseTo(64 / OUTER_RING)
+    })
+  })
+
   describe('the dial', () => {
     // The dial is drawn in dp, and at 200% the 24-hour dial's inner ring
     // ran into itself and the outer one.
@@ -544,18 +792,19 @@ describe('TimePicker', () => {
           .color,
       ).toBe(colors.onPrimary)
 
-      // The dot is the one circle smaller than the hand's centre.
-      const dots = () =>
-        findAll(
-          dial(),
-          (node) => node.type === 'RNSVGCircle' && Number(node.props.r) < 4,
-        )
+      // The dot on the handle, in on primary, shown only between labels.
+      const dot = () => getAnimatedStyle(hand().between).opacity
 
-      expect(dots()).toHaveLength(0)
+      expect(styleOf(hand().between)).toMatchObject({
+        backgroundColor: colors.onPrimary,
+        height: 4,
+        width: 4,
+      })
+      expect(dot()).toBe(0)
 
       await tap(SEVEN_PAST)
 
-      expect(dots().length).toBeGreaterThan(0)
+      expect(dot()).toBe(1)
     })
 
     it('keeps the half of the day on a twelve-hour clock', async () => {
