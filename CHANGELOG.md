@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.28.5](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.28.4...v0.28.5) (2026-12-19)
+
+
+### Bug Fixes
+
+* **reorderable-list:** draw the drop in one frame and render a drag only on a new landing ([#1147](https://github.com/kanso-labs/react-native-kanso-ui/issues/1147)) ([b6ba91d](https://github.com/kanso-labs/react-native-kanso-ui/commit/b6ba91d36b38f3447b7878e27fba3e6a61bd1e04))
+* **slider:** follow the finger on the UI thread in Slider and Switch ([#1149](https://github.com/kanso-labs/react-native-kanso-ui/issues/1149)) ([1ef8f4a](https://github.com/kanso-labs/react-native-kanso-ui/commit/1ef8f4ac9de8a15d670cbb269b9121d3b75c3996))
+
+
+### Dependencies
+
+* update dependency @babel/core to v7.29.21 ([#1143](https://github.com/kanso-labs/react-native-kanso-ui/issues/1143)) ([fd719b3](https://github.com/kanso-labs/react-native-kanso-ui/commit/fd719b33ef2fc9fda67c3eed590a10023ad88bf3))
+* update dependency tsdown to v0.23.11 ([#1150](https://github.com/kanso-labs/react-native-kanso-ui/issues/1150)) ([83f655c](https://github.com/kanso-labs/react-native-kanso-ui/commit/83f655c1d2cb628d757102c743e3949c1f3749f7))
+
 ## [0.28.4](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.28.3...v0.28.4) (2026-12-18)
 
 
