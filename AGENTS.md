@@ -185,6 +185,18 @@ otherwise skips a function it cannot compile and says nothing. In
 `babel.config.cjs` it sits in an override excluding `node_modules`, since Jest
 transforms Storybook's own ESM-only packages through that file too.
 
+**A layout Yoga works out differently from a browser is a `yoga.test.tsx`**,
+beside the component, run by Jest. `src/testing/yoga.ts` lays the tree Testing
+Library renders out in yoga-layout, Yoga built for JavaScript, with React
+Native's `YGErrataAll`, and `restyle` changes one view and lays the tree out
+again, as a commit does. Chromium resolves a percentage flex basis on every
+layout and has none of those errata, so a browser test passed over the
+SpotlightCard action and the Timeline now line that ran past their rows on
+Android (#1153, #1154). The package can be older than the Yoga React Native
+vendors, so a device is still the last word. Babel rewrites the package's one
+`import.meta.url`, through an override in `babel.config.cjs`, and `src/testing`
+is left out of the library's type-check and of coverage.
+
 **The keyboard is moved through React Native's own events.** `Keyboard` reads
 them off `DeviceEventEmitter`, so a test emits `keyboardWillChangeFrame` with
 `Platform.OS` replaced by `ios`, and an overlay pads itself as it would on a

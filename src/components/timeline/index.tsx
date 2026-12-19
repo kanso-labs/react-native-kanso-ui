@@ -276,11 +276,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minWidth: 0,
   },
-  // The mark column and the line after it, as one run.
+  // The mark column and the line after it, as one run, in what the time
+  // column leaves of the row. It shrinks as well as grows, as a row's
+  // content does: under React Native's errata Yoga stretches a growing
+  // child's flex basis to the whole row, and a track that could not shrink
+  // back drew its line past the row's end padding by the time column's
+  // width.
   nowTrack: {
     alignItems: 'center',
     flexDirection: 'row',
     flexGrow: 1,
+    flexShrink: 1,
     minWidth: 0,
   },
   // The time column, its time at the end so the minutes align. Its width is

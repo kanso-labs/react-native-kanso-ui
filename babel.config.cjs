@@ -18,6 +18,37 @@
 // React Native's preset leaves `import()` for Metro, which bundles it, and
 // Jest runs a module without a bundler, so the suite turns it into a
 // `require` that Jest's module registry, mocks included, can answer.
+//
+// yoga-layout, which src/testing/yoga.ts lays trees out with, is an ES module
+// whose WebAssembly loader reads `import.meta.url`, and Jest runs the modules
+// Babel hands it as CommonJS, where `import.meta` is a syntax error. The
+// loader only reads the URL to find a file beside it, and the package carries
+// its WebAssembly inline, so the module's own file URL stands in for it.
+/**
+ * @param {typeof import('@babel/core')} babel
+ * @returns {import('@babel/core').PluginObj}
+ */
+function importMetaUrl({ template, types }) {
+  return {
+    visitor: {
+      MetaProperty(path) {
+        const { parent } = path
+        if (
+          path.node.meta.name === 'import' &&
+          types.isMemberExpression(parent) &&
+          types.isIdentifier(parent.property, { name: 'url' })
+        ) {
+          path.parentPath.replaceWith(
+            template.expression.ast(
+              "require('node:url').pathToFileURL(__filename).href",
+            ),
+          )
+        }
+      },
+    },
+  }
+}
+
 module.exports = {
   overrides: [
     {
@@ -28,6 +59,10 @@ module.exports = {
     },
     {
       plugins: ['react-native-worklets/plugin'],
+    },
+    {
+      plugins: [importMetaUrl],
+      test: /node_modules[\\/]yoga-layout[\\/]/,
     },
   ],
   plugins: ['@babel/plugin-transform-dynamic-import'],
