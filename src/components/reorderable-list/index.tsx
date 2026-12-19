@@ -99,8 +99,8 @@ import { IconButton } from '../icon-button'
 // the finger and the others slide aside to open the gap, all through
 // transforms. Each move of the finger goes to the lifted row's shift alone,
 // and React draws the list again only when the place the row would land
-// changes, so a drag renders a few times however far it goes. A row passes a row below once its bottom edge is past that
-// row's middle, and a row above once its top edge is, with the places
+// changes, so a drag renders a few times however far it goes. A row passes
+// a row below once its bottom edge is past that row's middle, and a row above once its top edge is, with the places
 // measured as the drag began. A ScrollView around the list would take a
 // vertical pan for its own on Android, so the handle claims the move in the
 // capture phase, refuses to hand it over while it drags, and turns off the
