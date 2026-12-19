@@ -1,5 +1,6 @@
 import type { ComponentRef, Ref } from 'react'
 import type { StyleProp, TextStyle, ViewStyle } from 'react-native'
+import type { AnimatedStyle } from 'react-native-reanimated'
 import type { Color, ColorChannel, ColorSpace } from 'react-stately'
 import type { ColorSliderState } from 'react-stately/useColorSliderState'
 
@@ -9,6 +10,7 @@ import {
   GestureDetector,
   GestureHandlerRootView,
 } from 'react-native-gesture-handler'
+import Animated from 'react-native-reanimated'
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import { useColorSliderState } from 'react-stately/useColorSliderState'
 
@@ -21,8 +23,8 @@ import {
   ADJUSTABLE,
   adjustOf,
   lengthTo,
-  seatPlaceOf,
   seats,
+  useSeatStyle,
   useTrackGesture,
 } from '../../slider'
 import { usePickedColor } from '../../swatch'
@@ -273,13 +275,14 @@ function ColorSlider({
   const outputRole = useTypeRole('bodySmall')
   const [length, setLength] = useState(0)
   const vertical = orientation === 'vertical'
-  const gesture = useTrackGesture({
+  const { gesture, shown } = useTrackGesture({
     isDisabled,
     length,
     state,
     testID,
     vertical,
   })
+  const seat = useSeatStyle(shown, 0, vertical)
   const display = state.getDisplayColor()
 
   return (
@@ -337,7 +340,7 @@ function ColorSlider({
               {channel === 'alpha' ? <Chequer /> : null}
               <Gradient stops={stopsOf(state, channel)} vertical={vertical} />
             </View>
-            <View
+            <Animated.View
               accessibilityActions={ADJUSTABLE}
               accessible
               aria-disabled={isDisabled}
@@ -352,13 +355,13 @@ function ColorSlider({
               aria-valuetext={valueTextOf(state, channel, locale)}
               onAccessibilityAction={adjustOf(state, 0)}
               role="slider"
-              style={composeStyles<ViewStyle>(
+              style={composeStyles<AnimatedStyle<ViewStyle>>(
                 vertical ? seats.seatVertical : seats.seat,
-                seatPlaceOf(state.getThumbPercent(0), vertical),
+                seat,
               )}
             >
               <ColorThumb color={display} dragging={state.isDragging} />
-            </View>
+            </Animated.View>
           </View>
         </GestureDetector>
       </GestureHandlerRootView>
