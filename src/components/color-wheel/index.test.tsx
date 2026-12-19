@@ -3,7 +3,14 @@ import type { StyleProp, ViewStyle } from 'react-native'
 import type { Color } from 'react-stately'
 import type { TestInstance } from 'test-renderer'
 
-import { afterEach, describe, expect, it, jest } from '@jest/globals'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { createRef } from 'react'
 import { DeviceEventEmitter, I18nManager, StyleSheet, View } from 'react-native'
@@ -12,11 +19,38 @@ import {
   fireGestureHandler,
   getByGestureTestId,
 } from 'react-native-gesture-handler/jest-utils'
+import { getAnimatedStyle } from 'react-native-reanimated'
 import { parseColor } from 'react-stately'
 
 import { ColorWheel } from '.'
 import { I18nProvider } from '../../i18n/provider'
 import { scopeFor } from '../../theme/scope'
+
+// What the UI thread has handed the JavaScript thread and is held back, as a
+// busy JavaScript thread holds it, while a test sets this to a list.
+let mockHeld: (() => void)[] | undefined
+
+jest.mock('react-native-worklets', () => {
+  const actual = jest.requireActual<{
+    scheduleOnRN: (
+      run: (...args: unknown[]) => void,
+      ...args: unknown[]
+    ) => void
+  }>('react-native-worklets/src/mock')
+  return {
+    __esModule: true,
+    ...actual,
+    scheduleOnRN: (run: (...args: unknown[]) => void, ...args: unknown[]) => {
+      if (mockHeld === undefined) {
+        actual.scheduleOnRN(run, ...args)
+      } else {
+        mockHeld.push(() => {
+          run(...args)
+        })
+      }
+    },
+  }
+})
 
 const { theme } = scopeFor('light', {})
 const { colors, shadows, stateLayerOpacity } = theme
@@ -42,6 +76,13 @@ const THREE = [192, 100] as const
 const SIX = [100, 192] as const
 const NINE = [8, 100] as const
 const TWELVE = [100, 8] as const
+
+// What the UI thread hands the JavaScript thread, and the frame after it.
+async function advance() {
+  await act(() => {
+    jest.advanceTimersByTime(16)
+  })
+}
 
 // Asks the handle for an action, as a screen reader does.
 async function ask(actionName: string) {
@@ -70,6 +111,7 @@ async function drag(...along: (readonly [number, number])[]) {
       { state: State.END, x: last[0] + BEYOND, y: last[1] + BEYOND },
     ])
   })
+  await advance()
 }
 
 // A slice's colour, from the fill svg packs it in.
@@ -135,16 +177,44 @@ function heldDrag() {
       const at = { x: x + BEYOND, y: y + BEYOND }
       await send({ oldState: State.UNDETERMINED, state: State.BEGAN, ...at })
       await send({ oldState: State.BEGAN, state: State.ACTIVE, ...at })
+      await advance()
     },
     end: async (x: number, y: number) => {
       const at = { x: x + BEYOND, y: y + BEYOND }
       await send({ oldState: State.ACTIVE, state: State.END, ...at })
+      await advance()
+    },
+    move: async (x: number, y: number) => {
+      await act(() => {
+        DeviceEventEmitter.emit('onGestureHandlerEvent', {
+          handlerTag,
+          state: State.ACTIVE,
+          x: x + BEYOND,
+          y: y + BEYOND,
+        })
+      })
+      await advance()
     },
   }
 }
 
 function hue() {
   return screen.getByRole('slider').props['aria-valuenow'] as unknown
+}
+
+// Where the handle's centre is drawn in the ring's frame, as the UI thread
+// last drew it: its frame's place, the wheel's centre, and the translation
+// out to the band.
+function placeOf() {
+  const seat = screen.getByRole('slider')
+  const { start, top } = styleOf(seat)
+  const { transform }: { transform?: unknown } = getAnimatedStyle(seat)
+  return {
+    start,
+    top,
+    x: translationOf(transform, 'translateX'),
+    y: translationOf(transform, 'translateY'),
+  }
 }
 
 function ring() {
@@ -184,6 +254,7 @@ async function tap(x: number, y: number, beyond = BEYOND) {
       { state: State.END, ...at },
     ])
   })
+  await advance()
 }
 
 // The handle's view, inside the frame a screen reader adjusts.
@@ -195,14 +266,33 @@ function thumb() {
   return found
 }
 
+// One translation out of an animated style's transform, read without
+// trusting its shape.
+function translationOf(transform: unknown, key: 'translateX' | 'translateY') {
+  const moves: unknown[] = Array.isArray(transform) ? transform : []
+  for (const move of moves) {
+    if (typeof move === 'object' && move !== null && key in move) {
+      const value: unknown = Reflect.get(move, key)
+      return typeof value === 'number' ? value : Number.NaN
+    }
+  }
+  return Number.NaN
+}
+
 function views(element: TestInstance) {
   return element.children.filter(
     (each): each is TestInstance => typeof each !== 'string',
   )
 }
 
+beforeEach(() => {
+  jest.useFakeTimers()
+})
+
 afterEach(() => {
+  mockHeld = undefined
   jest.restoreAllMocks()
+  jest.useRealTimers()
 })
 
 describe('ColorWheel', () => {
@@ -306,7 +396,7 @@ describe('ColorWheel', () => {
         expect(radius).toBeCloseTo(0, 2)
       }
       // The handle rides the band's middle, halfway out.
-      expect(styleOf(screen.getByRole('slider')).top).toBeCloseTo(75)
+      expect(placeOf().y).toBeCloseTo(25)
     })
 
     it('is sized by how far the ring reaches', async () => {
@@ -337,9 +427,11 @@ describe('ColorWheel', () => {
         position: 'absolute',
         width: 48,
       })
-      // Halfway between the 84dp hole and the 100dp edge, below the centre.
-      expect(seat.start).toBeCloseTo(100)
-      expect(seat.top).toBeCloseTo(192)
+      // Its frame centred on the wheel's centre, and translated halfway
+      // between the 84dp hole and the 100dp edge, below it.
+      expect(placeOf()).toMatchObject({ start: 100, top: 100 })
+      expect(placeOf().x).toBeCloseTo(0)
+      expect(placeOf().y).toBeCloseTo(92)
     })
 
     it('follows the band when the band moves', async () => {
@@ -348,7 +440,7 @@ describe('ColorWheel', () => {
       )
 
       // Halfway between a 60dp hole and the 100dp edge.
-      expect(styleOf(screen.getByRole('slider')).top).toBeCloseTo(180)
+      expect(placeOf().y).toBeCloseTo(80)
     })
 
     it('stays at its hue right to left, since a ring has no reading direction', async () => {
@@ -357,8 +449,12 @@ describe('ColorWheel', () => {
         <ColorWheel defaultValue="hsl(0, 100%, 50%)" testID={TEST_ID} />,
       )
 
-      // `start` measures from the right here, so three o'clock is 8dp in.
-      expect(styleOf(screen.getByRole('slider')).start).toBeCloseTo(8)
+      // `start` measures from the right here, which puts the frame on the
+      // centre all the same, and a translation is in screen coordinates, so
+      // three o'clock is to the right.
+      expect(placeOf()).toMatchObject({ start: 100, top: 100 })
+      expect(placeOf().x).toBeCloseTo(92)
+      expect(placeOf().y).toBeCloseTo(0)
     })
 
     it('carries the hue it sits on, at full strength, in the slider’s ring', async () => {
@@ -687,6 +783,84 @@ describe('ColorWheel', () => {
       await ask('decrement')
 
       expect(onChange).not.toHaveBeenCalled()
+    })
+  })
+
+  // The drag runs on the UI thread, so the handle follows the finger while
+  // the JavaScript thread is busy, as a heavy `onChange` keeps it, and React's
+  // state catches up once that thread is free.
+  describe('on the UI thread', () => {
+    it('follows the finger while the JavaScript thread is busy', async () => {
+      const onChange = jest.fn<(value: Color) => void>()
+      await render(
+        <ColorWheel defaultValue={BLUE} onChange={onChange} testID={TEST_ID} />,
+      )
+
+      mockHeld = []
+      const held = heldDrag()
+      await held.begin(...THREE)
+      await held.move(...SIX)
+      await held.move(...NINE)
+
+      expect(placeOf().x).toBeCloseTo(-92)
+      expect(placeOf().y).toBeCloseTo(0)
+      expect(hue()).toBe(200)
+      expect(onChange).not.toHaveBeenCalled()
+
+      // Let go before the JavaScript thread is free: the handle stays where
+      // the finger left it rather than going back to the old hue.
+      await held.end(...NINE)
+      expect(placeOf().x).toBeCloseTo(-92)
+
+      const waiting = mockHeld
+      mockHeld = undefined
+      await act(() => {
+        for (const run of waiting) {
+          run()
+        }
+      })
+      await advance()
+
+      expect(hue()).toBe(180)
+      expect(onChange.mock.calls.at(-1)?.[0].getChannelValue('hue')).toBe(180)
+      expect(placeOf().x).toBeCloseTo(-92)
+      expect(placeOf().y).toBeCloseTo(0)
+    })
+
+    it('hands the JavaScript thread a move only when it lands on another degree', async () => {
+      await render(<ColorWheel defaultValue={BLUE} testID={TEST_ID} />)
+
+      mockHeld = []
+      const held = heldDrag()
+      await held.begin(...SIX)
+      // Each a fraction of a degree round from six o'clock.
+      await held.move(100.4, 192)
+      await held.move(99.6, 192)
+      // Ten degrees round.
+      await held.move(84.02, 190.6)
+
+      // The hold of the wheel with its first hue, then one move for 100°:
+      // the moves that stayed on 90° hand nothing over.
+      expect(mockHeld).toHaveLength(2)
+      expect(placeOf().x).toBeCloseTo(92 * Math.cos(Math.PI * (100 / 180)))
+      await held.end(84.02, 190.6)
+    })
+
+    it('runs its callbacks on the UI thread', async () => {
+      await render(<ColorWheel defaultValue={BLUE} testID={TEST_ID} />)
+
+      expect(getByGestureTestId(`${TEST_ID}-pan`).config.runOnJS).not.toBe(true)
+      expect(getByGestureTestId(`${TEST_ID}-tap`).config.runOnJS).not.toBe(true)
+    })
+
+    it('moves the handle for a hue set any other way', async () => {
+      await render(<ColorWheel defaultValue={DOWN} testID={TEST_ID} />)
+
+      await ask('decrement')
+      await advance()
+
+      expect(placeOf().x).toBeCloseTo(92 * Math.cos(Math.PI * (89 / 180)))
+      expect(placeOf().y).toBeCloseTo(92 * Math.sin(Math.PI * (89 / 180)))
     })
   })
 

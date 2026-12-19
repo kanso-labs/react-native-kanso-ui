@@ -5,17 +5,23 @@ import type {
   StyleProp,
   ViewStyle,
 } from 'react-native'
+import type { AnimatedStyle, SharedValue } from 'react-native-reanimated'
 import type { Color, ColorChannel, ColorSpace } from 'react-stately'
 import type { ColorAreaState } from 'react-stately/useColorAreaState'
 
-import { useId, useMemo, useState } from 'react'
+import { useId, useLayoutEffect, useMemo, useState } from 'react'
 import { I18nManager, StyleSheet, View } from 'react-native'
 import {
   Gesture,
   GestureDetector,
   GestureHandlerRootView,
 } from 'react-native-gesture-handler'
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+} from 'react-native-reanimated'
 import Svg, { Defs, LinearGradient, Mask, Rect, Stop } from 'react-native-svg'
+import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets'
 import { parseColor } from 'react-stately'
 import { useColorAreaState } from 'react-stately/useColorAreaState'
 
@@ -23,7 +29,8 @@ import { ColorThumb } from '../../color-thumb'
 import { useLatest } from '../../gesture/latest'
 import { HIDDEN } from '../../glyphs/hidden'
 import { useLocaleOf } from '../../i18n/provider'
-import { ADJUSTABLE, percentOf } from '../../slider'
+import { snapValueToStep } from '../../number/state'
+import { ADJUSTABLE } from '../../slider'
 import { usePickedColor } from '../../swatch'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
@@ -89,8 +96,21 @@ import { composeStyles, themedStyles } from '../../theme/styles'
 // carries it, setting both channels together, and `onChangeEnd` comes once
 // as it lets go. Disabled, the plane and the handle fade and take nothing.
 //
+// **The handle follows the finger on the UI thread.** The pan and the tap are
+// worklets that land the handle where React Stately would, a whole step of
+// each channel along, and draw it there by a translation, so a busy
+// JavaScript thread holds back the colour it shows and what `onChange` hears,
+// and not where it is.
+//
 // Under a right-to-left layout the horizontal channel runs from the right,
 // as presses are read.
+
+// One channel's range along an axis, which a press is snapped to.
+type Axis = {
+  readonly max: number
+  readonly min: number
+  readonly step: number
+}
 
 type ColorAreaProps = {
   /**
@@ -154,6 +174,19 @@ type Layer =
     }
   | { readonly color: string }
 
+// Where the handle is drawn, as fractions of the way across the plane from
+// the start and down it from the top.
+type Point = {
+  readonly x: number
+  readonly y: number
+}
+
+// The plane's laid-out size.
+type Size = {
+  readonly height: number
+  readonly width: number
+}
+
 // How far a press moves before it is a drag rather than a tap: Gesture
 // Handler's own default distance for a pan, as Slider's.
 const SLOP = 10
@@ -207,8 +240,9 @@ const styles = StyleSheet.create({
     boxSizing: 'border-box',
     width: '100%',
   },
-  // Where the handle sits: a frame centred on the value, the handle centred
-  // in it and taking none of the plane's presses.
+  // Where the handle sits: a frame centred on the plane's start and top
+  // corner, translated to the value, the handle centred in it and taking
+  // none of the plane's presses.
   seat: {
     alignItems: 'center',
     height: TARGET,
@@ -217,6 +251,8 @@ const styles = StyleSheet.create({
     marginTop: -TARGET / 2,
     pointerEvents: 'none',
     position: 'absolute',
+    start: 0,
+    top: 0,
     width: TARGET,
   },
 })
@@ -262,6 +298,12 @@ function adjustOf(state: ColorAreaState, axis: 'x' | 'y', isDisabled: boolean) {
     }
     state.setDragging(false)
   }
+}
+
+// A channel's range along an axis, as the value's space gives it.
+function axisOf(state: ColorAreaState, channel: ColorChannel): Axis {
+  const { maxValue, minValue, step } = state.value.getChannelRange(channel)
+  return { max: maxValue, min: minValue, step }
 }
 
 /**
@@ -326,8 +368,14 @@ function ColorArea({
     xChannel,
     yChannel,
   })
-  const [size, setSize] = useState({ height: 0, width: 0 })
-  const gesture = usePlaneGesture({ isDisabled, size, state, testID })
+  const [size, setSize] = useState<Size>({ height: 0, width: 0 })
+  const { gesture, shown, sized } = usePlaneGesture({
+    isDisabled,
+    size,
+    state,
+    testID,
+  })
+  const seat = useSeatStyle(shown, sized)
   const { x, y } = state.getThumbPosition()
   const { channels } = state
 
@@ -354,17 +402,17 @@ function ColorArea({
                 <View style={own.plane}>
                   <Plane layers={layersOf(state)} />
                 </View>
-                <View
-                  style={composeStyles<ViewStyle>(styles.seat, {
-                    start: percentOf(x),
-                    top: percentOf(y),
-                  })}
+                <Animated.View
+                  style={composeStyles<AnimatedStyle<ViewStyle>>(
+                    styles.seat,
+                    seat,
+                  )}
                 >
                   <ColorThumb
                     color={state.getDisplayColor()}
                     dragging={state.isDragging}
                   />
-                </View>
+                </Animated.View>
               </View>
             </View>
             <View
@@ -453,6 +501,21 @@ function Half({
 // the fraction `at` of it as far as the plane's edges allow.
 function insideOf(at: number, length: number) {
   return Math.max(0, Math.min(at * length - TARGET / 2, length - TARGET))
+}
+
+/**
+ * Where a press at `fraction` of the way along an axis lands the handle, as
+ * a fraction of it, worked out on the UI thread as React Stately's
+ * `setColorFromPoint` works it out on the JavaScript one: the channel's value
+ * there, snapped to a whole step from its least and held within its range.
+ */
+function landingOf({ max, min, step }: Axis, fraction: number) {
+  'worklet'
+  if (max <= min) {
+    return 0
+  }
+  const value = min + Math.min(1, Math.max(0, fraction)) * (max - min)
+  return (snapValueToStep(value, min, max, step) - min) / (max - min)
 }
 
 // React Aria's layers for the plane, from its useColorAreaGradient, bottom
@@ -585,7 +648,7 @@ function rowOf(start: string, end: string): Fade[] {
 }
 
 // Keeps the plane's size as it is laid out.
-function sizeTo(set: (size: { height: number; width: number }) => void) {
+function sizeTo(set: (size: Size) => void) {
   return ({ nativeEvent }: LayoutChangeEvent) => {
     set({ height: nativeEvent.layout.height, width: nativeEvent.layout.width })
   }
@@ -623,13 +686,20 @@ function stopsOf(channel: ColorChannel, base: Color): Fade[] {
  * lifts the handle and what `onChangeEnd` waits for; the tap moves it and
  * lets it go at once.
  *
- * Both run on the JavaScript thread, since every move sets React Stately's
- * state, which is what `onChange` is called from as the handle moves. The
- * handle could follow a shared value on the UI thread with the state set
- * less often, but `onChange` would then fire less often too, so the handle
- * moves with each commit, as before. The gesture is memoised over what
- * configures it, and reads the state and the plane's size of the latest
- * render through `useLatest`, so a move no longer rebuilds it.
+ * Both run on the UI thread. Where the handle is drawn is `shown`, a shared
+ * value the gesture writes as the finger moves, landing on the step of each
+ * channel React Stately would, so the handle follows the finger even while
+ * the JavaScript thread is busy. Only a move to another place is handed to
+ * the JavaScript thread, through `scheduleOnRN`, which sets React Stately's
+ * state and so calls `onChange`; holding and letting go of the plane are
+ * handed over the same way. Once a render has the state with the plane let
+ * go, its place is written back to `shown`, unless a drag has begun since,
+ * so a colour set any other way, by a screen reader or a controlled
+ * `value`, moves the handle too.
+ *
+ * The gesture is memoised over what configures it, and its JavaScript side
+ * reads the state of the latest render through `useLatest`, so the renders a
+ * drag causes do not rebuild it.
  */
 function usePlaneGesture({
   isDisabled,
@@ -638,26 +708,86 @@ function usePlaneGesture({
   testID,
 }: {
   readonly isDisabled: boolean
-  readonly size: { readonly height: number; readonly width: number }
+  readonly size: Size
   readonly state: ColorAreaState
   readonly testID: string | undefined
 }) {
-  const latest = useLatest({ size, state })
+  const { xChannel, yChannel } = state.channels
+  const nextAxes = { x: axisOf(state, xChannel), y: axisOf(state, yChannel) }
+  const nextShown = state.getThumbPosition()
+  const settled = !state.isDragging
+  // Whether the pan holds the plane, and the place it was last handed to the
+  // JavaScript thread at.
+  const dragging = useSharedValue(false)
+  const sent = useSharedValue<Point>({ x: -1, y: -1 })
+  const axes = useSharedValue(nextAxes)
+  const shown = useSharedValue<Point>(nextShown)
+  const sized = useSharedValue<Size>(size)
+  const latest = useLatest({ state })
+  const rtl = I18nManager.isRTL
 
-  return useMemo(() => {
-    // Sets both channels from a press, once the plane has a size to read it
-    // against. A press past an edge reads past it, which React Stately
-    // clamps.
-    function setFrom(x: number, y: number) {
-      const { size: now, state: held } = latest.get()
-      if (now.width <= 0 || now.height <= 0) {
-        return
+  useLayoutEffect(() => {
+    axes.set(nextAxes)
+    sized.set(size)
+    if (settled) {
+      scheduleOnUI(() => {
+        'worklet'
+        if (!dragging.get()) {
+          shown.set(nextShown)
+        }
+      })
+    }
+  })
+
+  const gesture = useMemo(() => {
+    // A press's place as fractions of the way across the plane, from the
+    // start, and down it, or null before the plane has a size to read it
+    // against. A press past an edge reads past it, which landing clamps.
+    function pointAt(x: number, y: number): null | Point {
+      'worklet'
+      const { height, width } = sized.get()
+      if (width <= 0 || height <= 0) {
+        return null
       }
-      const across = x / now.width
-      held.setColorFromPoint(
-        I18nManager.isRTL ? 1 - across : across,
-        y / now.height,
-      )
+      const across = x / width
+      return { x: rtl ? 1 - across : across, y: y / height }
+    }
+
+    // Draws the handle where a press at `point` lands it, and says whether
+    // that is a place it was not handed to the JavaScript thread at.
+    function place(point: Point) {
+      'worklet'
+      const { x, y } = axes.get()
+      const landed = {
+        x: landingOf(x, point.x),
+        y: 1 - landingOf(y, 1 - point.y),
+      }
+      shown.set(landed)
+      const last = sent.get()
+      const moved = landed.x !== last.x || landed.y !== last.y
+      sent.set(landed)
+      return moved
+    }
+
+    function grab(x: number, y: number) {
+      const { state: now } = latest.get()
+      now.setDragging(true)
+      now.setColorFromPoint(x, y)
+    }
+
+    function move(x: number, y: number) {
+      latest.get().state.setColorFromPoint(x, y)
+    }
+
+    function release() {
+      latest.get().state.setDragging(false)
+    }
+
+    function jump(x: number, y: number) {
+      const { state: now } = latest.get()
+      now.setDragging(true)
+      now.setColorFromPoint(x, y)
+      now.setDragging(false)
     }
 
     // Gesture Handler 3 deprecates these builders for hooks that version 2
@@ -667,30 +797,45 @@ function usePlaneGesture({
     const pan = Gesture.Pan()
       .minDistance(SLOP)
       .enabled(!isDisabled)
-      .runOnJS(true)
       .onStart(({ x, y }) => {
-        latest.get().state.setDragging(true)
-        setFrom(x, y)
+        'worklet'
+        const point = pointAt(x, y)
+        if (point === null) {
+          return
+        }
+        dragging.set(true)
+        sent.set({ x: -1, y: -1 })
+        place(point)
+        scheduleOnRN(grab, point.x, point.y)
       })
       .onUpdate(({ x, y }) => {
-        setFrom(x, y)
+        'worklet'
+        const point = pointAt(x, y)
+        if (dragging.get() && point !== null && place(point)) {
+          scheduleOnRN(move, point.x, point.y)
+        }
       })
-      // A pan the tap beat never started, and letting go of a plane nothing
-      // holds ends nothing, so this needs no guard.
+      // A pan the tap beat never started, and holds nothing to let go.
       .onFinalize(() => {
-        latest.get().state.setDragging(false)
+        'worklet'
+        if (dragging.get()) {
+          dragging.set(false)
+          scheduleOnRN(release)
+        }
       })
     // oxlint-disable-next-line react/capitalized-calls, typescript/no-deprecated -- as above
     const tap = Gesture.Tap()
       .maxDistance(SLOP)
       .enabled(!isDisabled)
-      .runOnJS(true)
       .onEnd(({ x, y }, success) => {
-        if (success) {
-          latest.get().state.setDragging(true)
-          setFrom(x, y)
-          latest.get().state.setDragging(false)
+        'worklet'
+        const point = pointAt(x, y)
+        if (!success || point === null) {
+          return
         }
+        sent.set({ x: -1, y: -1 })
+        place(point)
+        scheduleOnRN(jump, point.x, point.y)
       })
 
     // oxlint-disable-next-line react/capitalized-calls, typescript/no-deprecated -- as above
@@ -698,7 +843,33 @@ function usePlaneGesture({
       testID === undefined ? pan : pan.withTestId(`${testID}-pan`),
       testID === undefined ? tap : tap.withTestId(`${testID}-tap`),
     )
-  }, [isDisabled, latest, testID])
+  }, [axes, dragging, isDisabled, latest, rtl, sent, shown, sized, testID])
+
+  return { gesture, shown, sized }
+}
+
+/**
+ * Where the handle is drawn, read from `shown` on the UI thread: translated
+ * from the plane's start and top corner by the fractions it holds of the
+ * plane's size, leftwards under a right-to-left layout, where the start is
+ * the right. Hidden until the plane has a size, so it is never drawn at the
+ * corner before it is laid out.
+ */
+function useSeatStyle(shown: SharedValue<Point>, sized: SharedValue<Size>) {
+  const rtl = I18nManager.isRTL
+
+  return useAnimatedStyle(() => {
+    'worklet'
+    const { height, width } = sized.get()
+    const { x, y } = shown.get()
+    return {
+      opacity: width > 0 && height > 0 ? 1 : 0,
+      transform: [
+        { translateX: (rtl ? -x : x) * width },
+        { translateY: y * height },
+      ],
+    }
+  })
 }
 
 export { ColorArea }

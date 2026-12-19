@@ -120,8 +120,10 @@ function isEqualFormatOptions(
 }
 
 // A value rounded to as many decimal places as the step has, which takes
-// the floating point error off a value a step was added to.
+// the floating point error off a value a step was added to. A worklet, so a
+// gesture snapping on the UI thread lands where React Stately would.
 function roundToStepPrecision(value: number, step: number) {
+  'worklet'
   let precision = 0
   const stepString = step.toString()
   const exponent = stepString.toLowerCase().indexOf('e-')
@@ -144,13 +146,15 @@ function roundToStepPrecision(value: number, step: number) {
 }
 
 // The nearest value a whole number of steps from the minimum, or from zero
-// with no minimum, inside the range.
+// with no minimum, inside the range: React Stately's own, and a worklet, as
+// above.
 function snapValueToStep(
   value: number,
   minValue: number | undefined,
   maxValue: number | undefined,
   step: number,
 ) {
+  'worklet'
   const min = Number(minValue)
   const max = Number(maxValue)
   const remainder = (value - (Number.isNaN(min) ? 0 : min)) % step
@@ -356,5 +360,5 @@ function useNumberFieldState({
   }
 }
 
-export { useNumberFieldState }
+export { snapValueToStep, useNumberFieldState }
 export type { NumberFieldState, NumberFieldStateOptions }

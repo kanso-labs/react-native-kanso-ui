@@ -4,19 +4,23 @@ import type {
   StyleProp,
   ViewStyle,
 } from 'react-native'
-import type { SharedValue } from 'react-native-reanimated'
+import type { AnimatedStyle, SharedValue } from 'react-native-reanimated'
 import type { Color } from 'react-stately'
 import type { ColorWheelState } from 'react-stately/useColorWheelState'
 
-import { useMemo } from 'react'
-import { I18nManager, StyleSheet, View } from 'react-native'
+import { useLayoutEffect, useMemo } from 'react'
+import { StyleSheet, View } from 'react-native'
 import {
   Gesture,
   GestureDetector,
   GestureHandlerRootView,
 } from 'react-native-gesture-handler'
-import { useSharedValue } from 'react-native-reanimated'
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+} from 'react-native-reanimated'
 import Svg, { Path } from 'react-native-svg'
+import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets'
 import { useColorWheelState } from 'react-stately/useColorWheelState'
 
 import { ColorThumb } from '../../color-thumb'
@@ -58,6 +62,12 @@ import { composeStyles, themedStyles } from '../../theme/styles'
 // no touch outside its parent, so the wheel's own view reaches that far too,
 // with a negative margin as wide, so it takes the room the ring is drawn in
 // and no more.
+//
+// **The handle follows the finger on the UI thread.** The pan and the tap are
+// worklets that land the handle on the whole degree React Stately would and
+// draw it there by a translation from the wheel's centre, so a busy
+// JavaScript thread holds back the colour it shows and what `onChange` hears,
+// and not where it is.
 //
 // **A screen reader adjusts the handle**, named "Hue", or by `aria-label` in
 // its place, as React Aria names it, and hears the hue and its name, "200°,
@@ -127,8 +137,8 @@ const styles = StyleSheet.create({
   root: {
     boxSizing: 'border-box',
   },
-  // Where the handle sits: the frame centred on the band, with the handle
-  // centred in it.
+  // Where the handle sits: the frame centred on the wheel's centre and
+  // translated onto the band, with the handle centred in it.
   seat: {
     alignItems: 'center',
     height: TARGET,
@@ -231,7 +241,7 @@ function ColorWheel({
   const reach = Math.max(outerRadius - innerRadius, TARGET) / 2
   // How far the target reaches past the ring's outer edge.
   const beyond = Math.max(0, reach - (outerRadius - thumbRadius))
-  const gesture = useWheelGesture({
+  const { gesture, shown } = useWheelGesture({
     beyond,
     isDisabled,
     outerRadius,
@@ -240,7 +250,7 @@ function ColorWheel({
     testID,
     thumbRadius,
   })
-  const { x, y } = state.getThumbPosition(thumbRadius)
+  const seat = useSeatStyle(shown, thumbRadius)
   const color = state.value
   const { maxValue, minValue } = color.getChannelRange('hue')
 
@@ -277,7 +287,7 @@ function ColorWheel({
               })}
             >
               <Ring innerRadius={innerRadius} outerRadius={outerRadius} />
-              <View
+              <Animated.View
                 accessibilityActions={ADJUSTABLE}
                 accessible
                 aria-disabled={isDisabled}
@@ -288,12 +298,13 @@ function ColorWheel({
                 aria-valuetext={`${color.formatChannelValue('hue', locale)}, ${color.getHueName(locale)}`}
                 onAccessibilityAction={adjustOf(state, isDisabled)}
                 role="slider"
-                style={composeStyles<ViewStyle>(styles.seat, {
-                  // `start` turns over right to left, so the handle is put
-                  // back where its hue is.
-                  start: outerRadius + (I18nManager.isRTL ? -x : x),
-                  top: outerRadius + y,
-                })}
+                style={composeStyles<AnimatedStyle<ViewStyle>>(
+                  styles.seat,
+                  // The centre is as far from either side, so `start` puts it
+                  // there in either direction.
+                  { start: outerRadius, top: outerRadius },
+                  seat,
+                )}
               >
                 <View style={styles.thumb}>
                   <ColorThumb
@@ -301,13 +312,24 @@ function ColorWheel({
                     dragging={state.isDragging}
                   />
                 </View>
-              </View>
+              </Animated.View>
             </View>
           </View>
         </GestureDetector>
       </GestureHandlerRootView>
     </View>
   )
+}
+
+/**
+ * The hue a press at `degrees` round the wheel lands on, worked out on the UI
+ * thread as React Stately's `setHueFromPoint` works it out on the JavaScript
+ * one: rounded to a whole step, and past 360 back to 0.
+ */
+function landingOf(degrees: number, step: number) {
+  'worklet'
+  const turned = degrees > 360 ? 0 : degrees
+  return Math.round((((turned % 360) + 360) % 360) / step) * step
 }
 
 // A point `radius` from the wheel's centre at `degrees` of hue, as React
@@ -360,19 +382,45 @@ function sliceOf(hue: number, innerRadius: number, outerRadius: number) {
 }
 
 /**
+ * Where the handle is drawn, read from `shown` on the UI thread: translated
+ * from the wheel's centre to `radius` out at the hue it holds, 0° at three
+ * o'clock and rising clockwise, in screen coordinates, as a ring has no
+ * reading direction.
+ */
+function useSeatStyle(shown: SharedValue<number>, radius: number) {
+  return useAnimatedStyle(() => {
+    'worklet'
+    const radians = (shown.get() * Math.PI) / 180
+    return {
+      transform: [
+        { translateX: Math.cos(radians) * radius },
+        { translateY: Math.sin(radians) * radius },
+      ],
+    }
+  })
+}
+
+/**
  * The wheel's pan and tap. Each reads a press against the wheel's centre and
  * sets the hue from its angle, and counts only a press that begins within
  * `reach` of the band's middle. The pan holds the wheel as dragged until it
  * lets go, which lifts the handle and is what `onChangeEnd` waits for; the
  * tap moves it and lets it go at once.
  *
- * Both run on the JavaScript thread, since every move sets React Stately's
- * state, which is what `onChange` is called from as the handle moves. The
- * handle could follow a shared value on the UI thread with the state set
- * less often, but `onChange` would then fire less often too, so the handle
- * moves with each commit, as before. The gesture is memoised over what
- * configures it, and reads the state of the latest render through
- * `useLatest`, so a move no longer rebuilds it.
+ * Both run on the UI thread. Where the handle is drawn is `shown`, the hue a
+ * shared value holds, which the gesture writes as the finger moves, landing
+ * on the step React Stately would, so the handle follows the finger even
+ * while the JavaScript thread is busy. Only a move to another hue is handed
+ * to the JavaScript thread, through `scheduleOnRN`, which sets React
+ * Stately's state and so calls `onChange`; holding and letting go of the
+ * wheel are handed over the same way. Once a render has the state with the
+ * wheel let go, its hue is written back to `shown`, unless a drag has begun
+ * since, so a hue set any other way, by a screen reader or a controlled
+ * `value`, moves the handle too.
+ *
+ * The gesture is memoised over what configures it, and its JavaScript side
+ * reads the state of the latest render through `useLatest`, so the renders a
+ * drag causes do not rebuild it.
  */
 function useWheelGesture({
   beyond,
@@ -392,30 +440,88 @@ function useWheelGesture({
   readonly testID: string | undefined
   readonly thumbRadius: number
 }) {
-  // Whether the pan began on the ring. A shared value rather than a ref: the
-  // gesture's callbacks are built while rendering, and the React Compiler
-  // lets no ref reach them.
+  const nextHue = state.hue
+  const nextStep = state.step
+  const settled = !state.isDragging
+  // Whether the pan began on the ring, whether it holds the wheel, and the
+  // hue it was last handed to the JavaScript thread at.
   const held: SharedValue<boolean> = useSharedValue(false)
+  const dragging = useSharedValue(false)
+  const sent = useSharedValue(-1)
+  const shown = useSharedValue(nextHue)
+  const step = useSharedValue(nextStep)
   const latest = useLatest(state)
 
-  return useMemo(() => {
+  useLayoutEffect(() => {
+    step.set(nextStep)
+    if (settled) {
+      scheduleOnUI(() => {
+        'worklet'
+        if (!dragging.get()) {
+          shown.set(nextHue)
+        }
+      })
+    }
+  })
+
+  const gesture = useMemo(() => {
     // The wheel's centre, in the view taking presses.
     const centre = outerRadius + beyond
 
     function reaches(x: number, y: number) {
+      'worklet'
       const distance = Math.hypot(x - centre, y - centre)
       return Math.abs(distance - thumbRadius) <= reach
     }
 
-    // Sets the hue from a press's angle. The very centre has none, and moves
-    // nothing.
-    function setFrom(x: number, y: number) {
+    // Draws the handle at the hue a press at `x` and `y` lands it on, and
+    // says whether that is a hue it was not handed to the JavaScript thread
+    // at. The very centre has no angle, and moves nothing.
+    function place(x: number, y: number) {
+      'worklet'
+      const across = x - centre
+      const down = y - centre
+      if (across === 0 && down === 0) {
+        return false
+      }
+      const degrees = (Math.atan2(down, across) * 180) / Math.PI
+      const landed = landingOf((degrees + 360) % 360, step.get())
+      shown.set(landed)
+      const moved = landed !== sent.get()
+      sent.set(landed)
+      return moved
+    }
+
+    // Sets the hue from a press's place against the centre. The very centre
+    // has no angle, and moves nothing.
+    function setFrom(now: ColorWheelState, x: number, y: number) {
       const across = x - centre
       const down = y - centre
       const distance = Math.hypot(across, down)
       if (distance > 0) {
-        latest.get().setHueFromPoint(across, down, distance)
+        now.setHueFromPoint(across, down, distance)
       }
+    }
+
+    function grab(x: number, y: number) {
+      const now = latest.get()
+      now.setDragging(true)
+      setFrom(now, x, y)
+    }
+
+    function move(x: number, y: number) {
+      setFrom(latest.get(), x, y)
+    }
+
+    function release() {
+      latest.get().setDragging(false)
+    }
+
+    function jump(x: number, y: number) {
+      const now = latest.get()
+      now.setDragging(true)
+      setFrom(now, x, y)
+      now.setDragging(false)
     }
 
     // Gesture Handler 3 deprecates these builders for hooks that version 2
@@ -425,37 +531,45 @@ function useWheelGesture({
     const pan = Gesture.Pan()
       .minDistance(SLOP)
       .enabled(!isDisabled)
-      .runOnJS(true)
       .onBegin(({ x, y }) => {
+        'worklet'
         held.set(reaches(x, y))
       })
       .onStart(({ x, y }) => {
-        if (held.get()) {
-          latest.get().setDragging(true)
-          setFrom(x, y)
+        'worklet'
+        if (!held.get()) {
+          return
         }
+        dragging.set(true)
+        sent.set(-1)
+        place(x, y)
+        scheduleOnRN(grab, x, y)
       })
       .onUpdate(({ x, y }) => {
-        if (held.get()) {
-          setFrom(x, y)
+        'worklet'
+        if (dragging.get() && place(x, y)) {
+          scheduleOnRN(move, x, y)
         }
       })
       // A pan the tap beat, or one begun off the ring, never started, and
-      // letting go of a wheel nothing holds ends nothing, so this needs no
-      // guard.
+      // holds nothing to let go.
       .onFinalize(() => {
-        latest.get().setDragging(false)
+        'worklet'
+        if (dragging.get()) {
+          dragging.set(false)
+          scheduleOnRN(release)
+        }
       })
     // oxlint-disable-next-line react/capitalized-calls, typescript/no-deprecated -- as above
     const tap = Gesture.Tap()
       .maxDistance(SLOP)
       .enabled(!isDisabled)
-      .runOnJS(true)
       .onEnd(({ x, y }, success) => {
+        'worklet'
         if (success && reaches(x, y)) {
-          latest.get().setDragging(true)
-          setFrom(x, y)
-          latest.get().setDragging(false)
+          sent.set(-1)
+          place(x, y)
+          scheduleOnRN(jump, x, y)
         }
       })
 
@@ -466,14 +580,20 @@ function useWheelGesture({
     )
   }, [
     beyond,
+    dragging,
     held,
     isDisabled,
     latest,
     outerRadius,
     reach,
+    sent,
+    shown,
+    step,
     testID,
     thumbRadius,
   ])
+
+  return { gesture, shown }
 }
 
 export { ColorWheel }
