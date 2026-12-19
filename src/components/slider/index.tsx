@@ -13,13 +13,13 @@ import {
 import Animated, {
   Easing,
   useAnimatedStyle,
-  useReducedMotion,
   withTiming,
 } from 'react-native-reanimated'
 import { useSliderState } from 'react-stately/useSliderState'
 
 import { warnDeprecated } from '../../deprecation'
 import { useLocaleOf } from '../../i18n/provider'
+import { useReducedMotion, useReduceMotion } from '../../motion'
 import { TARGET_SIZE } from '../../press'
 import { stylesOf as pressStylesOf } from '../../press/styles'
 import {
@@ -820,10 +820,12 @@ function useActiveEnds(
 function useThumbMotion(dragged: boolean) {
   const { motion } = useTheme()
   const reduceMotion = useReducedMotion()
+  const motionMode = useReduceMotion()
   const size = dragged ? THUMB_DRAGGED : THUMB
   const timing = {
     duration: motion.durationShort2,
     easing: Easing.bezier(...motion.easingStandard),
+    reduceMotion: motionMode,
   }
 
   return useAnimatedStyle(() => {

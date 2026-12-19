@@ -34,7 +34,6 @@ import Animated, {
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useDerivedValue,
-  useReducedMotion,
   useSharedValue,
 } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
@@ -45,6 +44,7 @@ import { arrange, GAP, placements } from '../../carousel/arrangement'
 import { ChevronEndGlyph } from '../../glyphs'
 import { slideLabelFor } from '../../i18n'
 import { useLocaleOf, useMessages } from '../../i18n/provider'
+import { useReducedMotion } from '../../motion'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 import { IconButton } from '../icon-button'

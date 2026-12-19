@@ -11,7 +11,6 @@ import { View } from 'react-native'
 import Animated, {
   Easing,
   useAnimatedStyle,
-  useReducedMotion,
   withTiming,
 } from 'react-native-reanimated'
 
@@ -20,6 +19,7 @@ import type { ResolvedTheme } from '../theme/scope'
 
 import { CheckGlyph } from '../glyphs'
 import { IconStyleContext } from '../glyphs/icon-style'
+import { useReducedMotion, useReduceMotion } from '../motion'
 import { TARGET_SIZE } from '../press'
 import { withOpacity } from '../theme/color'
 import { useTheme } from '../theme/scope'
@@ -344,9 +344,11 @@ function tokenPaintOf(
 function useEasedColors({ content, fill, rule }: Paint) {
   const { motion } = useTheme()
   const reduceMotion = useReducedMotion()
+  const motionMode = useReduceMotion()
   const timing = {
     duration: motion.durationShort2,
     easing: Easing.bezier(...motion.easingStandard),
+    reduceMotion: motionMode,
   }
 
   const container = useAnimatedStyle(() => {
