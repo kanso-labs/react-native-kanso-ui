@@ -35,6 +35,7 @@
     "jest.setup.ts",
     "src/**/*.d.ts",
     "src/**/*.test.ts",
-    "src/**/*.test.tsx"
+    "src/**/*.test.tsx",
+    "src/testing"
   ]
 }
