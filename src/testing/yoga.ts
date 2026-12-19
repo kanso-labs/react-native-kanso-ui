@@ -32,13 +32,16 @@ import {
 // components, so a case lays out the component's real styles. Each host view
 // becomes a Yoga node with its flattened style; a host text is a leaf that
 // measures its words at a fixed advance per character, at its font size
-// times the font scale the case sets, as a device scales it. That stands in
-// for a font well enough for a case about boxes rather than words. The config
+// times the font scale the case sets, as a device scales it. The scale is read
+// when `layoutOf` builds the tree, so a case that changes it builds the tree
+// again rather than laying the same one out twice. That stands in for a font
+// well enough for a case about boxes rather than words. The config
 // is React Native's: `YGErrataAll`, as `YogaLayoutableShadowNode` lays out
 // every tree, at a point scale of 1, so the lengths come out in whole dp. The
-// tree is laid out left to right only, and a layout style the harness does
-// not model, such as a logical edge or `overflow: 'scroll'`, throws rather
-// than being dropped, so no case passes on half a style.
+// tree is laid out left to right only, and a layout style key or value the
+// harness does not model, such as a logical edge, `overflow: 'scroll'` or a
+// `minWidth` of `'auto'`, throws rather than being dropped, so no case passes
+// on half a style.
 //
 // A Yoga node keeps what it worked out between two layouts, as a device's
 // does between two commits: a commit clones the views it changes and their
@@ -46,9 +49,13 @@ import {
 // one view's style between two layouts, which is how a device meets a stale
 // value. It clears more than a commit does, though: yoga-layout's setters
 // clear the cached basis on the restyled view and on its ancestors, where a
-// device clears neither. So `restyle` refuses a view that has a percentage
-// flex basis or sits under one, where Jest would recompute what a device
-// keeps.
+// device clears neither, and keeps whatever basis it worked out last. So
+// `restyle` refuses a change to the view's own flex basis, through
+// `flexBasis` or `flex`, and any restyle of a view that has a percentage flex
+// basis or sits under one: in each case Jest would recompute a basis a device
+// keeps. Under a basis in points or `auto` nothing differs, since a device
+// works the first out to the same value again and the second on every
+// layout.
 //
 // yoga-layout, the package, is Yoga built for JavaScript. Its release can be
 // older than the copy React Native vendors, so it is the same engine, not
@@ -82,8 +89,9 @@ type Laid = {
   /** Frees the tree's nodes. */
   readonly release: () => void
   /**
-   * Changes a view's style before the next `layout`. It throws for a view
-   * with a percentage flex basis, or under one; see the comment at the top.
+   * Changes a view's style before the next `layout`. It throws on a change to
+   * the view's own `flexBasis` or `flex`, and for a view with a percentage
+   * flex basis or under one; see the comment at the top.
    */
   readonly restyle: (view: Host, style: ViewStyle) => void
 }
@@ -118,6 +126,7 @@ const ALIGN = new Map<unknown, Align>([
   ['flex-start', Align.FlexStart],
   ['space-around', Align.SpaceAround],
   ['space-between', Align.SpaceBetween],
+  ['space-evenly', Align.SpaceEvenly],
   ['stretch', Align.Stretch],
 ])
 
@@ -197,7 +206,6 @@ const GAPS: readonly (readonly [keyof ViewStyle, Gutter])[] = [
 // lists them, that the harness does not model. Every other key either is
 // laid out below or only paints, such as a colour, a radius or a shadow.
 const UNMODELLED = new Set([
-  'boxSizing',
   'inset',
   'insetBlock',
   'insetBlockEnd',
@@ -229,82 +237,87 @@ function applyStyle(node: Node, style: TextStyle) {
   if (style.position === 'absolute') {
     node.setPositionType(PositionType.Absolute)
   }
-  set(DIRECTION.get(style.flexDirection), (value) => {
+  set(style, 'flexDirection', enumOf(DIRECTION), (value) => {
     node.setFlexDirection(value)
   })
-  set(WRAP.get(style.flexWrap), (value) => {
+  set(style, 'flexWrap', enumOf(WRAP), (value) => {
     node.setFlexWrap(value)
   })
-  set(JUSTIFY.get(style.justifyContent), (value) => {
+  set(style, 'justifyContent', enumOf(JUSTIFY), (value) => {
     node.setJustifyContent(value)
   })
-  set(ALIGN.get(style.alignItems), (value) => {
+  set(style, 'alignItems', enumOf(ALIGN), (value) => {
     node.setAlignItems(value)
   })
-  set(ALIGN.get(style.alignSelf), (value) => {
+  set(style, 'alignSelf', enumOf(ALIGN), (value) => {
     node.setAlignSelf(value)
   })
-  set(ALIGN.get(style.alignContent), (value) => {
+  set(style, 'alignContent', enumOf(ALIGN), (value) => {
     node.setAlignContent(value)
   })
-  set(numberOf(style.flex), (value) => {
+  set(style, 'flex', numberOf, (value) => {
     node.setFlex(value)
   })
-  set(numberOf(style.flexGrow), (value) => {
+  set(style, 'flexGrow', numberOf, (value) => {
     node.setFlexGrow(value)
   })
-  set(numberOf(style.flexShrink), (value) => {
+  set(style, 'flexShrink', numberOf, (value) => {
     node.setFlexShrink(value)
   })
-  set(sizeOf(style.flexBasis), (value) => {
+  set(style, 'flexBasis', sizeOf, (value) => {
     node.setFlexBasis(value)
   })
-  set(numberOf(style.aspectRatio), (value) => {
+  set(style, 'aspectRatio', numberOf, (value) => {
     node.setAspectRatio(value)
   })
-  set(sizeOf(style.width), (value) => {
+  set(style, 'width', sizeOf, (value) => {
     node.setWidth(value)
   })
-  set(sizeOf(style.height), (value) => {
+  set(style, 'height', sizeOf, (value) => {
     node.setHeight(value)
   })
-  set(lengthOf(style.minWidth), (value) => {
+  set(style, 'minWidth', lengthOf, (value) => {
     node.setMinWidth(value)
   })
-  set(lengthOf(style.minHeight), (value) => {
+  set(style, 'minHeight', lengthOf, (value) => {
     node.setMinHeight(value)
   })
-  set(lengthOf(style.maxWidth), (value) => {
+  set(style, 'maxWidth', lengthOf, (value) => {
     node.setMaxWidth(value)
   })
-  set(lengthOf(style.maxHeight), (value) => {
+  set(style, 'maxHeight', lengthOf, (value) => {
     node.setMaxHeight(value)
   })
   for (const [key, edge] of MARGINS) {
-    set(sizeOf(style[key]), (value) => {
+    set(style, key, sizeOf, (value) => {
       node.setMargin(edge, value)
     })
   }
   for (const [key, edge] of PADDINGS) {
-    set(lengthOf(style[key]), (value) => {
+    set(style, key, lengthOf, (value) => {
       node.setPadding(edge, value)
     })
   }
   for (const [key, edge] of BORDERS) {
-    set(numberOf(style[key]), (value) => {
+    set(style, key, numberOf, (value) => {
       node.setBorder(edge, value)
     })
   }
   for (const [key, edge] of INSETS) {
-    set(lengthOf(style[key]), (value) => {
+    set(style, key, lengthOf, (value) => {
       node.setPosition(edge, value)
     })
   }
   for (const [key, gutter] of GAPS) {
-    set(lengthOf(style[key]), (value) => {
+    set(style, key, lengthOf, (value) => {
       node.setGap(gutter, value)
     })
   }
+}
+
+// Reads a style's value through one of the maps above.
+function enumOf<T>(values: ReadonlyMap<unknown, T>) {
+  return (value: unknown) => values.get(value)
 }
 
 function isPercent(value: unknown): value is Percent {
@@ -323,6 +336,9 @@ function layoutOf(rendered: Host | null): Laid {
   const shared = config
   const nodes = new Map<Host, Node>()
   const parents = new Map<Host, Host>()
+  // Each view's style as the last `restyle` left it.
+  const styles = new Map<Host, TextStyle>()
+  const current = (view: Host) => styles.get(view) ?? styleOf(view)
 
   const build = (view: Host): Node => {
     const node = engine.Node.create(shared)
@@ -371,22 +387,27 @@ function layoutOf(rendered: Host | null): Laid {
       root.freeRecursive()
     },
     restyle: (view, style) => {
+      const before = current(view)
+      for (const key of ['flex', 'flexBasis'] as const) {
+        if (key in style && style[key] !== before[key]) {
+          throw new Error(
+            `restyle would recompute through ${key} a basis a device keeps`,
+          )
+        }
+      }
       for (
         let above: Host | undefined = view;
         above !== undefined;
         above = parents.get(above)
       ) {
-        const basis =
-          above === view
-            ? (style.flexBasis ?? styleOf(view).flexBasis)
-            : styleOf(above).flexBasis
-        if (isPercent(basis)) {
+        if (isPercent(current(above).flexBasis)) {
           throw new Error(
             'restyle would recompute a percentage flex basis a device keeps',
           )
         }
       }
       applyStyle(find(view), style)
+      styles.set(view, { ...before, ...style })
     },
   }
 }
@@ -424,12 +445,14 @@ function numberOf(value: unknown): number | undefined {
   return typeof value === 'number' ? value : undefined
 }
 
-// Throws on a layout style the harness would otherwise drop; see the comment
-// at the top. `zIndex` only orders drawing, and `overflow` other than
-// `scroll` lays out the same.
+// Throws on a layout style key the harness would otherwise drop; see the
+// comment at the top. `zIndex` only orders drawing, `overflow` other than
+// `scroll` lays out the same, and `boxSizing: 'border-box'` is Yoga's
+// default.
 function refuseUnmodelled(style: TextStyle) {
   const unmodelled = [
     ...Object.keys(style).filter((key) => UNMODELLED.has(key)),
+    ...(style.boxSizing === 'content-box' ? ['boxSizing: content-box'] : []),
     ...(style.overflow === 'scroll' ? ['overflow: scroll'] : []),
     ...(style.direction === 'rtl' ? ['direction: rtl'] : []),
     ...(style.position === 'static' ? ['position: static'] : []),
@@ -458,11 +481,25 @@ function scaleOf(view: Host): number {
     : fontScale
 }
 
-// Hands a value the style set to `apply`.
-function set<T>(value: T | undefined, apply: (defined: T) => void) {
-  if (value !== undefined) {
-    apply(value)
+// Hands the value the style sets for `key`, as `read` reads it, to `apply`,
+// and throws on a value `read` cannot read rather than dropping it.
+function set<T>(
+  style: TextStyle,
+  key: keyof TextStyle,
+  read: (value: unknown) => T | undefined,
+  apply: (value: T) => void,
+) {
+  const value: unknown = style[key]
+  if (value === undefined) {
+    return
   }
+  const laid = read(value)
+  if (laid === undefined) {
+    throw new Error(
+      `the harness does not lay out ${key}: ${JSON.stringify(value)}`,
+    )
+  }
+  apply(laid)
 }
 
 // A length that may also be `auto`.

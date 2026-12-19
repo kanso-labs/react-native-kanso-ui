@@ -194,12 +194,14 @@ resolved, and React Native marks a changed view dirty without clearing it, so
 the basis outlives every commit; Chromium resolves one on every layout and has
 none of Yoga's errata. So a browser test passed over the SpotlightCard action
 and the Timeline now line that ran past their rows on Android (#1153, #1154).
-`restyle` clears more of that cache than a commit does, so it refuses a view
-with a percentage flex basis or under one, and the harness throws on a layout
-style it does not model. The package can be older than the Yoga React Native
-vendors, so a device is still the last word. Babel rewrites the package's one
-`import.meta.url`, through an override in `babel.config.cjs`, and `src/testing`
-is left out of the library's type-check and of coverage.
+`restyle` clears more of that cache than a commit does, so it refuses a change
+to a view's own flex basis, and any restyle of a view that has a percentage
+basis or sits under one, since in each case Jest would recompute a basis a
+device keeps. The harness throws on a layout style key or value it does not
+model. The package can be older than the Yoga React Native vendors, so a device
+is still the last word. Babel rewrites the package's one `import.meta.url`,
+through an override in `babel.config.cjs`, and `src/testing` is left out of the
+library's type-check and of coverage.
 
 **The keyboard is moved through React Native's own events.** `Keyboard` reads
 them off `DeviceEventEmitter`, so a test emits `keyboardWillChangeFrame` with

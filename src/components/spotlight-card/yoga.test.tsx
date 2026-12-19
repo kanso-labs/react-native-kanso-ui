@@ -1,9 +1,16 @@
 import type { StyleProp, ViewStyle } from 'react-native'
 import type { TestInstance } from 'test-renderer'
 
-import { afterEach, beforeAll, describe, expect, it } from '@jest/globals'
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from '@jest/globals'
 import { fireEvent, render, screen } from '@testing-library/react-native'
-import { StyleSheet, View } from 'react-native'
+import { Dimensions, StyleSheet, View } from 'react-native'
 
 import type { Box, Laid } from '../../testing/yoga'
 
@@ -20,6 +27,13 @@ import { breakpoints } from '../../tokens/defaults'
 // from the first layout that resolves it, and React Native never clears it,
 // so a main action sized that way kept a wider column's width after the
 // window narrowed, and a narrower one's after it widened.
+
+// The window as Jest sets it, which a test restores. Jest's font scale is 2,
+// so the suite lays its labels out at 1, the scale the issue's screen was at.
+const INITIAL = {
+  screen: Dimensions.get('screen'),
+  window: Dimensions.get('window'),
+}
 
 // A navigation rail at the window's start, and the column beside the card's
 // in a window wide enough for two panes.
@@ -38,9 +52,8 @@ const { kansoSm: PAIR_GAP } = scopeFor('light', {}).theme.spacing
 
 const styles = StyleSheet.create({
   column: { flex: 1, padding: 24 },
-  // A column that grows from its content's width rather than from 0, which
-  // Yoga measures at the whole window's width before it settles. It shrinks
-  // too, or the side column would have no room beside it.
+  // A column sized from its content rather than from a basis of 0. It
+  // shrinks too, or the side column would have no room beside it.
   growing: { flexGrow: 1, flexShrink: 1, padding: 24 },
   rail: { width: RAIL },
   side: { width: SIDE },
@@ -53,9 +66,17 @@ beforeAll(async () => {
   await loadLayout()
 })
 
+beforeEach(() => {
+  Dimensions.set({
+    screen: { ...INITIAL.screen, fontScale: 1 },
+    window: { ...INITIAL.window, fontScale: 1 },
+  })
+})
+
 afterEach(() => {
   laid?.release()
   laid = undefined
+  Dimensions.set(INITIAL)
 })
 
 // Where each action is: the main one's start edge and width, the pair's outer
@@ -226,9 +247,8 @@ describe('SpotlightCard in Yoga', () => {
     },
   )
 
-  // The column grows from its content's width, so Yoga first measures the
-  // card at the window's whole width, rail aside, and then lays it out in
-  // what the side column leaves: one layout, with no resize.
+  // A column sized from its content, beside a fixed-width one, laid out
+  // once, with no resize.
   it('spans the row in a 1280dp window, in a column that grows from its content beside a fixed-width column, laid out once', async () => {
     const tree = await rendered(true, true)
     at(tree, TABLET)
