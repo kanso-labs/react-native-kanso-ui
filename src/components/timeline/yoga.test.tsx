@@ -59,11 +59,15 @@ function hosts(): TestInstance[] {
 // The now mark's line: of the views it draws with nothing inside, the dot
 // and the line, the widest, in either layout.
 function lineOf(tree: Laid) {
-  const boxes = nowRow()
-    .queryAll((view) => view.type === 'View' && view.children.length === 0)
-    .map((view) => tree.boxOf(view))
-  return boxes.reduce((widest, box) =>
-    box.width > widest.width ? box : widest,
+  return tree.boxOf(lineViewOf(tree))
+}
+
+function lineViewOf(tree: Laid) {
+  const views = nowRow().queryAll(
+    (view) => view.type === 'View' && view.children.length === 0,
+  )
+  return views.reduce((widest, view) =>
+    tree.boxOf(view).width > tree.boxOf(widest).width ? view : widest,
   )
 }
 
@@ -147,6 +151,10 @@ describe('Timeline in Yoga', () => {
     const row = tree.boxOf(nowRow())
     const line = lineOf(tree)
 
+    // Stacked, the line is drawn under the pill, out of the row's flow.
+    expect(StyleSheet.flatten(lineViewOf(tree).props.style)).toMatchObject({
+      position: 'absolute',
+    })
     expect(line.left + line.width).toBe(row.left + row.width - ROW_PADDING)
   })
 })

@@ -188,11 +188,15 @@ transforms Storybook's own ESM-only packages through that file too.
 **A layout Yoga works out differently from a browser is a `yoga.test.tsx`**,
 beside the component, run by Jest. `src/testing/yoga.ts` lays the tree Testing
 Library renders out in yoga-layout, Yoga built for JavaScript, with React
-Native's `YGErrataAll`, and `restyle` changes one view and lays the tree out
-again, as a commit does. Chromium resolves a percentage flex basis on every
-layout and has none of those errata, so a browser test passed over the
-SpotlightCard action and the Timeline now line that ran past their rows on
-Android (#1153, #1154). The package can be older than the Yoga React Native
+Native's `YGErrataAll`: `layout` lays the tree out, and `restyle` changes one
+view's style before the next. Yoga keeps a percentage flex basis it has
+resolved, and React Native marks a changed view dirty without clearing it, so
+the basis outlives every commit; Chromium resolves one on every layout and has
+none of Yoga's errata. So a browser test passed over the SpotlightCard action
+and the Timeline now line that ran past their rows on Android (#1153, #1154).
+`restyle` clears more of that cache than a commit does, so it refuses a view
+with a percentage flex basis or under one, and the harness throws on a layout
+style it does not model. The package can be older than the Yoga React Native
 vendors, so a device is still the last word. Babel rewrites the package's one
 `import.meta.url`, through an override in `babel.config.cjs`, and `src/testing`
 is left out of the library's type-check and of coverage.

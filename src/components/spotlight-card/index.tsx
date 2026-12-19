@@ -245,11 +245,13 @@ const styles = StyleSheet.create({
   },
   // The main action across the actions row, which wraps the two-up pair
   // onto the line below it. A width rather than a flex basis: Yoga resolves a
-  // percentage flex basis once and keeps it until the view itself changes,
-  // so a card laid out in one column and then in a narrower or wider one,
-  // as a window resizes or a pane opens beside it, kept the first column's
-  // width for its main action, past the card's end or short of it. A
-  // percentage width is resolved against the row on every layout.
+  // percentage flex basis once and keeps it, and React Native marks a changed
+  // view dirty without clearing it, so it outlives every commit, a change to
+  // the view's own props included. A card laid out in one column and then in
+  // a narrower or wider one, as a window resizes or a pane opens beside it,
+  // kept the first column's width for its main action, past the card's end
+  // or short of it. A percentage width is resolved against the row on every
+  // layout.
   whole: {
     width: '100%',
   },

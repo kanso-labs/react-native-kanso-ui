@@ -1,7 +1,7 @@
 import type { StyleProp, TextStyle, ViewStyle } from 'react-native'
 import type { Config, Node, Yoga } from 'yoga-layout/load'
 
-import { StyleSheet } from 'react-native'
+import { Dimensions, StyleSheet } from 'react-native'
 import {
   Align,
   Direction,
@@ -20,25 +20,35 @@ import {
 // A layout of a rendered tree in Yoga, the engine React Native lays its views
 // out with on iOS and Android, for the cases Chromium cannot stand in for.
 // Chromium runs CSS flexbox, which differs from Yoga where Yoga keeps a
-// behaviour of its own: a percentage flex basis is resolved once and kept
-// until the view itself changes, and a growing child's flex basis is
-// stretched to its container under React Native's errata. A browser test
-// passes over both, and the views they lay out run past their rows on a
-// device.
+// behaviour of its own. A percentage flex basis is resolved once and kept:
+// Fabric marks a changed view dirty with `Node::setDirty`, which leaves the
+// cached basis alone, so the basis outlives every commit, a change to the
+// view's own props included. And under React Native's errata, a box holding a
+// growing child is measured at its container's whole width rather than at
+// its content's. A browser test passes over both, and the views they lay out
+// run past their rows on a device.
 //
 // The tree is the one Testing Library renders, React Native's own host
 // components, so a case lays out the component's real styles. Each host view
 // becomes a Yoga node with its flattened style; a host text is a leaf that
-// measures its words at a fixed advance per character, which stands in for a
-// font well enough for a case about boxes rather than words. The config is
-// React Native's: `YGErrataAll`, as `YogaLayoutableShadowNode` lays out every
-// tree, at a point scale of 1, so the lengths come out in whole dp.
+// measures its words at a fixed advance per character, at its font size
+// times the font scale the case sets, as a device scales it. That stands in
+// for a font well enough for a case about boxes rather than words. The config
+// is React Native's: `YGErrataAll`, as `YogaLayoutableShadowNode` lays out
+// every tree, at a point scale of 1, so the lengths come out in whole dp. The
+// tree is laid out left to right only, and a layout style the harness does
+// not model, such as a logical edge or `overflow: 'scroll'`, throws rather
+// than being dropped, so no case passes on half a style.
 //
 // A Yoga node keeps what it worked out between two layouts, as a device's
 // does between two commits: a commit clones the views it changes and their
-// ancestors and keeps every other view's node, cache and all. `restyle` is
-// such a commit, so a case can lay a tree out, change one view and lay it out
-// again, which is how a device meets a stale value.
+// ancestors, and each clone copies its node, cache and all. `restyle` changes
+// one view's style between two layouts, which is how a device meets a stale
+// value. It clears more than a commit does, though: yoga-layout's setters
+// clear the cached basis on the restyled view and on its ancestors, where a
+// device clears neither. So `restyle` refuses a view that has a percentage
+// flex basis or sits under one, where Jest would recompute what a device
+// keeps.
 //
 // yoga-layout, the package, is Yoga built for JavaScript. Its release can be
 // older than the copy React Native vendors, so it is the same engine, not
@@ -56,7 +66,11 @@ type Box = {
 // views under it.
 type Host = {
   readonly children: readonly (Host | string)[]
-  readonly props: { readonly style?: StyleProp<TextStyle> }
+  readonly props: {
+    readonly allowFontScaling?: boolean
+    readonly maxFontSizeMultiplier?: null | number
+    readonly style?: StyleProp<TextStyle>
+  }
   readonly type: string
 }
 
@@ -68,8 +82,8 @@ type Laid = {
   /** Frees the tree's nodes. */
   readonly release: () => void
   /**
-   * Changes a view's style, as a commit changing that view alone would,
-   * which dirties it and its ancestors.
+   * Changes a view's style before the next `layout`. It throws for a view
+   * with a percentage flex basis, or under one; see the comment at the top.
    */
   readonly restyle: (view: Host, style: ViewStyle) => void
 }
@@ -179,9 +193,36 @@ const GAPS: readonly (readonly [keyof ViewStyle, Gutter])[] = [
   ['columnGap', Gutter.Column],
 ]
 
+// The layout style keys React Native hands Yoga, as its `FlexStyle` type
+// lists them, that the harness does not model. Every other key either is
+// laid out below or only paints, such as a colour, a radius or a shadow.
+const UNMODELLED = new Set([
+  'boxSizing',
+  'inset',
+  'insetBlock',
+  'insetBlockEnd',
+  'insetBlockStart',
+  'insetInline',
+  'insetInlineEnd',
+  'insetInlineStart',
+  'marginBlock',
+  'marginBlockEnd',
+  'marginBlockStart',
+  'marginInline',
+  'marginInlineEnd',
+  'marginInlineStart',
+  'paddingBlock',
+  'paddingBlockEnd',
+  'paddingBlockStart',
+  'paddingInline',
+  'paddingInlineEnd',
+  'paddingInlineStart',
+])
+
 // Lays a flattened style onto a node, the layout properties React Native
 // hands Yoga, each only where the style sets it.
 function applyStyle(node: Node, style: TextStyle) {
+  refuseUnmodelled(style)
   if (style.display !== undefined) {
     node.setDisplay(style.display === 'none' ? Display.None : Display.Flex)
   }
@@ -281,6 +322,7 @@ function layoutOf(rendered: Host | null): Laid {
   const engine = yoga
   const shared = config
   const nodes = new Map<Host, Node>()
+  const parents = new Map<Host, Host>()
 
   const build = (view: Host): Node => {
     const node = engine.Node.create(shared)
@@ -292,6 +334,7 @@ function layoutOf(rendered: Host | null): Laid {
     }
     for (const child of view.children) {
       if (typeof child !== 'string') {
+        parents.set(child, view)
         node.insertChild(build(child), node.getChildCount())
       }
     }
@@ -328,6 +371,21 @@ function layoutOf(rendered: Host | null): Laid {
       root.freeRecursive()
     },
     restyle: (view, style) => {
+      for (
+        let above: Host | undefined = view;
+        above !== undefined;
+        above = parents.get(above)
+      ) {
+        const basis =
+          above === view
+            ? (style.flexBasis ?? styleOf(view).flexBasis)
+            : styleOf(above).flexBasis
+        if (isPercent(basis)) {
+          throw new Error(
+            'restyle would recompute a percentage flex basis a device keeps',
+          )
+        }
+      }
       applyStyle(find(view), style)
     },
   }
@@ -343,8 +401,11 @@ function lengthOf(value: unknown): Length | undefined {
 // see the comment at the top.
 function measureText(view: Host) {
   const style = styleOf(view)
-  const size = style.fontSize ?? DEFAULT_FONT_SIZE
-  const line = style.lineHeight ?? size * LEADING
+  const size = (style.fontSize ?? DEFAULT_FONT_SIZE) * scaleOf(view)
+  const line =
+    style.lineHeight === undefined
+      ? size * LEADING
+      : style.lineHeight * scaleOf(view)
   const natural = Math.ceil(wordsOf(view).length * size * ADVANCE)
 
   return (width: number, widthMode: MeasureMode) => {
@@ -361,6 +422,40 @@ function measureText(view: Host) {
 
 function numberOf(value: unknown): number | undefined {
   return typeof value === 'number' ? value : undefined
+}
+
+// Throws on a layout style the harness would otherwise drop; see the comment
+// at the top. `zIndex` only orders drawing, and `overflow` other than
+// `scroll` lays out the same.
+function refuseUnmodelled(style: TextStyle) {
+  const unmodelled = [
+    ...Object.keys(style).filter((key) => UNMODELLED.has(key)),
+    ...(style.overflow === 'scroll' ? ['overflow: scroll'] : []),
+    ...(style.direction === 'rtl' ? ['direction: rtl'] : []),
+    ...(style.position === 'static' ? ['position: static'] : []),
+    ...(style.display !== undefined &&
+    style.display !== 'flex' &&
+    style.display !== 'none'
+      ? [`display: ${style.display}`]
+      : []),
+  ]
+  if (unmodelled.length > 0) {
+    throw new Error(`the harness does not lay out ${unmodelled.join(', ')}`)
+  }
+}
+
+// The factor a device draws a host text's size at: the window's font scale,
+// capped by `maxFontSizeMultiplier` where it is 1 or more, unless
+// `allowFontScaling` is false.
+function scaleOf(view: Host): number {
+  const { allowFontScaling, maxFontSizeMultiplier } = view.props
+  if (allowFontScaling === false) {
+    return 1
+  }
+  const { fontScale } = Dimensions.get('window')
+  return typeof maxFontSizeMultiplier === 'number' && maxFontSizeMultiplier >= 1
+    ? Math.min(fontScale, maxFontSizeMultiplier)
+    : fontScale
 }
 
 // Hands a value the style set to `apply`.

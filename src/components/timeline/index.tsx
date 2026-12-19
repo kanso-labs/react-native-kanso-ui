@@ -278,10 +278,11 @@ const styles = StyleSheet.create({
   },
   // The mark column and the line after it, as one run, in what the time
   // column leaves of the row. It shrinks as well as grows, as a row's
-  // content does: under React Native's errata Yoga stretches a growing
-  // child's flex basis to the whole row, and a track that could not shrink
-  // back drew its line past the row's end padding by the time column's
-  // width.
+  // content does: under React Native's errata Yoga measures a box holding a
+  // growing child at the room it is offered rather than at its content, so
+  // the track, whose line grows, took the row's whole inner width as its
+  // basis, and a track that could not shrink back drew its line past the
+  // row's end padding by the time column's width and the gap.
   nowTrack: {
     alignItems: 'center',
     flexDirection: 'row',

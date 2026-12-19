@@ -16,10 +16,10 @@ import { breakpoints } from '../../tokens/defaults'
 // works them out, which Chromium's flexbox does not stand in for; see
 // src/testing/yoga.ts. The main action spans the actions row exactly, and the
 // two-up pair shares the line below it, whatever the window, and whatever
-// width the card was laid out at before: Yoga keeps a percentage flex basis
-// from the first layout that resolves it, so a main action sized that way kept
-// a wider column's width after the window narrowed, and a narrower one's after
-// it widened.
+// width the card was measured at before: Yoga keeps a percentage flex basis
+// from the first layout that resolves it, and React Native never clears it,
+// so a main action sized that way kept a wider column's width after the
+// window narrowed, and a narrower one's after it widened.
 
 // A navigation rail at the window's start, and the column beside the card's
 // in a window wide enough for two panes.
@@ -38,6 +38,10 @@ const { kansoSm: PAIR_GAP } = scopeFor('light', {}).theme.spacing
 
 const styles = StyleSheet.create({
   column: { flex: 1, padding: 24 },
+  // A column that grows from its content's width rather than from 0, which
+  // Yoga measures at the whole window's width before it settles. It shrinks
+  // too, or the side column would have no room beside it.
+  growing: { flexGrow: 1, flexShrink: 1, padding: 24 },
   rail: { width: RAIL },
   side: { width: SIDE },
   window: { flexDirection: 'row', height: HEIGHT },
@@ -150,19 +154,27 @@ function only(found: readonly TestInstance[], what: string) {
   return first
 }
 
-async function rendered(side: boolean) {
-  await render(<Screen side={side} />)
+async function rendered(side: boolean, grows = false) {
+  await render(<Screen grows={grows} side={side} />)
   laid = layoutOf(screen.root)
   return laid
 }
 
 // The card in a window: a rail at the start, the card's column, and, where
-// `side` asks, a fixed-width column beside it.
-function Screen({ side }: { readonly side: boolean }) {
+// `side` asks, a fixed-width column beside it. The column fills what the rail
+// and the side column leave, from a basis of 0, or, where `grows` asks, from
+// its content's width.
+function Screen({
+  grows = false,
+  side,
+}: {
+  readonly grows?: boolean
+  readonly side: boolean
+}) {
   return (
     <View style={styles.window} testID="window">
       <View style={styles.rail} />
-      <View style={styles.column}>
+      <View style={grows ? styles.growing : styles.column}>
         <SpotlightCard eyebrow="1 of 3" meta="Supporting line" title="Headline">
           <SpotlightCard.Action>Confirm</SpotlightCard.Action>
           <SpotlightCard.Action variant="tonal">Later</SpotlightCard.Action>
@@ -177,15 +189,26 @@ function Screen({ side }: { readonly side: boolean }) {
 }
 
 // Where the actions belong in `row`: the main one across it, and the pair
-// half of it each, less the gap, on the line below.
+// half of it each, less the gap, on the line below. Yoga rounds to whole dp,
+// so a half of an odd width comes out a dp either side of it.
 function spanning(row: Box) {
-  const half = (row.width - PAIR_GAP) / 2
+  const half = withinADp((row.width - PAIR_GAP) / 2)
 
   return {
     dismiss: { end: row.left + row.width, width: half },
     later: { start: row.left, width: half },
     main: { start: row.left, width: row.width },
     pairBelow: true,
+  }
+}
+
+// Matches a length within 1dp of `target`, inside `toEqual`.
+function withinADp(target: number) {
+  return {
+    $$typeof: Symbol.for('jest.asymmetricMatcher'),
+    asymmetricMatch: (actual: unknown) =>
+      typeof actual === 'number' && Math.abs(actual - target) <= 1,
+    toAsymmetricMatcher: () => `within 1dp of ${String(target)}`,
   }
 }
 
@@ -202,6 +225,19 @@ describe('SpotlightCard in Yoga', () => {
       expect(actionsOf(tree)).toEqual(spanning(tree.boxOf(actionsRow())))
     },
   )
+
+  // The column grows from its content's width, so Yoga first measures the
+  // card at the window's whole width, rail aside, and then lays it out in
+  // what the side column leaves: one layout, with no resize.
+  it('spans the row in a 1280dp window, in a column that grows from its content beside a fixed-width column, laid out once', async () => {
+    const tree = await rendered(true, true)
+    at(tree, TABLET)
+    const row = tree.boxOf(actionsRow())
+
+    expect(row.width).toBeLessThan(TABLET - RAIL - SIDE)
+    expect(tree.boxOf(button('Confirm')).width).toBe(row.width)
+    expect(actionsOf(tree)).toEqual(spanning(row))
+  })
 
   it('spans the row in a 1280dp window, in a column narrower than the window, after a wider layout', async () => {
     const tree = await rendered(true)
