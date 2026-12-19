@@ -14,6 +14,7 @@ import type {
   ViewStyle,
 } from 'react-native'
 import type { GestureType } from 'react-native-gesture-handler'
+import type { AnimatedStyle } from 'react-native-reanimated'
 import type {
   DisabledBehavior,
   Key,
@@ -36,6 +37,7 @@ import {
   isValidElement,
   use,
   useId,
+  useLayoutEffect,
   useMemo,
   useState,
 } from 'react'
@@ -55,7 +57,11 @@ import {
   GestureDetector,
   GestureHandlerRootView,
 } from 'react-native-gesture-handler'
-import { useSharedValue } from 'react-native-reanimated'
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+} from 'react-native-reanimated'
+import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets'
 import {
   useTableColumnResizeState,
   useTableState,
@@ -181,6 +187,12 @@ import { Checkbox } from '../checkbox'
 // key, through its increment and decrement actions. The handles are drawn
 // over the header row, after its columns, so each is above the column it
 // reaches into.
+//
+// **A handle follows the finger on the UI thread.** Its drag is a worklet
+// that holds the width it asks for within the column's bounds, as React
+// Stately does, and draws the handle there by a translation from the
+// column's start, so a busy JavaScript thread holds back the columns' widths
+// and `onResize`, which follow it, and not the edge the finger drags.
 
 // The rows' role while they are named: a region a keyboard can reach and a
 // screen reader announces by the table's name.
@@ -1510,15 +1522,47 @@ function ResizeHandle({
   const locale = useLocaleOf(undefined)
   const { layout, native, onResize, onResizeEnd } = table
   const { key } = column
+  const width = layout.getColumnWidth(key)
+  const resizing = layout.resizingColumn === key
+  const nextBounds = {
+    max: layout.getColumnMaxWidth(key),
+    min: layout.getColumnMinWidth(key),
+  }
   // Where the finger went down across the window, the width the drag
-  // started from, or -1 between drags, and the width it last asked for.
-  // Shared values rather than refs: the gesture's callbacks are built while
+  // started from, or -1 between drags, the width it last asked for, the
+  // column's bounds, and the width the handle is drawn at. Shared values
+  // rather than refs: the gesture's callbacks are worklets built while
   // rendering, and the React Compiler lets no ref reach them.
   const down = useSharedValue(0)
   const from = useSharedValue(-1)
   const last = useSharedValue(0)
-  const width = layout.getColumnWidth(key)
-  const resizing = layout.resizingColumn === key
+  const bounds = useSharedValue(nextBounds)
+  const shown = useSharedValue(width)
+  const rtl = I18nManager.isRTL
+
+  // Once a render has the layout with this column let go, the handle is
+  // drawn at its width, unless a drag has begun since, so a width set any
+  // other way, by a screen reader or a call site holding the widths, or a
+  // column to the start resizing, moves the handle too.
+  useLayoutEffect(() => {
+    bounds.set(nextBounds)
+    if (!resizing) {
+      scheduleOnUI(() => {
+        'worklet'
+        if (from.get() < 0) {
+          shown.set(width)
+        }
+      })
+    }
+  })
+
+  // The handle drawn from the column's start, which a resize leaves where it
+  // is, by the width the drag asks for, leftwards under a right-to-left
+  // layout, where the start is the right.
+  const seat = useAnimatedStyle(() => {
+    'worklet'
+    return { transform: [{ translateX: rtl ? -shown.get() : shown.get() }] }
+  })
 
   // The gesture is memoised over what configures it, and reads the layout
   // and the handlers of the latest render through `useLatest`, so the
@@ -1526,40 +1570,37 @@ function ResizeHandle({
   const latest = useLatest({ layout, onResize, onResizeEnd })
   const { testID } = table
   const pan = useMemo(() => {
-    function begin(x: number) {
-      const start = latest.get().layout.getColumnWidth(key)
-      from.set(start)
-      last.set(start)
-      latest.get().layout.startResize(key)
-      resizeTo(start, x)
-    }
-
-    function move(x: number) {
-      const start = from.get()
-      if (start < 0) {
-        return
-      }
-      resizeTo(start, x)
-    }
-
-    // The width the drag asks for once the finger is at `x` across the window.
-    // A drag towards the end widens the column, which is leftwards in a
-    // right-to-left layout.
-    function resizeTo(start: number, x: number) {
+    // The width the drag asks for once the finger is at `x` across the
+    // window, held within the column's bounds and to the whole dp, as React
+    // Stately holds it. A drag towards the end widens the column, which is
+    // leftwards in a right-to-left layout. Draws the handle there, and says
+    // whether that is a width it did not ask the JavaScript thread for.
+    function resizeTo(x: number) {
+      'worklet'
       const moved = x - down.get()
-      const next = start + (I18nManager.isRTL ? -moved : moved)
+      const asked = from.get() + (rtl ? -moved : moved)
+      const { max, min } = bounds.get()
+      const next = Math.max(min, Math.min(max, Math.floor(asked)))
+      shown.set(next)
+      const changed = next !== last.get()
       last.set(next)
+      return changed
+    }
+
+    function begin(next: number) {
+      const { layout: now, onResize: report } = latest.get()
+      now.startResize(key)
+      report?.(now.updateResizedColumns(key, next))
+    }
+
+    function move(next: number) {
       const { layout: now, onResize: report } = latest.get()
       report?.(now.updateResizedColumns(key, next))
     }
 
-    function finish() {
-      if (from.get() < 0) {
-        return
-      }
-      from.set(-1)
+    function finish(next: number) {
       const { layout: now, onResizeEnd: ended } = latest.get()
-      const sizes = now.updateResizedColumns(key, last.get())
+      const sizes = now.updateResizedColumns(key, next)
       now.endResize()
       ended?.(sizes)
     }
@@ -1578,7 +1619,6 @@ function ResizeHandle({
       // moves across it first.
       .activeOffsetX(SLOP_RANGE)
       .failOffsetY(SLOP_RANGE)
-      .runOnJS(true)
       // The edge follows the finger from where it went down, so the distance
       // it moved before the drag was taken counts too. That is read off where
       // the finger is across the window rather than off the drag's
@@ -1586,16 +1626,29 @@ function ResizeHandle({
       // taken: an edge that followed it fell behind the finger by as far as
       // the finger had gone by then, half of a 40dp drag on an iPhone.
       .onBegin(({ absoluteX }) => {
+        'worklet'
         down.set(absoluteX)
       })
       .onStart(({ absoluteX }) => {
-        begin(absoluteX)
+        'worklet'
+        from.set(shown.get())
+        last.set(-1)
+        resizeTo(absoluteX)
+        scheduleOnRN(begin, last.get())
       })
       .onUpdate(({ absoluteX }) => {
-        move(absoluteX)
+        'worklet'
+        if (from.get() >= 0 && resizeTo(absoluteX)) {
+          scheduleOnRN(move, last.get())
+        }
       })
       .onFinalize(() => {
-        finish()
+        'worklet'
+        if (from.get() < 0) {
+          return
+        }
+        from.set(-1)
+        scheduleOnRN(finish, last.get())
       })
     const held =
       native === undefined ? drag : drag.blocksExternalGesture(native)
@@ -1603,11 +1656,23 @@ function ResizeHandle({
     return testID === undefined
       ? held
       : held.withTestId(`${testID}-resize-${String(key)}`)
-  }, [down, from, isLast, key, last, latest, native, testID])
+  }, [
+    bounds,
+    down,
+    from,
+    isLast,
+    key,
+    last,
+    latest,
+    native,
+    rtl,
+    shown,
+    testID,
+  ])
 
   return (
     <GestureDetector gesture={pan}>
-      <View
+      <Animated.View
         accessibilityActions={ADJUSTABLE}
         accessible
         aria-label={`${table.resizeLabel} ${column.textValue}`}
@@ -1617,10 +1682,11 @@ function ResizeHandle({
         aria-valuetext={columnSizeFor(Math.floor(width), locale)}
         onAccessibilityAction={stepOf(table, key)}
         role="slider"
-        style={composeStyles<ViewStyle>(
+        style={composeStyles<AnimatedStyle<ViewStyle>>(
           styles.handle,
           isLast ? styles.handleLast : undefined,
-          { start: end - HANDLE / 2 },
+          { start: end - width - HANDLE / 2 },
+          seat,
         )}
       >
         <View
@@ -1631,7 +1697,7 @@ function ResizeHandle({
             resizing ? own.ruleResizing : undefined,
           )}
         />
-      </View>
+      </Animated.View>
     </GestureDetector>
   )
 }

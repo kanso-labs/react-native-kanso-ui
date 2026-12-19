@@ -4,7 +4,14 @@ import type { Key, Selection, SortDescriptor } from 'react-stately'
 import type { ColumnSize } from 'react-stately/useTableState'
 import type { TestInstance, TestNode } from 'test-renderer'
 
-import { afterEach, describe, expect, it, jest } from '@jest/globals'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals'
 import {
   arrowDownwardPath,
   arrowUpwardPath,
@@ -26,6 +33,7 @@ import {
   fireGestureHandler,
   getByGestureTestId,
 } from 'react-native-gesture-handler/jest-utils'
+import { getAnimatedStyle } from 'react-native-reanimated'
 
 import { Table } from '.'
 import { useIconStyle } from '../../glyphs/icon-style'
@@ -33,6 +41,32 @@ import { I18nProvider } from '../../i18n/provider'
 import { RouterProvider } from '../../router'
 import { scopeFor } from '../../theme/scope'
 import { Tag } from '../tag'
+
+// What the UI thread has handed the JavaScript thread and is held back, as a
+// busy JavaScript thread holds it, while a test sets this to a list.
+let mockHeld: (() => void)[] | undefined
+
+jest.mock('react-native-worklets', () => {
+  const actual = jest.requireActual<{
+    scheduleOnRN: (
+      run: (...args: unknown[]) => void,
+      ...args: unknown[]
+    ) => void
+  }>('react-native-worklets/src/mock')
+  return {
+    __esModule: true,
+    ...actual,
+    scheduleOnRN: (run: (...args: unknown[]) => void, ...args: unknown[]) => {
+      if (mockHeld === undefined) {
+        actual.scheduleOnRN(run, ...args)
+      } else {
+        mockHeld.push(() => {
+          run(...args)
+        })
+      }
+    },
+  }
+})
 
 const { theme } = scopeFor('light', {})
 const { colors, sizing, spacing, stateLayerOpacity, typography } = theme
@@ -244,6 +278,14 @@ function Footed() {
   )
 }
 
+// The table laid out at `WIDTH`, through the box `style` lands on.
+// What the UI thread hands the JavaScript thread, and the frame after it.
+async function frame() {
+  await act(() => {
+    jest.advanceTimersByTime(16)
+  })
+}
+
 // Every resize handle the table draws, in order.
 function handles() {
   return screen.getAllByRole('slider')
@@ -283,7 +325,6 @@ function keysOf(onSelectionChange: jest.Mock<(keys: Selection) => void>) {
   return keys === 'all' ? 'all' : [...keys].map(String).toSorted()
 }
 
-// The table laid out at `WIDTH`, through the box `style` lands on.
 async function layOut() {
   await fireEvent(instance(screen.root), 'layout', LAYOUT)
 }
@@ -334,6 +375,23 @@ function nothing(): ReactNode {
 // What an empty table draws in place of rows.
 function nothingToShow() {
   return 'Nothing to show'
+}
+
+// How far a resize handle is drawn from its column's start, as the UI thread
+// last drew it.
+function offsetOf(handle: TestNode | undefined) {
+  const { transform }: { transform?: unknown } = getAnimatedStyle(
+    instance(handle),
+  )
+  const moves: unknown[] = Array.isArray(transform) ? transform : []
+  const found: unknown = moves.find(
+    (move) => typeof move === 'object' && move !== null && 'translateX' in move,
+  )
+  const value: unknown =
+    typeof found === 'object' && found !== null
+      ? Reflect.get(found, 'translateX')
+      : undefined
+  return typeof value === 'number' ? value : Number.NaN
 }
 
 // A table of two 400dp columns laid out 600dp wide, whose scroll view has
@@ -1646,9 +1704,22 @@ describe('Table', () => {
   })
 
   describe('resizing', () => {
+    // A handle's drag runs on the UI thread and hands what it asks for to
+    // the JavaScript thread after it, and its place follows a shared value
+    // on the next frame, so these cases run the frames by hand.
+    beforeEach(() => {
+      jest.useFakeTimers()
+    })
+
+    afterEach(() => {
+      mockHeld = undefined
+      jest.useRealTimers()
+    })
+
     it('draws a handle at the end of each resizable column, as a slider', async () => {
       await render(<Resizable />)
       await layOut()
+      await frame()
 
       const [name, value] = handles()
       expect(handles()).toHaveLength(2)
@@ -1660,9 +1731,13 @@ describe('Table', () => {
         now: 200,
         text: '200 pixels',
       })
-      expect(styleOf(instance(name))).toMatchObject({ start: 188, width: 24 })
+      // Each is drawn from its column's start, less half its width, and
+      // translated by the column's width to its end.
+      expect(styleOf(instance(name))).toMatchObject({ start: -12, width: 24 })
+      expect(offsetOf(name)).toBe(200)
       // The last column's handle keeps the half inside the table.
-      expect(styleOf(instance(value))).toMatchObject({ start: 588, width: 12 })
+      expect(styleOf(instance(value))).toMatchObject({ start: 388, width: 12 })
+      expect(offsetOf(value)).toBe(200)
       expect(styleOf(ruleOf(instance(name)))).toMatchObject({
         backgroundColor: colors.outline,
         end: 12,
@@ -1688,6 +1763,7 @@ describe('Table', () => {
     it('reaches a handle’s drag 48dp across the header, centred on the edge', async () => {
       await render(<Resizable />)
       await layOut()
+      await frame()
 
       expect(getByGestureTestId('table-resize-colName').config.hitSlop).toEqual(
         { left: 12, right: 12 },
@@ -1699,6 +1775,7 @@ describe('Table', () => {
       const onResizeEnd = jest.fn<(widths: Map<Key, ColumnSize>) => void>()
       await render(<Resizable onResize={onResize} onResizeEnd={onResizeEnd} />)
       await layOut()
+      await frame()
 
       await act(() => {
         fireGestureHandler(getByGestureTestId('table-resize-colName'), [
@@ -1711,6 +1788,7 @@ describe('Table', () => {
           { absoluteX: 250, state: State.END, translationX: 30 },
         ])
       })
+      await frame()
 
       const widths = new Map<Key, ColumnSize>([
         ['colName', 250],
@@ -1727,6 +1805,7 @@ describe('Table', () => {
       jest.replaceProperty(I18nManager, 'isRTL', true)
       await render(<Resizable />)
       await layOut()
+      await frame()
 
       await act(() => {
         fireGestureHandler(getByGestureTestId('table-resize-colName'), [
@@ -1735,6 +1814,7 @@ describe('Table', () => {
           { absoluteX: 450, state: State.END, translationX: 0 },
         ])
       })
+      await frame()
 
       expect(widthsOf('Label')).toEqual([150])
     })
@@ -1742,6 +1822,7 @@ describe('Table', () => {
     it('holds a column at its minimum', async () => {
       await render(<Resizable />)
       await layOut()
+      await frame()
 
       await act(() => {
         fireGestureHandler(getByGestureTestId('table-resize-colName'), [
@@ -1750,6 +1831,7 @@ describe('Table', () => {
           { absoluteX: 100, state: State.END, translationX: 0 },
         ])
       })
+      await frame()
 
       expect(widthsOf('Label')).toEqual([75])
     })
@@ -1757,11 +1839,13 @@ describe('Table', () => {
     it('thickens the rule in ink while its column is dragged', async () => {
       await render(<Resizable />)
       await layOut()
+      await frame()
       const { handlerTag } = getByGestureTestId('table-resize-colName')
       const send = async (name: string, event: object) => {
         await act(() => {
           DeviceEventEmitter.emit(name, { handlerTag, ...event })
         })
+        await frame()
       }
 
       await send('onGestureHandlerStateChange', {
@@ -1817,6 +1901,7 @@ describe('Table', () => {
       const onResizeEnd = jest.fn<(widths: Map<Key, ColumnSize>) => void>()
       await render(<Resizable onResize={onResize} onResizeEnd={onResizeEnd} />)
       await layOut()
+      await frame()
 
       await fireEvent(
         instance(handles().at(0)),
@@ -1850,6 +1935,137 @@ describe('Table', () => {
       )
 
       expect(onResizeEnd).toHaveBeenCalledTimes(3)
+    })
+
+    it('follows the finger while the JavaScript thread is busy', async () => {
+      const onResize = jest.fn<(widths: Map<Key, ColumnSize>) => void>()
+      await render(<Resizable onResize={onResize} />)
+      await layOut()
+      await frame()
+      const { handlerTag } = getByGestureTestId('table-resize-colName')
+      const send = async (name: string, event: object) => {
+        await act(() => {
+          DeviceEventEmitter.emit(name, { handlerTag, ...event })
+        })
+        await frame()
+      }
+
+      mockHeld = []
+      await send('onGestureHandlerStateChange', {
+        absoluteX: 200,
+        oldState: State.UNDETERMINED,
+        state: State.BEGAN,
+      })
+      await send('onGestureHandlerStateChange', {
+        absoluteX: 220,
+        oldState: State.BEGAN,
+        state: State.ACTIVE,
+      })
+      await send('onGestureHandlerEvent', {
+        absoluteX: 260.6,
+        state: State.ACTIVE,
+      })
+
+      // The handle is at the finger, to the whole dp, and the columns wait.
+      expect(offsetOf(handles().at(0))).toBe(260)
+      expect(widthsOf('Label')).toEqual([200])
+      expect(onResize).not.toHaveBeenCalled()
+
+      // Let go before the JavaScript thread is free: the handle stays where
+      // the finger left it rather than going back to the old width.
+      await send('onGestureHandlerStateChange', {
+        absoluteX: 260.6,
+        oldState: State.ACTIVE,
+        state: State.END,
+      })
+      expect(offsetOf(handles().at(0))).toBe(260)
+
+      const waiting = mockHeld
+      mockHeld = undefined
+      await act(() => {
+        for (const run of waiting) {
+          run()
+        }
+      })
+      await frame()
+
+      expect(widthsOf('Label')).toEqual([260])
+      expect(onResize.mock.calls.at(-1)?.[0].get('colName')).toBe(260)
+      expect(offsetOf(handles().at(0))).toBe(260)
+      expect(styleOf(instance(handles().at(0))).start).toBe(-12)
+    })
+
+    it('hands the JavaScript thread a move only when the width changes', async () => {
+      await render(<Resizable />)
+      await layOut()
+      await frame()
+      const { handlerTag } = getByGestureTestId('table-resize-colName')
+      const send = async (name: string, event: object) => {
+        await act(() => {
+          DeviceEventEmitter.emit(name, { handlerTag, ...event })
+        })
+        await frame()
+      }
+
+      mockHeld = []
+      await send('onGestureHandlerStateChange', {
+        absoluteX: 200,
+        oldState: State.UNDETERMINED,
+        state: State.BEGAN,
+      })
+      await send('onGestureHandlerStateChange', {
+        absoluteX: 220,
+        oldState: State.BEGAN,
+        state: State.ACTIVE,
+      })
+      // A fraction of a dp further, still 220.
+      await send('onGestureHandlerEvent', {
+        absoluteX: 220.4,
+        state: State.ACTIVE,
+      })
+      await send('onGestureHandlerEvent', {
+        absoluteX: 220.8,
+        state: State.ACTIVE,
+      })
+      // Past the column's least width, then further past it: both 75.
+      await send('onGestureHandlerEvent', {
+        absoluteX: 40,
+        state: State.ACTIVE,
+      })
+      await send('onGestureHandlerEvent', {
+        absoluteX: 20,
+        state: State.ACTIVE,
+      })
+
+      // The start of the resize at 220, then one move to 75.
+      expect(mockHeld).toHaveLength(2)
+      expect(offsetOf(handles().at(0))).toBe(75)
+    })
+
+    it('runs its drag on the UI thread', async () => {
+      await render(<Resizable />)
+
+      expect(
+        getByGestureTestId('table-resize-colName').config.runOnJS,
+      ).not.toBe(true)
+    })
+
+    it('moves a handle for a width set any other way', async () => {
+      await render(<Resizable />)
+      await layOut()
+      await frame()
+
+      await fireEvent(
+        instance(handles().at(0)),
+        'accessibilityAction',
+        action('increment'),
+      )
+      await frame()
+
+      expect(offsetOf(handles().at(0))).toBe(210)
+      // The next resizable column's handle is drawn from its start, which
+      // the wider column before it moves.
+      expect(styleOf(instance(handles().at(1))).start).toBe(210 + 195 - 12)
     })
 
     it('holds the sideways scroll inside a root for gestures', async () => {
