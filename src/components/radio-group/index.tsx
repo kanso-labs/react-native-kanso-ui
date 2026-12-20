@@ -13,7 +13,6 @@ import {
 import Animated, {
   Easing,
   useAnimatedStyle,
-  useReducedMotion,
   withTiming,
 } from 'react-native-reanimated'
 import { useRadioGroupState } from 'react-stately/useRadioGroupState'
@@ -34,6 +33,7 @@ import { controlStylesOf } from '../../control/styles'
 import { warnDeprecated } from '../../deprecation'
 import { FieldMessageText } from '../../field'
 import { GROUP } from '../../group'
+import { useReducedMotion, useReduceMotion } from '../../motion'
 import { hitSlop, TARGET_SIZE, usePressFeedback } from '../../press'
 import { withOpacity } from '../../theme/color'
 import { useTheme } from '../../theme/scope'
@@ -523,9 +523,11 @@ function selectOf(store: ChoiceStore<string>, value: string) {
 function useRadioMotion(color: string, isSelected: boolean) {
   const { motion } = useTheme()
   const reduceMotion = useReducedMotion()
+  const motionMode = useReduceMotion()
   const timing = {
     duration: motion.durationShort2,
     easing: Easing.bezier(...motion.easingStandard),
+    reduceMotion: motionMode,
   }
   const scale = isSelected ? 1 : 0
 

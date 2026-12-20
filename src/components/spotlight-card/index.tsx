@@ -23,7 +23,6 @@ import { Text as NativeText, Platform, StyleSheet, View } from 'react-native'
 import Animated, {
   Easing,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
@@ -33,6 +32,7 @@ import { ButtonStylesContext } from '../../button/slots'
 import { useForcedColors } from '../../field/contrast'
 import { IconStyleContext } from '../../glyphs/icon-style'
 import { GroundContext } from '../../ground'
+import { useReducedMotion, useReduceMotion } from '../../motion'
 import { spokenTextOf } from '../../plain-text'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
@@ -196,10 +196,11 @@ const styles = StyleSheet.create({
     flexBasis: 0,
     flexGrow: 1,
   },
-  // A two-up action across the card: one alone, or both once stacked.
+  // A two-up action across the card: one alone, or both once stacked. A
+  // width rather than a flex basis; see `whole`.
   slotWhole: {
-    flexBasis: '100%',
     flexGrow: 1,
+    width: '100%',
   },
   // The main row once the title has the whole of it: the title, then the
   // disc below it at the start edge.
@@ -242,8 +243,17 @@ const styles = StyleSheet.create({
   unmeasured: {
     opacity: 0,
   },
+  // The main action across the actions row, which wraps the two-up pair
+  // onto the line below it. A width rather than a flex basis: Yoga resolves a
+  // percentage flex basis once and keeps it, and React Native marks a changed
+  // view dirty without clearing it, so it outlives every commit, a change to
+  // the view's own props included. A card laid out in one column and then in
+  // a narrower or wider one, as a window resizes or a pane opens beside it,
+  // kept the first column's width for its main action, past the card's end
+  // or short of it. A percentage width is resolved against the row on every
+  // layout.
   whole: {
-    flexBasis: '100%',
+    width: '100%',
   },
 })
 
@@ -424,6 +434,7 @@ function Entering({
 }) {
   const { motion } = useTheme()
   const reduceMotion = useReducedMotion()
+  const motionMode = useReduceMotion()
   const shown = useSharedValue(reduceMotion ? 1 : 0)
   const fade = useAnimatedStyle(() => {
     'worklet'
@@ -437,9 +448,10 @@ function Entering({
         : withTiming(1, {
             duration: motion.durationMedium2,
             easing: Easing.bezier(...motion.easingStandard),
+            reduceMotion: motionMode,
           }),
     )
-  }, [motion, reduceMotion, shown])
+  }, [motion, motionMode, reduceMotion, shown])
 
   return (
     <Animated.View style={composeStyles<AnimatedStyle<ViewStyle>>(style, fade)}>

@@ -12,7 +12,6 @@ import { Platform, Pressable, StyleSheet } from 'react-native'
 import Animated, {
   Easing,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
@@ -22,6 +21,7 @@ import type { GroupCorners } from './group'
 import type { DrawnSize } from './size'
 
 import { FormContext } from '../form'
+import { useReducedMotion, useReduceMotion } from '../motion'
 import { refsOf } from '../ref'
 import { useOpenLink } from '../router'
 import { useTheme } from '../theme/scope'
@@ -333,11 +333,13 @@ function useCorner(
 ) {
   const { motion } = useTheme()
   const reduceMotion = useReducedMotion()
+  const motionMode = useReduceMotion()
   const height = useSharedValue(0)
   const web = Platform.OS === 'web'
   const timing = {
     duration: motion.durationShort2,
     easing: Easing.bezier(...motion.easingEmphasized),
+    reduceMotion: motionMode,
   }
   const corner = useAnimatedStyle(() => {
     'worklet'

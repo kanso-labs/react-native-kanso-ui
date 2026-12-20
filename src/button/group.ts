@@ -10,17 +10,13 @@ import type { ToggleGroupState } from 'react-stately/useToggleGroupState'
 
 import { createContext } from 'react'
 import { StyleSheet } from 'react-native'
-import {
-  Easing,
-  useAnimatedStyle,
-  useReducedMotion,
-  withTiming,
-} from 'react-native-reanimated'
+import { Easing, useAnimatedStyle, withTiming } from 'react-native-reanimated'
 
 import type { ControlSize } from '.'
 import type { PressFeedback } from '../press'
 
 import { toggleState } from '.'
+import { useReducedMotion, useReduceMotion } from '../motion'
 import { TARGET_SIZE } from '../press'
 import { useTheme } from '../theme/scope'
 
@@ -231,11 +227,13 @@ function useGroupShift(
 ) {
   const { motion } = useTheme()
   const reduceMotion = useReducedMotion()
+  const motionMode = useReduceMotion()
   const shift = group?.shift ?? 0
   const target = base + (property === 'width' ? shift : shift / 2)
   const timing = {
     duration: motion.durationShort2,
     easing: Easing.bezier(...motion.easingEmphasized),
+    reduceMotion: motionMode,
   }
   const style = useAnimatedStyle(() => {
     'worklet'

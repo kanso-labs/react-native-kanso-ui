@@ -22,7 +22,6 @@ import {
 import Animated, {
   Easing,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
@@ -46,6 +45,7 @@ import {
 } from '../../fab'
 import { CloseGlyph } from '../../glyphs'
 import { IconStyleContext } from '../../glyphs/icon-style'
+import { useReducedMotion, useReduceMotion } from '../../motion'
 import { Overlay, useAnchoredPlacement } from '../../overlay'
 import {
   DismissLayer,
@@ -698,6 +698,7 @@ function useCloseButtonAnchor(
 function useCloseMorph(isOpen: boolean, isPressed: boolean, tone: FabTone) {
   const theme = useTheme()
   const reduceMotion = useReducedMotion()
+  const motionMode = useReduceMotion()
   const { motion, sizing } = theme
   const edge = fabSizesOf(theme).md.width
   const corners = fabCornersOf(theme)
@@ -710,6 +711,7 @@ function useCloseMorph(isOpen: boolean, isPressed: boolean, tone: FabTone) {
   const timing = {
     duration: motion.durationMedium1,
     easing: Easing.bezier(...motion.easingEmphasized),
+    reduceMotion: motionMode,
   }
 
   const container = useAnimatedStyle(() => {
@@ -739,6 +741,7 @@ function useCloseMorph(isOpen: boolean, isPressed: boolean, tone: FabTone) {
 function useRiseIn(placed: boolean) {
   const { motion } = useTheme()
   const reduceMotion = useReducedMotion()
+  const motionMode = useReduceMotion()
   const shown = useSharedValue(0)
 
   useEffect(() => {
@@ -752,9 +755,10 @@ function useRiseIn(placed: boolean) {
         : withTiming(1, {
             duration: motion.durationShort3,
             easing: Easing.bezier(...motion.easingEmphasizedDecelerate),
+            reduceMotion: motionMode,
           }),
     )
-  }, [motion, placed, reduceMotion, shown])
+  }, [motion, motionMode, placed, reduceMotion, shown])
 
   return useAnimatedStyle(() => {
     'worklet'

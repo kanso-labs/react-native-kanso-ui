@@ -46,7 +46,6 @@ import {
 import Animated, {
   Easing,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
@@ -60,6 +59,7 @@ import { ArrowDropDownGlyph, CheckGlyph, ChevronEndGlyph } from '../glyphs'
 import { scrollNameOf } from '../group'
 import { useWindowSizeClass } from '../hooks/useWindowSizeClass'
 import { directionOf, messagesFor } from '../i18n'
+import { useReducedMotion, useReduceMotion } from '../motion'
 import { useFocusOnPlaced, useReturnFocus } from '../overlay/panel'
 import { hitSlop, usePressFeedback } from '../press'
 import { refsOf } from '../ref'
@@ -1413,6 +1413,7 @@ function useDateSizes() {
  */
 function useMonthSlide(start: CalendarDate, { motion }: ResolvedTheme) {
   const reduceMotion = useReducedMotion()
+  const motionMode = useReduceMotion()
   const offset = useSharedValue(0)
   const opacity = useSharedValue(1)
   const shown = useRef(start)
@@ -1428,6 +1429,7 @@ function useMonthSlide(start: CalendarDate, { motion }: ResolvedTheme) {
     const timing = {
       duration: motion.durationMedium2,
       easing: Easing.bezier(...motion.easingEmphasizedDecelerate),
+      reduceMotion: motionMode,
     }
     const side = (travel > 0 ? 1 : -1) * (I18nManager.isRTL ? -1 : 1)
 
@@ -1435,7 +1437,7 @@ function useMonthSlide(start: CalendarDate, { motion }: ResolvedTheme) {
     offset.set(withTiming(0, timing))
     opacity.set(0)
     opacity.set(withTiming(1, timing))
-  }, [motion, offset, opacity, reduceMotion, start])
+  }, [motion, motionMode, offset, opacity, reduceMotion, start])
 
   return useAnimatedStyle(() => {
     'worklet'
