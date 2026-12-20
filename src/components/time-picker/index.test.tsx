@@ -119,6 +119,13 @@ function clockButton(name = 'Select time Label') {
   return screen.getByRole('button', { name })
 }
 
+// The colour a dial label is drawn in, as the UI thread last drew it.
+function colourOf(text: string) {
+  const label = within(dial()).getByText(text, { includeHiddenElements: true })
+  const style: object = getAnimatedStyle(label)
+  return 'color' in style ? style.color : undefined
+}
+
 // The modal's container, which closes on VoiceOver's escape gesture.
 function container() {
   return screen.getByTestId('picker-modal')
@@ -671,6 +678,118 @@ describe('TimePicker', () => {
       expect(getAnimatedStyle(hand().between).opacity).toBe(1)
     })
 
+    it('draws the label under the hand as selected before React renders', async () => {
+      await renderPicker()
+      await open()
+
+      mockHeld = []
+      const held = heldDrag()
+      await held.begin(OUTER_TWELVE)
+      await held.move(OUTER_THREE)
+
+      // The boxes still read nine, and the label under the hand is three.
+      expect(textOf(boxOf('hour'))).toBe('09')
+      expect(colourOf('3')).toBe(colors.onPrimary)
+      expect(colourOf('9')).toBe(colors.onSurface)
+      expect(colourOf('12')).toBe(colors.onSurface)
+
+      await held.end(OUTER_THREE)
+    })
+
+    it('sets the inner ring’s hour where a twenty-four hour drag lands on it', async () => {
+      await renderPicker({ hourCycle: 24 })
+      await open()
+
+      mockHeld = []
+      const held = heldDrag()
+      await held.begin(OUTER_TWELVE)
+      await held.move(INNER_THREE)
+
+      // The handle comes in to the inner ring, 64dp out, and its label is 15.
+      expect(handle()).toEqual([192, 128])
+      expect(transformOf(hand().line).scaleY).toBeCloseTo(64 / OUTER_RING)
+      expect(colourOf('15')).toBe(colors.onPrimary)
+      expect(colourOf('03')).toBe(colors.onSurface)
+      expect(textOf(boxOf('hour'))).toBe('09')
+
+      await held.end(INNER_THREE)
+      const waiting = mockHeld
+      mockHeld = undefined
+      await act(() => {
+        for (const run of waiting) {
+          run()
+        }
+      })
+      await advance(FRAME)
+
+      expect(textOf(boxOf('hour'))).toBe('15')
+    })
+
+    it('keeps the afternoon for a tap on a twelve-hour dial', async () => {
+      await renderPicker({ defaultValue: new Time(15) })
+      await open()
+
+      expect(handle()).toEqual([229, 128])
+
+      mockHeld = []
+      await tap([27, 128])
+
+      // The hand is at nine at once, and the boxes catch up with it.
+      expect(handle()).toEqual([27, 128])
+      expect(colourOf('9')).toBe(colors.onPrimary)
+      expect(colourOf('3')).toBe(colors.onSurface)
+
+      const waiting = mockHeld
+      mockHeld = undefined
+      await act(() => {
+        for (const run of waiting) {
+          run()
+        }
+      })
+      await advance(FRAME)
+
+      expect(textOf(boxOf('hour'))).toBe('09')
+      expect(
+        within(container()).getByRole('radio', { name: 'PM' }),
+      ).toBeChecked()
+    })
+
+    it('sets the part the hand was turned for, when a drag begins before the dial moves on', async () => {
+      await renderPicker()
+      await open()
+
+      // An hour drag lets go at three, and the next drag, at nine, begins
+      // before the JavaScript thread has moved the dial on to the minutes,
+      // so the hand is turned for an hour again.
+      mockHeld = []
+      await drag(OUTER_TWELVE, OUTER_THREE)
+      const first = mockHeld
+      mockHeld = []
+      const held = heldDrag()
+      await held.begin([27, 128])
+      await held.end([27, 128])
+      const second = mockHeld
+      mockHeld = undefined
+
+      // The first drag's work renders the dial on the minutes before the
+      // second drag's picks run.
+      for (const waiting of [first, second]) {
+        // oxlint-disable-next-line no-await-in-loop -- each drag's work is a render of its own, and two acts may not overlap
+        await act(() => {
+          for (const run of waiting) {
+            run()
+          }
+        })
+        // oxlint-disable-next-line no-await-in-loop -- as above
+        await advance(FRAME)
+      }
+
+      // The second drag set the hour it pointed at, nine rather than a
+      // minute at 45, and left the minutes.
+      expect(textOf(boxOf('hour'))).toBe('09')
+      expect(textOf(boxOf('minute'))).toBe('30')
+    })
+
     it('runs its callbacks on the UI thread', async () => {
       await renderPicker()
       await open()
@@ -772,25 +891,13 @@ describe('TimePicker', () => {
       await renderPicker()
       await open()
 
-      const label = within(dial()).getByText('9', {
-        includeHiddenElements: true,
-      })
-
-      expect(styleOf(label).color).toBe(colors.onPrimary)
-      expect(
-        styleOf(
-          within(dial()).getByText('10', {
-            includeHiddenElements: true,
-          }),
-        ).color,
-      ).toBe(colors.onSurface)
+      expect(colourOf('9')).toBe(colors.onPrimary)
+      expect(colourOf('10')).toBe(colors.onSurface)
 
       await fireEvent.press(boxOf('minute'))
+      await advance(FRAME)
 
-      expect(
-        styleOf(within(dial()).getByText('30', { includeHiddenElements: true }))
-          .color,
-      ).toBe(colors.onPrimary)
+      expect(colourOf('30')).toBe(colors.onPrimary)
 
       // The dot on the handle, in on primary, shown only between labels.
       const dot = () => getAnimatedStyle(hand().between).opacity
@@ -804,7 +911,11 @@ describe('TimePicker', () => {
 
       await tap(SEVEN_PAST)
 
+      // Between labels, no label is drawn as selected.
       expect(dot()).toBe(1)
+      expect(colourOf('05')).toBe(colors.onSurface)
+      expect(colourOf('10')).toBe(colors.onSurface)
+      expect(colourOf('30')).toBe(colors.onSurface)
     })
 
     it('keeps the half of the day on a twelve-hour clock', async () => {
