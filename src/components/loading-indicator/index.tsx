@@ -2,10 +2,7 @@ import type { ComponentRef, Ref } from 'react'
 import type { StyleProp, ViewProps, ViewStyle } from 'react-native'
 
 import { StyleSheet, View } from 'react-native'
-import Animated, {
-  useAnimatedProps,
-  useReducedMotion,
-} from 'react-native-reanimated'
+import Animated, { useAnimatedProps } from 'react-native-reanimated'
 import Svg, { Path } from 'react-native-svg'
 
 import type { Keyframe } from '../../indicator/motion'
@@ -13,6 +10,7 @@ import type { Keyframe } from '../../indicator/motion'
 import { HIDDEN } from '../../glyphs/hidden'
 import { keyframeAt, useLoop } from '../../indicator/motion'
 import { shapePath, TURN } from '../../indicator/paths'
+import { useReducedMotion } from '../../motion'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 

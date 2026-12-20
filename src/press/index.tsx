@@ -12,7 +12,6 @@ import { Platform, View } from 'react-native'
 import Animated, {
   Easing,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withDelay,
   withTiming,
@@ -20,6 +19,7 @@ import Animated, {
 
 import type { ResolvedTheme } from '../theme/scope'
 
+import { useReducedMotion, useReduceMotion } from '../motion'
 import { useTheme } from '../theme/scope'
 import { composeStyles } from '../theme/styles'
 import { styles, stylesOf } from './styles'
@@ -302,6 +302,7 @@ function usePressFeedback({
 }: PressFeedbackOptions): PressFeedback {
   const theme = useTheme()
   const reduceMotion = useReducedMotion()
+  const motionMode = useReduceMotion()
   const [hovered, setHovered] = useState(false)
   const [pressed, setPressed] = useState(false)
   // Whether the press in flight is a key's, which draws the pressed layer
@@ -399,12 +400,14 @@ function usePressFeedback({
       withTiming(1, {
         duration: motion.durationLong1,
         easing: Easing.bezier(...motion.easingStandard),
+        reduceMotion: motionMode,
       }),
     )
     fade.set(
       withTiming(opacity.pressed, {
         duration: FADE_IN,
         easing: Easing.linear,
+        reduceMotion: motionMode,
       }),
     )
     pressStarted.current = Date.now()
@@ -429,7 +432,12 @@ function usePressFeedback({
     fade.set(
       withDelay(
         Math.max(0, motion.durationMedium1 - shown),
-        withTiming(0, { duration: FADE_OUT, easing: Easing.linear }),
+        withTiming(0, {
+          duration: FADE_OUT,
+          easing: Easing.linear,
+          reduceMotion: motionMode,
+        }),
+        motionMode,
       ),
     )
   }

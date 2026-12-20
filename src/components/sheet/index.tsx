@@ -41,7 +41,6 @@ import {
 import Animated, {
   Easing,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
@@ -73,6 +72,7 @@ import {
   useBodyText,
 } from '../../modal/body-text'
 import { scrollNodeOf } from '../../modal/initial-focus'
+import { useReducedMotion, useReduceMotion } from '../../motion'
 import { useKeyboardInset } from '../../overlay/keyboard'
 import { usePressFeedback } from '../../press'
 import { refsOf } from '../../ref'
@@ -1112,6 +1112,7 @@ function useSheetDrag({
 }) {
   const { motion } = useTheme()
   const reduceMotion = useReducedMotion()
+  const motionMode = useReduceMotion()
   // Where the panel stood when the drag was recognised. Gesture Handler
   // measures its translation from there, past the slop.
   const origin = useSharedValue(0)
@@ -1123,6 +1124,7 @@ function useSheetDrag({
     const timing = {
       duration: durationMedium1,
       easing: Easing.bezier(...easingEmphasizedDecelerate),
+      reduceMotion: motionMode,
     }
 
     function follow(translation: number) {
@@ -1173,6 +1175,7 @@ function useSheetDrag({
     expanded,
     full,
     isDismissable,
+    motionMode,
     offset,
     origin,
     partial,
@@ -1211,6 +1214,7 @@ function useSheetMotion({
 }) {
   const { motion } = useTheme()
   const reduceMotion = useReducedMotion()
+  const motionMode = useReduceMotion()
   const { height } = useWindowDimensions()
   const offset = useSharedValue(height)
   const shown = useSharedValue(0)
@@ -1223,14 +1227,17 @@ function useSheetMotion({
     const fade = {
       duration: motion.durationShort2,
       easing: Easing.bezier(...motion.easingStandard),
+      reduceMotion: motionMode,
     }
     const enter = {
       duration: motion.durationMedium2,
       easing: Easing.bezier(...motion.easingEmphasizedDecelerate),
+      reduceMotion: motionMode,
     }
     const exit = {
       duration: motion.durationShort3,
       easing: Easing.bezier(...motion.easingEmphasizedAccelerate),
+      reduceMotion: motionMode,
     }
 
     if (isOpen) {
@@ -1274,6 +1281,7 @@ function useSheetMotion({
     height,
     isOpen,
     motion,
+    motionMode,
     offset,
     reduceMotion,
     rest,

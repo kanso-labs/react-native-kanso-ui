@@ -36,7 +36,6 @@ import {
 import Animated, {
   Easing,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
@@ -66,6 +65,7 @@ import {
   useBodyText,
 } from '../../modal/body-text'
 import { scrollNodeOf } from '../../modal/initial-focus'
+import { useReducedMotion, useReduceMotion } from '../../motion'
 import { useKeyboardInset } from '../../overlay/keyboard'
 import { roomOf } from '../../picker'
 import { refsOf } from '../../ref'
@@ -1028,6 +1028,7 @@ function useDialogMotion(
 ) {
   const { motion, spacing } = useTheme()
   const reduceMotion = useReducedMotion()
+  const motionMode = useReduceMotion()
   const panel = useSharedValue(0)
   const scrim = useSharedValue(0)
   const rise = reduceMotion ? 0 : spacing.kansoLg
@@ -1036,6 +1037,7 @@ function useDialogMotion(
     const fade = {
       duration: motion.durationShort2,
       easing: Easing.bezier(...motion.easingStandard),
+      reduceMotion: motionMode,
     }
 
     if (isOpen) {
@@ -1044,6 +1046,7 @@ function useDialogMotion(
         withTiming(1, {
           duration: motion.durationMedium2,
           easing: Easing.bezier(...motion.easingEmphasizedDecelerate),
+          reduceMotion: motionMode,
         }),
       )
       return undefined
@@ -1058,6 +1061,7 @@ function useDialogMotion(
       withTiming(0, {
         duration: motion.durationShort3,
         easing: Easing.bezier(...motion.easingEmphasizedAccelerate),
+        reduceMotion: motionMode,
       }),
     )
     const timer = setTimeout(
@@ -1070,7 +1074,7 @@ function useDialogMotion(
     return () => {
       clearTimeout(timer)
     }
-  }, [isOpen, motion, panel, present, scrim, setPresent])
+  }, [isOpen, motion, motionMode, panel, present, scrim, setPresent])
 
   return {
     panel: useAnimatedStyle(() => {

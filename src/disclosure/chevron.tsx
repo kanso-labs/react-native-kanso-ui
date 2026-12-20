@@ -5,12 +5,12 @@ import { I18nManager } from 'react-native'
 import Animated, {
   Easing,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
 
 import { ChevronEndGlyph } from '../glyphs'
+import { useReducedMotion, useReduceMotion } from '../motion'
 import { useTheme } from '../theme/scope'
 
 /**
@@ -30,6 +30,7 @@ function ExpandChevron({
 }) {
   const { motion } = useTheme()
   const reduceMotion = useReducedMotion()
+  const motionMode = useReduceMotion()
   const turn = isExpanded ? (I18nManager.isRTL ? -90 : 90) : 0
   const angle = useSharedValue(turn)
 
@@ -40,9 +41,10 @@ function ExpandChevron({
         : withTiming(turn, {
             duration: motion.durationShort3,
             easing: Easing.bezier(...motion.easingStandard),
+            reduceMotion: motionMode,
           }),
     )
-  }, [angle, motion, reduceMotion, turn])
+  }, [angle, motion, motionMode, reduceMotion, turn])
 
   const turned = useAnimatedStyle(() => {
     'worklet'

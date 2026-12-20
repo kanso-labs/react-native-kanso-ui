@@ -42,7 +42,6 @@ import {
 import Animated, {
   Easing,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
@@ -57,6 +56,7 @@ import { IconStyleContext } from '../../glyphs/icon-style'
 import { GROUP } from '../../group'
 import { directionOf } from '../../i18n'
 import { useLocaleOf } from '../../i18n/provider'
+import { useReducedMotion, useReduceMotion } from '../../motion'
 import { TARGET_SIZE, usePressFeedback } from '../../press'
 import { refsOf } from '../../ref'
 import { useLinkPress } from '../../router'
@@ -1098,6 +1098,7 @@ function Indicator({
   const own = stylesOf(theme)
   const forced = useForcedColors()
   const reduceMotion = useReducedMotion()
+  const motionMode = useReduceMotion()
   const offset = useSharedValue(placement.offset)
   const length = useSharedValue(placement.length)
   const placed = useRef(selectedKey)
@@ -1116,12 +1117,14 @@ function Indicator({
     const timing = {
       duration: motion.durationMedium1,
       easing: Easing.bezier(...motion.easingEmphasized),
+      reduceMotion: motionMode,
     }
     offset.set(withTiming(placement.offset, timing))
     length.set(withTiming(placement.length, timing))
   }, [
     length,
     motion,
+    motionMode,
     offset,
     placement.length,
     placement.offset,
@@ -1613,6 +1616,7 @@ function TabsPanels({ children, ref, style, testID }: TabsPanelsProps) {
   const { bar, state } = useTabs('Tabs.Panels')
   const { motion } = useTheme()
   const reduceMotion = useReducedMotion()
+  const motionMode = useReduceMotion()
   const [heights, setHeights] = useState(NO_HEIGHTS)
   const height = useSharedValue(-1)
   // The key the box last took its height from, and undefined until it has
@@ -1638,10 +1642,11 @@ function TabsPanels({ children, ref, style, testID }: TabsPanelsProps) {
         ? withTiming(target, {
             duration: motion.durationMedium1,
             easing: Easing.bezier(...motion.easingEmphasized),
+            reduceMotion: motionMode,
           })
         : target,
     )
-  }, [height, motion, reduceMotion, selectedKey, target])
+  }, [height, motion, motionMode, reduceMotion, selectedKey, target])
 
   // Before a panel has reported its height the box takes its content's own.
   const box = useAnimatedStyle(() => {

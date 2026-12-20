@@ -31,7 +31,6 @@ import Animated, {
   Easing,
   LinearTransition,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
@@ -46,6 +45,7 @@ import { IconStyleContext } from '../../glyphs/icon-style'
 import { GROUP } from '../../group'
 import { reorderPositionFor } from '../../i18n'
 import { useLocaleOf, useMessages } from '../../i18n/provider'
+import { useReducedMotion, useReduceMotion } from '../../motion'
 import { TARGET_SIZE } from '../../press'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
@@ -928,6 +928,7 @@ function ReorderableList({
   const messages = useMessages()
   const locale = useLocaleOf(undefined)
   const reduceMotion = useReducedMotion()
+  const motionMode = useReduceMotion()
   const bodySmall = useTypeRole('tBodySmall')
   const [drag, setDrag] = useState<Drag | null>(null)
   const [drop, setDrop] = useState<Drop>({ dropped: null, mounts: new Map() })
@@ -1019,12 +1020,15 @@ function ReorderableList({
     () => ({
       duration: theme.motion.durationShort3,
       easing: Easing.bezier(...theme.motion.easingStandard),
+      reduceMotion: motionMode,
     }),
-    [theme.motion.durationShort3, theme.motion.easingStandard],
+    [motionMode, theme.motion.durationShort3, theme.motion.easingStandard],
   )
   const layout =
     slide && !reduceMotion
-      ? LinearTransition.duration(motion.duration).easing(motion.easing)
+      ? LinearTransition.duration(motion.duration)
+          .easing(motion.easing)
+          .reduceMotion(motion.reduceMotion)
       : undefined
 
   return (
