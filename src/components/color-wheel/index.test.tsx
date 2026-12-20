@@ -948,6 +948,63 @@ describe('ColorWheel', () => {
       expect(placeOf().y).toBeCloseTo(92 * Math.sin(Math.PI * (179 / 180)))
     })
 
+    it('keeps a tap’s hue when the pan it beat lets go', async () => {
+      const { rerender } = await render(
+        <ColorWheel defaultValue={BLUE} testID={TEST_ID} />,
+      )
+
+      mockHeld = []
+      await tap(...NINE)
+
+      // The pan the tap beat begins and fails, and lets go of nothing.
+      const { handlerTag } = getByGestureTestId(`${TEST_ID}-pan`)
+      for (const [oldState, state] of [
+        [State.UNDETERMINED, State.BEGAN],
+        [State.BEGAN, State.FAILED],
+      ]) {
+        // oxlint-disable-next-line no-await-in-loop -- each state is an act of its own, and two acts may not overlap
+        await act(() => {
+          DeviceEventEmitter.emit('onGestureHandlerStateChange', {
+            handlerTag,
+            oldState,
+            state,
+            x: NINE[0] + BEYOND,
+            y: NINE[1] + BEYOND,
+          })
+        })
+      }
+      await rerender(<ColorWheel defaultValue={BLUE} testID={TEST_ID} />)
+      await advance()
+
+      expect(placeOf().x).toBeCloseTo(-92)
+      expect(placeOf().y).toBeCloseTo(0)
+    })
+
+    it('keeps a drag’s hold when the tap before it runs late', async () => {
+      const { rerender } = await render(
+        <ColorWheel defaultValue={BLUE} testID={TEST_ID} />,
+      )
+
+      mockHeld = []
+      await tap(...NINE)
+      await heldDrag().begin(...THREE)
+
+      // The JavaScript thread takes the tap, and renders it, before the
+      // drag's hold reaches it: the handle stays with the drag.
+      // The tap's jump is held first, the drag's grab after it.
+      expect(mockHeld).toHaveLength(2)
+      const [jump] = mockHeld
+      await act(() => {
+        jump()
+      })
+      await advance()
+      await rerender(<ColorWheel defaultValue={BLUE} testID={TEST_ID} />)
+      await advance()
+
+      expect(placeOf().x).toBeCloseTo(92)
+      expect(placeOf().y).toBeCloseTo(0)
+    })
+
     it('runs its callbacks on the UI thread', async () => {
       await render(<ColorWheel defaultValue={BLUE} testID={TEST_ID} />)
 

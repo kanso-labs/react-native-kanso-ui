@@ -1424,6 +1424,88 @@ describe('ColorArea', () => {
       expect(placeOf().x).toBeCloseTo(0.79 * SIDE, 6)
     })
 
+    it('keeps a tap’s place when the pan it beat lets go', async () => {
+      const { rerender } = await render(
+        <ColorArea
+          defaultValue={BLUE}
+          testID={TEST_ID}
+          xChannel="saturation"
+          yChannel="lightness"
+        />,
+      )
+      await layOut()
+
+      mockHeld = []
+      await tap(160, 40)
+
+      // The pan the tap beat begins and fails, and lets go of nothing.
+      const { handlerTag } = getByGestureTestId(`${TEST_ID}-pan`)
+      for (const [oldState, state] of [
+        [State.UNDETERMINED, State.BEGAN],
+        [State.BEGAN, State.FAILED],
+      ]) {
+        // oxlint-disable-next-line no-await-in-loop -- each state is an act of its own, and two acts may not overlap
+        await act(() => {
+          DeviceEventEmitter.emit('onGestureHandlerStateChange', {
+            handlerTag,
+            oldState,
+            state,
+            x: 160,
+            y: 40,
+          })
+        })
+      }
+      await rerender(
+        <ColorArea
+          defaultValue={BLUE}
+          testID={TEST_ID}
+          xChannel="saturation"
+          yChannel="lightness"
+        />,
+      )
+      await advance()
+
+      expect(placeOf().x).toBe(160)
+      expect(placeOf().y).toBeCloseTo(40, 6)
+    })
+
+    it('keeps a drag’s hold when the tap before it runs late', async () => {
+      const { rerender } = await render(
+        <ColorArea
+          defaultValue={BLUE}
+          testID={TEST_ID}
+          xChannel="saturation"
+          yChannel="lightness"
+        />,
+      )
+      await layOut()
+
+      mockHeld = []
+      await tap(160, 40)
+      await heldDrag().begin(40, 40)
+
+      // The JavaScript thread takes the tap, and renders it, before the
+      // drag's hold reaches it: the handle stays with the drag.
+      // The tap's jump is held first, the drag's grab after it.
+      expect(mockHeld).toHaveLength(2)
+      const [jump] = mockHeld
+      await act(() => {
+        jump()
+      })
+      await advance()
+      await rerender(
+        <ColorArea
+          defaultValue={BLUE}
+          testID={TEST_ID}
+          xChannel="saturation"
+          yChannel="lightness"
+        />,
+      )
+      await advance()
+
+      expect(placeOf().x).toBe(40)
+    })
+
     it('runs its callbacks on the UI thread', async () => {
       await render(<ColorArea defaultValue={BLUE} testID={TEST_ID} />)
 

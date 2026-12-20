@@ -558,9 +558,12 @@ function useWheelGesture({
       now.setDragging(true)
       setFrom(now, x, y)
       now.setDragging(false)
+      // Unless a drag has taken the hold since the tap, which lets it go itself.
       scheduleOnUI(() => {
         'worklet'
-        dragging.set(false)
+        if (!panning.get()) {
+          dragging.set(false)
+        }
       })
     }
 

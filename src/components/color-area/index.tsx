@@ -820,9 +820,12 @@ function usePlaneGesture({
       now.setDragging(true)
       now.setColorFromPoint(x, y)
       now.setDragging(false)
+      // Unless a drag has taken the hold since the tap, which lets it go itself.
       scheduleOnUI(() => {
         'worklet'
-        dragging.set(false)
+        if (!panning.get()) {
+          dragging.set(false)
+        }
       })
     }
 
