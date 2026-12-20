@@ -1530,12 +1530,15 @@ function ResizeHandle({
   }
   // Where the finger went down across the window, the width the drag
   // started from, or -1 between drags, the width it last asked for, the
-  // column's bounds, and the width the handle is drawn at. Shared values
-  // rather than refs: the gesture's callbacks are worklets built while
-  // rendering, and the React Compiler lets no ref reach them.
+  // width last handed to the JavaScript thread and whether a move with it is
+  // in flight there, the column's bounds, and the width the handle is drawn
+  // at. Shared values rather than refs: the gesture's callbacks are worklets
+  // built while rendering, and the React Compiler lets no ref reach them.
   const down = useSharedValue(0)
   const from = useSharedValue(-1)
   const last = useSharedValue(0)
+  const handed = useSharedValue(-1)
+  const inFlight = useSharedValue(false)
   const bounds = useSharedValue(nextBounds)
   const shown = useSharedValue(width)
   const rtl = I18nManager.isRTL
@@ -1567,6 +1570,15 @@ function ResizeHandle({
   // The gesture is memoised over what configures it, and reads the layout
   // and the handlers of the latest render through `useLatest`, so the
   // renders a drag sets off as the column widens do not rebuild it.
+  //
+  // One move is in flight at a time. While the JavaScript thread has not run
+  // the last one handed over, a width the drag asks for is only kept in
+  // `last`, and once that move has run the UI thread hands over the latest
+  // width, if it is another. So the columns follow the drag at whatever pace
+  // the JavaScript thread keeps, rather than falling behind a queue of every
+  // width the finger passed. Starting and ending the drag are handed over
+  // whatever is in flight, and the end carries the last width, so
+  // `onResizeEnd` has the width the finger left.
   const latest = useLatest({ layout, onResize, onResizeEnd })
   const { testID } = table
   const pan = useMemo(() => {
@@ -1593,9 +1605,31 @@ function ResizeHandle({
       report?.(now.updateResizedColumns(key, next))
     }
 
+    // Hands the JavaScript thread the width the drag asks for, and holds
+    // any other until it has run.
+    function send(next: number) {
+      'worklet'
+      inFlight.set(true)
+      handed.set(next)
+      scheduleOnRN(move, next)
+    }
+
+    // Once a move has run, hands over the width the drag has asked for since,
+    // if it is another and the drag is still on, or says none is in flight.
+    function settle() {
+      'worklet'
+      const next = last.get()
+      if (from.get() >= 0 && next !== handed.get()) {
+        send(next)
+      } else {
+        inFlight.set(false)
+      }
+    }
+
     function move(next: number) {
       const { layout: now, onResize: report } = latest.get()
       report?.(now.updateResizedColumns(key, next))
+      scheduleOnUI(settle)
     }
 
     function finish(next: number) {
@@ -1633,13 +1667,15 @@ function ResizeHandle({
         'worklet'
         from.set(shown.get())
         last.set(-1)
+        inFlight.set(false)
         resizeTo(absoluteX)
+        handed.set(last.get())
         scheduleOnRN(begin, last.get())
       })
       .onUpdate(({ absoluteX }) => {
         'worklet'
-        if (from.get() >= 0 && resizeTo(absoluteX)) {
-          scheduleOnRN(move, last.get())
+        if (from.get() >= 0 && resizeTo(absoluteX) && !inFlight.get()) {
+          send(last.get())
         }
       })
       .onFinalize(() => {
@@ -1660,6 +1696,8 @@ function ResizeHandle({
     bounds,
     down,
     from,
+    handed,
+    inFlight,
     isLast,
     key,
     last,

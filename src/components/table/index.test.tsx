@@ -286,6 +286,19 @@ async function frame() {
   })
 }
 
+// Runs what the busy JavaScript thread held, and holds what that hands over
+// in turn, as a thread still busy would.
+async function free() {
+  const waiting = mockHeld ?? []
+  mockHeld = []
+  await act(() => {
+    for (const run of waiting) {
+      run()
+    }
+  })
+  await frame()
+}
+
 // Every resize handle the table draws, in order.
 function handles() {
   return screen.getAllByRole('slider')
@@ -299,6 +312,42 @@ function headerOf(name: string) {
 // The header row, which holds every column's header.
 function headerRow() {
   return instance(headerOf('Label').parent)
+}
+
+// A drag on the first column's resize handle, held part of the way, which a
+// test can look at before it ends: it goes down at 200dp across the window
+// and is taken at `at`.
+async function heldResize(at: number) {
+  const { handlerTag } = getByGestureTestId('table-resize-colName')
+  const send = async (name: string, event: object) => {
+    await act(() => {
+      DeviceEventEmitter.emit(name, { handlerTag, ...event })
+    })
+    await frame()
+  }
+  await send('onGestureHandlerStateChange', {
+    absoluteX: 200,
+    oldState: State.UNDETERMINED,
+    state: State.BEGAN,
+  })
+  await send('onGestureHandlerStateChange', {
+    absoluteX: at,
+    oldState: State.BEGAN,
+    state: State.ACTIVE,
+  })
+
+  return {
+    end: async (absoluteX: number) => {
+      await send('onGestureHandlerStateChange', {
+        absoluteX,
+        oldState: State.ACTIVE,
+        state: State.END,
+      })
+    },
+    move: async (absoluteX: number) => {
+      await send('onGestureHandlerEvent', { absoluteX, state: State.ACTIVE })
+    },
+  }
 }
 
 // Shows the icon style a cell hands what it holds.
@@ -2040,6 +2089,63 @@ describe('Table', () => {
       // The start of the resize at 220, then one move to 75.
       expect(mockHeld).toHaveLength(2)
       expect(offsetOf(handles().at(0))).toBe(75)
+    })
+
+    it('keeps one move in flight, and the columns follow the latest width as each runs', async () => {
+      const onResize = jest.fn<(widths: Map<Key, ColumnSize>) => void>()
+      await render(<Resizable onResize={onResize} />)
+      await layOut()
+      await frame()
+
+      mockHeld = []
+      const held = await heldResize(220)
+      await held.move(240)
+      await held.move(260)
+      await held.move(280)
+
+      // The start of the resize and the first move: the widths after it wait
+      // on the UI thread rather than in the JavaScript thread's queue.
+      expect(mockHeld).toHaveLength(2)
+      expect(offsetOf(handles().at(0))).toBe(280)
+
+      // The columns take the move in flight while the drag goes on, and the
+      // UI thread then hands over the latest width alone.
+      await free()
+      expect(widthsOf('Label')).toEqual([240])
+      expect(mockHeld).toHaveLength(1)
+      await free()
+      expect(widthsOf('Label')).toEqual([280])
+      expect(mockHeld).toHaveLength(0)
+      expect(
+        onResize.mock.calls.map(([widths]) => widths.get('colName')),
+      ).toEqual([220, 240, 280])
+
+      // The next move is handed over at once, as nothing is in flight.
+      await held.move(300)
+      expect(mockHeld).toHaveLength(1)
+      await held.end(300)
+    })
+
+    it('ends the resize at the width the finger left, while a move is in flight', async () => {
+      const onResizeEnd = jest.fn<(widths: Map<Key, ColumnSize>) => void>()
+      await render(<Resizable onResizeEnd={onResizeEnd} />)
+      await layOut()
+      await frame()
+
+      mockHeld = []
+      const held = await heldResize(220)
+      await held.move(240)
+      await held.move(280)
+      await held.end(280)
+
+      await free()
+      await free()
+      mockHeld = undefined
+
+      expect(onResizeEnd).toHaveBeenCalledTimes(1)
+      expect(onResizeEnd.mock.calls[0]?.[0].get('colName')).toBe(280)
+      expect(widthsOf('Label')).toEqual([280])
+      expect(offsetOf(handles().at(0))).toBe(280)
     })
 
     it('runs its drag on the UI thread', async () => {

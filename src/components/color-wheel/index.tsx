@@ -114,6 +114,9 @@ type ColorWheelProps = {
   readonly value?: Color | string
 }
 
+// A press on the view taking presses, in its own coordinates.
+type Press = { readonly x: number; readonly y: number }
+
 const DEFAULT_OUTER_RADIUS = 100
 // The sliders page's track, which is what a hue slider draws.
 const DEFAULT_THICKNESS = 16
@@ -414,9 +417,18 @@ function useSeatStyle(shown: SharedValue<number>, radius: number) {
  * to the JavaScript thread, through `scheduleOnRN`, which sets React
  * Stately's state and so calls `onChange`; holding and letting go of the
  * wheel are handed over the same way. Once a render has the state with the
- * wheel let go, its hue is written back to `shown`, unless a drag has begun
- * since, so a hue set any other way, by a screen reader or a controlled
- * `value`, moves the handle too.
+ * wheel let go, its hue is written back to `shown`, unless a drag or a tap
+ * has begun since, so a hue set any other way, by a screen reader or a
+ * controlled `value`, moves the handle too.
+ *
+ * One move is in flight at a time. While the JavaScript thread has not run
+ * the last one handed over, a move to another hue is kept as `pending`
+ * rather than queued, and once that move has run the UI thread hands over
+ * the latest press kept, if there is one. So after the JavaScript thread has
+ * been busy, React catches up with one move rather than a queue of every hue
+ * the finger passed. Holding, letting go and the tap are handed over
+ * whatever is in flight, and letting go carries the press still kept, so
+ * `onChangeEnd` has the hue the finger left.
  *
  * The gesture is memoised over what configures it, and its JavaScript side
  * reads the state of the latest render through `useLatest`, so the renders a
@@ -443,11 +455,17 @@ function useWheelGesture({
   const nextHue = state.hue
   const nextStep = state.step
   const settled = !state.isDragging
-  // Whether the pan began on the ring, whether it holds the wheel, and the
-  // hue it was last handed to the JavaScript thread at.
+  // Whether the pan began on the ring, whether the UI thread holds the hue,
+  // through a pan or a tap the JavaScript thread has not taken yet, and
+  // whether the pan holds the wheel.
   const held: SharedValue<boolean> = useSharedValue(false)
   const dragging = useSharedValue(false)
+  const panning = useSharedValue(false)
+  // The hue the handle last landed on, whether a move to a press there is in
+  // flight to the JavaScript thread, and the press kept while it is.
   const sent = useSharedValue(-1)
+  const inFlight = useSharedValue(false)
+  const pending = useSharedValue<null | Press>(null)
   const shown = useSharedValue(nextHue)
   const step = useSharedValue(nextStep)
   const latest = useLatest(state)
@@ -509,12 +527,30 @@ function useWheelGesture({
       setFrom(now, x, y)
     }
 
-    function move(x: number, y: number) {
-      setFrom(latest.get(), x, y)
+    // Once a move has run, hands over the press kept while it was in flight,
+    // if the pan still holds the wheel, or says none is in flight.
+    function settle() {
+      'worklet'
+      const next = pending.get()
+      pending.set(null)
+      if (next !== null && panning.get()) {
+        scheduleOnRN(move, next.x, next.y)
+      } else {
+        inFlight.set(false)
+      }
     }
 
-    function release() {
-      latest.get().setDragging(false)
+    function move(x: number, y: number) {
+      setFrom(latest.get(), x, y)
+      scheduleOnUI(settle)
+    }
+
+    function release(rest: null | Press) {
+      const now = latest.get()
+      if (rest !== null) {
+        setFrom(now, rest.x, rest.y)
+      }
+      now.setDragging(false)
     }
 
     function jump(x: number, y: number) {
@@ -522,6 +558,10 @@ function useWheelGesture({
       now.setDragging(true)
       setFrom(now, x, y)
       now.setDragging(false)
+      scheduleOnUI(() => {
+        'worklet'
+        dragging.set(false)
+      })
     }
 
     // Gesture Handler 3 deprecates these builders for hooks that version 2
@@ -541,13 +581,22 @@ function useWheelGesture({
           return
         }
         dragging.set(true)
+        panning.set(true)
         sent.set(-1)
+        inFlight.set(false)
+        pending.set(null)
         place(x, y)
         scheduleOnRN(grab, x, y)
       })
       .onUpdate(({ x, y }) => {
         'worklet'
-        if (dragging.get() && place(x, y)) {
+        if (!panning.get() || !place(x, y)) {
+          return
+        }
+        if (inFlight.get()) {
+          pending.set({ x, y })
+        } else {
+          inFlight.set(true)
           scheduleOnRN(move, x, y)
         }
       })
@@ -555,9 +604,12 @@ function useWheelGesture({
       // holds nothing to let go.
       .onFinalize(() => {
         'worklet'
-        if (dragging.get()) {
+        if (panning.get()) {
+          const rest = pending.get()
+          pending.set(null)
+          panning.set(false)
           dragging.set(false)
-          scheduleOnRN(release)
+          scheduleOnRN(release, rest)
         }
       })
     // oxlint-disable-next-line react/capitalized-calls, typescript/no-deprecated -- as above
@@ -567,6 +619,9 @@ function useWheelGesture({
       .onEnd(({ x, y }, success) => {
         'worklet'
         if (success && reaches(x, y)) {
+          // Held until the JavaScript thread has taken the tap, so a render
+          // before then does not write the old hue back.
+          dragging.set(true)
           sent.set(-1)
           place(x, y)
           scheduleOnRN(jump, x, y)
@@ -582,9 +637,12 @@ function useWheelGesture({
     beyond,
     dragging,
     held,
+    inFlight,
     isDisabled,
     latest,
     outerRadius,
+    panning,
+    pending,
     reach,
     sent,
     shown,
