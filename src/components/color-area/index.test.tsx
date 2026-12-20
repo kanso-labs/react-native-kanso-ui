@@ -3,7 +3,14 @@ import type { StyleProp, ViewStyle } from 'react-native'
 import type { Color } from 'react-stately'
 import type { TestInstance } from 'test-renderer'
 
-import { afterEach, describe, expect, it, jest } from '@jest/globals'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { createRef } from 'react'
 import { DeviceEventEmitter, I18nManager, StyleSheet, View } from 'react-native'
@@ -12,11 +19,38 @@ import {
   fireGestureHandler,
   getByGestureTestId,
 } from 'react-native-gesture-handler/jest-utils'
+import { getAnimatedStyle } from 'react-native-reanimated'
 import { parseColor } from 'react-stately'
 
 import { ColorArea } from '.'
 import { I18nProvider } from '../../i18n/provider'
 import { scopeFor } from '../../theme/scope'
+
+// What the UI thread has handed the JavaScript thread and is held back, as a
+// busy JavaScript thread holds it, while a test sets this to a list.
+let mockHeld: (() => void)[] | undefined
+
+jest.mock('react-native-worklets', () => {
+  const actual = jest.requireActual<{
+    scheduleOnRN: (
+      run: (...args: unknown[]) => void,
+      ...args: unknown[]
+    ) => void
+  }>('react-native-worklets/src/mock')
+  return {
+    __esModule: true,
+    ...actual,
+    scheduleOnRN: (run: (...args: unknown[]) => void, ...args: unknown[]) => {
+      if (mockHeld === undefined) {
+        actual.scheduleOnRN(run, ...args)
+      } else {
+        mockHeld.push(() => {
+          run(...args)
+        })
+      }
+    },
+  }
+})
 
 const { theme } = scopeFor('light', {})
 const { colors, radii, shadows, stateLayerOpacity } = theme
@@ -35,6 +69,13 @@ const NARROW = { width: 160 }
 const TEST_ID = 'area'
 
 type Paint = { readonly alpha: number; readonly rgb: string }
+
+// What the UI thread hands the JavaScript thread, and the frame after it.
+async function advance() {
+  await act(() => {
+    jest.advanceTimersByTime(16)
+  })
+}
 
 // The view a press is read across, which is the one the plane is measured on.
 function area() {
@@ -74,6 +115,7 @@ async function drag(...along: (readonly [number, number])[]) {
       { state: State.END, x: last[0], y: last[1] },
     ])
   })
+  await advance()
 }
 
 // The layer the plane and the handle are faded as one in.
@@ -123,9 +165,22 @@ function heldDrag() {
     begin: async (x: number, y: number) => {
       await send({ oldState: State.UNDETERMINED, state: State.BEGAN, x, y })
       await send({ oldState: State.BEGAN, state: State.ACTIVE, x, y })
+      await advance()
     },
     end: async (x: number, y: number) => {
       await send({ oldState: State.ACTIVE, state: State.END, x, y })
+      await advance()
+    },
+    move: async (x: number, y: number) => {
+      await act(() => {
+        DeviceEventEmitter.emit('onGestureHandlerEvent', {
+          handlerTag,
+          state: State.ACTIVE,
+          x,
+          y,
+        })
+      })
+      await advance()
     },
   }
 }
@@ -174,6 +229,7 @@ async function layOut(width = SIDE, height = SIDE) {
   await fireEvent(area(), 'layout', {
     nativeEvent: { layout: { height, width, x: 0, y: 0 } },
   })
+  await advance()
 }
 
 function nameOf(element: { props: { name?: string } }) {
@@ -186,6 +242,18 @@ function paintOf(element: {
   props: { fill?: { brushRef?: string; payload?: number }; mask?: string }
 }) {
   return { ...element.props.fill, mask: element.props.mask }
+}
+
+// Where the handle is drawn, from the plane's start and top corner, as the
+// UI thread last drew it.
+function placeOf() {
+  const { opacity, transform }: { opacity?: unknown; transform?: unknown } =
+    getAnimatedStyle(seat())
+  return {
+    opacity,
+    x: translationOf(transform, 'translateX'),
+    y: translationOf(transform, 'translateY'),
+  }
 }
 
 // The view the plane is drawn in, clipped to its corner.
@@ -252,6 +320,20 @@ async function tap(x: number, y: number) {
       { state: State.END, x, y },
     ])
   })
+  await advance()
+}
+
+// One translation out of an animated style's transform, read without
+// trusting its shape.
+function translationOf(transform: unknown, key: 'translateX' | 'translateY') {
+  const moves: unknown[] = Array.isArray(transform) ? transform : []
+  for (const move of moves) {
+    if (typeof move === 'object' && move !== null && key in move) {
+      const value: unknown = Reflect.get(move, key)
+      return typeof value === 'number' ? value : Number.NaN
+    }
+  }
+  return Number.NaN
 }
 
 function views(element: TestInstance) {
@@ -263,8 +345,14 @@ function views(element: TestInstance) {
 const ACROSS = [0, 0, 1, 0]
 const UP = [0, 1, 0, 0]
 
+beforeEach(() => {
+  jest.useFakeTimers()
+})
+
 afterEach(() => {
+  mockHeld = undefined
   jest.restoreAllMocks()
+  jest.useRealTimers()
 })
 
 describe('ColorArea', () => {
@@ -474,7 +562,8 @@ describe('ColorArea', () => {
         { direction: ACROSS, masked: false, stops: row },
         { direction: ACROSS, masked: true, stops: row },
       ])
-      expect(styleOf(seat())).toMatchObject({ top: '40%' })
+      await layOut()
+      expect(placeOf().y).toBe(0.4 * SIDE)
     })
 
     it('draws the two channels alpha is not, asked for alpha in HSL', async () => {
@@ -576,7 +665,10 @@ describe('ColorArea', () => {
           yChannel="lightness"
         />,
       )
+      await layOut()
 
+      // Its frame is centred on the plane's start and top corner, and
+      // translated to the value: 40% across and 25% down the 200dp plane.
       expect(styleOf(seat())).toMatchObject({
         alignItems: 'center',
         height: 48,
@@ -585,10 +677,43 @@ describe('ColorArea', () => {
         marginTop: -24,
         pointerEvents: 'none',
         position: 'absolute',
-        start: '40%',
-        top: '25%',
+        start: 0,
+        top: 0,
         width: 48,
       })
+      expect(placeOf()).toStrictEqual({ opacity: 1, x: 80, y: 50 })
+    })
+
+    it('is not drawn before the plane has a size', async () => {
+      await render(
+        <ColorArea
+          defaultValue={BLUE}
+          testID={TEST_ID}
+          xChannel="saturation"
+          yChannel="lightness"
+        />,
+      )
+
+      expect(placeOf().opacity).toBe(0)
+
+      await layOut()
+
+      expect(placeOf().opacity).toBe(1)
+    })
+
+    it('is translated leftwards from the start under a right-to-left layout', async () => {
+      jest.replaceProperty(I18nManager, 'isRTL', true)
+      await render(
+        <ColorArea
+          defaultValue="hsl(200, 40%, 75%)"
+          testID={TEST_ID}
+          xChannel="saturation"
+          yChannel="lightness"
+        />,
+      )
+      await layOut()
+
+      expect(placeOf()).toMatchObject({ x: -80, y: 50 })
     })
 
     it('carries the colour opaque, and the ring the slider’s handle draws', async () => {
@@ -688,8 +813,8 @@ describe('ColorArea', () => {
     // Centred on a channel at the end of its range, half the frame lay past
     // the plane, where Android clipped the half there to 0dp wide.
     it.each([
-      ['the far corner', 'hsl(200, 100%, 0%)', '100%', SIDE - 48],
-      ['the near corner', 'hsl(200, 0%, 100%)', '0%', 0],
+      ['the far corner', 'hsl(200, 100%, 0%)', SIDE, SIDE - 48],
+      ['the near corner', 'hsl(200, 0%, 100%)', 0, 0],
     ])(
       'keeps the frame inside the plane at %s, where the handle is',
       async (_corner, value, handle, inside) => {
@@ -703,7 +828,7 @@ describe('ColorArea', () => {
         )
         await layOut()
 
-        expect(styleOf(seat())).toMatchObject({ start: handle, top: handle })
+        expect(placeOf()).toMatchObject({ x: handle, y: handle })
         expect(styleOf(frame())).toMatchObject({ start: inside, top: inside })
       },
     )
@@ -849,7 +974,7 @@ describe('ColorArea', () => {
       expect(onChangeEnd.mock.calls.at(-1)?.[0].toString('css')).toBe(
         'hsla(200, 25%, 25%, 1)',
       )
-      expect(styleOf(seat())).toMatchObject({ start: '25%', top: '75%' })
+      expect(placeOf()).toMatchObject({ x: 50, y: 150 })
     })
 
     it('follows a drag across both axes, and ends the change once it lets go', async () => {
@@ -1048,6 +1173,141 @@ describe('ColorArea', () => {
       await ask('Lightness', 'decrement')
 
       expect(onChange).not.toHaveBeenCalled()
+    })
+  })
+
+  // The drag runs on the UI thread, so the handle follows the finger while
+  // the JavaScript thread is busy, as a heavy `onChange` keeps it, and React's
+  // state catches up once that thread is free.
+  describe('on the UI thread', () => {
+    it('follows the finger while the JavaScript thread is busy', async () => {
+      const onChange = jest.fn<(value: Color) => void>()
+      await render(
+        <ColorArea
+          defaultValue={BLUE}
+          onChange={onChange}
+          testID={TEST_ID}
+          xChannel="saturation"
+          yChannel="lightness"
+        />,
+      )
+      await layOut()
+
+      mockHeld = []
+      const held = heldDrag()
+      await held.begin(20, 180)
+      await held.move(100, 100)
+      await held.move(160, 40)
+
+      expect(placeOf().x).toBe(160)
+      expect(placeOf().y).toBeCloseTo(40, 6)
+      expect(
+        screen.getByRole('slider', { name: 'Saturation' }),
+      ).toHaveAccessibilityValue({ now: 100 })
+      expect(onChange).not.toHaveBeenCalled()
+
+      // Let go before the JavaScript thread is free: the handle stays where
+      // the finger left it rather than going back to the old colour.
+      await held.end(160, 40)
+      expect(placeOf().x).toBe(160)
+      expect(placeOf().y).toBeCloseTo(40, 6)
+
+      const waiting = mockHeld
+      mockHeld = undefined
+      await act(() => {
+        for (const run of waiting) {
+          run()
+        }
+      })
+      await advance()
+
+      expect(
+        screen.getByRole('slider', { name: 'Saturation' }),
+      ).toHaveAccessibilityValue({ now: 80 })
+      expect(
+        screen.getByRole('slider', { name: 'Lightness' }),
+      ).toHaveAccessibilityValue({ now: 80 })
+      expect(onChange.mock.calls.at(-1)?.[0].toString('css')).toBe(
+        'hsla(200, 80%, 80%, 1)',
+      )
+      expect(placeOf().x).toBe(160)
+      expect(placeOf().y).toBeCloseTo(40, 6)
+    })
+
+    it('lands on a whole step of each channel, as React Stately does', async () => {
+      await render(
+        <ColorArea
+          defaultValue="rgba(0, 170, 255, 0.6)"
+          testID={TEST_ID}
+          xChannel="red"
+          yChannel="alpha"
+        />,
+      )
+      await layOut()
+
+      // 51.3dp across is red 65.4, which lands on 65; 77.3dp down is alpha
+      // 0.6135, which lands on 0.61.
+      await tap(51.3, 77.3)
+
+      expect(placeOf().x).toBeCloseTo((65 / 255) * SIDE, 6)
+      expect(placeOf().y).toBeCloseTo((1 - 0.61) * SIDE, 6)
+      expect(
+        screen.getByRole('slider', { name: 'Red' }),
+      ).toHaveAccessibilityValue({ now: 65 })
+      expect(
+        screen.getByRole('slider', { name: 'Alpha' }),
+      ).toHaveAccessibilityValue({ now: 0.61 })
+    })
+
+    it('hands the JavaScript thread a move only when it lands on another step', async () => {
+      await render(
+        <ColorArea
+          defaultValue={BLUE}
+          testID={TEST_ID}
+          xChannel="saturation"
+          yChannel="lightness"
+        />,
+      )
+      await layOut()
+
+      mockHeld = []
+      const held = heldDrag()
+      await held.begin(100, 100)
+      await held.move(100.4, 100.4)
+      await held.move(100.8, 99.2)
+      await held.move(120, 100)
+
+      // The hold of the plane with its first place, then one move, to 60%:
+      // the moves that stayed on 50% hand nothing over.
+      expect(mockHeld).toHaveLength(2)
+      expect(placeOf()).toMatchObject({ x: 120, y: 100 })
+      await held.end(120, 100)
+    })
+
+    it('runs its callbacks on the UI thread', async () => {
+      await render(<ColorArea defaultValue={BLUE} testID={TEST_ID} />)
+
+      expect(getByGestureTestId(`${TEST_ID}-pan`).config.runOnJS).not.toBe(true)
+      expect(getByGestureTestId(`${TEST_ID}-tap`).config.runOnJS).not.toBe(true)
+    })
+
+    it('moves the handle for a colour set any other way', async () => {
+      await render(
+        <ColorArea
+          defaultValue={MIDDLE}
+          testID={TEST_ID}
+          xChannel="saturation"
+          yChannel="lightness"
+        />,
+      )
+      await layOut()
+
+      await ask('Saturation', 'increment')
+      await ask('Lightness', 'decrement')
+      await advance()
+
+      expect(placeOf().x).toBeCloseTo(0.51 * SIDE, 6)
+      expect(placeOf().y).toBeCloseTo(0.51 * SIDE, 6)
     })
   })
 
