@@ -293,12 +293,6 @@ const stylesOf = themedStyles(
         ...StyleSheet.absoluteFill,
         pointerEvents: 'none',
       },
-      dialText: {
-        color: colors.onSurface,
-      },
-      dialTextSelected: {
-        color: colors.onPrimary,
-      },
       // The hand, drawn pointing at twelve on the outer ring and turned to
       // the part's place round the dial about its centre. Its line and handle
       // come in towards the centre for the inner ring.
@@ -414,10 +408,11 @@ const stylesOf = themedStyles(
     }),
 )
 
-// One label on the dial, placed on its ring.
+// One label on the dial, placed on its ring, and the minute or the hour it
+// names, an hour on the inner ring counted past 11.
 type DialLabel = {
-  readonly isSelected: boolean
   readonly key: string
+  readonly step: number
   readonly text: string
   readonly x: number
   readonly y: number
@@ -426,8 +421,11 @@ type DialLabel = {
 type DialProps = {
   readonly draft: TimeValue
   readonly locale: string
-  /** Called with a press's place, in the dial's coordinates. */
-  readonly onPick: (x: number, y: number) => void
+  /**
+   * Called with a press's place, in the dial's coordinates, and the part the
+   * hand was turned for there.
+   */
+  readonly onPick: (x: number, y: number, part: TimePart) => void
   /** Called as a press that picked lets go. */
   readonly onRelease: () => void
   /** The part the dial sets. */
@@ -441,6 +439,8 @@ type DialProps = {
 type HandPlace = {
   readonly between: boolean
   readonly radius: number
+  /** The minute or the hour pointed at, an hour on the inner ring past 11. */
+  readonly step: number
   readonly turn: number
 }
 
@@ -592,7 +592,7 @@ function Dial({
     twelveHour,
   })
   const hand = useHandStyles(shown)
-  const labels = labelsFor(part, draft, locale, twelveHour)
+  const labels = labelsFor(part, locale, twelveHour)
 
   return (
     <GestureHandlerRootView style={styles.dial}>
@@ -643,25 +643,12 @@ function Dial({
           </Animated.View>
           <View style={styles.dialLabels}>
             {labels.map((label) => (
-              <View
+              <DialLabelText
                 key={label.key}
-                style={composeStyles<ViewStyle>(
-                  styles.dialLabel,
-                  placeOf(label),
-                )}
-              >
-                <NativeText
-                  maxFontSizeMultiplier={DIAL_TEXT_SCALE}
-                  style={composeStyles<TextStyle>(
-                    role,
-                    label.isSelected
-                      ? styles.dialTextSelected
-                      : styles.dialText,
-                  )}
-                >
-                  {label.text}
-                </NativeText>
-              </View>
+                label={label}
+                role={role}
+                shown={shown}
+              />
             ))}
           </View>
         </View>
@@ -674,12 +661,48 @@ function Dial({
 function dialLabel(
   key: string,
   text: string,
-  isSelected: boolean,
+  step: number,
   turn: number,
   radius: number,
 ): DialLabel {
   const { x, y } = polar(turn, radius)
-  return { isSelected, key, text, x, y }
+  return { key, step, text, x, y }
+}
+
+/**
+ * One label on the dial, in on primary while the hand points at it, where
+ * the handle is drawn under it, and in on surface otherwise. Its colour is
+ * read from `shown` on the UI thread, so it follows the hand while the
+ * JavaScript thread is busy. A minute between two labels selects none.
+ */
+function DialLabelText({
+  label,
+  role,
+  shown,
+}: {
+  readonly label: DialLabel
+  readonly role: StyleProp<TextStyle>
+  readonly shown: SharedValue<HandPlace>
+}) {
+  const theme = useTheme()
+  const styles = stylesOf(theme)
+  const { onPrimary, onSurface } = theme.colors
+  const { step } = label
+  const colour = useAnimatedStyle(() => {
+    'worklet'
+    return { color: shown.get().step === step ? onPrimary : onSurface }
+  })
+
+  return (
+    <View style={composeStyles<ViewStyle>(styles.dialLabel, placeOf(label))}>
+      <Animated.Text
+        maxFontSizeMultiplier={DIAL_TEXT_SCALE}
+        style={composeStyles<AnimatedStyle<TextStyle>>(role, colour)}
+      >
+        {label.text}
+      </Animated.Text>
+    </View>
+  )
 }
 
 // How the boxes are drawn: the page's boxes in place of a field's line, the
@@ -731,7 +754,7 @@ function handAt(
   y: number,
   part: TimePart,
   twelveHour: boolean,
-): HandPlace & { readonly step: number } {
+): HandPlace {
   'worklet'
   const across = x - CENTRE
   const down = y - CENTRE
@@ -766,12 +789,14 @@ function handOf(
     return {
       between: draft.minute % 5 !== 0,
       radius: OUTER_RING,
+      step: draft.minute,
       turn: draft.minute / 60,
     }
   }
   return {
     between: false,
     radius: !twelveHour && draft.hour >= 12 ? INNER_RING : OUTER_RING,
+    step: twelveHour ? draft.hour % 12 : draft.hour,
     turn: (draft.hour % 12) / 12,
   }
 }
@@ -795,7 +820,6 @@ function initialTime(
 /** The labels the dial draws for one part, in the locale's digits. */
 function labelsFor(
   part: TimePart,
-  time: TimeValue,
   locale: string,
   twelveHour: boolean,
 ): DialLabel[] {
@@ -807,7 +831,7 @@ function labelsFor(
       dialLabel(
         `m${step}`,
         digits.format(step * 5),
-        time.minute === step * 5,
+        step * 5,
         step / 12,
         OUTER_RING,
       ),
@@ -823,7 +847,7 @@ function labelsFor(
       dialLabel(
         `h${step}`,
         partOf(hours, step, 'hour'),
-        time.hour % 12 === step,
+        step,
         step / 12,
         OUTER_RING,
       ),
@@ -834,7 +858,7 @@ function labelsFor(
       dialLabel(
         `h${step}`,
         partOf(hours, step, 'hour'),
-        time.hour === step,
+        step,
         step / 12,
         OUTER_RING,
       ),
@@ -843,7 +867,7 @@ function labelsFor(
       dialLabel(
         `h${step + 12}`,
         partOf(hours, step + 12, 'hour'),
-        time.hour === step + 12,
+        step + 12,
         step / 12,
         INNER_RING,
       ),
@@ -913,16 +937,19 @@ function ModalContent({
     }
   }, [])
 
-  // A press on the dial sets the part it shows from where it lands: a
-  // fraction of a turn clockwise from twelve, and on a 24-hour clock the
-  // ring nearer it.
+  // A press on the dial sets the part the hand was turned for from where it
+  // lands: a fraction of a turn clockwise from twelve, and on a 24-hour clock
+  // the ring nearer it. The part is the one the UI thread turned the hand
+  // for, which a drag begun before the dial has rendered its move on to the
+  // minutes reads as the hours still, so the time set is where the hand
+  // points.
   const pick = useCallback(
-    (x: number, y: number) => {
+    (x: number, y: number, picked: TimePart) => {
       const across = x - CENTRE
       const down = y - CENTRE
       const turn = (Math.atan2(across, -down) / (2 * Math.PI) + 1) % 1
 
-      if (part === 'minute') {
+      if (picked === 'minute') {
         setDraft((time) => time.set({ minute: Math.round(turn * 60) % 60 }))
         return
       }
@@ -936,7 +963,7 @@ function ModalContent({
       const inner = Math.hypot(across, down) < (OUTER_RING + INNER_RING) / 2
       setDraft((time) => time.set({ hour: inner ? step + 12 : step }))
     },
-    [part, twelveHour],
+    [twelveHour],
   )
 
   // An hour picked on the dial moves on to the minutes, as the page does.
@@ -1355,10 +1382,14 @@ function TimePickerModal({ state, trigger, ...props }: ModalProps) {
 // JavaScript thread is busy. Only a move to another minute or hour is handed
 // to the JavaScript thread, through `scheduleOnRN`, as is letting go. Once a
 // render has the time with no drag held, the hand is written back from it,
-// unless a drag has begun since, so a time typed into the boxes, or the dial
-// moving on to the minutes, turns the hand too. A drag is held on the
+// unless a drag or a tap has begun since, so a time typed into the boxes, or
+// the dial moving on to the minutes, turns the hand too. A drag is held on the
 // JavaScript thread from its first pick until it is let go of after its
 // last, so a render a pick still waiting would change draws nothing back.
+// Each pick carries the part the hand was turned for, which is the one it
+// sets, so a drag begun before the dial has rendered its move on to the
+// minutes sets the hour the hand points at. The labels read `shown` too, so
+// the one drawn as selected is the one under the handle.
 //
 // Memoised over the test id, with the handlers of the latest render read
 // through `useLatest`, so the render each pick sets off does not rebuild
@@ -1376,9 +1407,12 @@ function useDialGesture({
 >) {
   const next = handOf(draft, part, twelveHour)
   const nextFace = { part, twelveHour }
-  // Whether a drag holds the dial, the minute or hour it was last handed to
-  // the JavaScript thread at, and what the dial sets.
+  // Whether the UI thread holds the hand, through a drag or a tap the
+  // JavaScript thread has not taken yet, whether a drag holds the dial, the
+  // minute or hour it was last handed to the JavaScript thread at, and what
+  // the dial sets.
   const dragging = useSharedValue(false)
+  const panning = useSharedValue(false)
   const sent = useSharedValue(-1)
   const face = useSharedValue(nextFace)
   const shown = useSharedValue<HandPlace>(next)
@@ -1405,20 +1439,20 @@ function useDialGesture({
     function place(x: number, y: number) {
       'worklet'
       const { part: now, twelveHour: twelve } = face.get()
-      const { between, radius, step, turn } = handAt(x, y, now, twelve)
-      shown.set({ between, radius, turn })
-      const moved = step !== sent.get()
-      sent.set(step)
+      const landed = handAt(x, y, now, twelve)
+      shown.set(landed)
+      const moved = landed.step !== sent.get()
+      sent.set(landed.step)
       return moved
     }
 
-    function grab(x: number, y: number) {
+    function grab(x: number, y: number, turnedFor: TimePart) {
       setHeld(true)
-      latest.get().onPick(x, y)
+      latest.get().onPick(x, y, turnedFor)
     }
 
-    function pick(x: number, y: number) {
-      latest.get().onPick(x, y)
+    function pick(x: number, y: number, turnedFor: TimePart) {
+      latest.get().onPick(x, y, turnedFor)
     }
 
     function release() {
@@ -1429,10 +1463,17 @@ function useDialGesture({
       setHeld(false)
     }
 
-    function pickAndRelease(x: number, y: number) {
+    function pickAndRelease(x: number, y: number, turnedFor: TimePart) {
       const { onPick: picked, onRelease: released } = latest.get()
-      picked(x, y)
+      picked(x, y, turnedFor)
       released()
+      // Unless a drag has taken the hold since the tap, which lets it go itself.
+      scheduleOnUI(() => {
+        'worklet'
+        if (!panning.get()) {
+          dragging.set(false)
+        }
+      })
     }
 
     // Gesture Handler 3 deprecates these builders for hooks that version 2
@@ -1443,23 +1484,26 @@ function useDialGesture({
       .onStart(({ x, y }) => {
         'worklet'
         dragging.set(true)
+        panning.set(true)
         sent.set(-1)
         place(x, y)
-        scheduleOnRN(grab, x, y)
+        scheduleOnRN(grab, x, y, face.get().part)
       })
       .onUpdate(({ x, y }) => {
         'worklet'
         if (place(x, y)) {
-          scheduleOnRN(pick, x, y)
+          scheduleOnRN(pick, x, y, face.get().part)
         }
       })
       .onEnd(() => {
         'worklet'
         scheduleOnRN(release)
       })
+      // A drag the tap beat never started, and holds nothing to let go.
       .onFinalize(() => {
         'worklet'
-        if (dragging.get()) {
+        if (panning.get()) {
+          panning.set(false)
           dragging.set(false)
           scheduleOnRN(letGo)
         }
@@ -1470,8 +1514,11 @@ function useDialGesture({
       .onEnd(({ x, y }, success) => {
         'worklet'
         if (success) {
+          // Held until the JavaScript thread has taken the tap, so a render
+          // before then does not turn the hand back.
+          dragging.set(true)
           place(x, y)
-          scheduleOnRN(pickAndRelease, x, y)
+          scheduleOnRN(pickAndRelease, x, y, face.get().part)
         }
       })
 
@@ -1480,7 +1527,7 @@ function useDialGesture({
       testID === undefined ? pan : pan.withTestId(`${testID}-dial-pan`),
       testID === undefined ? tap : tap.withTestId(`${testID}-dial-tap`),
     )
-  }, [dragging, face, latest, sent, shown, testID])
+  }, [dragging, face, latest, panning, sent, shown, testID])
 
   return { gesture, shown }
 }
