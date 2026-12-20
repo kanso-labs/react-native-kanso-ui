@@ -1467,9 +1467,12 @@ function useDialGesture({
       const { onPick: picked, onRelease: released } = latest.get()
       picked(x, y, turnedFor)
       released()
+      // Unless a drag has taken the hold since the tap, which lets it go itself.
       scheduleOnUI(() => {
         'worklet'
-        dragging.set(false)
+        if (!panning.get()) {
+          dragging.set(false)
+        }
       })
     }
 

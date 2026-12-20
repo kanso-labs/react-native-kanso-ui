@@ -754,6 +754,30 @@ describe('TimePicker', () => {
       ).toBeChecked()
     })
 
+    it('keeps a drag’s hold when the tap before it runs late', async () => {
+      await renderPicker()
+      await open()
+
+      // A tap at nine, then a drag that begins at three before the
+      // JavaScript thread has taken the tap.
+      mockHeld = []
+      await tap([27, 128])
+      await heldDrag().begin(OUTER_THREE)
+
+      // The tap's pick is held first, the drag's grab after it. The pick
+      // runs and renders the dial on the minutes: the hand stays with the
+      // drag.
+      expect(mockHeld).toHaveLength(2)
+      const [pick] = mockHeld
+      mockHeld = []
+      await act(() => {
+        pick()
+      })
+      await advance(FRAME)
+
+      expect(handle()).toEqual([229, 128])
+    })
+
     it('sets the part the hand was turned for, when a drag begins before the dial moves on', async () => {
       await renderPicker()
       await open()
