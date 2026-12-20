@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.28.6](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.28.5...v0.28.6) (2026-12-20)
+
+
+### Bug Fixes
+
+* **color-area:** follow the finger on the UI thread in Color Area and Color Wheel ([#1168](https://github.com/kanso-labs/react-native-kanso-ui/issues/1168)) ([25c4aee](https://github.com/kanso-labs/react-native-kanso-ui/commit/25c4aeed4473966ab2e95b5fe20b630ee94f501e))
+* **motion:** follow the reduced-motion setting while the app runs ([#1164](https://github.com/kanso-labs/react-native-kanso-ui/issues/1164)) ([24488f6](https://github.com/kanso-labs/react-native-kanso-ui/commit/24488f63a1dc32e65eb45d27ec372bce819f6335))
+* **table:** follow the finger on the UI thread while resizing a column ([#1170](https://github.com/kanso-labs/react-native-kanso-ui/issues/1170)) ([f4b18ce](https://github.com/kanso-labs/react-native-kanso-ui/commit/f4b18ce6a06502b9b2e9ee36acc25cf5a80d54b8))
+* **time-picker:** draw the selected label with the hand ([#1176](https://github.com/kanso-labs/react-native-kanso-ui/issues/1176)) ([671605b](https://github.com/kanso-labs/react-native-kanso-ui/commit/671605b653daa2d0e87c25b0cce89ee9ea8075e5))
+* **time-picker:** turn the dial's hand on the UI thread ([#1169](https://github.com/kanso-labs/react-native-kanso-ui/issues/1169)) ([8e01620](https://github.com/kanso-labs/react-native-kanso-ui/commit/8e016203f61d16cabf8651f9772e0e43a6303ff0))
+
+
+### Performance Improvements
+
+* keep one drag move in flight in the colour pickers and Table ([#1175](https://github.com/kanso-labs/react-native-kanso-ui/issues/1175)) ([6eada48](https://github.com/kanso-labs/react-native-kanso-ui/commit/6eada48852b0f93c3f7a002ac7a0e8219832bfb5))
+
+
+### Dependencies
+
+* update dependency @kanso-labs/kanso-ui-core to v0.10.7 ([#1159](https://github.com/kanso-labs/react-native-kanso-ui/issues/1159)) ([139490e](https://github.com/kanso-labs/react-native-kanso-ui/commit/139490e08c5cf410043fdf1540cde7448404efe9))
+* update dependency @kanso-labs/kanso-ui-core to v0.10.7 ([#1160](https://github.com/kanso-labs/react-native-kanso-ui/issues/1160)) ([4aecfec](https://github.com/kanso-labs/react-native-kanso-ui/commit/4aecfec00e7ce116bfdf23ae3adc7bc12ab19afb))
+
 ## [0.28.5](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.28.4...v0.28.5) (2026-12-19)
 
 
