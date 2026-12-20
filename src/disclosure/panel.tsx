@@ -7,11 +7,11 @@ import { StyleSheet } from 'react-native'
 import Animated, {
   Easing,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
 
+import { useReducedMotion, useReduceMotion } from '../motion'
 import { useTheme } from '../theme/scope'
 import { composeStyles } from '../theme/styles'
 
@@ -91,6 +91,7 @@ function OpeningPanel({
 }: OpeningPanelProps) {
   const { motion } = useTheme()
   const reduceMotion = useReducedMotion()
+  const motionMode = useReduceMotion()
   // Whether the content is laid out: from the moment the panel opens until
   // its close has run.
   const [shown, setShown] = useState(isExpanded)
@@ -129,6 +130,7 @@ function OpeningPanel({
       withTiming(target, {
         duration: motion.durationMedium2,
         easing: Easing.bezier(...motion.easingEmphasized),
+        reduceMotion: motionMode,
       }),
     )
     if (isExpanded) {
@@ -142,7 +144,7 @@ function OpeningPanel({
     return () => {
       clearTimeout(timer)
     }
-  }, [isExpanded, motion, openness, reduceMotion])
+  }, [isExpanded, motion, motionMode, openness, reduceMotion])
 
   // Open before the content has reported a height, the panel takes the
   // content's own, so a panel that starts open draws it on the first frame;

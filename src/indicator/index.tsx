@@ -8,12 +8,12 @@ import { Text as NativeText, View } from 'react-native'
 import Animated, {
   Easing,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
 
 import { useIconStyle } from '../glyphs/icon-style'
+import { useReducedMotion, useReduceMotion } from '../motion'
 import { withOpacity } from '../theme/color'
 import { useTheme } from '../theme/scope'
 import { composeStyles } from '../theme/styles'
@@ -247,6 +247,7 @@ function readingOf({
  */
 function useEased(target: number, timing: IndicatorTiming) {
   const reduceMotion = useReducedMotion()
+  const motionMode = useReduceMotion()
   const shown = useSharedValue(target)
   const { duration } = timing
   const [x1, y1, x2, y2] = timing.easing
@@ -258,9 +259,10 @@ function useEased(target: number, timing: IndicatorTiming) {
         : withTiming(target, {
             duration,
             easing: Easing.bezier(x1, y1, x2, y2),
+            reduceMotion: motionMode,
           }),
     )
-  }, [duration, reduceMotion, shown, target, x1, x2, y1, y2])
+  }, [duration, motionMode, reduceMotion, shown, target, x1, x2, y1, y2])
 
   return shown
 }

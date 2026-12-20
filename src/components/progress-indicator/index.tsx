@@ -12,7 +12,6 @@ import Animated, {
   useAnimatedProps,
   useAnimatedStyle,
   useDerivedValue,
-  useReducedMotion,
 } from 'react-native-reanimated'
 import Svg, { Circle, Path } from 'react-native-svg'
 
@@ -48,6 +47,7 @@ import {
   stylesOf as indicatorStylesOf,
   THICKNESS,
 } from '../../indicator/styles'
+import { useReducedMotion } from '../../motion'
 import { parseLength } from '../../theme/resolve'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'

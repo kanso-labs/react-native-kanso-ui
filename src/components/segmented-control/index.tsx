@@ -27,7 +27,6 @@ import { Text as NativeText, Pressable, StyleSheet, View } from 'react-native'
 import Animated, {
   Easing,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
@@ -41,6 +40,7 @@ import { warnDeprecated } from '../../deprecation'
 import { CheckGlyph } from '../../glyphs'
 import { IconStyleContext } from '../../glyphs/icon-style'
 import { GROUP } from '../../group'
+import { useReducedMotion, useReduceMotion } from '../../motion'
 import { hitSlop, TARGET_SIZE, usePressFeedback } from '../../press'
 import { withOpacity } from '../../theme/color'
 import { useTheme } from '../../theme/scope'
@@ -531,6 +531,7 @@ function Indicator({
   const theme = useTheme()
   const { motion } = theme
   const reduceMotion = useReducedMotion()
+  const motionMode = useReduceMotion()
   // Where the container rests before it is moved: the start of the track,
   // which is its right end under a right-to-left layout, so that where it
   // rests there depends on how wide it is. It is only read at the width it
@@ -560,6 +561,7 @@ function Indicator({
     const slide = {
       duration: motion.durationMedium1,
       easing: Easing.bezier(...motion.easingEmphasized),
+      reduceMotion: motionMode,
     }
 
     if (selected === undefined) {
@@ -587,7 +589,7 @@ function Indicator({
 
     drawnAt.current = selected
     drawn.current = true
-  }, [motion, offset, reduceMotion, selected, shift, shown])
+  }, [motion, motionMode, offset, reduceMotion, selected, shift, shown])
 
   const motionStyle = useAnimatedStyle(() => {
     'worklet'
@@ -1124,9 +1126,11 @@ function useSegmentMotion({
 }) {
   const { motion, sizing, spacing } = useTheme()
   const reduceMotion = useReducedMotion()
+  const motionMode = useReduceMotion()
   const timing = {
     duration: motion.durationShort2,
     easing: Easing.bezier(...motion.easingStandard),
+    reduceMotion: motionMode,
   }
   const gap = drawn && labelled ? spacing.kansoSm : 0
   const slot = drawn ? sizing[GLYPH_SIZE] : 0

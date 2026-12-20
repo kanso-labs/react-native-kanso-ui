@@ -7,6 +7,7 @@ export default {
     'src/**/*.{ts,tsx}',
     '!src/**/*.stories.tsx',
     '!src/**/*.test.{ts,tsx}',
+    '!src/testing/**',
     '!src/theming/**',
   ],
   coverageReporters: ['text', 'cobertura'],
@@ -36,10 +37,11 @@ export default {
   // through `npm run test:storybook`.
   testPathIgnorePatterns: ['/node_modules/', '\\.browser\\.test\\.tsx$'],
   // The preset's own pattern, with Gesture Handler, Reanimated, worklets,
-  // kanso-ui-core and Storybook's packages added: all of them ship ES modules,
+  // kanso-ui-core, Storybook's packages and yoga-layout, which
+  // src/testing/yoga.ts lays trees out with, added: all of them ship ES modules,
   // which Jest runs only once Babel has transformed them, as Metro does in an
   // app, and src/stories.test.tsx renders every story through Storybook's.
   transformIgnorePatterns: [
-    'node_modules/(?!((jest-)?react-native(-gesture-handler|-reanimated|-worklets)?|@react-native(-community)?|@kanso-labs/kanso-ui-core|storybook|@storybook)/)',
+    'node_modules/(?!((jest-)?react-native(-gesture-handler|-reanimated|-worklets)?|@react-native(-community)?|@kanso-labs/kanso-ui-core|storybook|@storybook|yoga-layout)/)',
   ],
 }

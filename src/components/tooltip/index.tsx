@@ -12,7 +12,6 @@ import { Text as NativeText, StyleSheet } from 'react-native'
 import Animated, {
   Easing,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
@@ -24,6 +23,7 @@ import type { ResolvedTheme } from '../../theme/scope'
 
 import { ButtonTooltipContext } from '../../button/slots'
 import { useForcedColors } from '../../field/contrast'
+import { useReducedMotion, useReduceMotion } from '../../motion'
 import { Overlay, useAnchoredPlacement } from '../../overlay'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
@@ -394,6 +394,7 @@ function useFade(
   motion: ResolvedTheme['motion'],
 ) {
   const reduceMotion = useReducedMotion()
+  const motionMode = useReduceMotion()
   const shown = useSharedValue(0)
 
   useEffect(() => {
@@ -404,6 +405,7 @@ function useFade(
     const timing = {
       duration,
       easing: Easing.bezier(...motion.easingStandard),
+      reduceMotion: motionMode,
     }
     if (isOpen) {
       shown.set(withTiming(1, timing))
@@ -417,7 +419,7 @@ function useFade(
     return () => {
       clearTimeout(timer)
     }
-  }, [isOpen, motion, placed, reduceMotion, setPresent, shown])
+  }, [isOpen, motion, motionMode, placed, reduceMotion, setPresent, shown])
 
   return useAnimatedStyle(() => {
     'worklet'

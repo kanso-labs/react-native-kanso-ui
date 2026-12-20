@@ -19,7 +19,6 @@ import {
 import Animated, {
   Easing,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
@@ -32,6 +31,7 @@ import { Badge } from '../components/badge'
 import { useForcedColors } from '../field/contrast'
 import { IconStyleContext } from '../glyphs/icon-style'
 import { Ground } from '../ground'
+import { useReducedMotion, useReduceMotion } from '../motion'
 import { usePressFeedback } from '../press'
 import { useLinkPress } from '../router'
 import { withOpacity } from '../theme/color'
@@ -352,6 +352,7 @@ function BarFill({ selected }: { readonly selected: boolean }) {
   const theme = useTheme()
   const { colors, motion } = theme
   const reduceMotion = useReducedMotion()
+  const motionMode = useReduceMotion()
   const shown = useSharedValue(selected ? 1 : 0)
 
   useEffect(() => {
@@ -363,9 +364,10 @@ function BarFill({ selected }: { readonly selected: boolean }) {
         : withTiming(target, {
             duration: motion.durationShort2,
             easing: Easing.bezier(...motion.easingStandard),
+            reduceMotion: motionMode,
           }),
     )
-  }, [motion, reduceMotion, selected, shown])
+  }, [motion, motionMode, reduceMotion, selected, shown])
 
   const motionStyle = useAnimatedStyle(() => {
     'worklet'
@@ -782,6 +784,7 @@ function RailActiveIndicator({ selected }: { readonly selected: boolean }) {
   const theme = useTheme()
   const { colors, motion } = theme
   const reduceMotion = useReducedMotion()
+  const motionMode = useReduceMotion()
   const progress = useSharedValue(selected ? 1 : 0)
 
   useEffect(() => {
@@ -793,9 +796,10 @@ function RailActiveIndicator({ selected }: { readonly selected: boolean }) {
         : withTiming(target, {
             duration: motion.durationLong2,
             easing: Easing.bezier(...motion.easingEmphasized),
+            reduceMotion: motionMode,
           }),
     )
-  }, [motion, progress, reduceMotion, selected])
+  }, [motion, motionMode, progress, reduceMotion, selected])
 
   const motionStyle = useAnimatedStyle(() => {
     'worklet'

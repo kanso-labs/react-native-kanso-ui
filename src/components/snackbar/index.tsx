@@ -28,7 +28,6 @@ import {
 import Animated, {
   Easing,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
@@ -43,6 +42,7 @@ import { useForcedColors } from '../../field/contrast'
 import { CloseGlyph, ErrorGlyph } from '../../glyphs'
 import { useWindowSizeClass } from '../../hooks/useWindowSizeClass'
 import { useMessages } from '../../i18n/provider'
+import { useReducedMotion, useReduceMotion } from '../../motion'
 import { Overlay } from '../../overlay'
 import { TARGET_SIZE } from '../../press'
 import { useScreenReader } from '../../screen-reader'
@@ -642,6 +642,7 @@ function SnackbarStrip({
   const themed = stylesOf(theme)
   const body = useTypeRole('tBodySmall')
   const reduceMotion = useReducedMotion()
+  const motionMode = useReduceMotion()
   const forced = useForcedColors()
   const [focused, setFocused] = useState(false)
   const [hovered, setHovered] = useState(false)
@@ -684,13 +685,14 @@ function SnackbarStrip({
       withTiming(0, {
         duration: motion.durationShort2,
         easing: Easing.bezier(...motion.easingEmphasizedAccelerate),
+        reduceMotion: motionMode,
       }),
     )
     const timer = setTimeout(onGone, motion.durationShort2)
     return () => {
       clearTimeout(timer)
     }
-  }, [leaving, motion, onGone, remaining])
+  }, [leaving, motion, motionMode, onGone, remaining])
 
   useEffect(() => {
     if (arrives) {
@@ -698,10 +700,11 @@ function SnackbarStrip({
         withTiming(1, {
           duration: motion.durationMedium2,
           easing: Easing.bezier(...motion.easingEmphasizedDecelerate),
+          reduceMotion: motionMode,
         }),
       )
     }
-  }, [arrived, arrives, motion])
+  }, [arrived, arrives, motion, motionMode])
 
   useEffect(() => {
     if (Platform.OS === 'ios') {

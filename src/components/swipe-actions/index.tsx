@@ -19,7 +19,6 @@ import {
 import Animated, {
   Easing,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
@@ -30,6 +29,7 @@ import type { SwipeEntry } from '../../swipe'
 import { useLatest } from '../../gesture/latest'
 import { IconStyleContext } from '../../glyphs/icon-style'
 import { GroundContext } from '../../ground'
+import { useReducedMotion, useReduceMotion } from '../../motion'
 import { usePressFeedback } from '../../press'
 import { useScreenReader } from '../../screen-reader'
 import { closeOthers, swipeClosed, swipeOpened, touchedRow } from '../../swipe'
@@ -477,6 +477,7 @@ function SwipeActions({
   const styles = stylesOf(theme)
   const ground = use(GroundContext)
   const reduceMotion = useReducedMotion()
+  const motionMode = useReduceMotion()
   const start = drawnOf(startActions)
   const end = drawnOf(endActions)
   useTooMany(startActions.length, 'startActions')
@@ -506,8 +507,9 @@ function SwipeActions({
     () => ({
       duration: theme.motion.durationMedium2,
       easing: Easing.bezier(...theme.motion.easingSpringFast),
+      reduceMotion: motionMode,
     }),
-    [theme.motion.durationMedium2, theme.motion.easingSpringFast],
+    [motionMode, theme.motion.durationMedium2, theme.motion.easingSpringFast],
   )
   const target = targetOf(revealed, geometry)
 
