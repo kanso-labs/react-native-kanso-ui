@@ -693,9 +693,18 @@ function stopsOf(channel: ColorChannel, base: Color): Fade[] {
  * the JavaScript thread, through `scheduleOnRN`, which sets React Stately's
  * state and so calls `onChange`; holding and letting go of the plane are
  * handed over the same way. Once a render has the state with the plane let
- * go, its place is written back to `shown`, unless a drag has begun since,
- * so a colour set any other way, by a screen reader or a controlled
- * `value`, moves the handle too.
+ * go, its place is written back to `shown`, unless a drag or a tap has
+ * begun since, so a colour set any other way, by a screen reader or a
+ * controlled `value`, moves the handle too.
+ *
+ * One move is in flight at a time. While the JavaScript thread has not run
+ * the last one handed over, a move to another place is kept as `pending`
+ * rather than queued, and once that move has run the UI thread hands over
+ * the latest place kept, if there is one. So after the JavaScript thread has
+ * been busy, React catches up with one move rather than a queue of every
+ * place the finger passed. Holding, letting go and the tap are handed over
+ * whatever is in flight, and letting go carries the place still kept, so
+ * `onChangeEnd` has the place the finger left.
  *
  * The gesture is memoised over what configures it, and its JavaScript side
  * reads the state of the latest render through `useLatest`, so the renders a
@@ -716,10 +725,15 @@ function usePlaneGesture({
   const nextAxes = { x: axisOf(state, xChannel), y: axisOf(state, yChannel) }
   const nextShown = state.getThumbPosition()
   const settled = !state.isDragging
-  // Whether the pan holds the plane, and the place it was last handed to the
-  // JavaScript thread at.
+  // Whether the UI thread holds the place, through a pan or a tap the
+  // JavaScript thread has not taken yet, and whether the pan holds the plane.
   const dragging = useSharedValue(false)
+  const panning = useSharedValue(false)
+  // The place the handle last landed on, whether a move to a press there is
+  // in flight to the JavaScript thread, and the press kept while it is.
   const sent = useSharedValue<Point>({ x: -1, y: -1 })
+  const inFlight = useSharedValue(false)
+  const pending = useSharedValue<null | Point>(null)
   const axes = useSharedValue(nextAxes)
   const shown = useSharedValue<Point>(nextShown)
   const sized = useSharedValue<Size>(size)
@@ -775,12 +789,30 @@ function usePlaneGesture({
       now.setColorFromPoint(x, y)
     }
 
-    function move(x: number, y: number) {
-      latest.get().state.setColorFromPoint(x, y)
+    // Once a move has run, hands over the press kept while it was in flight,
+    // if the pan still holds the plane, or says none is in flight.
+    function settle() {
+      'worklet'
+      const next = pending.get()
+      pending.set(null)
+      if (next !== null && panning.get()) {
+        scheduleOnRN(move, next.x, next.y)
+      } else {
+        inFlight.set(false)
+      }
     }
 
-    function release() {
-      latest.get().state.setDragging(false)
+    function move(x: number, y: number) {
+      latest.get().state.setColorFromPoint(x, y)
+      scheduleOnUI(settle)
+    }
+
+    function release(rest: null | Point) {
+      const { state: now } = latest.get()
+      if (rest !== null) {
+        now.setColorFromPoint(rest.x, rest.y)
+      }
+      now.setDragging(false)
     }
 
     function jump(x: number, y: number) {
@@ -788,6 +820,13 @@ function usePlaneGesture({
       now.setDragging(true)
       now.setColorFromPoint(x, y)
       now.setDragging(false)
+      // Unless a drag has taken the hold since the tap, which lets it go itself.
+      scheduleOnUI(() => {
+        'worklet'
+        if (!panning.get()) {
+          dragging.set(false)
+        }
+      })
     }
 
     // Gesture Handler 3 deprecates these builders for hooks that version 2
@@ -804,23 +843,35 @@ function usePlaneGesture({
           return
         }
         dragging.set(true)
+        panning.set(true)
         sent.set({ x: -1, y: -1 })
+        inFlight.set(false)
+        pending.set(null)
         place(point)
         scheduleOnRN(grab, point.x, point.y)
       })
       .onUpdate(({ x, y }) => {
         'worklet'
         const point = pointAt(x, y)
-        if (dragging.get() && point !== null && place(point)) {
+        if (!panning.get() || point === null || !place(point)) {
+          return
+        }
+        if (inFlight.get()) {
+          pending.set(point)
+        } else {
+          inFlight.set(true)
           scheduleOnRN(move, point.x, point.y)
         }
       })
       // A pan the tap beat never started, and holds nothing to let go.
       .onFinalize(() => {
         'worklet'
-        if (dragging.get()) {
+        if (panning.get()) {
+          const rest = pending.get()
+          pending.set(null)
+          panning.set(false)
           dragging.set(false)
-          scheduleOnRN(release)
+          scheduleOnRN(release, rest)
         }
       })
     // oxlint-disable-next-line react/capitalized-calls, typescript/no-deprecated -- as above
@@ -833,6 +884,9 @@ function usePlaneGesture({
         if (!success || point === null) {
           return
         }
+        // Held until the JavaScript thread has taken the tap, so a render
+        // before then does not write the old place back.
+        dragging.set(true)
         sent.set({ x: -1, y: -1 })
         place(point)
         scheduleOnRN(jump, point.x, point.y)
@@ -843,7 +897,20 @@ function usePlaneGesture({
       testID === undefined ? pan : pan.withTestId(`${testID}-pan`),
       testID === undefined ? tap : tap.withTestId(`${testID}-tap`),
     )
-  }, [axes, dragging, isDisabled, latest, rtl, sent, shown, sized, testID])
+  }, [
+    axes,
+    dragging,
+    inFlight,
+    isDisabled,
+    latest,
+    panning,
+    pending,
+    rtl,
+    sent,
+    shown,
+    sized,
+    testID,
+  ])
 
   return { gesture, shown, sized }
 }

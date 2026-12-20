@@ -119,6 +119,19 @@ function fillOf(element: { props: { fill?: { payload?: number } } }) {
   return decode(element.props.fill?.payload ?? 0)
 }
 
+// Runs what the busy JavaScript thread held, and holds what that hands over
+// in turn, as a thread still busy would.
+async function free() {
+  const waiting = mockHeld ?? []
+  mockHeld = []
+  await act(() => {
+    for (const run of waiting) {
+      run()
+    }
+  })
+  await advance()
+}
+
 // The angle and the distance of a point from the centre of a wheel of
 // `outer` radius, in React Aria's degrees: 0° at three o'clock, clockwise.
 function from(outer: number, across: number, down: number) {
@@ -846,6 +859,152 @@ describe('ColorWheel', () => {
       await held.end(84.02, 190.6)
     })
 
+    it('keeps one move in flight, and hands over only the latest hue once it has run', async () => {
+      const onChange = jest.fn<(value: Color) => void>()
+      await render(
+        <ColorWheel defaultValue={BLUE} onChange={onChange} testID={TEST_ID} />,
+      )
+
+      mockHeld = []
+      const held = heldDrag()
+      await held.begin(...THREE)
+      await held.move(...SIX)
+      await held.move(...NINE)
+      await held.move(...TWELVE)
+
+      // The hold of the wheel and the first move: the two hues after it
+      // wait on the UI thread rather than in the JavaScript thread's queue.
+      expect(mockHeld).toHaveLength(2)
+      expect(placeOf().y).toBeCloseTo(-92)
+
+      // Once the move has run, the UI thread hands over the latest hue alone,
+      // and nothing after it.
+      await free()
+      expect(mockHeld).toHaveLength(1)
+      await free()
+      expect(mockHeld).toHaveLength(0)
+
+      expect(
+        onChange.mock.calls.map(([color]) => color.getChannelValue('hue')),
+      ).toEqual([0, 90, 270])
+
+      // The next move is handed over at once, as nothing is in flight.
+      await held.move(...THREE)
+      expect(mockHeld).toHaveLength(1)
+      await held.end(...THREE)
+    })
+
+    it('ends the change on the hue the finger left, while a move is in flight', async () => {
+      const onChangeEnd = jest.fn<(value: Color) => void>()
+      await render(
+        <ColorWheel
+          defaultValue={BLUE}
+          onChangeEnd={onChangeEnd}
+          testID={TEST_ID}
+        />,
+      )
+
+      mockHeld = []
+      const held = heldDrag()
+      await held.begin(...THREE)
+      await held.move(...SIX)
+      await held.move(...NINE)
+      await held.end(...NINE)
+
+      await free()
+      await free()
+      mockHeld = undefined
+
+      expect(onChangeEnd).toHaveBeenCalledTimes(1)
+      expect(onChangeEnd.mock.calls[0]?.[0].getChannelValue('hue')).toBe(180)
+      expect(hue()).toBe(180)
+      expect(placeOf().x).toBeCloseTo(-92)
+    })
+
+    it('keeps a tap’s hue across a render before the JavaScript thread takes it', async () => {
+      const { rerender } = await render(
+        <ColorWheel defaultValue={BLUE} testID={TEST_ID} />,
+      )
+
+      mockHeld = []
+      await tap(...NINE)
+      expect(placeOf().x).toBeCloseTo(-92)
+
+      // A render while the tap waits writes nothing back over it.
+      await rerender(<ColorWheel defaultValue={BLUE} testID={TEST_ID} />)
+      await advance()
+      expect(placeOf().x).toBeCloseTo(-92)
+      expect(placeOf().y).toBeCloseTo(0)
+
+      await free()
+      mockHeld = undefined
+
+      expect(hue()).toBe(180)
+      expect(placeOf().x).toBeCloseTo(-92)
+
+      // Once it has, a hue set any other way moves the handle again.
+      await ask('decrement')
+      await advance()
+      expect(placeOf().y).toBeCloseTo(92 * Math.sin(Math.PI * (179 / 180)))
+    })
+
+    it('keeps a tap’s hue when the pan it beat lets go', async () => {
+      const { rerender } = await render(
+        <ColorWheel defaultValue={BLUE} testID={TEST_ID} />,
+      )
+
+      mockHeld = []
+      await tap(...NINE)
+
+      // The pan the tap beat begins and fails, and lets go of nothing.
+      const { handlerTag } = getByGestureTestId(`${TEST_ID}-pan`)
+      for (const [oldState, state] of [
+        [State.UNDETERMINED, State.BEGAN],
+        [State.BEGAN, State.FAILED],
+      ]) {
+        // oxlint-disable-next-line no-await-in-loop -- each state is an act of its own, and two acts may not overlap
+        await act(() => {
+          DeviceEventEmitter.emit('onGestureHandlerStateChange', {
+            handlerTag,
+            oldState,
+            state,
+            x: NINE[0] + BEYOND,
+            y: NINE[1] + BEYOND,
+          })
+        })
+      }
+      await rerender(<ColorWheel defaultValue={BLUE} testID={TEST_ID} />)
+      await advance()
+
+      expect(placeOf().x).toBeCloseTo(-92)
+      expect(placeOf().y).toBeCloseTo(0)
+    })
+
+    it('keeps a drag’s hold when the tap before it runs late', async () => {
+      const { rerender } = await render(
+        <ColorWheel defaultValue={BLUE} testID={TEST_ID} />,
+      )
+
+      mockHeld = []
+      await tap(...NINE)
+      await heldDrag().begin(...THREE)
+
+      // The JavaScript thread takes the tap, and renders it, before the
+      // drag's hold reaches it: the handle stays with the drag.
+      // The tap's jump is held first, the drag's grab after it.
+      expect(mockHeld).toHaveLength(2)
+      const [jump] = mockHeld
+      await act(() => {
+        jump()
+      })
+      await advance()
+      await rerender(<ColorWheel defaultValue={BLUE} testID={TEST_ID} />)
+      await advance()
+
+      expect(placeOf().x).toBeCloseTo(92)
+      expect(placeOf().y).toBeCloseTo(0)
+    })
+
     it('runs its callbacks on the UI thread', async () => {
       await render(<ColorWheel defaultValue={BLUE} testID={TEST_ID} />)
 
@@ -861,6 +1020,21 @@ describe('ColorWheel', () => {
 
       expect(placeOf().x).toBeCloseTo(92 * Math.cos(Math.PI * (89 / 180)))
       expect(placeOf().y).toBeCloseTo(92 * Math.sin(Math.PI * (89 / 180)))
+    })
+
+    it('moves the handle for a value the call site holds', async () => {
+      const { rerender } = await render(
+        <ColorWheel testID={TEST_ID} value={BLUE} />,
+      )
+
+      expect(placeOf().x).toBeCloseTo(92 * Math.cos(Math.PI * (200 / 180)))
+      expect(placeOf().y).toBeCloseTo(92 * Math.sin(Math.PI * (200 / 180)))
+
+      await rerender(<ColorWheel testID={TEST_ID} value={DOWN} />)
+      await advance()
+
+      expect(placeOf().x).toBeCloseTo(0)
+      expect(placeOf().y).toBeCloseTo(92)
     })
   })
 

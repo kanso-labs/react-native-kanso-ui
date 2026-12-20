@@ -137,6 +137,19 @@ function frame() {
   return found
 }
 
+// Runs what the busy JavaScript thread held, and holds what that hands over
+// in turn, as a thread still busy would.
+async function free() {
+  const waiting = mockHeld ?? []
+  mockHeld = []
+  await act(() => {
+    for (const run of waiting) {
+      run()
+    }
+  })
+  await advance()
+}
+
 // The handle's hairline, inside the frame the two halves share.
 function hairline() {
   const found = screen
@@ -1284,6 +1297,215 @@ describe('ColorArea', () => {
       await held.end(120, 100)
     })
 
+    it('keeps one move in flight, and hands over only the latest place once it has run', async () => {
+      const onChange = jest.fn<(value: Color) => void>()
+      await render(
+        <ColorArea
+          defaultValue={BLUE}
+          onChange={onChange}
+          testID={TEST_ID}
+          xChannel="saturation"
+          yChannel="lightness"
+        />,
+      )
+      await layOut()
+
+      mockHeld = []
+      const held = heldDrag()
+      await held.begin(20, 180)
+      await held.move(60, 140)
+      await held.move(100, 100)
+      await held.move(160, 40)
+
+      // The hold of the plane and the first move: the two places after it
+      // wait on the UI thread rather than in the JavaScript thread's queue.
+      expect(mockHeld).toHaveLength(2)
+      expect(placeOf().x).toBe(160)
+
+      // Once the move has run, the UI thread hands over the latest place
+      // alone, and nothing after it.
+      await free()
+      expect(mockHeld).toHaveLength(1)
+      await free()
+      expect(mockHeld).toHaveLength(0)
+
+      expect(
+        onChange.mock.calls.map(([color]) => color.toString('css')),
+      ).toEqual([
+        'hsla(200, 10%, 10%, 1)',
+        'hsla(200, 30%, 30%, 1)',
+        'hsla(200, 80%, 80%, 1)',
+      ])
+
+      // The next move is handed over at once, as nothing is in flight.
+      await held.move(180, 20)
+      expect(mockHeld).toHaveLength(1)
+      await held.end(180, 20)
+    })
+
+    it('ends the change on the place the finger left, while a move is in flight', async () => {
+      const onChange = jest.fn<(value: Color) => void>()
+      const onChangeEnd = jest.fn<(value: Color) => void>()
+      await render(
+        <ColorArea
+          defaultValue={BLUE}
+          onChange={onChange}
+          onChangeEnd={onChangeEnd}
+          testID={TEST_ID}
+          xChannel="saturation"
+          yChannel="lightness"
+        />,
+      )
+      await layOut()
+
+      mockHeld = []
+      const held = heldDrag()
+      await held.begin(20, 180)
+      await held.move(60, 140)
+      await held.move(160, 40)
+      await held.end(160, 40)
+
+      await free()
+      await free()
+      mockHeld = undefined
+
+      expect(onChangeEnd).toHaveBeenCalledTimes(1)
+      expect(onChangeEnd.mock.calls[0]?.[0].toString('css')).toBe(
+        'hsla(200, 80%, 80%, 1)',
+      )
+      expect(onChange.mock.calls.at(-1)?.[0].toString('css')).toBe(
+        'hsla(200, 80%, 80%, 1)',
+      )
+      expect(
+        screen.getByRole('slider', { name: 'Saturation' }),
+      ).toHaveAccessibilityValue({ now: 80 })
+      expect(placeOf().x).toBe(160)
+    })
+
+    it('keeps a tap’s place across a render before the JavaScript thread takes it', async () => {
+      const { rerender } = await render(
+        <ColorArea
+          defaultValue={BLUE}
+          testID={TEST_ID}
+          xChannel="saturation"
+          yChannel="lightness"
+        />,
+      )
+      await layOut()
+
+      mockHeld = []
+      await tap(160, 40)
+      expect(placeOf().x).toBe(160)
+
+      // A render while the tap waits writes nothing back over it.
+      await rerender(
+        <ColorArea
+          defaultValue={BLUE}
+          testID={TEST_ID}
+          xChannel="saturation"
+          yChannel="lightness"
+        />,
+      )
+      await advance()
+      expect(placeOf().x).toBe(160)
+      expect(placeOf().y).toBeCloseTo(40, 6)
+
+      await free()
+      mockHeld = undefined
+
+      expect(
+        screen.getByRole('slider', { name: 'Saturation' }),
+      ).toHaveAccessibilityValue({ now: 80 })
+      expect(placeOf().x).toBe(160)
+
+      // Once it has, a colour set any other way moves the handle again.
+      await ask('Saturation', 'decrement')
+      await advance()
+      expect(placeOf().x).toBeCloseTo(0.79 * SIDE, 6)
+    })
+
+    it('keeps a tap’s place when the pan it beat lets go', async () => {
+      const { rerender } = await render(
+        <ColorArea
+          defaultValue={BLUE}
+          testID={TEST_ID}
+          xChannel="saturation"
+          yChannel="lightness"
+        />,
+      )
+      await layOut()
+
+      mockHeld = []
+      await tap(160, 40)
+
+      // The pan the tap beat begins and fails, and lets go of nothing.
+      const { handlerTag } = getByGestureTestId(`${TEST_ID}-pan`)
+      for (const [oldState, state] of [
+        [State.UNDETERMINED, State.BEGAN],
+        [State.BEGAN, State.FAILED],
+      ]) {
+        // oxlint-disable-next-line no-await-in-loop -- each state is an act of its own, and two acts may not overlap
+        await act(() => {
+          DeviceEventEmitter.emit('onGestureHandlerStateChange', {
+            handlerTag,
+            oldState,
+            state,
+            x: 160,
+            y: 40,
+          })
+        })
+      }
+      await rerender(
+        <ColorArea
+          defaultValue={BLUE}
+          testID={TEST_ID}
+          xChannel="saturation"
+          yChannel="lightness"
+        />,
+      )
+      await advance()
+
+      expect(placeOf().x).toBe(160)
+      expect(placeOf().y).toBeCloseTo(40, 6)
+    })
+
+    it('keeps a drag’s hold when the tap before it runs late', async () => {
+      const { rerender } = await render(
+        <ColorArea
+          defaultValue={BLUE}
+          testID={TEST_ID}
+          xChannel="saturation"
+          yChannel="lightness"
+        />,
+      )
+      await layOut()
+
+      mockHeld = []
+      await tap(160, 40)
+      await heldDrag().begin(40, 40)
+
+      // The JavaScript thread takes the tap, and renders it, before the
+      // drag's hold reaches it: the handle stays with the drag.
+      // The tap's jump is held first, the drag's grab after it.
+      expect(mockHeld).toHaveLength(2)
+      const [jump] = mockHeld
+      await act(() => {
+        jump()
+      })
+      await advance()
+      await rerender(
+        <ColorArea
+          defaultValue={BLUE}
+          testID={TEST_ID}
+          xChannel="saturation"
+          yChannel="lightness"
+        />,
+      )
+      await advance()
+
+      expect(placeOf().x).toBe(40)
+    })
+
     it('runs its callbacks on the UI thread', async () => {
       await render(<ColorArea defaultValue={BLUE} testID={TEST_ID} />)
 
@@ -1308,6 +1530,34 @@ describe('ColorArea', () => {
 
       expect(placeOf().x).toBeCloseTo(0.51 * SIDE, 6)
       expect(placeOf().y).toBeCloseTo(0.51 * SIDE, 6)
+    })
+
+    it('moves the handle for a value the call site holds', async () => {
+      const { rerender } = await render(
+        <ColorArea
+          testID={TEST_ID}
+          value={MIDDLE}
+          xChannel="saturation"
+          yChannel="lightness"
+        />,
+      )
+      await layOut()
+
+      expect(placeOf().x).toBeCloseTo(0.5 * SIDE, 6)
+      expect(placeOf().y).toBeCloseTo(0.5 * SIDE, 6)
+
+      await rerender(
+        <ColorArea
+          testID={TEST_ID}
+          value="hsl(200, 20%, 70%)"
+          xChannel="saturation"
+          yChannel="lightness"
+        />,
+      )
+      await advance()
+
+      expect(placeOf().x).toBeCloseTo(0.2 * SIDE, 6)
+      expect(placeOf().y).toBeCloseTo(0.3 * SIDE, 6)
     })
   })
 
