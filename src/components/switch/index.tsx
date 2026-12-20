@@ -19,7 +19,6 @@ import {
 import Animated, {
   Easing,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
@@ -40,6 +39,7 @@ import {
 import { controlStylesOf } from '../../control/styles'
 import { useLatest } from '../../gesture/latest'
 import { CheckGlyph } from '../../glyphs'
+import { useReducedMotion, useReduceMotion } from '../../motion'
 import { hitSlop, usePressFeedback } from '../../press'
 import { withOpacity } from '../../theme/color'
 import { useTheme } from '../../theme/scope'
@@ -631,13 +631,16 @@ function useSwitchMotion(
 ) {
   const { motion } = useTheme()
   const reduceMotion = useReducedMotion()
+  const motionMode = useReduceMotion()
   const timing = {
     duration: motion.durationShort2,
     easing: Easing.bezier(...motion.easingStandard),
+    reduceMotion: motionMode,
   }
   const spring = {
     duration: motion.durationMedium2,
     easing: Easing.bezier(...motion.easingSpringFast),
+    reduceMotion: motionMode,
   }
   // A translation is not mirrored under a right-to-left layout, though the
   // seat's start is, so the seat travels the other way there.

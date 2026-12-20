@@ -2,12 +2,12 @@ import { useEffect } from 'react'
 import Animated, {
   Easing,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
 
 import { ChevronDownGlyph } from '../glyphs'
+import { useReducedMotion, useReduceMotion } from '../motion'
 import { useTheme } from '../theme/scope'
 
 // How far the chevron turns while the list is open: half a turn, against
@@ -26,6 +26,7 @@ const OPEN_TURN = -180
 function FieldChevron({ isOpen }: { readonly isOpen: boolean }) {
   const { motion } = useTheme()
   const reduceMotion = useReducedMotion()
+  const motionMode = useReduceMotion()
   const turn = isOpen ? OPEN_TURN : 0
   const angle = useSharedValue(turn)
 
@@ -36,9 +37,10 @@ function FieldChevron({ isOpen }: { readonly isOpen: boolean }) {
         : withTiming(turn, {
             duration: motion.durationShort3,
             easing: Easing.bezier(...motion.easingStandard),
+            reduceMotion: motionMode,
           }),
     )
-  }, [angle, motion, reduceMotion, turn])
+  }, [angle, motion, motionMode, reduceMotion, turn])
 
   const turned = useAnimatedStyle(() => {
     'worklet'

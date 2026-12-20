@@ -5,7 +5,11 @@ import type {
   ViewProps,
   ViewStyle,
 } from 'react-native'
-import type { AnimatedStyle, SharedValue } from 'react-native-reanimated'
+import type {
+  AnimatedStyle,
+  ReduceMotion,
+  SharedValue,
+} from 'react-native-reanimated'
 import type { Edge } from 'react-native-safe-area-context'
 
 import { use, useEffect, useMemo } from 'react'
@@ -13,7 +17,6 @@ import { I18nManager, ScrollView, StyleSheet, View } from 'react-native'
 import Animated, {
   Easing,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
@@ -25,6 +28,7 @@ import type { FabProps } from '../fab'
 import { warnOnce } from '../../deprecation'
 import { Ground } from '../../ground'
 import { scrollNameOf } from '../../group'
+import { useReducedMotion, useReduceMotion } from '../../motion'
 import { NavigationContext, NavigationItem } from '../../navigation'
 import { hasContent } from '../../row'
 import { SafeArea } from '../../safe-area'
@@ -127,6 +131,7 @@ type NavigationRailProps = Omit<ViewProps, 'children' | 'style'> & {
 type Timing = {
   readonly duration: number
   readonly easing: ReturnType<typeof Easing.bezier>
+  readonly reduceMotion: ReduceMotion
 }
 
 // The collapsed rail's width, and the expanded rail's bounds.
@@ -315,6 +320,7 @@ function NavigationRail({
   const theme = useTheme()
   const own = stylesOf(theme)
   const reduceMotion = useReducedMotion()
+  const motionMode = useReduceMotion()
   // A slot handed `false` or `null`, as `fab={isWide && <Fab />}` hands it,
   // holds nothing, and the header keeps its own 40dp.
   const hasFab = hasContent(fab)
@@ -347,7 +353,7 @@ function NavigationRail({
       {/* A badge on a destination rings in the rail's own fill. */}
       <Ground fill={theme.colors.surface}>
         <View
-          onLayout={widthThen(width, reduceMotion, timingOf(theme))}
+          onLayout={widthThen(width, reduceMotion, timingOf(theme, motionMode))}
           style={styles.content}
         >
           <SafeArea edges={edgesOf()} style={styles.inset}>
@@ -433,10 +439,14 @@ function NavigationRailItem(props: NavigationRailItemProps) {
 }
 
 // The rail's change of width, on the active indicator's duration and curve.
-function timingOf({ motion }: ResolvedTheme): Timing {
+function timingOf(
+  { motion }: ResolvedTheme,
+  reduceMotion: ReduceMotion,
+): Timing {
   return {
     duration: motion.durationLong2,
     easing: Easing.bezier(...motion.easingEmphasized),
+    reduceMotion,
   }
 }
 

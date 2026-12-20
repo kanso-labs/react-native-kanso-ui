@@ -23,7 +23,6 @@ import { Text as NativeText, Platform, StyleSheet, View } from 'react-native'
 import Animated, {
   Easing,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
@@ -33,6 +32,7 @@ import { ButtonStylesContext } from '../../button/slots'
 import { useForcedColors } from '../../field/contrast'
 import { IconStyleContext } from '../../glyphs/icon-style'
 import { GroundContext } from '../../ground'
+import { useReducedMotion, useReduceMotion } from '../../motion'
 import { spokenTextOf } from '../../plain-text'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
@@ -434,6 +434,7 @@ function Entering({
 }) {
   const { motion } = useTheme()
   const reduceMotion = useReducedMotion()
+  const motionMode = useReduceMotion()
   const shown = useSharedValue(reduceMotion ? 1 : 0)
   const fade = useAnimatedStyle(() => {
     'worklet'
@@ -447,9 +448,10 @@ function Entering({
         : withTiming(1, {
             duration: motion.durationMedium2,
             easing: Easing.bezier(...motion.easingStandard),
+            reduceMotion: motionMode,
           }),
     )
-  }, [motion, reduceMotion, shown])
+  }, [motion, motionMode, reduceMotion, shown])
 
   return (
     <Animated.View style={composeStyles<AnimatedStyle<ViewStyle>>(style, fade)}>

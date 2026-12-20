@@ -12,7 +12,6 @@ import { StyleSheet, View } from 'react-native'
 import Animated, {
   Easing,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
@@ -28,6 +27,7 @@ import { ButtonGroupItemContext } from '../../button/group'
 import { drawnSize } from '../../button/size'
 import { ChevronDownGlyph } from '../../glyphs'
 import { GROUP } from '../../group'
+import { useReducedMotion, useReduceMotion } from '../../motion'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 import { Button } from '../button'
@@ -382,6 +382,7 @@ function SplitButtonChevron({
 }) {
   const { motion } = useTheme()
   const reduceMotion = useReducedMotion()
+  const motionMode = useReduceMotion()
   const turn = open ? OPEN_TURN : 0
   const angle = useSharedValue(turn)
 
@@ -392,9 +393,10 @@ function SplitButtonChevron({
         : withTiming(turn, {
             duration: motion.durationShort3,
             easing: Easing.bezier(...motion.easingStandard),
+            reduceMotion: motionMode,
           }),
     )
-  }, [angle, motion, reduceMotion, turn])
+  }, [angle, motion, motionMode, reduceMotion, turn])
 
   const turned = useAnimatedStyle(() => {
     'worklet'

@@ -8,14 +8,12 @@ import type {
 import type { AnimatedStyle } from 'react-native-reanimated'
 
 import { StyleSheet, View } from 'react-native'
-import Animated, {
-  useAnimatedStyle,
-  useReducedMotion,
-} from 'react-native-reanimated'
+import Animated, { useAnimatedStyle } from 'react-native-reanimated'
 
 import { HIDDEN } from '../../glyphs/hidden'
 import { useMessages } from '../../i18n/provider'
 import { useLoop } from '../../indicator/motion'
+import { useReducedMotion } from '../../motion'
 import { rowStyles } from '../../row'
 import { rowStylesOf } from '../../row/styles'
 import { useTheme } from '../../theme/scope'

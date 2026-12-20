@@ -14,13 +14,13 @@ import {
 import {
   Easing,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
 
 import type { OverlaySide, Rect } from './placement'
 
+import { useReducedMotion, useReduceMotion } from '../motion'
 import { sendScreenReaderTo } from '../screen-reader'
 import { useTheme } from '../theme/scope'
 import { useHiddenBelow } from './host'
@@ -357,6 +357,7 @@ function usePanelShown(
 ) {
   const { motion } = useTheme()
   const reduceMotion = useReducedMotion()
+  const motionMode = useReduceMotion()
   const shown = useSharedValue(0)
 
   useEffect(() => {
@@ -371,6 +372,7 @@ function usePanelShown(
           : withTiming(1, {
               duration: motion.durationShort3,
               easing: Easing.bezier(...motion.easingEmphasizedDecelerate),
+              reduceMotion: motionMode,
             }),
       )
       return undefined
@@ -386,6 +388,7 @@ function usePanelShown(
       withTiming(0, {
         duration: motion.durationShort2,
         easing: Easing.bezier(...motion.easingEmphasizedAccelerate),
+        reduceMotion: motionMode,
       }),
     )
     const timer = setTimeout(() => {
@@ -395,7 +398,7 @@ function usePanelShown(
     return () => {
       clearTimeout(timer)
     }
-  }, [isOpen, motion, placed, reduceMotion, setPresent, shown])
+  }, [isOpen, motion, motionMode, placed, reduceMotion, setPresent, shown])
 
   return shown
 }
