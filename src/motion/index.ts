@@ -34,6 +34,19 @@ function follow(reduced: boolean) {
 
 AccessibilityInfo.addEventListener('reduceMotionChanged', follow)
 
+// Listening alone calls nothing native. Android creates React Native's
+// accessibility module, which is what watches the setting and sends
+// `reduceMotionChanged`, only when JavaScript first calls one of its methods,
+// and it takes the setting as it is then as its starting point, so a change
+// made before it exists is never sent. A screen holding only, say, a Skeleton
+// would call none, so the module asks once here, which creates it, on iOS as
+// well. The answer is not used: it differs from Reanimated's launch reading
+// only for a change made in the frames between launch and this call, and
+// taking it would also overrule every test that sets the launch reading
+// through Reanimated's `useReducedMotion`, since React Native's test mock
+// always answers that reduced motion is off.
+AccessibilityInfo.isReduceMotionEnabled().catch(() => undefined)
+
 function read() {
   return changed
 }
@@ -58,7 +71,8 @@ function useReducedMotion(): boolean {
  * The `reduceMotion` to hand an animation: Reanimated's own `System` while
  * the setting is the one it read at launch, which also leaves an app's
  * `ReducedMotionConfig` in charge, and `Always` or `Never` once the setting
- * has changed, which Reanimated would not see.
+ * has changed, which Reanimated would not see. Once the platform setting has
+ * changed, it wins over an app's `ReducedMotionConfig`.
  */
 function useReduceMotion(): ReduceMotion {
   const now = useSyncExternalStore(subscribe, read, read)

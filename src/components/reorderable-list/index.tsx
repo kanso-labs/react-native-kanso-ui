@@ -1026,7 +1026,9 @@ function ReorderableList({
   )
   const layout =
     slide && !reduceMotion
-      ? LinearTransition.duration(motion.duration).easing(motion.easing)
+      ? LinearTransition.duration(motion.duration)
+          .easing(motion.easing)
+          .reduceMotion(motion.reduceMotion)
       : undefined
 
   return (

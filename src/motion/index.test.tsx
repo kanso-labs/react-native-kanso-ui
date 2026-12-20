@@ -6,7 +6,14 @@ import {
   it,
   jest,
 } from '@jest/globals'
-import { act, render, renderHook, screen } from '@testing-library/react-native'
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+} from '@testing-library/react-native'
+import { useCallback, useState } from 'react'
 import { AccessibilityInfo } from 'react-native'
 import {
   getAnimatedStyle,
@@ -14,7 +21,10 @@ import {
   ReduceMotion,
 } from 'react-native-reanimated'
 
+import type { ReorderableListMove } from '../components/reorderable-list'
+
 import { useReducedMotion, useReduceMotion } from '.'
+import { ReorderableList } from '../components/reorderable-list'
 import { Skeleton } from '../components/skeleton'
 import { ExpandChevron } from '../disclosure/chevron'
 
@@ -37,6 +47,11 @@ const [, listener] =
     .addEventListener.mock.calls.find(
       ([event]) => event === 'reduceMotionChanged',
     ) ?? []
+
+// How many times the module asked for the setting as it loaded, read before
+// any test runs, since restoring the mocks after one clears their calls.
+const queriedAtLoad =
+  jest.mocked(AccessibilityInfo).isReduceMotionEnabled.mock.calls.length
 
 async function advance(milliseconds: number) {
   await act(() => {
@@ -71,6 +86,20 @@ function opacity(): unknown {
   return getAnimatedStyle(screen.getByTestId('skeleton')).opacity
 }
 
+// A list that takes each move it reports.
+function Ordered() {
+  const [items, setItems] = useState([
+    { id: 'first', label: 'First item' },
+    { id: 'second', label: 'Second item' },
+  ])
+  const onMove = useCallback((move: ReorderableListMove) => {
+    setItems((current) =>
+      move.keys.flatMap((key) => current.filter((item) => item.id === key)),
+    )
+  }, [])
+  return <ReorderableList aria-label="Order" items={items} onMove={onMove} />
+}
+
 // How far the chevron is turned: the view around the glyph's svg.
 function turn(): unknown {
   const turned = screen.root
@@ -94,6 +123,10 @@ afterEach(() => {
 })
 
 describe('useReducedMotion', () => {
+  it('asks for the setting as it loads, which creates the native module', () => {
+    expect(queriedAtLoad).toBe(1)
+  })
+
   it('answers with what Reanimated read at launch until the setting changes', async () => {
     mockAtLaunch = true
     const { result } = await renderHook(() => ({
@@ -165,5 +198,25 @@ describe('a component on the screen as the setting changes', () => {
     await advance(500)
 
     expect(turn()).toEqual([{ rotate: '90deg' }])
+  })
+
+  it('slides the rows of a list once reduced motion is turned off', async () => {
+    mockAtLaunch = true
+    await changeTo(true)
+    await changeTo(false)
+    await render(<Ordered />)
+
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Move First item down' }),
+    )
+
+    const layouts =
+      screen.root
+        ?.queryAll((each) => each.props.layout !== undefined)
+        .map((each): unknown => each.props.layout) ?? []
+    expect(layouts).not.toHaveLength(0)
+    for (const layout of layouts) {
+      expect(layout).toMatchObject({ reduceMotionV: ReduceMotion.Never })
+    }
   })
 })
