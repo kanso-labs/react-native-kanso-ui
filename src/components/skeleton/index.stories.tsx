@@ -1,9 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react'
 
-import { StyleSheet } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
 import { Skeleton } from '.'
+import { useTheme } from '../../theme/scope'
+import { themedStyles } from '../../theme/styles'
 import { Card } from '../card'
+import { Text } from '../text'
 
 const styles = StyleSheet.create({
   // A row fills the column it sits in, so it needs one to have a width, and
@@ -13,6 +16,18 @@ const styles = StyleSheet.create({
     width: 380,
   },
 })
+
+const stylesOf = themedStyles(({ spacing }) =>
+  StyleSheet.create({
+    // The heading over the card `Delayed` draws its skeleton in, as wide as
+    // the other stories' cards.
+    column: {
+      gap: spacing.kansoMd,
+      maxWidth: '100%',
+      width: 380,
+    },
+  }),
+)
 
 // Hoisted so each slot is one stable element per render, which is what
 // react-perf's no-jsx-as-prop is after.
@@ -67,6 +82,39 @@ const WithHeadline: Story = {
   ),
 }
 
-export { Default, WithHeadline }
+// The skeleton `Delayed` draws, a second after it mounts.
+function DelayedRows() {
+  const own = stylesOf(useTheme())
+
+  return (
+    <View style={own.column}>
+      <Text role="heading" variant="titleMedium">
+        Headline
+      </Text>
+      <Card padding="none" variant="outlined">
+        <Skeleton delay={1000}>
+          <Skeleton.Row leading={MARK} lines={2} trailing={FIGURE}>
+            <Skeleton.Bar size="md" width="60%" />
+            <Skeleton.Bar width="40%" />
+          </Skeleton.Row>
+          <Skeleton.Row leading={MARK} lines={2} trailing={FIGURE}>
+            <Skeleton.Bar size="md" width="50%" />
+            <Skeleton.Bar width="30%" />
+          </Skeleton.Row>
+        </Skeleton>
+      </Card>
+    </View>
+  )
+}
+
+// A skeleton that waits a second before it draws, under a heading the screen
+// already knows, which is real text outside it. For that second the card is
+// empty and a screen reader hears only the heading; then the rows draw and
+// are heard as one "Loading". Reload the story to see the wait again.
+const Delayed: Story = {
+  render: () => <DelayedRows />,
+}
+
+export { Default, Delayed, WithHeadline }
 
 export default meta
