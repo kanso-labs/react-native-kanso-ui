@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.28.7](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.28.6...v0.28.7) (2026-12-21)
+
+
+### Dependencies
+
+* update dependency vite to v8.4.5 ([#1182](https://github.com/kanso-labs/react-native-kanso-ui/issues/1182)) ([5083cfa](https://github.com/kanso-labs/react-native-kanso-ui/commit/5083cfa2eb6d27fcd7b02a6911cf89a6e8a01033))
+
 ## [0.28.6](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.28.5...v0.28.6) (2026-12-20)
 
 
