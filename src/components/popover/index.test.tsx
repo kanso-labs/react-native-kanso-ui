@@ -377,6 +377,8 @@ describe('Popover', () => {
 
     it('stays mounted until its exit has run', async () => {
       await renderPopover({ defaultOpen: true })
+      await laidOut()
+      await advance(motion.durationShort3)
 
       await fireEvent.press(layer())
       await advance(motion.durationShort2 - 1)

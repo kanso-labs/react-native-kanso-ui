@@ -20,7 +20,7 @@ import {
 
 import type { OverlaySide, Rect } from './placement'
 
-import { useReducedMotion, useReduceMotion } from '../motion'
+import { useReducedMotion, useReduceMotion, whenFinished } from '../motion'
 import { sendScreenReaderTo } from '../screen-reader'
 import { useTheme } from '../theme/scope'
 import { useHiddenBelow } from './host'
@@ -330,7 +330,7 @@ function useFocusOnPlaced(ready: boolean, target: HostInstance | null) {
 }
 
 /**
- * A panel's motion, and the timer that unmounts it once its exit has run: it
+ * A panel's motion, which unmounts it when its exit animation ends: it
  * fades and scales up from 95% over the short3 duration on the emphasised
  * decelerating curve, and back over short2 on the accelerating one. The
  * entrance waits for the panel to be placed, so it is not spent while the
@@ -384,20 +384,22 @@ function usePanelShown(
       return undefined
     }
 
-    shown.set(
-      withTiming(0, {
-        duration: motion.durationShort2,
-        easing: Easing.bezier(...motion.easingEmphasizedAccelerate),
-        reduceMotion: motionMode,
-      }),
-    )
-    const timer = setTimeout(() => {
+    const gone = whenFinished(1, () => {
       setPresent(false)
-    }, motion.durationShort2)
+    })
+    shown.set(
+      withTiming(
+        0,
+        {
+          duration: motion.durationShort2,
+          easing: Easing.bezier(...motion.easingEmphasizedAccelerate),
+          reduceMotion: motionMode,
+        },
+        gone.onFinish,
+      ),
+    )
 
-    return () => {
-      clearTimeout(timer)
-    }
+    return gone.cancel
   }, [isOpen, motion, motionMode, placed, reduceMotion, setPresent, shown])
 
   return shown

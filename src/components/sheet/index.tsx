@@ -72,7 +72,7 @@ import {
   useBodyText,
 } from '../../modal/body-text'
 import { scrollNodeOf } from '../../modal/initial-focus'
-import { useReducedMotion, useReduceMotion } from '../../motion'
+import { useReducedMotion, useReduceMotion, whenFinished } from '../../motion'
 import { useKeyboardInset } from '../../overlay/keyboard'
 import { usePressFeedback } from '../../press'
 import { refsOf } from '../../ref'
@@ -1188,8 +1188,8 @@ function useSheetDrag({
 }
 
 /**
- * The scrim's and the panel's motion, and the timer that unmounts the sheet
- * once its exit has run. As Kanso's page has it, the sheet slides in from its
+ * The scrim's and the panel's motion, which unmounts the sheet when its
+ * exit animations end. As Kanso's page has it, the sheet slides in from its
  * edge over Kanso's medium duration on its entering curve, and leaves over
  * the short duration on the accelerating one, while the scrim fades on the
  * standard curve. Under reduced motion it does not travel and fades in and
@@ -1257,24 +1257,20 @@ function useSheetMotion({
       return undefined
     }
 
-    scrim.set(withTiming(0, fade))
+    // It leaves the tree once both the scrim's fade and its own exit end.
+    const gone = whenFinished(2, () => {
+      setPresent(false)
+    })
+    scrim.set(withTiming(0, fade, gone.onFinish))
     if (reduceMotion) {
-      shown.set(withTiming(0, fade))
+      shown.set(withTiming(0, fade, gone.onFinish))
     } else if (bottom) {
-      offset.set(withTiming(full ?? height, exit))
+      offset.set(withTiming(full ?? height, exit, gone.onFinish))
     } else {
-      shown.set(withTiming(0, exit))
+      shown.set(withTiming(0, exit, gone.onFinish))
     }
-    const timer = setTimeout(
-      () => {
-        setPresent(false)
-      },
-      Math.max(motion.durationShort2, motion.durationShort3),
-    )
 
-    return () => {
-      clearTimeout(timer)
-    }
+    return gone.cancel
   }, [
     bottom,
     full,
