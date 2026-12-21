@@ -19,6 +19,7 @@ import {
 import Animated, {
   Easing,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
@@ -207,9 +208,13 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'center',
   },
+  // The handle at its largest, the pressed 28dp, which a scale draws at
+  // the size the state asks for, so its growth is never a layout change.
   handle: {
     alignItems: 'center',
+    height: HANDLE_PRESSED,
     justifyContent: 'center',
+    width: HANDLE_PRESSED,
   },
   // The 40dp state layer, centred on the handle and so on its seat.
   layer: {
@@ -450,10 +455,12 @@ function Switch({
                     )}
                   >
                     {icon && on ? (
-                      <CheckGlyph
-                        color={paint.glyph}
-                        size={theme.sizing[ICON_SIZE]}
-                      />
+                      <Animated.View style={motion.glyph}>
+                        <CheckGlyph
+                          color={paint.glyph}
+                          size={theme.sizing[ICON_SIZE]}
+                        />
+                      </Animated.View>
                     ) : null}
                   </Animated.View>
                 </Animated.View>
@@ -615,6 +622,13 @@ function useHandleDrag({
 // Kanso's spring. While a drag is under way the seat follows it at once, and
 // once it ends the seat springs from wherever it was let go, toward the end
 // the drag landed on until the switch's state has caught up.
+//
+// The travel and the size are transforms, a translation and a scale, which
+// the UI thread applies without a layout pass, so a React commit, such as the
+// one a press or a drag starts, does not pause them. The handle is laid out
+// at the pressed 28dp and scaled down to the size it is drawn at, and the
+// check inside it is scaled back up by the inverse, so it stays 16dp
+// whatever the handle's size.
 function useSwitchMotion(
   { fill, handle, rule }: Paint,
   {
@@ -671,16 +685,22 @@ function useSwitchMotion(
       ],
     }
   })
+  const drawn = useDerivedValue(() =>
+    reduceMotion ? size : withTiming(size, spring),
+  )
   const handleMotion = useAnimatedStyle(() => {
     'worklet'
     return {
       backgroundColor: reduceMotion ? handle : withTiming(handle, timing),
-      height: reduceMotion ? size : withTiming(size, spring),
-      width: reduceMotion ? size : withTiming(size, spring),
+      transform: [{ scale: drawn.get() / HANDLE_PRESSED }],
     }
   })
+  const glyph = useAnimatedStyle(() => {
+    'worklet'
+    return { transform: [{ scale: HANDLE_PRESSED / drawn.get() }] }
+  })
 
-  return { handle: handleMotion, seat, track }
+  return { glyph, handle: handleMotion, seat, track }
 }
 
 export { Switch }
