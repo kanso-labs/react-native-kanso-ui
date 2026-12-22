@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.28.8](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.28.7...v0.28.8) (2026-12-22)
+
+
+### Dependencies
+
+* update dependency react-native-worklets to v0.14.3 ([#1189](https://github.com/kanso-labs/react-native-kanso-ui/issues/1189)) ([d4d4750](https://github.com/kanso-labs/react-native-kanso-ui/commit/d4d47502df9a39f3cb4d5031dd2b73793820ec9c))
+
 ## [0.28.7](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.28.6...v0.28.7) (2026-12-21)
 
 
