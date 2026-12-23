@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.28.9](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.28.8...v0.28.9) (2026-12-23)
+
+
+### Dependencies
+
+* update dependency @chromatic-com/storybook to v5.6.2 ([#1192](https://github.com/kanso-labs/react-native-kanso-ui/issues/1192)) ([55efb51](https://github.com/kanso-labs/react-native-kanso-ui/commit/55efb515de3f69cca7fb11d26a412bfb21f9b462))
+* update dependency react-native-gesture-handler to v3.5.2 ([#1196](https://github.com/kanso-labs/react-native-kanso-ui/issues/1196)) ([1928dfe](https://github.com/kanso-labs/react-native-kanso-ui/commit/1928dfe5d9c10b5c022007cb25714ac2d469fc9b))
+* update storybook to v11.1.0 ([#1190](https://github.com/kanso-labs/react-native-kanso-ui/issues/1190)) ([5a89a5f](https://github.com/kanso-labs/react-native-kanso-ui/commit/5a89a5f0e2083cc5deb3d54f3948f24d4ecb3264))
+
 ## [0.28.8](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.28.7...v0.28.8) (2026-12-22)
 
 
