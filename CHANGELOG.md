@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.28.10](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.28.9...v0.28.10) (2026-12-24)
+
+
+### Dependencies
+
+* update dependency tsdown to v0.23.12 ([#1198](https://github.com/kanso-labs/react-native-kanso-ui/issues/1198)) ([60184c9](https://github.com/kanso-labs/react-native-kanso-ui/commit/60184c9c23996a513e6bd95b4ddaff93da1b6af4))
+* update dependency vite to v8.4.6 ([#1201](https://github.com/kanso-labs/react-native-kanso-ui/issues/1201)) ([a2c7880](https://github.com/kanso-labs/react-native-kanso-ui/commit/a2c788039f74ae1eb4e95781fec4ff0736210778))
+* update react-native ([#1197](https://github.com/kanso-labs/react-native-kanso-ui/issues/1197)) ([7efab8c](https://github.com/kanso-labs/react-native-kanso-ui/commit/7efab8cd7cca50c7eaa14e6b7a470d05b76876e1))
+
 ## [0.28.9](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.28.8...v0.28.9) (2026-12-23)
 
 
