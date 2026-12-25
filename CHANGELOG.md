@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.28.10](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.28.9...v0.28.10) (2026-12-24)
+
+
+### Dependencies
+
+* update dependency tsdown to v0.23.12 ([#1198](https://github.com/kanso-labs/react-native-kanso-ui/issues/1198)) ([60184c9](https://github.com/kanso-labs/react-native-kanso-ui/commit/60184c9c23996a513e6bd95b4ddaff93da1b6af4))
+* update dependency vite to v8.4.6 ([#1201](https://github.com/kanso-labs/react-native-kanso-ui/issues/1201)) ([a2c7880](https://github.com/kanso-labs/react-native-kanso-ui/commit/a2c788039f74ae1eb4e95781fec4ff0736210778))
+* update react-native ([#1197](https://github.com/kanso-labs/react-native-kanso-ui/issues/1197)) ([7efab8c](https://github.com/kanso-labs/react-native-kanso-ui/commit/7efab8cd7cca50c7eaa14e6b7a470d05b76876e1))
+
+## [0.28.9](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.28.8...v0.28.9) (2026-12-23)
+
+
+### Dependencies
+
+* update dependency @chromatic-com/storybook to v5.6.2 ([#1192](https://github.com/kanso-labs/react-native-kanso-ui/issues/1192)) ([55efb51](https://github.com/kanso-labs/react-native-kanso-ui/commit/55efb515de3f69cca7fb11d26a412bfb21f9b462))
+* update dependency react-native-gesture-handler to v3.5.2 ([#1196](https://github.com/kanso-labs/react-native-kanso-ui/issues/1196)) ([1928dfe](https://github.com/kanso-labs/react-native-kanso-ui/commit/1928dfe5d9c10b5c022007cb25714ac2d469fc9b))
+* update storybook to v11.1.0 ([#1190](https://github.com/kanso-labs/react-native-kanso-ui/issues/1190)) ([5a89a5f](https://github.com/kanso-labs/react-native-kanso-ui/commit/5a89a5f0e2083cc5deb3d54f3948f24d4ecb3264))
+
+## [0.28.8](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.28.7...v0.28.8) (2026-12-22)
+
+
+### Dependencies
+
+* update dependency react-native-worklets to v0.14.3 ([#1189](https://github.com/kanso-labs/react-native-kanso-ui/issues/1189)) ([d4d4750](https://github.com/kanso-labs/react-native-kanso-ui/commit/d4d47502df9a39f3cb4d5031dd2b73793820ec9c))
+
+## [0.28.7](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.28.6...v0.28.7) (2026-12-21)
+
+
+### Dependencies
+
+* update dependency vite to v8.4.5 ([#1182](https://github.com/kanso-labs/react-native-kanso-ui/issues/1182)) ([5083cfa](https://github.com/kanso-labs/react-native-kanso-ui/commit/5083cfa2eb6d27fcd7b02a6911cf89a6e8a01033))
+
 ## [0.28.6](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.28.5...v0.28.6) (2026-12-20)
 
 
