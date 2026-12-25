@@ -97,10 +97,15 @@ function useReduceMotion(): ReduceMotion {
  * call to the JavaScript thread. A timer of the exit's duration would run on
  * the JavaScript thread's clock instead, which knows nothing of the frames
  * drawn, and could take the surface away before its last frames, or hold it
- * after them when the timer fires late. An animation that is replaced or
- * stopped calls its callback with `finished` false, so a surface that opens
- * again before its exit ends stays. Under reduced motion Reanimated ends the
- * animation on its first frame, and calls the callback then.
+ * after them when the timer fires late. Under reduced motion Reanimated ends
+ * the animation on its first frame, and calls the callback then.
+ *
+ * An animation that is replaced or stopped calls its callback too, with
+ * `finished` false, and that counts as its end. A surface that opens again
+ * before its exit ends has called `cancel` by then, from the effect's
+ * cleanup, so it stays. Anything else that takes the value over mid-exit,
+ * such as a drag that settles as the sheet closes, would otherwise hold a
+ * closed surface in the tree for good.
  */
 function whenFinished(count: number, then: () => void) {
   let left = count
@@ -111,11 +116,9 @@ function whenFinished(count: number, then: () => void) {
       then()
     }
   }
-  const onFinish: AnimationCallback = (finished) => {
+  const onFinish: AnimationCallback = () => {
     'worklet'
-    if (finished === true) {
-      scheduleOnRN(finish)
-    }
+    scheduleOnRN(finish)
   }
 
   return {

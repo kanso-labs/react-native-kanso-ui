@@ -39,6 +39,7 @@ import type { SheetContentProps } from '.'
 import { Sheet } from '.'
 import { CloseGlyph } from '../../glyphs'
 import { I18nProvider } from '../../i18n/provider'
+import { holdFrames } from '../../testing/frames'
 import { scopeFor } from '../../theme/scope'
 import { Button } from '../button'
 import { IconButton } from '../icon-button'
@@ -786,6 +787,24 @@ describe('Sheet', () => {
       expect(screen.getByTestId('panel')).toBeTruthy()
 
       await advance(1)
+
+      expect(screen.queryByTestId('panel')).toBeNull()
+    })
+
+    it('stays drawn until its exit has been drawn, however late its frames run', async () => {
+      await renderSheet({}, { defaultOpen: true })
+      await layOut(SHORT)
+      await advance(ENTER)
+
+      const frames = holdFrames()
+      await fireEvent.press(screen.getByText('Cancel'))
+      await advance(EXIT * 2)
+      const during = screen.queryByTestId('panel')
+      frames.release()
+
+      expect(during).not.toBeNull()
+
+      await advance(0)
 
       expect(screen.queryByTestId('panel')).toBeNull()
     })

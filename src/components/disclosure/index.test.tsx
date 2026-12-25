@@ -18,6 +18,7 @@ import { getAnimatedStyle } from 'react-native-reanimated'
 import type { DisclosureProps } from '.'
 
 import { Disclosure, DisclosureHeader, DisclosurePanel } from '.'
+import { holdFrames } from '../../testing/frames'
 import { withOpacity } from '../../theme/color'
 import { scopeFor } from '../../theme/scope'
 
@@ -539,6 +540,23 @@ describe('Disclosure', () => {
       await advance(motion.durationMedium2 / 4)
 
       expect(heightOf()).toBe(0)
+      expect(styleOf(content()).display).toBe('none')
+    })
+
+    it('lays its content out until its close has been drawn, however late its frames run', async () => {
+      await renderDisclosure({ defaultExpanded: true })
+      await laidOut()
+
+      const frames = holdFrames()
+      await press()
+      await advance(motion.durationMedium2 * 2)
+      const during = styleOf(content()).display
+      frames.release()
+
+      expect(during).toBeUndefined()
+
+      await advance(0)
+
       expect(styleOf(content()).display).toBe('none')
     })
 

@@ -40,6 +40,7 @@ import type { PopoverContentProps, PopoverProps } from '.'
 
 import { Popover } from '.'
 import { PersonGlyph } from '../../glyphs'
+import { holdFrames } from '../../testing/frames'
 import { ThemeScope } from '../../theme-scope'
 import { scopeFor } from '../../theme/scope'
 import { Button } from '../button'
@@ -386,6 +387,24 @@ describe('Popover', () => {
       expect(panel()).toBeTruthy()
 
       await advance(1)
+
+      expect(screen.queryByTestId('panel')).toBe(null)
+    })
+
+    it('stays mounted until its exit has been drawn, however late its frames run', async () => {
+      await renderPopover({ defaultOpen: true })
+      await laidOut()
+      await advance(motion.durationShort3)
+
+      const frames = holdFrames()
+      await fireEvent.press(layer())
+      await advance(motion.durationShort2 * 2)
+      const during = screen.queryByTestId('panel')
+      frames.release()
+
+      expect(during).not.toBe(null)
+
+      await advance(0)
 
       expect(screen.queryByTestId('panel')).toBe(null)
     })
