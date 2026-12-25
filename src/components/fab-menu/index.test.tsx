@@ -37,6 +37,7 @@ import type { KuiTheme } from '../../tokens/defaults'
 
 import { FabMenu } from '.'
 import { useIconStyle } from '../../glyphs/icon-style'
+import { animatedKeysOf } from '../../testing/animated'
 import { ThemeScope } from '../../theme-scope'
 import { withOpacity } from '../../theme/color'
 import { scopeFor } from '../../theme/scope'
@@ -185,10 +186,11 @@ function fab() {
   return screen.getByTestId('fab', { includeHiddenElements: true })
 }
 
-// The FAB's eased width, height, corner and container as they stand.
+// The FAB's eased corner and container as they stand, and its size, which
+// its static style holds rather than the animated one.
 function fabMorph() {
-  const { backgroundColor, borderRadius, height, width } =
-    getAnimatedStyle(fab())
+  const { backgroundColor, borderRadius } = getAnimatedStyle(fab())
+  const { height, width } = styleOf(fab())
 
   return { backgroundColor: same(backgroundColor), borderRadius, height, width }
 }
@@ -567,6 +569,15 @@ describe('FabMenu', () => {
         width: sizing.kansoControlXl,
       })
       expect(closeMark()).toBe(null)
+    })
+
+    it('keeps its size in the static style, out of the animated one', async () => {
+      await renderMenu()
+
+      await fireEvent.press(fab())
+      await advance(motion.durationMedium1 / 2)
+
+      expect(animatedKeysOf(fab())).toEqual(['backgroundColor', 'borderRadius'])
     })
 
     it('makes the change at once under reduced motion', async () => {

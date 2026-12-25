@@ -207,9 +207,18 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'center',
   },
-  handle: {
+  // The check, over the handle's centre rather than inside it, so the
+  // handle's scale leaves it at its 16dp.
+  glyph: {
+    ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  // The handle at its largest, the pressed 28dp, which a scale draws at
+  // the size the state asks for, so its growth is never a layout change.
+  handle: {
+    height: HANDLE_PRESSED,
+    width: HANDLE_PRESSED,
   },
   // The 40dp state layer, centred on the handle and so on its seat.
   layer: {
@@ -448,14 +457,15 @@ function Switch({
                       own.handle,
                       motion.handle,
                     )}
-                  >
-                    {icon && on ? (
+                  />
+                  {icon && on ? (
+                    <View style={styles.glyph}>
                       <CheckGlyph
                         color={paint.glyph}
                         size={theme.sizing[ICON_SIZE]}
                       />
-                    ) : null}
-                  </Animated.View>
+                    </View>
+                  ) : null}
                 </Animated.View>
               </Animated.View>
             </View>
@@ -615,6 +625,16 @@ function useHandleDrag({
 // Kanso's spring. While a drag is under way the seat follows it at once, and
 // once it ends the seat springs from wherever it was let go, toward the end
 // the drag landed on until the switch's state has caught up.
+//
+// The travel and the size are transforms, a translation and a scale, so no
+// frame of them is a Yoga layout, and the handle's animated style holds only
+// non-layout props, which Reanimated can write straight to the view when an
+// app turns on its synchronous UI props flags. Without those flags a frame
+// still goes through a shadow tree commit, which a React commit pauses, as a
+// change of width would. The handle is laid out
+// at the pressed 28dp and scaled down to the size it is drawn at, and the
+// check is drawn over it rather than inside it, so it stays 16dp whatever
+// the handle's size.
 function useSwitchMotion(
   { fill, handle, rule }: Paint,
   {
@@ -671,12 +691,12 @@ function useSwitchMotion(
       ],
     }
   })
+  const scale = size / HANDLE_PRESSED
   const handleMotion = useAnimatedStyle(() => {
     'worklet'
     return {
       backgroundColor: reduceMotion ? handle : withTiming(handle, timing),
-      height: reduceMotion ? size : withTiming(size, spring),
-      width: reduceMotion ? size : withTiming(size, spring),
+      transform: [{ scale: reduceMotion ? scale : withTiming(scale, spring) }],
     }
   })
 
