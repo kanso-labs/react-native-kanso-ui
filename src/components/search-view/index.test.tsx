@@ -368,6 +368,8 @@ describe('SearchView', () => {
 
     it('stays mounted until its exit has run', async () => {
       await renderView({ defaultOpen: true })
+      await laidOut()
+      await advance(motion.durationShort3)
 
       await fireEvent.press(backButton())
       await advance(motion.durationShort2 - 1)
