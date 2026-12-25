@@ -139,12 +139,18 @@ async function drag(...across: number[]) {
   await advance(0)
 }
 
-// The handle's colour and side as they stand.
+// The handle's colour and the size it is drawn at as they stand: its laid
+// out size by its scale, to a millionth of a dp.
 function handleOf() {
-  const style = getAnimatedStyle(parts().handle)
+  const { handle } = parts()
+  const style = getAnimatedStyle(handle)
+  const { height, width } = styleOf(handle)
+  const scale = scaleOf(style.transform)
+  const drawn = (length: unknown) =>
+    typeof length === 'number' ? Number((length * scale).toFixed(6)) : length
   return {
     color: same(style.backgroundColor),
-    size: [style.width, style.height],
+    size: [drawn(width), drawn(height)],
   }
 }
 
@@ -193,10 +199,19 @@ function heldDrag() {
   }
 }
 
+// The handle's laid out size and its scale, which draws it at its size.
+function laidOut() {
+  const { handle } = parts()
+  return {
+    layout: [styleOf(handle).width, styleOf(handle).height],
+    scale: scaleOf(getAnimatedStyle(handle).transform),
+  }
+}
+
 // The parts of the switch, from the row in: Gesture Handler's root view, the
 // view the drag is recognised over, the track, the handle's seat, the state
-// layer's disc and the press feedback inside it, the handle, and the icon in
-// the handle while one is drawn.
+// layer's disc and the press feedback inside it, the handle, and the icon
+// over the handle while one is drawn.
 function parts() {
   const control = child(switchOf().children.at(0))
   const area = child(control.children.at(0))
@@ -205,7 +220,8 @@ function parts() {
   const disc = child(seat.children.at(0))
   const surface = child(disc.children.at(0))
   const handle = child(seat.children.at(1))
-  const glyph = handle.children.at(0)
+  const over = seat.children.at(2)
+  const glyph = over === undefined ? undefined : child(over).children.at(0)
   return {
     control,
     disc,
@@ -235,6 +251,18 @@ function same(color: unknown) {
     throw new TypeError('expected a colour')
   }
   return withOpacity(color, 1)
+}
+
+// A view's scale, from its transform, or 1 for none.
+function scaleOf(transform: unknown): number {
+  const first: unknown = Array.isArray(transform) ? transform.at(0) : undefined
+
+  return typeof first === 'object' &&
+    first !== null &&
+    'scale' in first &&
+    typeof first.scale === 'number'
+    ? first.scale
+    : 1
 }
 
 // Where the seat stands across the track, by its translation.
@@ -841,6 +869,41 @@ describe('Switch', () => {
         color: same(colors.onInk),
         size: [28, 28],
       })
+    })
+
+    // A scale is drawn on the UI thread without a layout pass, so a React
+    // commit does not pause the handle's growth as a change of width would.
+    it('sizes the handle by a scale, its layout the pressed 28dp throughout', async () => {
+      await render(<Switch>Label</Switch>)
+
+      expect(await settled()).toMatchObject({ handle: { size: [16, 16] } })
+      expect(laidOut()).toEqual({
+        layout: [28, 28],
+        scale: 16 / 28,
+      })
+
+      // A frame into the growth, before the spring's overshoot.
+      await fireEvent(switchOf(), 'pressIn', { nativeEvent: {} })
+      await advance(FRAME)
+
+      const midway = laidOut()
+      expect(midway.layout).toEqual([28, 28])
+      expect(midway.scale).toBeGreaterThan(16 / 28)
+      expect(midway.scale).toBeLessThan(1)
+    })
+
+    it('keeps the check at 16dp over the handle whatever its scale', async () => {
+      await render(
+        <Switch defaultSelected icon>
+          Label
+        </Switch>,
+      )
+
+      await fireEvent(switchOf(), 'pressIn', { nativeEvent: {} })
+      await advance(motion.durationMedium2 / 2)
+
+      expect(parts().handle.children).toHaveLength(0)
+      expect(parts().glyph?.props).toMatchObject({ height: 16, width: 16 })
     })
 
     it('turns an off handle ink muted without growing it while hovered or focused', async () => {

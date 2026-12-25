@@ -19,7 +19,6 @@ import {
 import Animated, {
   Easing,
   useAnimatedStyle,
-  useDerivedValue,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
@@ -208,12 +207,17 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'center',
   },
+  // The check, over the handle's centre rather than inside it, so the
+  // handle's scale leaves it at its 16dp.
+  glyph: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   // The handle at its largest, the pressed 28dp, which a scale draws at
   // the size the state asks for, so its growth is never a layout change.
   handle: {
-    alignItems: 'center',
     height: HANDLE_PRESSED,
-    justifyContent: 'center',
     width: HANDLE_PRESSED,
   },
   // The 40dp state layer, centred on the handle and so on its seat.
@@ -453,16 +457,15 @@ function Switch({
                       own.handle,
                       motion.handle,
                     )}
-                  >
-                    {icon && on ? (
-                      <Animated.View style={motion.glyph}>
-                        <CheckGlyph
-                          color={paint.glyph}
-                          size={theme.sizing[ICON_SIZE]}
-                        />
-                      </Animated.View>
-                    ) : null}
-                  </Animated.View>
+                  />
+                  {icon && on ? (
+                    <View style={styles.glyph}>
+                      <CheckGlyph
+                        color={paint.glyph}
+                        size={theme.sizing[ICON_SIZE]}
+                      />
+                    </View>
+                  ) : null}
                 </Animated.View>
               </Animated.View>
             </View>
@@ -627,8 +630,8 @@ function useHandleDrag({
 // the UI thread applies without a layout pass, so a React commit, such as the
 // one a press or a drag starts, does not pause them. The handle is laid out
 // at the pressed 28dp and scaled down to the size it is drawn at, and the
-// check inside it is scaled back up by the inverse, so it stays 16dp
-// whatever the handle's size.
+// check is drawn over it rather than inside it, so it stays 16dp whatever
+// the handle's size.
 function useSwitchMotion(
   { fill, handle, rule }: Paint,
   {
@@ -685,22 +688,16 @@ function useSwitchMotion(
       ],
     }
   })
-  const drawn = useDerivedValue(() =>
-    reduceMotion ? size : withTiming(size, spring),
-  )
+  const scale = size / HANDLE_PRESSED
   const handleMotion = useAnimatedStyle(() => {
     'worklet'
     return {
       backgroundColor: reduceMotion ? handle : withTiming(handle, timing),
-      transform: [{ scale: drawn.get() / HANDLE_PRESSED }],
+      transform: [{ scale: reduceMotion ? scale : withTiming(scale, spring) }],
     }
   })
-  const glyph = useAnimatedStyle(() => {
-    'worklet'
-    return { transform: [{ scale: HANDLE_PRESSED / drawn.get() }] }
-  })
 
-  return { glyph, handle: handleMotion, seat, track }
+  return { handle: handleMotion, seat, track }
 }
 
 export { Switch }
