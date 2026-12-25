@@ -262,14 +262,12 @@ async function layOut(length = LENGTH, vertical = false) {
   })
 }
 
-// The track's two parts, the whole of it and the accent part inside it, with
+// The track's two parts, the whole of it and the accent part over it, with
 // the stops and the thumbs' frames left out.
 function partsOf() {
-  const tracks = area()
+  return area()
     .children.map(child)
     .filter((each) => each.props.role !== 'slider' && !isStop(each))
-  const track = tracks.at(0)
-  return track === undefined ? [] : [track, ...track.children.map(child)]
 }
 
 // Presses a key on a handle, as React Native Web hands it the browser's key,
@@ -320,25 +318,6 @@ async function tap(x: number, y = ACROSS) {
 // A thumb's own view inside its frame.
 function thumbOf(index = 0) {
   return child(child(screen.getAllByRole('slider').at(index)).children.at(1))
-}
-
-// Where a view is moved along the track by its transform: each translation
-// and scale in it, keyed by name, to a millionth.
-function transformOf(element: TestNode | undefined): Record<string, unknown> {
-  const { transform }: { transform?: unknown } = getAnimatedStyle(
-    child(element),
-  )
-  const entries: [string, unknown][] = Array.isArray(transform)
-    ? transform.flatMap((each: unknown) =>
-        typeof each === 'object' && each !== null ? Object.entries(each) : [],
-      )
-    : []
-  return Object.fromEntries(
-    entries.map(([name, value]) => [
-      name,
-      typeof value === 'number' ? Number(value.toFixed(6)) : value,
-    ]),
-  )
 }
 
 const ICON = <Probe />
@@ -952,11 +931,10 @@ describe('Slider', () => {
       await held.move(200)
       await held.move(240)
 
-      expect(getAnimatedStyle(frameOf())).toMatchObject({ start: 0 })
-      expect(transformOf(frameOf())).toEqual({ translateX: 240 })
-      expect(transformOf(partsOf().at(1))).toEqual({
-        scaleX: 0.6,
-        translateX: -80,
+      expect(getAnimatedStyle(frameOf())).toMatchObject({ start: '60%' })
+      expect(getAnimatedStyle(child(partsOf().at(1)))).toMatchObject({
+        end: '40%',
+        start: '0%',
       })
       expect(screen.getByRole('slider')).toHaveAccessibilityValue({ now: 40 })
       expect(onChange).not.toHaveBeenCalled()
@@ -964,7 +942,7 @@ describe('Slider', () => {
       // Let go before the JavaScript thread is free: the handle stays where
       // the finger left it rather than going back to the old value.
       await held.end()
-      expect(transformOf(frameOf())).toEqual({ translateX: 240 })
+      expect(getAnimatedStyle(frameOf())).toMatchObject({ start: '60%' })
 
       const waiting = mockHeld
       mockHeld = undefined
@@ -977,7 +955,7 @@ describe('Slider', () => {
 
       expect(screen.getByRole('slider')).toHaveAccessibilityValue({ now: 60 })
       expect(onChange).toHaveBeenLastCalledWith(60)
-      expect(transformOf(frameOf())).toEqual({ translateX: 240 })
+      expect(getAnimatedStyle(frameOf())).toMatchObject({ start: '60%' })
     })
 
     it('hands the JavaScript thread a move only when it lands on another step', async () => {
@@ -997,7 +975,7 @@ describe('Slider', () => {
       // The hold of the handle with its first place, then one move for
       // 50: the moves that stayed on 40 hand nothing over.
       expect(mockHeld).toHaveLength(2)
-      expect(transformOf(frameOf())).toEqual({ translateX: 200 })
+      expect(getAnimatedStyle(frameOf())).toMatchObject({ start: '50%' })
       await held.end()
     })
 
@@ -1158,16 +1136,15 @@ describe('Slider', () => {
         borderRadius: 3,
         end: '0%',
         height: 6,
-        overflow: 'hidden',
         start: '0%',
         top: 21,
       })
       expect(styleOf(child(active))).toMatchObject({
         backgroundColor: colors.accent,
-        bottom: 0,
+        borderRadius: 3,
         end: '60%',
+        height: 6,
         start: '0%',
-        top: 0,
       })
     })
 
@@ -1225,90 +1202,12 @@ describe('Slider', () => {
         />,
       )
 
-      const [track, active] = partsOf()
-      expect(styleOf(child(track))).toMatchObject({ start: 21, width: 6 })
-      expect(styleOf(child(active))).toMatchObject({
+      expect(styleOf(child(partsOf().at(1)))).toMatchObject({
         bottom: '0%',
-        end: 0,
-        start: 0,
+        start: 21,
         top: '60%',
+        width: 6,
       })
-    })
-  })
-
-  // A translation or a scale is drawn on the UI thread without a layout
-  // pass, so a React commit does not pause a thumb or the accent part as a
-  // change of `start` or `end` would. Before the track is measured they are
-  // placed by a share of it, which the first layout replaces.
-  describe('the placement, once the track is laid out', () => {
-    it('carries the thumb from the start by a translation', async () => {
-      await render(<Slider defaultValue={40} label="Label" testID="slider" />)
-      expect(getAnimatedStyle(frameOf())).toMatchObject({ start: '40%' })
-
-      await layOut()
-      await advance(FRAME)
-
-      expect(getAnimatedStyle(frameOf())).toMatchObject({ start: 0 })
-      expect(transformOf(frameOf())).toEqual({ translateX: 160 })
-    })
-
-    it('narrows the accent part by a scale, centred between its ends', async () => {
-      await render(<Slider defaultValue={40} label="Label" testID="slider" />)
-      await layOut()
-      await advance(FRAME)
-
-      const active = child(partsOf().at(1))
-      expect(getAnimatedStyle(active)).toMatchObject({ end: 0, start: 0 })
-      expect(transformOf(active)).toEqual({ scaleX: 0.4, translateX: -120 })
-    })
-
-    it('narrows a range between its thumbs', async () => {
-      await render(
-        <Slider defaultValue={RANGE} label="Label" testID="slider" />,
-      )
-      await layOut()
-      await advance(FRAME)
-
-      expect(transformOf(frameOf(0))).toEqual({ translateX: 80 })
-      expect(transformOf(frameOf(1))).toEqual({ translateX: 240 })
-      expect(transformOf(partsOf().at(1))).toEqual({
-        scaleX: 0.4,
-        translateX: -40,
-      })
-    })
-
-    it('translates the other way under a right-to-left layout', async () => {
-      jest.replaceProperty(I18nManager, 'isRTL', true)
-      await render(
-        <Slider defaultValue={RANGE} label="Label" testID="slider" />,
-      )
-      await layOut()
-      await advance(FRAME)
-
-      expect(transformOf(frameOf(1))).toEqual({ translateX: -240 })
-      expect(transformOf(partsOf().at(1))).toEqual({
-        scaleX: 0.4,
-        translateX: 40,
-      })
-    })
-
-    it('carries a vertical thumb up from the bottom', async () => {
-      await render(
-        <Slider
-          defaultValue={RANGE}
-          label="Label"
-          orientation="vertical"
-          testID="slider"
-        />,
-      )
-      await layOut(VERTICAL_LENGTH, true)
-      await advance(FRAME)
-
-      expect(getAnimatedStyle(frameOf(1))).toMatchObject({ bottom: 0 })
-      expect(transformOf(frameOf(1))).toEqual({ translateY: -144 })
-      const active = child(partsOf().at(1))
-      expect(getAnimatedStyle(active)).toMatchObject({ bottom: 0, top: 0 })
-      expect(transformOf(active)).toEqual({ scaleY: 0.4, translateY: 24 })
     })
   })
 

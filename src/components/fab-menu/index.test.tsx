@@ -571,7 +571,7 @@ describe('FabMenu', () => {
       expect(closeMark()).toBe(null)
     })
 
-    it('keeps its size out of the animated style, which writes every frame', async () => {
+    it('keeps its size in the static style, out of the animated one', async () => {
       await renderMenu()
 
       await fireEvent.press(fab())

@@ -871,8 +871,9 @@ describe('Switch', () => {
       })
     })
 
-    // A scale is drawn on the UI thread without a layout pass, so a React
-    // commit does not pause the handle's growth as a change of width would.
+    // A scale needs no Yoga layout on any frame, and keeps the handle's
+    // animated style to the non-layout props Reanimated can write straight to
+    // the view.
     it('sizes the handle by a scale, its layout the pressed 28dp throughout', async () => {
       await render(<Switch>Label</Switch>)
 

@@ -282,7 +282,7 @@ function ColorSlider({
     testID,
     vertical,
   })
-  const seat = useSeatStyle(shown, 0, vertical, length)
+  const seat = useSeatStyle(shown, 0, vertical)
   const display = state.getDisplayColor()
 
   return (

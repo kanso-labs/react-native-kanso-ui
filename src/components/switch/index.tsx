@@ -626,9 +626,12 @@ function useHandleDrag({
 // once it ends the seat springs from wherever it was let go, toward the end
 // the drag landed on until the switch's state has caught up.
 //
-// The travel and the size are transforms, a translation and a scale, which
-// the UI thread applies without a layout pass, so a React commit, such as the
-// one a press or a drag starts, does not pause them. The handle is laid out
+// The travel and the size are transforms, a translation and a scale, so no
+// frame of them is a Yoga layout, and the handle's animated style holds only
+// non-layout props, which Reanimated can write straight to the view when an
+// app turns on its synchronous UI props flags. Without those flags a frame
+// still goes through a shadow tree commit, which a React commit pauses, as a
+// change of width would. The handle is laid out
 // at the pressed 28dp and scaled down to the size it is drawn at, and the
 // check is drawn over it rather than inside it, so it stays 16dp whatever
 // the handle's size.

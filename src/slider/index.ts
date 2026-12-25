@@ -251,30 +251,16 @@ function shapeOf(state: SliderState): Shape {
 /**
  * Where a handle sits along the track, read from `shown` on the UI thread, so
  * it follows a drag whatever the JavaScript thread is doing.
- *
- * Once the track's `length` is measured, the frame stays at the track's start
- * and a translation carries it, which the UI thread applies without a layout
- * pass, so a React commit, such as the ones a drag starts, does not pause it.
- * A translation is not mirrored under a right-to-left layout, though the
- * frame's start is, so it runs the other way there. Before the first layout
- * the frame is placed by a share of the track instead, so it is drawn in its
- * place from the first frame.
  */
 function useSeatStyle(
   shown: SharedValue<readonly number[]>,
   index: number,
   vertical: boolean,
-  length: number,
 ) {
-  const direction = I18nManager.isRTL ? -1 : 1
   return useAnimatedStyle(() => {
     'worklet'
-    const fraction = shown.get()[index] ?? 0
-    const place = length > 0 ? 0 : `${fraction * 100}%`
-    const along = fraction * length
-    return vertical
-      ? { bottom: place, transform: [{ translateY: -along }] }
-      : { start: place, transform: [{ translateX: along * direction }] }
+    const place = `${(shown.get()[index] ?? 0) * 100}%`
+    return vertical ? { bottom: place } : { start: place }
   })
 }
 

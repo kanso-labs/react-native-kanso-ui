@@ -1,7 +1,7 @@
 // What an animated view's `useAnimatedStyle` hooks write, apart from its
 // static style. Reanimated's `getAnimatedStyle` merges the two, so it cannot
-// say whether a size or a place is written on every frame of an animation,
-// as layout a React commit pauses, or sits still in the static style. Its
+// say whether a size or a place is sent by the animated style, as layout,
+// or sits still in the static style. Its
 // Jest build keeps the animated part alone on the view's `jestAnimatedStyle`,
 // which this reads.
 
