@@ -69,9 +69,10 @@ import {
 // own content colour, `ink-muted` at rest and `on-ink` over the current
 // pill, through src/press with `kanso`, and the focus ring is Kanso's,
 // around the whole destination, 2dp outside its 12dp corners. The pill's
-// fill fades in and out over `duration-short2` on the standard curve as the
-// current destination changes, as web's background transition does, and
-// moves at once under reduced motion.
+// fill grows from its centre over `durationLong2` on the emphasized curve as
+// its destination becomes current, and shrinks back as another does, the
+// active indicator Material Design's navigation bar draws, as web's does.
+// Under reduced motion it moves at once.
 //
 // **Kanso's pane row**, from its NavigationPane page: a 44dp row with 12dp
 // corners, 16dp in at its start and 12dp at its end, holding a 22dp icon,
@@ -97,9 +98,8 @@ import {
 // is deprecated: the collapsed destination puts its icon in the 56dp by 32dp
 // active indicator with the label 4dp under it, in label medium, and the
 // expanded one is a 56dp pill holding both side by side, in label large. The
-// current destination's indicator is the secondary container, which grows
-// from its centre over `durationLong2` on the emphasized curve, and at once
-// under reduced motion.
+// current destination's indicator is the secondary container, which grows as
+// the bar's does.
 //
 // A disabled destination draws its icon and label at the disabled content
 // opacity, Kanso's 38% of `ink` in the bar and the pane, with no layer.
@@ -210,7 +210,7 @@ type NavigationPaneDestinationProps = NavigationItemProps & {
 }
 
 // The indicator's width when it starts to grow, as a share of its whole
-// width, and the share of the move it fades in over, in the rail.
+// width, and the share of the move it fades in over.
 const GROWN_FROM = 0.4
 const FADE_SHARE = 0.2
 
@@ -233,6 +233,64 @@ const CURRENT_PAGE = { 'aria-current': 'page' } as const
 const NavigationContext = createContext<NavigationContextValue>({
   form: 'bar',
 })
+
+/**
+ * The current destination's fill, `color` under the pill's layers and icon,
+ * which grows from its centre while its destination is current and shrinks
+ * back once it is not, and moves at once under reduced motion. It moves by a
+ * transform and an opacity alone, so a render on the JavaScript thread does
+ * not hold it up.
+ */
+function ActiveIndicator({
+  color,
+  corners,
+  selected,
+}: {
+  readonly color: string
+  readonly corners: ViewStyle
+  readonly selected: boolean
+}) {
+  const { motion } = useTheme()
+  const reduceMotion = useReducedMotion()
+  const motionMode = useReduceMotion()
+  const progress = useSharedValue(selected ? 1 : 0)
+
+  useEffect(() => {
+    const target = selected ? 1 : 0
+
+    progress.set(
+      reduceMotion
+        ? target
+        : withTiming(target, {
+            duration: motion.durationLong2,
+            easing: Easing.bezier(...motion.easingEmphasized),
+            reduceMotion: motionMode,
+          }),
+    )
+  }, [motion, motionMode, progress, reduceMotion, selected])
+
+  const motionStyle = useAnimatedStyle(() => {
+    'worklet'
+    const grown = progress.get()
+
+    return {
+      opacity: Math.min(1, grown / FADE_SHARE),
+      transform: [{ scaleX: GROWN_FROM + (1 - GROWN_FROM) * grown }],
+    }
+  })
+
+  return (
+    <Animated.View
+      style={composeStyles<AnimatedStyle<ViewStyle>>(
+        styles.fill,
+        corners,
+        { backgroundColor: color },
+        motionStyle,
+      )}
+      testID="navigation-fill"
+    />
+  )
+}
 
 /**
  * The icon with its badge on its corner: the dot, or a count where the form
@@ -330,7 +388,11 @@ function BarDestination({
           selected && forced ? FORCED_CURRENT : undefined,
         )}
       >
-        <BarFill selected={selected} />
+        <ActiveIndicator
+          color={theme.colors.ink}
+          corners={CORNERS_OF_PILL}
+          selected={selected}
+        />
         {feedback.layer}
         <View style={styles.icon}>
           <IconStyleContext
@@ -341,50 +403,6 @@ function BarDestination({
         </View>
       </View>
     </Pressable>
-  )
-}
-
-/**
- * Kanso's pill fill, `ink`, which fades in while its destination is current
- * and out once it is not, and moves at once under reduced motion.
- */
-function BarFill({ selected }: { readonly selected: boolean }) {
-  const theme = useTheme()
-  const { colors, motion } = theme
-  const reduceMotion = useReducedMotion()
-  const motionMode = useReduceMotion()
-  const shown = useSharedValue(selected ? 1 : 0)
-
-  useEffect(() => {
-    const target = selected ? 1 : 0
-
-    shown.set(
-      reduceMotion
-        ? target
-        : withTiming(target, {
-            duration: motion.durationShort2,
-            easing: Easing.bezier(...motion.easingStandard),
-            reduceMotion: motionMode,
-          }),
-    )
-  }, [motion, motionMode, reduceMotion, selected, shown])
-
-  const motionStyle = useAnimatedStyle(() => {
-    'worklet'
-
-    return { opacity: shown.get() }
-  })
-
-  return (
-    <Animated.View
-      style={composeStyles<AnimatedStyle<ViewStyle>>(
-        styles.fill,
-        CORNERS_OF_PILL,
-        { backgroundColor: colors.ink },
-        motionStyle,
-      )}
-      testID="navigation-fill"
-    />
   )
 }
 
@@ -776,53 +794,6 @@ function paneNameOf(
     .join(' ')
 }
 
-/**
- * The rail's active indicator's fill, which grows from its centre while its
- * destination is current and shrinks back once it is not.
- */
-function RailActiveIndicator({ selected }: { readonly selected: boolean }) {
-  const theme = useTheme()
-  const { colors, motion } = theme
-  const reduceMotion = useReducedMotion()
-  const motionMode = useReduceMotion()
-  const progress = useSharedValue(selected ? 1 : 0)
-
-  useEffect(() => {
-    const target = selected ? 1 : 0
-
-    progress.set(
-      reduceMotion
-        ? target
-        : withTiming(target, {
-            duration: motion.durationLong2,
-            easing: Easing.bezier(...motion.easingEmphasized),
-            reduceMotion: motionMode,
-          }),
-    )
-  }, [motion, motionMode, progress, reduceMotion, selected])
-
-  const motionStyle = useAnimatedStyle(() => {
-    'worklet'
-    const grown = progress.get()
-
-    return {
-      opacity: Math.min(1, grown / FADE_SHARE),
-      transform: [{ scaleX: GROWN_FROM + (1 - GROWN_FROM) * grown }],
-    }
-  })
-
-  return (
-    <Animated.View
-      style={composeStyles<AnimatedStyle<ViewStyle>>(
-        styles.fill,
-        stylesOf(theme).pill,
-        { backgroundColor: colors.secondaryContainer },
-        motionStyle,
-      )}
-    />
-  )
-}
-
 /** A rail's destination, collapsed or expanded, as Material Design draws it. */
 function RailDestination({
   'aria-label': ariaLabel,
@@ -897,7 +868,11 @@ function RailDestination({
           style,
         )}
       >
-        <RailActiveIndicator selected={selected} />
+        <ActiveIndicator
+          color={theme.colors.secondaryContainer}
+          corners={own.pill}
+          selected={selected}
+        />
         {feedback.layer}
         {label}
         {glyph}
@@ -917,7 +892,11 @@ function RailDestination({
     >
       {label}
       <View style={composeStyles<ViewStyle>(own.indicator, feedback.ring)}>
-        <RailActiveIndicator selected={selected} />
+        <ActiveIndicator
+          color={theme.colors.secondaryContainer}
+          corners={own.pill}
+          selected={selected}
+        />
         {feedback.layer}
         {glyph}
       </View>
