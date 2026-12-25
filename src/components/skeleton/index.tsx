@@ -49,18 +49,26 @@ import { composeStyles, themedStyles } from '../../theme/styles'
 // placeholder: the reader's train of thought holds for that long, and a
 // skeleton flashed and swapped out at once reads as a flicker. With `delay`
 // the skeleton draws nothing for that many milliseconds after it mounts, so a
-// screen reader hears nothing either, and then draws, fades and is announced
-// as one "Loading", as it does with none. The milliseconds count from the
-// mount, so a skeleton mounted again waits again. A `delay` changed while it
+// screen reader finds nothing either, and then draws and fades, and is heard
+// as one "Loading" when a screen reader reaches it, as it is with none. The
+// milliseconds count from the mount, on the monotonic clock
+// `performance.now()` reads, so a change to the device's clock moves no
+// wait, and a skeleton mounted again waits again. A `delay` changed while it
 // waits is counted from that same mount, so a shorter one that has already
 // passed draws it at once. Once drawn it stays drawn whatever `delay` turns
-// into. The fade starts when it draws, and reduced motion holds it still then
+// into, a `delay` of 0 included. A wait longer than a timer can hold, about
+// 24.8 days, `Infinity` among them, waits that long rather than overflowing
+// the timer, which would draw at once. The fade starts when it draws, and reduced motion holds it still then
 // as it does with no delay: waiting is not motion, so reduced motion leaves
 // the wait alone.
 
 // A cycle of the fade: 1.5 seconds down to 60%, and 1.5 back.
 const FADE_MS = 3000
 const FADED = 0.6
+
+// The longest wait a timer holds: a longer one overflows the 32-bit count
+// `setTimeout` keeps and fires at once.
+const LONGEST_WAIT_MS = 2 ** 31 - 1
 
 // The bars' heights, by what each stands in for.
 const BAR_HEIGHTS = {
@@ -209,21 +217,28 @@ function Skeleton({ delay = 0, ...props }: SkeletonProps) {
   // When the skeleton mounted, which every `delay` it is given counts from.
   const mountedAt = useRef<number | undefined>(undefined)
 
+  // A `delay` of 0 or less draws in the render that gives it, rather than a
+  // timer's tick later, and is recorded at once, so a longer `delay` given
+  // before that tick leaves it drawn.
+  if (!waited && !(delay > 0)) {
+    setWaited(true)
+  }
+
   useEffect(() => {
-    mountedAt.current = Date.now()
+    mountedAt.current = performance.now()
   }, [])
 
   useEffect(() => {
     if (waited) {
       return undefined
     }
-    const now = Date.now()
+    const now = performance.now()
     const left = delay - (now - (mountedAt.current ?? now))
     const timer = setTimeout(
       () => {
         setWaited(true)
       },
-      Math.max(left, 0),
+      Math.min(Math.max(left, 0), LONGEST_WAIT_MS),
     )
 
     return () => {
@@ -231,8 +246,6 @@ function Skeleton({ delay = 0, ...props }: SkeletonProps) {
     }
   }, [delay, waited])
 
-  // A `delay` of 0 or less draws in the render that gives it, rather than a
-  // timer's tick later.
   return waited || !(delay > 0) ? <DrawnSkeleton {...props} /> : null
 }
 

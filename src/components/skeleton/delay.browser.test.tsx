@@ -41,6 +41,19 @@ describe('a delayed skeleton', () => {
     document.body.append(container)
     containers.push(container)
 
+    // When the progress bar first appears, noted as the page changes rather
+    // than when a poll next looks.
+    let drawnAt: number | undefined
+    const observer = new MutationObserver(() => {
+      if (
+        drawnAt === undefined &&
+        container.querySelector('[role="progressbar"]') !== null
+      ) {
+        drawnAt = performance.now()
+      }
+    })
+    observer.observe(container, { childList: true, subtree: true })
+
     const mounted = performance.now()
     AppRegistry.runApplication('delayed-skeleton', {
       initialProps: {},
@@ -66,9 +79,14 @@ describe('a delayed skeleton', () => {
       .poll(() => container.querySelectorAll('[role="progressbar"]').length)
       .toBe(1)
 
+    observer.disconnect()
     const bar = container.querySelector('[role="progressbar"]')
 
-    expect(performance.now() - mounted).toBeGreaterThanOrEqual(1000)
+    // The skeleton mounts after `mounted` is read, so its second ends no
+    // sooner than a second after it; a browser timer may fire a few
+    // milliseconds early, which the margin leaves room for.
+    expect(drawnAt).toBeDefined()
+    expect((drawnAt ?? 0) - mounted).toBeGreaterThanOrEqual(1000 - 20)
     expect(bar?.getAttribute('aria-busy')).toBe('true')
     expect(bar?.getAttribute('aria-label')).toBe('Loading')
     expect(bar?.firstElementChild?.getAttribute('aria-hidden')).toBe('true')

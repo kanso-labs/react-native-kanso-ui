@@ -317,6 +317,40 @@ describe('Skeleton', () => {
       expect(screen.queryByTestId('skeleton')).not.toBeNull()
     })
 
+    it('stays drawn when the delay goes to 0 and back before a tick', async () => {
+      const { rerender } = await render(
+        <Skeleton delay={1000} testID="skeleton" />,
+      )
+
+      await advance(300)
+      await rerender(<Skeleton delay={0} testID="skeleton" />)
+      await rerender(<Skeleton delay={1000} testID="skeleton" />)
+      expect(screen.queryByTestId('skeleton')).not.toBeNull()
+    })
+
+    it.each([Infinity, 2 ** 32])(
+      'draws nothing a day into a delay of %d',
+      async (delay) => {
+        await render(<Skeleton delay={delay} testID="skeleton" />)
+        await advance(24 * 60 * 60 * 1000)
+        expect(screen.queryByTestId('skeleton')).toBeNull()
+      },
+    )
+
+    it('counts the delay on a clock a change of the date does not move', async () => {
+      const { rerender } = await render(
+        <Skeleton delay={1000} testID="skeleton" />,
+      )
+
+      await advance(300)
+      jest.setSystemTime(Date.now() + 60 * 60 * 1000)
+      await rerender(<Skeleton delay={500} testID="skeleton" />)
+      await advance(0)
+      expect(screen.queryByTestId('skeleton')).toBeNull()
+      await advance(200)
+      expect(screen.queryByTestId('skeleton')).not.toBeNull()
+    })
+
     it('stays drawn when the delay grows after it has drawn', async () => {
       const { rerender } = await render(
         <Skeleton delay={500} testID="skeleton" />,

@@ -111,7 +111,12 @@ function DelayedRows() {
 // already knows, which is real text outside it. For that second the card is
 // empty and a screen reader hears only the heading; then the rows draw and
 // are heard as one "Loading". Reload the story to see the wait again.
+// Chromatic waits past the second before it takes its snapshot, so the
+// snapshot is the drawn skeleton rather than the empty card.
 const Delayed: Story = {
+  parameters: {
+    chromatic: { delay: 1500 },
+  },
   render: () => <DelayedRows />,
 }
 
