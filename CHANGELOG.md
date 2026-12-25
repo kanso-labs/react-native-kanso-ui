@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.29.0](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.28.10...v0.29.0) (2026-12-25)
+
+
+### Features
+
+* **skeleton:** wait before showing with delay ([#1184](https://github.com/kanso-labs/react-native-kanso-ui/issues/1184)) ([e3dfc87](https://github.com/kanso-labs/react-native-kanso-ui/commit/e3dfc87d44f6b9f4aa5fe654591cd5ffb0fbf48f))
+
+
+### Dependencies
+
+* update dependency @kanso-labs/kanso-ui-core to v0.10.8 ([#1202](https://github.com/kanso-labs/react-native-kanso-ui/issues/1202)) ([161c45b](https://github.com/kanso-labs/react-native-kanso-ui/commit/161c45bcb0449e4b0e9689f33f99e643cad38ca9))
+* update dependency @kanso-labs/kanso-ui-core to v0.10.8 ([#1203](https://github.com/kanso-labs/react-native-kanso-ui/issues/1203)) ([6a03f1a](https://github.com/kanso-labs/react-native-kanso-ui/commit/6a03f1ae139952bcc11df0ee4e6e87075386c208))
+
 ## [0.28.10](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.28.9...v0.28.10) (2026-12-24)
 
 
