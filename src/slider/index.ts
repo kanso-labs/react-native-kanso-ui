@@ -275,7 +275,10 @@ function shapeOf(state: SliderState): Shape {
  * Which way the strip runs, read from where its layout puts a marker with
  * `start: 0`: at its left edge left to right, and at its right edge right
  * to left, whether the app or a view around the slider set the direction.
- * Until the marker is laid out it is the app's direction.
+ * Until the marker is laid out it is the app's direction, which is already
+ * right for a slider in the app's own direction, left to right or right to
+ * left; a slider mounted inside a view that sets the other direction draws
+ * its first frame mirrored, until the marker's layout arrives.
  */
 function useDirection() {
   const [rtl, setRtl] = useState(I18nManager.isRTL)
