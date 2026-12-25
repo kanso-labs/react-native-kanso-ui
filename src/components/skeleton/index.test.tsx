@@ -9,7 +9,7 @@ import {
   jest,
 } from '@jest/globals'
 import { act, render, screen } from '@testing-library/react-native'
-import { StyleSheet, Text } from 'react-native'
+import { AccessibilityInfo, StyleSheet, Text } from 'react-native'
 import { getAnimatedStyle } from 'react-native-reanimated'
 
 import type { SkeletonBarSize } from '.'
@@ -158,6 +158,228 @@ describe('Skeleton', () => {
       mockReducedMotion = true
       await renderRows()
 
+      await advance(750)
+      expect(opacity()).toBe(1)
+      await advance(750)
+      expect(opacity()).toBe(1)
+    })
+  })
+
+  describe('the delay', () => {
+    it('draws nothing before the delay has passed', async () => {
+      await render(
+        <Skeleton delay={1000} testID="skeleton">
+          <Text>Label</Text>
+        </Skeleton>,
+      )
+
+      expect(screen.toJSON()).toBeNull()
+      await advance(999)
+      expect(screen.toJSON()).toBeNull()
+      expect(screen.queryByRole('progressbar')).toBeNull()
+      expect(screen.queryByTestId('skeleton')).toBeNull()
+    })
+
+    it('announces nothing before the delay, or after it', async () => {
+      const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility')
+      const announceWith = jest.spyOn(
+        AccessibilityInfo,
+        'announceForAccessibilityWithOptions',
+      )
+
+      await render(<Skeleton delay={1000} testID="skeleton" />)
+      await advance(1000)
+
+      // It is heard as the busy progress bar it draws, when a screen reader
+      // reaches it, and never as an announcement of its own.
+      expect(screen.getByRole('progressbar', { name: 'Loading' })).toBe(root())
+      expect(announce).not.toHaveBeenCalled()
+      expect(announceWith).not.toHaveBeenCalled()
+      announce.mockRestore()
+      announceWith.mockRestore()
+    })
+
+    it('draws one busy progress bar, named Loading, once it has passed', async () => {
+      await render(
+        <Skeleton delay={1000} testID="skeleton">
+          <Skeleton.Bar width="50%" />
+        </Skeleton>,
+      )
+      await advance(1000)
+
+      const [only, ...rest] = screen.getAllByRole('progressbar')
+
+      expect(rest).toHaveLength(0)
+      expect(only).toBe(root())
+      expect(root().props).toMatchObject({
+        accessible: true,
+        'aria-busy': true,
+        'aria-label': 'Loading',
+      })
+      expect(shapes().props).toMatchObject({
+        accessibilityElementsHidden: true,
+        importantForAccessibility: 'no-hide-descendants',
+      })
+    })
+
+    it('leaves no timer behind when it unmounts before the delay', async () => {
+      const set = jest.spyOn(globalThis, 'setTimeout')
+      const clear = jest.spyOn(globalThis, 'clearTimeout')
+      const { unmount } = await render(
+        <Skeleton delay={1000} testID="skeleton" />,
+      )
+      const index = set.mock.calls.findIndex(([, ms]) => ms === 1000)
+      const timer: unknown = set.mock.results[index]?.value
+
+      expect(timer).toBeDefined()
+      expect(clear).not.toHaveBeenCalledWith(timer)
+      await unmount()
+      expect(clear).toHaveBeenCalledWith(timer)
+      set.mockRestore()
+      clear.mockRestore()
+    })
+
+    it('waits again when it mounts again', async () => {
+      const { rerender } = await render(
+        <Skeleton delay={1000} key="first" testID="skeleton" />,
+      )
+
+      await advance(1000)
+      expect(screen.queryByTestId('skeleton')).not.toBeNull()
+
+      await rerender(<Skeleton delay={1000} key="second" testID="skeleton" />)
+      expect(screen.queryByTestId('skeleton')).toBeNull()
+      await advance(1000)
+      expect(screen.queryByTestId('skeleton')).not.toBeNull()
+    })
+
+    it.each([0, -1, Number.NaN])(
+      'draws in its first render for a delay of %d',
+      async (delay) => {
+        await render(<Skeleton delay={delay} testID="skeleton" />)
+
+        expect(screen.getByRole('progressbar', { name: 'Loading' })).toBe(
+          root(),
+        )
+      },
+    )
+
+    it('draws in its first render when no delay is given', async () => {
+      await render(<Skeleton testID="skeleton" />)
+
+      expect(screen.getByRole('progressbar', { name: 'Loading' })).toBe(root())
+    })
+
+    it('counts a longer delay, given while it waits, from the mount', async () => {
+      const { rerender } = await render(
+        <Skeleton delay={500} testID="skeleton" />,
+      )
+
+      await advance(300)
+      await rerender(<Skeleton delay={1000} testID="skeleton" />)
+      await advance(699)
+      expect(screen.queryByTestId('skeleton')).toBeNull()
+      await advance(1)
+      expect(screen.queryByTestId('skeleton')).not.toBeNull()
+    })
+
+    it('counts a shorter delay, given while it waits, from the mount', async () => {
+      const { rerender } = await render(
+        <Skeleton delay={1000} testID="skeleton" />,
+      )
+
+      await advance(300)
+      await rerender(<Skeleton delay={500} testID="skeleton" />)
+      await advance(199)
+      expect(screen.queryByTestId('skeleton')).toBeNull()
+      await advance(1)
+      expect(screen.queryByTestId('skeleton')).not.toBeNull()
+    })
+
+    it('draws at once for a shorter delay that has already passed', async () => {
+      const { rerender } = await render(
+        <Skeleton delay={1000} testID="skeleton" />,
+      )
+
+      await advance(600)
+      await rerender(<Skeleton delay={500} testID="skeleton" />)
+      await advance(0)
+      expect(screen.queryByTestId('skeleton')).not.toBeNull()
+    })
+
+    it('draws in the same render for a delay changed to 0', async () => {
+      const { rerender } = await render(
+        <Skeleton delay={1000} testID="skeleton" />,
+      )
+
+      await advance(300)
+      await rerender(<Skeleton delay={0} testID="skeleton" />)
+      expect(screen.queryByTestId('skeleton')).not.toBeNull()
+    })
+
+    it('stays drawn when the delay goes to 0 and back before a tick', async () => {
+      const { rerender } = await render(
+        <Skeleton delay={1000} testID="skeleton" />,
+      )
+
+      await advance(300)
+      await rerender(<Skeleton delay={0} testID="skeleton" />)
+      await rerender(<Skeleton delay={1000} testID="skeleton" />)
+      expect(screen.queryByTestId('skeleton')).not.toBeNull()
+    })
+
+    it.each([Infinity, 2 ** 32])(
+      'draws nothing a day into a delay of %d',
+      async (delay) => {
+        await render(<Skeleton delay={delay} testID="skeleton" />)
+        await advance(24 * 60 * 60 * 1000)
+        expect(screen.queryByTestId('skeleton')).toBeNull()
+      },
+    )
+
+    it('counts the delay on a clock a change of the date does not move', async () => {
+      const { rerender } = await render(
+        <Skeleton delay={1000} testID="skeleton" />,
+      )
+
+      await advance(300)
+      jest.setSystemTime(Date.now() + 60 * 60 * 1000)
+      await rerender(<Skeleton delay={500} testID="skeleton" />)
+      await advance(0)
+      expect(screen.queryByTestId('skeleton')).toBeNull()
+      await advance(200)
+      expect(screen.queryByTestId('skeleton')).not.toBeNull()
+    })
+
+    it('stays drawn when the delay grows after it has drawn', async () => {
+      const { rerender } = await render(
+        <Skeleton delay={500} testID="skeleton" />,
+      )
+
+      await advance(500)
+      await rerender(<Skeleton delay={5000} testID="skeleton" />)
+      await advance(0)
+      expect(screen.queryByTestId('skeleton')).not.toBeNull()
+      await advance(5000)
+      expect(screen.queryByTestId('skeleton')).not.toBeNull()
+    })
+
+    it('fades once it has drawn, starting from full opacity', async () => {
+      await render(<Skeleton delay={1000} testID="skeleton" />)
+      await advance(1000)
+      await advance(0)
+
+      expect(opacity()).toBeCloseTo(1, 2)
+      await advance(1500)
+      expect(opacity()).toBeCloseTo(0.6, 2)
+    })
+
+    it('holds at full opacity under reduced motion once it has drawn', async () => {
+      mockReducedMotion = true
+      await render(<Skeleton delay={1000} testID="skeleton" />)
+      await advance(1000)
+
+      expect(opacity()).toBe(1)
       await advance(750)
       expect(opacity()).toBe(1)
       await advance(750)

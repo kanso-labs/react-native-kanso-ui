@@ -1687,6 +1687,35 @@ A panel the reader opened needs none, so it is off by default.
   point out past its edge, and the scrolling content takes over the corner's
   clip.
 
+### Skeleton's delay
+
+`Skeleton` takes `delay`, how long to wait after it mounts before it draws, in
+milliseconds. A read that ends within it never shows a placeholder, so a fast
+screen does not flash one and swap it straight out.
+
+```tsx
+<Skeleton delay={1000}>
+  <Skeleton.Row leading={<Skeleton.Circle />} lines={2}>
+    <Skeleton.Bar size="md" width="60%" />
+    <Skeleton.Bar width="40%" />
+  </Skeleton.Row>
+</Skeleton>
+```
+
+- **Before the delay:** it renders nothing: no shapes, no progress bar, and so
+  nothing for a screen reader to find or announce.
+- **After it:** it draws as it does with no delay, one busy progress bar named
+  "Loading" in the locale, with its shapes hidden from screen readers, and the
+  fade starts then. Reduced motion holds the fade still, as ever; it leaves the
+  wait alone, since waiting is not motion.
+- **It counts from the mount.** A skeleton mounted again waits again, and one
+  unmounted before its delay leaves no timer behind. A `delay` changed while it
+  waits is counted from that same mount, so one that has already passed draws it
+  at once; once drawn it stays drawn.
+- **The default is `0`.** `0` or less draws in the first render, as before.
+- **What the screen already knows stays outside it**, as real text, such as the
+  title in the AppBar or a section heading, so it is there from the start.
+
 ### Upgrading to a product's own colour
 
 From 0.20.0 the library carries no product's colours. `ThemeScope`'s `product`

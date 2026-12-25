@@ -42,7 +42,7 @@ import { useForcedColors } from '../../field/contrast'
 import { CloseGlyph, ErrorGlyph } from '../../glyphs'
 import { useWindowSizeClass } from '../../hooks/useWindowSizeClass'
 import { useMessages } from '../../i18n/provider'
-import { useReducedMotion, useReduceMotion } from '../../motion'
+import { useReducedMotion, useReduceMotion, whenFinished } from '../../motion'
 import { Overlay } from '../../overlay'
 import { TARGET_SIZE } from '../../press'
 import { useScreenReader } from '../../screen-reader'
@@ -681,17 +681,19 @@ function SnackbarStrip({
     if (!leaving) {
       return undefined
     }
+    const gone = whenFinished(1, onGone)
     remaining.set(
-      withTiming(0, {
-        duration: motion.durationShort2,
-        easing: Easing.bezier(...motion.easingEmphasizedAccelerate),
-        reduceMotion: motionMode,
-      }),
+      withTiming(
+        0,
+        {
+          duration: motion.durationShort2,
+          easing: Easing.bezier(...motion.easingEmphasizedAccelerate),
+          reduceMotion: motionMode,
+        },
+        gone.onFinish,
+      ),
     )
-    const timer = setTimeout(onGone, motion.durationShort2)
-    return () => {
-      clearTimeout(timer)
-    }
+    return gone.cancel
   }, [leaving, motion, motionMode, onGone, remaining])
 
   useEffect(() => {

@@ -1,9 +1,12 @@
+import type { AnimationCallback } from 'react-native-reanimated'
+
 import { useSyncExternalStore } from 'react'
 import { AccessibilityInfo } from 'react-native'
 import {
   ReduceMotion,
   useReducedMotion as useReducedMotionAtLaunch,
 } from 'react-native-reanimated'
+import { scheduleOnRN } from 'react-native-worklets'
 
 // Whether the platform asks for reduced motion, as it is now. Reanimated reads
 // the setting once, as the app starts: its `useReducedMotion()` returns that
@@ -82,4 +85,48 @@ function useReduceMotion(): ReduceMotion {
   return now ? ReduceMotion.Always : ReduceMotion.Never
 }
 
-export { useReducedMotion, useReduceMotion }
+/**
+ * Runs `then` once each of `count` animations has run to its end, for a
+ * surface that leaves the tree, or settles, when its exit has been drawn.
+ * Hand `onFinish` to each animation as its callback, and call `cancel` from
+ * the effect's cleanup.
+ *
+ * The end is the animation's own callback, which Reanimated calls on the UI
+ * thread once it has applied the last value, so the surface stays until
+ * then however late that thread's frames run, and `scheduleOnRN` hands the
+ * call to the JavaScript thread. A timer of the exit's duration would run on
+ * the JavaScript thread's clock instead, which knows nothing of the frames
+ * drawn, and could take the surface away before its last frames, or hold it
+ * after them when the timer fires late. Under reduced motion Reanimated ends
+ * the animation on its first frame, and calls the callback then.
+ *
+ * An animation that is replaced or stopped calls its callback too, with
+ * `finished` false, and that counts as its end. A surface that opens again
+ * before its exit ends has called `cancel` by then, from the effect's
+ * cleanup, so it stays. Anything else that takes the value over mid-exit,
+ * such as a drag that settles as the sheet closes, would otherwise hold a
+ * closed surface in the tree for good.
+ */
+function whenFinished(count: number, then: () => void) {
+  let left = count
+  let live = true
+  const finish = () => {
+    left -= 1
+    if (left === 0 && live) {
+      then()
+    }
+  }
+  const onFinish: AnimationCallback = () => {
+    'worklet'
+    scheduleOnRN(finish)
+  }
+
+  return {
+    cancel: () => {
+      live = false
+    },
+    onFinish,
+  }
+}
+
+export { useReducedMotion, useReduceMotion, whenFinished }
