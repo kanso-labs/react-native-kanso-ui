@@ -7,6 +7,7 @@ import type {
 } from 'react-native'
 import type { AnimatedStyle } from 'react-native-reanimated'
 
+import { useEffect, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedStyle } from 'react-native-reanimated'
 
@@ -43,10 +44,31 @@ import { composeStyles, themedStyles } from '../../theme/styles'
 // busy progress bar named by `aria-label`, or by the library's own word for
 // loading in the locale, as LoadingIndicator is. What it holds is hidden from
 // screen readers on every platform, so nothing inside is read past it.
+//
+// **It can wait before it draws.** A read that ends within a second needs no
+// placeholder: the reader's train of thought holds for that long, and a
+// skeleton flashed and swapped out at once reads as a flicker. With `delay`
+// the skeleton draws nothing for that many milliseconds after it mounts, so a
+// screen reader finds nothing either, and then draws and fades, and is heard
+// as one "Loading" when a screen reader reaches it, as it is with none. The
+// milliseconds count from the mount, on the monotonic clock
+// `performance.now()` reads, so a change to the device's clock moves no
+// wait, and a skeleton mounted again waits again. A `delay` changed while it
+// waits is counted from that same mount, so a shorter one that has already
+// passed draws it at once. Once drawn it stays drawn whatever `delay` turns
+// into, a `delay` of 0 included. A wait longer than a timer can hold, about
+// 24.8 days, `Infinity` among them, waits that long rather than overflowing
+// the timer, which would draw at once. The fade starts when it draws, and reduced motion holds it still then
+// as it does with no delay: waiting is not motion, so reduced motion leaves
+// the wait alone.
 
 // A cycle of the fade: 1.5 seconds down to 60%, and 1.5 back.
 const FADE_MS = 3000
 const FADED = 0.6
+
+// The longest wait a timer holds: a longer one overflows the 32-bit count
+// `setTimeout` keeps and fires at once.
+const LONGEST_WAIT_MS = 2 ** 31 - 1
 
 // The bars' heights, by what each stands in for.
 const BAR_HEIGHTS = {
@@ -82,6 +104,13 @@ type SkeletonProps = Omit<ViewProps, 'children' | 'style'> & {
   readonly 'aria-label'?: string
   /** The shapes: `Skeleton.Row`s, or bars and circles of the call site's. */
   readonly children?: ReactNode
+  /**
+   * How long to wait after it mounts before drawing, in milliseconds. Until
+   * then it renders nothing, so nothing is announced either. `0` or less
+   * draws at once.
+   * @default 0
+   */
+  readonly delay?: number
   readonly ref?: Ref<ComponentRef<typeof View>>
   readonly style?: StyleProp<ViewStyle>
 }
@@ -129,29 +158,13 @@ const stylesOf = themedStyles(({ colors, radii, sizing, spacing }) =>
   }),
 )
 
-/**
- * The shape of what is being read, drawn at once in its place: rows of bars
- * and circles, fading gently, that a screen reader hears as one "Loading".
- *
- * ```tsx
- * <Skeleton>
- *   <Skeleton.Row leading={<Skeleton.Circle />} lines={2}>
- *     <Skeleton.Bar size="md" width="60%" />
- *     <Skeleton.Bar width="40%" />
- *   </Skeleton.Row>
- * </Skeleton>
- * ```
- *
- * Draw it where the content will be, in its place rather than over it, and
- * swap it for the content once that is read. `style`, `ref` and `testID`
- * land on its own view.
- */
-function Skeleton({
+/** The skeleton once its delay has passed: its own view and the fade. */
+function DrawnSkeleton({
   'aria-label': ariaLabel,
   children,
   style,
   ...props
-}: SkeletonProps) {
+}: Omit<SkeletonProps, 'delay'>) {
   const messages = useMessages()
   const reduceMotion = useReducedMotion()
   const clock = useLoop(FADE_MS, !reduceMotion)
@@ -178,6 +191,62 @@ function Skeleton({
       <View {...HIDDEN}>{children}</View>
     </Animated.View>
   )
+}
+
+/**
+ * The shape of what is being read, drawn at once in its place: rows of bars
+ * and circles, fading gently, that a screen reader hears as one "Loading".
+ *
+ * ```tsx
+ * <Skeleton delay={1000}>
+ *   <Skeleton.Row leading={<Skeleton.Circle />} lines={2}>
+ *     <Skeleton.Bar size="md" width="60%" />
+ *     <Skeleton.Bar width="40%" />
+ *   </Skeleton.Row>
+ * </Skeleton>
+ * ```
+ *
+ * Draw it where the content will be, in its place rather than over it, and
+ * swap it for the content once that is read. What the screen already knows,
+ * such as its title, goes outside it as real text. `delay` keeps it from
+ * drawing for a read that ends sooner. `style`, `ref` and `testID` land on
+ * its own view.
+ */
+function Skeleton({ delay = 0, ...props }: SkeletonProps) {
+  const [waited, setWaited] = useState(!(delay > 0))
+  // When the skeleton mounted, which every `delay` it is given counts from.
+  const mountedAt = useRef<number | undefined>(undefined)
+
+  // A `delay` of 0 or less draws in the render that gives it, rather than a
+  // timer's tick later, and is recorded at once, so a longer `delay` given
+  // before that tick leaves it drawn.
+  if (!waited && !(delay > 0)) {
+    setWaited(true)
+  }
+
+  useEffect(() => {
+    mountedAt.current = performance.now()
+  }, [])
+
+  useEffect(() => {
+    if (waited) {
+      return undefined
+    }
+    const now = performance.now()
+    const left = delay - (now - (mountedAt.current ?? now))
+    const timer = setTimeout(
+      () => {
+        setWaited(true)
+      },
+      Math.min(Math.max(left, 0), LONGEST_WAIT_MS),
+    )
+
+    return () => {
+      clearTimeout(timer)
+    }
+  }, [delay, waited])
+
+  return waited || !(delay > 0) ? <DrawnSkeleton {...props} /> : null
 }
 
 /** A bar standing in for a line of text, at the width the call site gives. */
