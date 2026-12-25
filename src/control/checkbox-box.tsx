@@ -15,6 +15,7 @@ import { useReducedMotion, useReduceMotion } from '../motion'
 import { withOpacity } from '../theme/color'
 import { useTheme } from '../theme/scope'
 import { composeStyles } from '../theme/styles'
+import { useShown } from './shown'
 
 // The box Kanso's Checkbox page draws (`k-check`), apart from the press
 // around it: Checkbox draws it inside its state layer, and a list row that
@@ -30,6 +31,13 @@ import { composeStyles } from '../theme/styles'
 // checked, is `critical`, Kanso's error colour, with the tick in
 // `on-critical`. The corner is a literal: Kanso's page gives 6dp, a step the
 // shape scale does not carry.
+//
+// A change of state moves together: the fill and the edge ease, and the mark
+// fades and grows in, or shrinks and fades out, with them, over
+// `durationShort2` on the standard curve, and at once under reduced motion,
+// as web's does. Each mark is a view of its own, one over the other, so a box
+// moving between checked and indeterminate crosses from one to the other, and
+// one being cleared fades out the mark it had.
 
 /** Which pair of colours the box is drawn in. */
 type CheckboxTone = 'error' | 'marked' | 'unmarked'
@@ -40,6 +48,9 @@ const BOX_SIZE = 20
 const BOX_CORNER = 6
 const BOX_RULE = 2
 const GLYPH_SIZE = 18
+
+// A hidden mark's scale, which it grows from and shrinks to.
+const MARK_FROM = 0.5
 
 const styles = StyleSheet.create({
   box: {
@@ -80,20 +91,24 @@ function CheckboxBox({
     tone: tone ?? (marked ? 'marked' : 'unmarked'),
   })
   const box = useBoxColors(paint)
-  const Glyph = isIndeterminate
-    ? IndeterminateGlyph
-    : isSelected
-      ? CheckGlyph
-      : null
 
   return (
     <>
       <Animated.View
         style={composeStyles<AnimatedStyle<ViewStyle>>(styles.box, box)}
       />
-      {Glyph === null ? null : (
-        <Glyph color={paint.glyph} size={GLYPH_SIZE} style={glyphAt(within)} />
-      )}
+      <Mark
+        color={paint.glyph}
+        glyph={CheckGlyph}
+        shown={isSelected && !isIndeterminate}
+        within={within}
+      />
+      <Mark
+        color={paint.glyph}
+        glyph={IndeterminateGlyph}
+        shown={isIndeterminate}
+        within={within}
+      />
     </>
   )
 }
@@ -112,6 +127,45 @@ function glyphAt(within: number): ViewStyle {
 
   glyphs.set(within, style)
   return style
+}
+
+/** One of the box's marks, which fades and grows in while it is shown. */
+function Mark({
+  color,
+  glyph: Glyph,
+  shown,
+  within,
+}: {
+  readonly color: string
+  readonly glyph: typeof CheckGlyph
+  readonly shown: boolean
+  readonly within: number
+}) {
+  const { drawn, progress } = useShown(shown)
+  const motionStyle = useAnimatedStyle(() => {
+    'worklet'
+    const grown = progress.get()
+
+    return {
+      opacity: grown,
+      transform: [{ scale: MARK_FROM + (1 - MARK_FROM) * grown }],
+    }
+  })
+
+  if (!drawn) {
+    return null
+  }
+
+  return (
+    <Animated.View
+      style={composeStyles<AnimatedStyle<ViewStyle>>(
+        glyphAt(within),
+        motionStyle,
+      )}
+    >
+      <Glyph color={color} size={GLYPH_SIZE} />
+    </Animated.View>
+  )
 }
 
 /**

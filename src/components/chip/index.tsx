@@ -15,8 +15,8 @@ import {
   ChipLabel,
   measureThen,
   paintOf,
-  reserveOf,
   targetOf,
+  useCheck,
   useEasedColors,
 } from '../../chip'
 import { stylesOf } from '../../chip/styles'
@@ -218,6 +218,12 @@ function Chip({
     selected: action.selected,
   })
   const eased = useEasedColors(paint)
+  const check = useCheck({
+    icon,
+    removable: false,
+    selectable: isToggle,
+    selected: action.selected,
+  })
 
   const feedback = usePressFeedback({
     color: paint.layer,
@@ -246,20 +252,22 @@ function Chip({
       onPress={action.onPress}
       style={composeStyles<AnimatedStyle<ViewStyle>>(
         stylesOf(theme).pill,
-        reserveOf(theme, {
-          icon,
-          removable: false,
-          selectable: isToggle,
-          selected: action.selected,
-        }),
         eased.container,
         feedback.ring,
         style,
       )}
     >
       {feedback.layer}
-      <ChipGlyph color={paint.glyph} icon={icon} selected={action.selected} />
-      <ChipLabel color={eased.label}>{children}</ChipLabel>
+      <ChipGlyph
+        check={check}
+        disabled={isDisabled}
+        icon={icon}
+        selectable={isToggle}
+        selected={action.selected}
+      />
+      <ChipLabel color={eased.label} shift={check.label}>
+        {children}
+      </ChipLabel>
     </AnimatedPressable>
   )
 }

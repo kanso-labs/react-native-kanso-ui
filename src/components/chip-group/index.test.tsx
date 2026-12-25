@@ -25,7 +25,15 @@ import { withOpacity } from '../../theme/color'
 import { scopeFor } from '../../theme/scope'
 
 const { theme } = scopeFor('light', {})
-const { colors, radii, sizing, spacing, stateLayerOpacity, typography } = theme
+const {
+  colors,
+  motion,
+  radii,
+  sizing,
+  spacing,
+  stateLayerOpacity,
+  typography,
+} = theme
 
 const DISABLED_CONTENT = withOpacity(
   colors.ink,
@@ -54,6 +62,14 @@ async function advance(milliseconds: number) {
   await act(() => {
     jest.advanceTimersByTime(milliseconds)
   })
+}
+
+// How opaque the check in a chip's slot is, or nothing before it is drawn.
+function checkOf(name: string) {
+  const check = glyphOf(name)?.children.at(0)
+  return check === undefined
+    ? undefined
+    : getAnimatedStyle(child(check)).opacity
 }
 
 function child(element: null | TestNode | undefined) {
@@ -96,7 +112,7 @@ function emptyState() {
   return <Text>Empty state</Text>
 }
 
-// The glyph slot before a chip's label, while one is drawn.
+// The glyph slot before a chip's label, where it has one.
 function glyphOf(name: string) {
   const pill = chip(name)
   const slot = pill.children.at(1)
@@ -658,12 +674,22 @@ describe('ChipGroup', () => {
       )
 
       expect(pathsIn(child(glyphOf('Second item')))).toEqual([checkPath])
-      expect(glyphOf('First item')).toBeUndefined()
+      expect(checkOf('First item')).toBeUndefined()
 
       await fireEvent.press(chip('First item'), PRESS)
+      await advance(motion.durationShort2 / 2)
 
+      // One fades in as the other fades out.
       expect(pathsIn(child(glyphOf('First item')))).toEqual([checkPath])
-      expect(glyphOf('Second item')).toBeUndefined()
+      expect(checkOf('First item')).toBeGreaterThan(0)
+      expect(checkOf('First item')).toBeLessThan(1)
+      expect(checkOf('Second item')).toBeGreaterThan(0)
+      expect(checkOf('Second item')).toBeLessThan(1)
+
+      await advance(motion.durationShort2)
+
+      expect(checkOf('First item')).toBe(1)
+      expect(checkOf('Second item')).toBe(0)
     })
 
     it("draws its icon in the label's ink, giving its place to the check", async () => {
@@ -687,8 +713,8 @@ describe('ChipGroup', () => {
       expect(pathsIn(child(glyphOf('Second item')))).toEqual([checkPath])
     })
 
-    // A selectable chip keeps the check's room either side of its label
-    // while it draws no check: (18 - 2 + 6) / 2 a side.
+    // A selectable chip keeps the check's slot while it draws no check, and
+    // its label back by half of it: (18 - 2 + 6) / 2.
     it("draws Kanso's pill, keeping the check's room, and its label in body small on one line", async () => {
       await render(<Group selectionMode="multiple" />)
 
@@ -696,9 +722,17 @@ describe('ChipGroup', () => {
         borderRadius: radii.kansoPill,
         borderWidth: 1,
         minHeight: sizing.kansoControlSm,
-        paddingHorizontal: spacing.kansoMd + 11,
+        paddingHorizontal: spacing.kansoMd,
+      })
+      expect(styleOf(child(glyphOf('First item')))).toMatchObject({
+        marginStart: -2,
+        width: 18,
       })
       const text = screen.getByText('First item')
+      await advance(0)
+      expect(getAnimatedStyle(text)).toMatchObject({
+        transform: [{ translateX: -11 }],
+      })
       expect(text.props.numberOfLines).toBe(1)
       expect(styleOf(text)).toMatchObject({
         fontSize: typography.tBodySmallSize,
@@ -782,8 +816,15 @@ describe('ChipGroup', () => {
       })
       expect(styleOf(chip('First item'))).toMatchObject({
         paddingEnd: spacing.kansoXs + 24 + 6,
-        paddingStart: spacing.kansoMd + 22,
       })
+      expect(styleOf(child(glyphOf('First item')))).toMatchObject({
+        marginStart: -2,
+        width: 18,
+      })
+      await advance(0)
+      expect(
+        getAnimatedStyle(screen.getByText('First item')),
+      ).not.toHaveProperty('transform')
     })
 
     it('is centred down the pill by the chip, not by a percentage, which Yoga reads against the row', async () => {
