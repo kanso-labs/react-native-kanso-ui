@@ -5,7 +5,13 @@ import type { SliderState } from 'react-stately/useSliderState'
 
 import { NumberFormatter } from '@internationalized/number'
 import { useState } from 'react'
-import { Text as NativeText, Platform, StyleSheet, View } from 'react-native'
+import {
+  I18nManager,
+  Text as NativeText,
+  Platform,
+  StyleSheet,
+  View,
+} from 'react-native'
 import {
   GestureDetector,
   GestureHandlerRootView,
@@ -239,11 +245,26 @@ const VERTICAL_HEIGHT = 240
 // them on web.
 const RANGE_JOIN = ' – '
 
+// The track's own part, the whole of its length.
+const WHOLE: Part = { active: false, end: 0, name: 'track', start: 0 }
+
 // Hoisted so a slider without stops hands its stops one stable array, which
 // is what react-perf's no-new-array-as-prop is after.
 const NO_STEPS: readonly number[] = []
 
 const styles = StyleSheet.create({
+  // The accent part, a plain strip across the track, its ends placed by
+  // `useActiveEnds`.
+  accent: {
+    bottom: 0,
+    position: 'absolute',
+    top: 0,
+  },
+  accentVertical: {
+    end: 0,
+    position: 'absolute',
+    start: 0,
+  },
   // What a press is read along: the whole of the track's strip.
   area: {
     flexGrow: 1,
@@ -267,8 +288,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
-  // A part of the track, placed along it from its logical edges.
+  // The track, placed along the strip from its logical edges, clipping the
+  // accent part inside it to its round ends.
   part: {
+    overflow: 'hidden',
     position: 'absolute',
   },
   // A slider fills the width it is given, as web's does.
@@ -400,19 +423,21 @@ function focusVisibleOn(target: unknown): boolean {
 // thumb, and the thumb.
 function Handle({
   index,
+  length,
   name,
   shown,
   state,
   vertical,
 }: {
   readonly index: number
+  readonly length: number
   readonly name: string | undefined
   readonly shown: SharedValue<readonly number[]>
   readonly state: SliderState
   readonly vertical: boolean
 }) {
   const theme = useTheme()
-  const seat = useSeatStyle(shown, index, vertical)
+  const seat = useSeatStyle(shown, index, vertical, length)
   const own = stylesOf(theme)
   // Whether the thumb has focus from the keyboard, under React Native Web.
   const [focusVisible, setFocusVisible] = useState(false)
@@ -630,7 +655,7 @@ function Slider({
     testID,
     vertical,
   })
-  const activeEnds = useActiveEnds(shown, vertical)
+  const activeEnds = useActiveEnds(shown, vertical, length)
 
   if (size !== 'xs') {
     warnDeprecated(
@@ -666,17 +691,22 @@ function Slider({
       <GestureHandlerRootView style={stripOf(vertical)}>
         <GestureDetector gesture={gesture}>
           <View onLayout={lengthTo(setLength, vertical)} style={styles.area}>
-            {parts.map((part) => (
+            <View
+              style={composeStyles<ViewStyle>(
+                styles.part,
+                partColourOf(own, false, isDisabled),
+                placementOf(vertical),
+                endsOf(WHOLE, vertical),
+              )}
+            >
               <Animated.View
-                key={part.name}
                 style={composeStyles<AnimatedStyle<ViewStyle>>(
-                  styles.part,
-                  partColourOf(own, part.active, isDisabled),
-                  placementOf(vertical),
-                  part.active ? activeEnds : endsOf(part, vertical),
+                  vertical ? styles.accentVertical : styles.accent,
+                  partColourOf(own, true, isDisabled),
+                  activeEnds,
                 )}
               />
-            ))}
+            </View>
             {showStops ? (
               <Stops
                 isDisabled={isDisabled}
@@ -691,6 +721,7 @@ function Slider({
                 index={index}
                 // oxlint-disable-next-line react/no-array-index-key -- a thumb's position is its identity
                 key={index}
+                length={length}
                 name={nameOf(thumbLabels?.[index], group)}
                 shown={shown}
                 state={state}
@@ -800,18 +831,42 @@ function stripOf(vertical: boolean): ViewStyle {
 // Where the accent part's ends lie, from the handles as they are drawn, so
 // the part follows a drag on the UI thread with them: from the start up to
 // the handle, or between a range's two handles.
+//
+// Once the track's `length` is measured, the part keeps the track's whole
+// length and a scale along it narrows it to its share, with a translation
+// that centres it between its ends. Neither is a layout change, so a React
+// commit does not pause them. The part has no corners of its own: the
+// track's round ends clip its start, and the thumbs cover the ends that meet
+// them. A translation is not mirrored under a right-to-left layout, so it
+// runs the other way there. Before the first layout the ends are placed by a
+// share of the track instead.
 function useActiveEnds(
   shown: SharedValue<readonly number[]>,
   vertical: boolean,
+  length: number,
 ) {
+  const direction = I18nManager.isRTL ? -1 : 1
   return useAnimatedStyle(() => {
     'worklet'
     const fractions = shown.get()
     const first = fractions.length > 1 ? (fractions[0] ?? 0) : 0
     const last = fractions[fractions.length - 1] ?? 0
-    const start = `${first * 100}%`
-    const end = `${(1 - last) * 100}%`
-    return vertical ? { bottom: start, top: end } : { end, start }
+    const measured = length > 0
+    const start = measured ? 0 : `${first * 100}%`
+    const end = measured ? 0 : `${(1 - last) * 100}%`
+    const share = measured ? last - first : 1
+    const off = measured ? ((first + last) / 2 - 0.5) * length : 0
+    return vertical
+      ? {
+          bottom: start,
+          top: end,
+          transform: [{ translateY: -off }, { scaleY: share }],
+        }
+      : {
+          end,
+          start,
+          transform: [{ translateX: off * direction }, { scaleX: share }],
+        }
   })
 }
 
