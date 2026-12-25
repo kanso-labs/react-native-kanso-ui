@@ -251,6 +251,16 @@ function sized(width: number, height = width): TestInstance {
   return first
 }
 
+// A slider's 6dp track, and the accent part inside it.
+function sliderParts() {
+  const track = hosts().find((node) => look(node).height === 6)
+  const filled = track?.children.at(0)
+  return {
+    filled: filled === undefined ? undefined : view(filled),
+    track,
+  }
+}
+
 // What a host view is styled with, as Testing Library hands its props.
 function styleOf(element: {
   props: { style?: StyleProp<TextStyle & ViewStyle> }
@@ -600,11 +610,11 @@ describe.each(SCHEMES)(
 
       it("draws a slider's filled track and thumb", async () => {
         await drawn(scheme, product, <Slider defaultValue={40} label="Label" />)
-        const parts = hosts().filter((node) => look(node).height === 6)
-        const filled = parts.at(-1)
+        const { filled, track } = sliderParts()
         const thumb = look(sized(24))
 
-        expect(parts).toHaveLength(2)
+        expect(track).toBeDefined()
+        expect(filled).toBeDefined()
         expect(
           contrastOf(
             filled === undefined ? undefined : look(filled).backgroundColor,
@@ -680,7 +690,7 @@ describe.each(['light', 'dark'] as const)(
 
     it("fills a slider's track with the accent", async () => {
       await drawn(scheme, PRODUCT, <Slider defaultValue={40} label="Label" />)
-      const filled = hosts().findLast((node) => look(node).height === 6)
+      const { filled } = sliderParts()
 
       expect(
         composite(

@@ -5,7 +5,7 @@ import type { Color, ColorChannel, ColorSpace } from 'react-stately'
 import type { ColorSliderState } from 'react-stately/useColorSliderState'
 
 import { useId, useState } from 'react'
-import { I18nManager, Text as NativeText, StyleSheet, View } from 'react-native'
+import { Text as NativeText, StyleSheet, View } from 'react-native'
 import {
   GestureDetector,
   GestureHandlerRootView,
@@ -24,6 +24,7 @@ import {
   adjustOf,
   lengthTo,
   seats,
+  useDirection,
   useSeatStyle,
   useTrackGesture,
 } from '../../slider'
@@ -275,14 +276,16 @@ function ColorSlider({
   const outputRole = useTypeRole('bodySmall')
   const [length, setLength] = useState(0)
   const vertical = orientation === 'vertical'
+  const { onLayout: directionTo, rtl } = useDirection()
   const { gesture, shown } = useTrackGesture({
     isDisabled,
     length,
+    rtl,
     state,
     testID,
     vertical,
   })
-  const seat = useSeatStyle(shown, 0, vertical)
+  const seat = useSeatStyle(shown, 0, vertical, rtl)
   const display = state.getDisplayColor()
 
   return (
@@ -338,29 +341,38 @@ function ColorSlider({
               )}
             >
               {channel === 'alpha' ? <Chequer /> : null}
-              <Gradient stops={stopsOf(state, channel)} vertical={vertical} />
+              <Gradient
+                reversed={!vertical && rtl}
+                stops={stopsOf(state, channel)}
+                vertical={vertical}
+              />
             </View>
+            <View onLayout={directionTo} style={seats.marker} />
             <Animated.View
-              accessibilityActions={ADJUSTABLE}
-              accessible
-              aria-disabled={isDisabled}
-              aria-label={
-                label ??
-                ariaLabel ??
-                state.value.getChannelName(channel, locale)
-              }
-              aria-valuemax={state.getThumbMaxValue(0)}
-              aria-valuemin={state.getThumbMinValue(0)}
-              aria-valuenow={state.getThumbValue(0)}
-              aria-valuetext={valueTextOf(state, channel, locale)}
-              onAccessibilityAction={adjustOf(state, 0)}
-              role="slider"
               style={composeStyles<AnimatedStyle<ViewStyle>>(
-                vertical ? seats.seatVertical : seats.seat,
+                seats.carrier,
                 seat,
               )}
             >
-              <ColorThumb color={display} dragging={state.isDragging} />
+              <View
+                accessibilityActions={ADJUSTABLE}
+                accessible
+                aria-disabled={isDisabled}
+                aria-label={
+                  label ??
+                  ariaLabel ??
+                  state.value.getChannelName(channel, locale)
+                }
+                aria-valuemax={state.getThumbMaxValue(0)}
+                aria-valuemin={state.getThumbMinValue(0)}
+                aria-valuenow={state.getThumbValue(0)}
+                aria-valuetext={valueTextOf(state, channel, locale)}
+                onAccessibilityAction={adjustOf(state, 0)}
+                role="slider"
+                style={vertical ? seats.seatVertical : seats.seat}
+              >
+                <ColorThumb color={display} dragging={state.isDragging} />
+              </View>
             </Animated.View>
           </View>
         </GestureDetector>
@@ -371,18 +383,20 @@ function ColorSlider({
 
 // The channel along the strip: the stops, evenly spaced, from the strip's
 // start, or from its bottom standing up. Each is drawn opaque at its own
-// opacity, since a gradient's stops take the two apart.
+// opacity, since a gradient's stops take the two apart. `reversed` runs it
+// from the right, for a right-to-left strip.
 function Gradient({
+  reversed,
   stops,
   vertical,
 }: {
+  readonly reversed: boolean
   readonly stops: readonly Color[]
   readonly vertical: boolean
 }) {
   // A gradient is found by its id, which has to be unique in the page under
   // React Native Web, as the chequer's pattern is.
   const id = `channel${useId()}`
-  const reversed = !vertical && I18nManager.isRTL
 
   return (
     <Svg {...HIDDEN} height="100%" style={StyleSheet.absoluteFill} width="100%">

@@ -8,7 +8,7 @@ import type {
 import type { SharedValue } from 'react-native-reanimated'
 import type { SliderState } from 'react-stately/useSliderState'
 
-import { useLayoutEffect, useMemo } from 'react'
+import { useLayoutEffect, useMemo, useState } from 'react'
 import { I18nManager, StyleSheet } from 'react-native'
 import { Gesture } from 'react-native-gesture-handler'
 import { useAnimatedStyle, useSharedValue } from 'react-native-reanimated'
@@ -39,19 +39,42 @@ const ADJUSTABLE: readonly AccessibilityActionInfo[] = [
 ]
 
 const seats = StyleSheet.create({
-  // Where a handle sits: a frame the target's width, centred on the value,
-  // across the whole strip, with the handle centred in it.
+  // What carries a handle along the track: a view the track's own length,
+  // over the whole strip, which `useSeatStyle` translates by a percentage of
+  // that length. It takes no touch of its own.
+  carrier: {
+    bottom: 0,
+    end: 0,
+    pointerEvents: 'box-none',
+    position: 'absolute',
+    start: 0,
+    top: 0,
+  },
+  // A zero-sized view at the strip's start edge, which `useDirection` reads
+  // the layout's direction from.
+  marker: {
+    height: 0,
+    position: 'absolute',
+    start: 0,
+    top: 0,
+    width: 0,
+  },
+  // Where a handle sits in its carrier: a frame the target's width, centred
+  // on the carrier's start, or its bottom standing up, across the whole
+  // strip, with the handle centred in it.
   seat: {
     alignItems: 'center',
     bottom: 0,
     justifyContent: 'center',
     marginStart: -TARGET / 2,
     position: 'absolute',
+    start: 0,
     top: 0,
     width: TARGET,
   },
   seatVertical: {
     alignItems: 'center',
+    bottom: 0,
     end: 0,
     height: TARGET,
     justifyContent: 'center',
@@ -249,18 +272,43 @@ function shapeOf(state: SliderState): Shape {
 }
 
 /**
+ * Which way the strip runs, read from where its layout puts a marker with
+ * `start: 0`: at its left edge left to right, and at its right edge right
+ * to left, whether the app or a view around the slider set the direction.
+ * Until the marker is laid out it is the app's direction.
+ */
+function useDirection() {
+  const [rtl, setRtl] = useState(I18nManager.isRTL)
+  const onLayout = ({ nativeEvent }: LayoutChangeEvent) => {
+    setRtl(nativeEvent.layout.x > 0)
+  }
+  return { onLayout, rtl }
+}
+
+/**
  * Where a handle sits along the track, read from `shown` on the UI thread, so
- * it follows a drag whatever the JavaScript thread is doing.
+ * it follows a drag whatever the JavaScript thread is doing: its carrier,
+ * which is the track's length, translated by the fraction of that length,
+ * toward the end, or up standing up. A translation goes by the screen's
+ * left and right rather than the layout's start and end, so it is mirrored
+ * right to left. The style holds `transform` alone, a non-layout prop:
+ * no frame is a Yoga layout, and with Reanimated's synchronous UI props
+ * flags on it is written straight to the view. A percentage is resolved
+ * against the carrier's size where the view is drawn, so a track that
+ * resizes keeps its handle in place in the same layout pass.
  */
 function useSeatStyle(
   shown: SharedValue<readonly number[]>,
   index: number,
   vertical: boolean,
+  rtl: boolean,
 ) {
   return useAnimatedStyle(() => {
     'worklet'
-    const place = `${(shown.get()[index] ?? 0) * 100}%`
-    return vertical ? { bottom: place } : { start: place }
+    const share = (shown.get()[index] ?? 0) * 100
+    return vertical
+      ? { transform: [{ translateY: `${-share}%` }] }
+      : { transform: [{ translateX: `${rtl ? -share : share}%` }] }
   })
 }
 
@@ -289,12 +337,14 @@ function useSeatStyle(
 function useTrackGesture({
   isDisabled,
   length,
+  rtl,
   state,
   testID,
   vertical,
 }: {
   readonly isDisabled: boolean
   readonly length: number
+  readonly rtl: boolean
   readonly state: SliderState
   readonly testID: string | undefined
   readonly vertical: boolean
@@ -306,7 +356,6 @@ function useTrackGesture({
   const shape = useSharedValue<Shape>(shapeOf(state))
   const shown = useSharedValue<readonly number[]>(fractionsOf(state))
   const latest = useLatest({ state })
-  const rtl = I18nManager.isRTL
   const settled = !state.values.some((_, index) => state.isThumbDragging(index))
   const nextShape = shapeOf(state)
   const nextShown = fractionsOf(state)
@@ -466,6 +515,7 @@ export {
   percentOf,
   seats,
   SLOP_RANGE,
+  useDirection,
   useSeatStyle,
   useTrackGesture,
 }

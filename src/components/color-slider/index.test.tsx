@@ -12,10 +12,12 @@ import {
   fireGestureHandler,
   getByGestureTestId,
 } from 'react-native-gesture-handler/jest-utils'
+import { getAnimatedStyle } from 'react-native-reanimated'
 import { parseColor } from 'react-stately'
 
 import { ColorSlider } from '.'
 import { I18nProvider } from '../../i18n/provider'
+import { animatedKeysOf } from '../../testing/animated'
 import { scopeFor } from '../../theme/scope'
 
 const { theme } = scopeFor('light', {})
@@ -57,6 +59,21 @@ async function ask(actionName: string) {
   await fireEvent(screen.getByRole('slider'), 'accessibilityAction', {
     nativeEvent: { actionName },
   })
+}
+
+// What carries the handle's frame along the strip.
+function carrier() {
+  const found = area().children.find(
+    (each) =>
+      typeof each !== 'string' &&
+      each.children.some(
+        (inner) => typeof inner !== 'string' && inner.props.role === 'slider',
+      ),
+  )
+  if (found === undefined || typeof found === 'string') {
+    throw new TypeError('expected a carrier')
+  }
+  return found
 }
 
 // What a gradient stop's colour comes to, from the integer svg packs it in.
@@ -171,6 +188,37 @@ async function layOut(length = LENGTH, vertical = false) {
       },
     },
   })
+}
+
+// The marker laid out where a layout puts the strip's start: at its right
+// edge when `rtl`.
+async function layOutMarker(rtl: boolean) {
+  const marker = area().queryAll(
+    (each) =>
+      each.props.onLayout !== undefined &&
+      styleOf(each).width === 0 &&
+      styleOf(each).height === 0,
+  )
+  await fireEvent(marker[0], 'layout', {
+    nativeEvent: { layout: { height: 0, width: 0, x: rtl ? LENGTH : 0, y: 0 } },
+  })
+}
+
+// Lets a frame pass, which an animated style follows a change on.
+async function nextFrame() {
+  await act(async () => {
+    await new Promise((resolve) => {
+      setTimeout(resolve, 32)
+    })
+  })
+}
+
+// Where the carrier is translated, as a percentage of the strip's length.
+function placeOf() {
+  const { transform } = getAnimatedStyle(carrier())
+  return Array.isArray(transform)
+    ? (transform as readonly Record<string, number | string>[])
+    : []
 }
 
 function ring() {
@@ -413,6 +461,7 @@ describe('ColorSlider', () => {
       )
 
       expect(gradientOf(gradient()).direction).toStrictEqual([1, 0, 0, 0])
+      expect(placeOf()).toEqual([{ translateX: `${-(200 / 360) * 100}%` }])
     })
 
     it('gives each gradient an id of its own', async () => {
@@ -476,15 +525,53 @@ describe('ColorSlider', () => {
     })
 
     it('sits at the value along the strip, centred across it', async () => {
-      await render(<ColorSlider channel="hue" defaultValue={BLUE} />)
+      await render(
+        <ColorSlider channel="hue" defaultValue={BLUE} testID={TEST_ID} />,
+      )
 
+      expect(styleOf(carrier())).toMatchObject({
+        bottom: 0,
+        end: 0,
+        start: 0,
+        top: 0,
+      })
       expect(styleOf(screen.getByRole('slider'))).toMatchObject({
         alignItems: 'center',
         bottom: 0,
         justifyContent: 'center',
-        start: `${(200 / 360) * 100}%`,
+        start: 0,
         top: 0,
       })
+      expect(placeOf()).toEqual([{ translateX: `${(200 / 360) * 100}%` }])
+      expect(animatedKeysOf(carrier())).toEqual(['transform'])
+    })
+
+    it('keeps its place when the strip is laid out again', async () => {
+      await render(
+        <ColorSlider channel="hue" defaultValue={BLUE} testID={TEST_ID} />,
+      )
+      await layOut()
+      await layOut(LENGTH / 2)
+      await nextFrame()
+
+      expect(placeOf()).toEqual([{ translateX: `${(200 / 360) * 100}%` }])
+    })
+
+    it('mirrors its place under a right-to-left layout, from the app or a view around it', async () => {
+      await render(
+        <ColorSlider channel="hue" defaultValue={BLUE} testID={TEST_ID} />,
+      )
+      await layOut()
+      await layOutMarker(true)
+      await nextFrame()
+
+      expect(placeOf()).toEqual([{ translateX: `${-(200 / 360) * 100}%` }])
+      expect(gradientOf(gradient()).direction).toStrictEqual([1, 0, 0, 0])
+
+      await layOutMarker(false)
+      await nextFrame()
+      expect(placeOf()).toEqual([{ translateX: `${(200 / 360) * 100}%` }])
+      expect(gradientOf(gradient()).direction).toStrictEqual([0, 0, 1, 0])
     })
 
     it('lifts while it is dragged, and settles when it is let go', async () => {
@@ -775,9 +862,8 @@ describe('ColorSlider', () => {
       )
 
       expect(gradientOf(gradient()).direction).toStrictEqual([0, 1, 0, 0])
-      expect(styleOf(screen.getByRole('slider'))).toMatchObject({
-        bottom: `${(200 / 360) * 100}%`,
-      })
+      expect(styleOf(screen.getByRole('slider'))).toMatchObject({ bottom: 0 })
+      expect(placeOf()).toEqual([{ translateY: `${-(200 / 360) * 100}%` }])
     })
   })
 

@@ -29,6 +29,7 @@ import {
   lengthTo,
   percentOf,
   seats,
+  useDirection,
   useSeatStyle,
   useTrackGesture,
 } from '../../slider'
@@ -243,7 +244,20 @@ const RANGE_JOIN = ' – '
 // is what react-perf's no-new-array-as-prop is after.
 const NO_STEPS: readonly number[] = []
 
+// The track as a part: from the strip's start to its end.
+const WHOLE: Part = { active: false, end: 0, name: 'track', start: 0 }
+
 const styles = StyleSheet.create({
+  // A part of the track, placed along it from its logical edges.
+  // The accent part: the whole track's length, and its thickness, which
+  // `useActiveEnds` scales and moves into place. The track clips it.
+  accent: {
+    bottom: 0,
+    end: 0,
+    position: 'absolute',
+    start: 0,
+    top: 0,
+  },
   // What a press is read along: the whole of the track's strip.
   area: {
     flexGrow: 1,
@@ -267,8 +281,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
-  // A part of the track, placed along it from its logical edges.
+  // The track, which clips the accent part to its round ends.
   part: {
+    overflow: 'hidden',
     position: 'absolute',
   },
   // A slider fills the width it is given, as web's does.
@@ -401,18 +416,20 @@ function focusVisibleOn(target: unknown): boolean {
 function Handle({
   index,
   name,
+  rtl,
   shown,
   state,
   vertical,
 }: {
   readonly index: number
   readonly name: string | undefined
+  readonly rtl: boolean
   readonly shown: SharedValue<readonly number[]>
   readonly state: SliderState
   readonly vertical: boolean
 }) {
   const theme = useTheme()
-  const seat = useSeatStyle(shown, index, vertical)
+  const seat = useSeatStyle(shown, index, vertical, rtl)
   const own = stylesOf(theme)
   // Whether the thumb has focus from the keyboard, under React Native Web.
   const [focusVisible, setFocusVisible] = useState(false)
@@ -427,39 +444,42 @@ function Handle({
 
   return (
     <Animated.View
-      {...(Platform.OS === 'web'
-        ? webHandleOf(state, index, setFocusVisible)
-        : undefined)}
-      accessibilityActions={ADJUSTABLE}
-      accessible
-      aria-disabled={state.isDisabled}
-      aria-label={name}
-      aria-valuemax={state.getThumbMaxValue(index)}
-      aria-valuemin={state.getThumbMinValue(index)}
-      aria-valuenow={state.getThumbValue(index)}
-      aria-valuetext={state.getThumbValueLabel(index)}
-      onAccessibilityAction={adjustOf(state, index)}
-      role="slider"
-      style={composeStyles<AnimatedStyle<ViewStyle>>(
-        vertical ? seats.seatVertical : seats.seat,
-        seat,
-        Platform.OS === 'web' ? styles.frameUnringed : undefined,
-      )}
+      style={composeStyles<AnimatedStyle<ViewStyle>>(seats.carrier, seat)}
     >
       <View
-        style={composeStyles<ViewStyle>(styles.halo, own.halo, {
-          opacity: layer,
-        })}
-      />
-      <Animated.View
-        style={composeStyles<AnimatedStyle<ViewStyle>>(
-          styles.thumb,
-          own.thumb,
-          state.isDisabled ? own.thumbDisabled : undefined,
-          ringed ? pressStylesOf(theme).kansoRing : undefined,
-          growth,
+        {...(Platform.OS === 'web'
+          ? webHandleOf(state, index, setFocusVisible)
+          : undefined)}
+        accessibilityActions={ADJUSTABLE}
+        accessible
+        aria-disabled={state.isDisabled}
+        aria-label={name}
+        aria-valuemax={state.getThumbMaxValue(index)}
+        aria-valuemin={state.getThumbMinValue(index)}
+        aria-valuenow={state.getThumbValue(index)}
+        aria-valuetext={state.getThumbValueLabel(index)}
+        onAccessibilityAction={adjustOf(state, index)}
+        role="slider"
+        style={composeStyles<ViewStyle>(
+          vertical ? seats.seatVertical : seats.seat,
+          Platform.OS === 'web' ? styles.frameUnringed : undefined,
         )}
-      />
+      >
+        <View
+          style={composeStyles<ViewStyle>(styles.halo, own.halo, {
+            opacity: layer,
+          })}
+        />
+        <Animated.View
+          style={composeStyles<AnimatedStyle<ViewStyle>>(
+            styles.thumb,
+            own.thumb,
+            state.isDisabled ? own.thumbDisabled : undefined,
+            ringed ? pressStylesOf(theme).kansoRing : undefined,
+            growth,
+          )}
+        />
+      </View>
     </Animated.View>
   )
 }
@@ -554,8 +574,7 @@ function partsOf(state: SliderState): Part[] {
   ]
 }
 
-// A part centred across the strip, its ends placed by `endsOf` or, for the
-// accent part, by `useActiveEnds`.
+// The track centred across the strip, its ends at the strip's.
 function placementOf(vertical: boolean): ViewStyle {
   const across = (STRIP - TRACK) / 2
   return vertical
@@ -623,14 +642,16 @@ function Slider({
   // the stops are placed by.
   const [length, setLength] = useState(0)
   const vertical = orientation === 'vertical'
+  const { onLayout: directionTo, rtl } = useDirection()
   const { gesture, shown } = useTrackGesture({
     isDisabled,
     length,
+    rtl,
     state,
     testID,
     vertical,
   })
-  const activeEnds = useActiveEnds(shown, vertical)
+  const activeEnds = useActiveEnds(shown, vertical, rtl)
 
   if (size !== 'xs') {
     warnDeprecated(
@@ -666,17 +687,23 @@ function Slider({
       <GestureHandlerRootView style={stripOf(vertical)}>
         <GestureDetector gesture={gesture}>
           <View onLayout={lengthTo(setLength, vertical)} style={styles.area}>
-            {parts.map((part) => (
+            <View onLayout={directionTo} style={seats.marker} />
+            <View
+              style={composeStyles<ViewStyle>(
+                styles.part,
+                partColourOf(own, false, isDisabled),
+                placementOf(vertical),
+                endsOf(WHOLE, vertical),
+              )}
+            >
               <Animated.View
-                key={part.name}
                 style={composeStyles<AnimatedStyle<ViewStyle>>(
-                  styles.part,
-                  partColourOf(own, part.active, isDisabled),
-                  placementOf(vertical),
-                  part.active ? activeEnds : endsOf(part, vertical),
+                  styles.accent,
+                  partColourOf(own, true, isDisabled),
+                  activeEnds,
                 )}
               />
-            ))}
+            </View>
             {showStops ? (
               <Stops
                 isDisabled={isDisabled}
@@ -692,6 +719,7 @@ function Slider({
                 // oxlint-disable-next-line react/no-array-index-key -- a thumb's position is its identity
                 key={index}
                 name={nameOf(thumbLabels?.[index], group)}
+                rtl={rtl}
                 shown={shown}
                 state={state}
                 vertical={vertical}
@@ -797,21 +825,34 @@ function stripOf(vertical: boolean): ViewStyle {
     : { height: STRIP }
 }
 
-// Where the accent part's ends lie, from the handles as they are drawn, so
-// the part follows a drag on the UI thread with them: from the start up to
-// the handle, or between a range's two handles.
+// Where the accent part lies, from the handles as they are drawn, so the
+// part follows a drag on the UI thread with them: from the start up to the
+// handle, or between a range's two handles. The part is the track's length,
+// scaled about its centre to the share between its ends and translated, by
+// a percentage of its own length, from the track's centre to theirs, as
+// `useSeatStyle` translates a handle; the translation comes first in the
+// list, so it is not scaled. The style holds `transform` alone, so no frame
+// is a Yoga layout, and a percentage follows the track as it resizes.
 function useActiveEnds(
   shown: SharedValue<readonly number[]>,
   vertical: boolean,
+  rtl: boolean,
 ) {
   return useAnimatedStyle(() => {
     'worklet'
     const fractions = shown.get()
     const first = fractions.length > 1 ? (fractions[0] ?? 0) : 0
     const last = fractions[fractions.length - 1] ?? 0
-    const start = `${first * 100}%`
-    const end = `${(1 - last) * 100}%`
-    return vertical ? { bottom: start, top: end } : { end, start }
+    const share = last - first
+    const offset = ((first + last) / 2 - 0.5) * 100
+    return vertical
+      ? { transform: [{ translateY: `${-offset}%` }, { scaleY: share }] }
+      : {
+          transform: [
+            { translateX: `${rtl ? -offset : offset}%` },
+            { scaleX: share },
+          ],
+        }
   })
 }
 
