@@ -44,6 +44,7 @@ import type { DialogContentProps } from '.'
 import { Dialog } from '.'
 import { CloseGlyph } from '../../glyphs'
 import { Overlay } from '../../overlay'
+import { holdFrames } from '../../testing/frames'
 import { scopeFor } from '../../theme/scope'
 import { Button } from '../button'
 import { IconButton } from '../icon-button'
@@ -1517,6 +1518,23 @@ describe('Dialog', () => {
       expect(screen.getByTestId('panel')).toBeTruthy()
 
       await advance(1)
+
+      expect(screen.queryByTestId('panel')).toBe(null)
+    })
+
+    it('stays drawn until its exit has been drawn, however late its frames run', async () => {
+      await renderDialog({}, { defaultOpen: true })
+      await advance(motion.durationMedium2)
+
+      const frames = holdFrames()
+      await fireEvent.press(scrim())
+      await advance(EXIT * 2)
+      const during = screen.queryByTestId('panel')
+      frames.release()
+
+      expect(during).not.toBe(null)
+
+      await advance(0)
 
       expect(screen.queryByTestId('panel')).toBe(null)
     })

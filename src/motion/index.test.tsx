@@ -23,7 +23,7 @@ import {
 
 import type { ReorderableListMove } from '../components/reorderable-list'
 
-import { useReducedMotion, useReduceMotion } from '.'
+import { useReducedMotion, useReduceMotion, whenFinished } from '.'
 import { ReorderableList } from '../components/reorderable-list'
 import { Skeleton } from '../components/skeleton'
 import { ExpandChevron } from '../disclosure/chevron'
@@ -98,6 +98,14 @@ function Ordered() {
     )
   }, [])
   return <ReorderableList aria-label="Order" items={items} onMove={onMove} />
+}
+
+// The callback reaches the JavaScript thread through `scheduleOnRN`, which
+// the worklets mock queues as a microtask, and Jest's fake timers hold it.
+async function settled() {
+  await act(() => {
+    jest.runAllTicks()
+  })
 }
 
 // How far the chevron is turned: the view around the glyph's svg.
@@ -218,5 +226,43 @@ describe('a component on the screen as the setting changes', () => {
     for (const layout of layouts) {
       expect(layout).toMatchObject({ reduceMotionV: ReduceMotion.Never })
     }
+  })
+})
+
+describe('whenFinished', () => {
+  it('runs once every animation it was handed has ended, and not before', async () => {
+    const then = jest.fn()
+    const { onFinish } = whenFinished(2, then)
+
+    onFinish(true)
+    await settled()
+
+    expect(then).not.toHaveBeenCalled()
+
+    onFinish(true)
+    await settled()
+
+    expect(then).toHaveBeenCalledTimes(1)
+  })
+
+  it('counts an animation something else took over as ended', async () => {
+    const then = jest.fn()
+    const { onFinish } = whenFinished(1, then)
+
+    onFinish(false)
+    await settled()
+
+    expect(then).toHaveBeenCalledTimes(1)
+  })
+
+  it('runs nothing once cancelled', async () => {
+    const then = jest.fn()
+    const { cancel, onFinish } = whenFinished(1, then)
+
+    cancel()
+    onFinish(false)
+    await settled()
+
+    expect(then).not.toHaveBeenCalled()
   })
 })

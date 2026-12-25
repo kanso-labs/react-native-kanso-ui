@@ -11,7 +11,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated'
 
-import { useReducedMotion, useReduceMotion } from '../motion'
+import { useReducedMotion, useReduceMotion, whenFinished } from '../motion'
 import { useTheme } from '../theme/scope'
 import { composeStyles } from '../theme/styles'
 
@@ -126,24 +126,24 @@ function OpeningPanel({
       return undefined
     }
 
-    openness.set(
-      withTiming(target, {
-        duration: motion.durationMedium2,
-        easing: Easing.bezier(...motion.easingEmphasized),
-        reduceMotion: motionMode,
-      }),
-    )
+    const timing = {
+      duration: motion.durationMedium2,
+      easing: Easing.bezier(...motion.easingEmphasized),
+      reduceMotion: motionMode,
+    }
+
     if (isExpanded) {
+      openness.set(withTiming(target, timing))
       return undefined
     }
 
-    const timer = setTimeout(() => {
+    // The content leaves the layout once the close has been drawn.
+    const closed = whenFinished(1, () => {
       setShown(false)
-    }, motion.durationMedium2)
+    })
+    openness.set(withTiming(target, timing, closed.onFinish))
 
-    return () => {
-      clearTimeout(timer)
-    }
+    return closed.cancel
   }, [isExpanded, motion, motionMode, openness, reduceMotion])
 
   // Open before the content has reported a height, the panel takes the

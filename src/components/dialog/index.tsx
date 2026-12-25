@@ -65,7 +65,7 @@ import {
   useBodyText,
 } from '../../modal/body-text'
 import { scrollNodeOf } from '../../modal/initial-focus'
-import { useReducedMotion, useReduceMotion } from '../../motion'
+import { useReducedMotion, useReduceMotion, whenFinished } from '../../motion'
 import { useKeyboardInset } from '../../overlay/keyboard'
 import { roomOf } from '../../picker'
 import { refsOf } from '../../ref'
@@ -1012,8 +1012,8 @@ function linesThen(
 }
 
 /**
- * The scrim's and the panel's motion, and the timer that unmounts the dialog
- * once its exit has run. As Kanso's page has it, the scrim fades in and the
+ * The scrim's and the panel's motion, which unmounts the dialog when its
+ * exit animations end. As Kanso's page has it, the scrim fades in and the
  * dialog rises 16dp as it fades in, over Kanso's medium duration, 300ms, on
  * its entering curve, centred or full screen alike. It leaves the same way
  * back over the short duration on the accelerating curve, which web, where
@@ -1056,24 +1056,24 @@ function useDialogMotion(
       return undefined
     }
 
-    scrim.set(withTiming(0, fade))
+    // It leaves the tree once both the scrim's fade and its own exit end.
+    const gone = whenFinished(2, () => {
+      setPresent(false)
+    })
+    scrim.set(withTiming(0, fade, gone.onFinish))
     panel.set(
-      withTiming(0, {
-        duration: motion.durationShort3,
-        easing: Easing.bezier(...motion.easingEmphasizedAccelerate),
-        reduceMotion: motionMode,
-      }),
-    )
-    const timer = setTimeout(
-      () => {
-        setPresent(false)
-      },
-      Math.max(motion.durationShort2, motion.durationShort3),
+      withTiming(
+        0,
+        {
+          duration: motion.durationShort3,
+          easing: Easing.bezier(...motion.easingEmphasizedAccelerate),
+          reduceMotion: motionMode,
+        },
+        gone.onFinish,
+      ),
     )
 
-    return () => {
-      clearTimeout(timer)
-    }
+    return gone.cancel
   }, [isOpen, motion, motionMode, panel, present, scrim, setPresent])
 
   return {

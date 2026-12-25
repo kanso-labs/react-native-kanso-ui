@@ -28,6 +28,7 @@ import { SafeAreaInsetsContext } from 'react-native-safe-area-context'
 import type { SnackbarOptions, SnackbarProps, SnackbarQueue } from '.'
 
 import { Snackbar } from '.'
+import { holdFrames } from '../../testing/frames'
 import { ThemeScope } from '../../theme-scope'
 import { scopeFor } from '../../theme/scope'
 
@@ -284,6 +285,31 @@ describe('Snackbar', () => {
 
       await expectGone('Label')
       expect(onClose).toHaveBeenCalledTimes(1)
+    })
+
+    it('stays drawn until its exit has been drawn, however late its frames run', async () => {
+      const queue = new Snackbar.Queue()
+      await renderSnackbar(queue)
+      const key = await announce(queue, 'Label')
+
+      const frames = holdFrames()
+      await act(() => {
+        queue.close(key)
+      })
+      await advance(motion.durationShort2 * 2)
+      // A leaving message is hidden from assistive technology, though drawn.
+      const during = screen.queryByText('Label', {
+        includeHiddenElements: true,
+      })
+      frames.release()
+
+      expect(during).not.toBeNull()
+
+      await advance(0)
+
+      expect(
+        screen.queryByText('Label', { includeHiddenElements: true }),
+      ).toBeNull()
     })
 
     it('ignores the key of a message already gone', async () => {
