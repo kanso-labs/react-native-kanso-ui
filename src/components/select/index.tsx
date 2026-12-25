@@ -35,6 +35,7 @@ import { useLocaleOf, useMessages } from '../../i18n/provider'
 import { Overlay, useAnchoredPlacement } from '../../overlay'
 import {
   DismissLayer,
+  hiddenWhileLeaving,
   LEAVING,
   PANEL_ORIGINS,
   useBackToClose,
@@ -434,6 +435,7 @@ function SelectList({
       {isOpen ? <DismissLayer onPress={close} /> : null}
       <Animated.View
         onAccessibilityEscape={close}
+        {...hiddenWhileLeaving(isOpen)}
         onLayout={placement.onLayout}
         ref={setPanel}
         style={composeStyles<AnimatedStyle<ViewStyle>>(

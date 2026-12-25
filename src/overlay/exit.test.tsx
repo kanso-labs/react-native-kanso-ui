@@ -15,15 +15,17 @@ import {
   jest,
 } from '@jest/globals'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
-import { Dimensions, StyleSheet, View } from 'react-native'
+import { AccessibilityInfo, Dimensions, StyleSheet, View } from 'react-native'
 import { getAnimatedStyle } from 'react-native-reanimated'
 
 import { Button } from '../components/button'
 import { DatePicker } from '../components/date-picker'
+import { Dialog } from '../components/dialog'
 import { FabMenu } from '../components/fab-menu'
 import { ListBox } from '../components/list-box'
 import { Menu } from '../components/menu'
 import { Popover } from '../components/popover'
+import { SearchView } from '../components/search-view'
 import { Select } from '../components/select'
 import { ThemeScope } from '../theme-scope'
 import { scopeFor } from '../theme/scope'
@@ -126,11 +128,61 @@ function present() {
   return found
 }
 
+function searchView(isOpen: boolean) {
+  return (
+    <SearchView isOpen={isOpen}>
+      <Button>Open</Button>
+      <SearchView.Content label="Label" />
+    </SearchView>
+  )
+}
+
 function styleOf(element: {
   readonly props: { readonly style?: StyleProp<ViewStyle> }
 }): ViewStyle {
   return StyleSheet.flatten([element.props.style]) ?? {}
 }
+
+// The surfaces a call site can open again while they leave, each opened by
+// `isOpen`, and drawn by the panel, or by a window of its own.
+const REOPENED = [
+  {
+    draw: (isOpen: boolean) => (
+      <Popover isOpen={isOpen}>
+        <Button>Open</Button>
+        <Popover.Content>
+          <Popover.Title>First item</Popover.Title>
+        </Popover.Content>
+      </Popover>
+    ),
+    name: 'Popover',
+  },
+  {
+    draw: (isOpen: boolean) => (
+      <Menu isOpen={isOpen}>
+        <Button>Open</Button>
+        <Menu.Content>
+          <Menu.Item id="first">First item</Menu.Item>
+        </Menu.Content>
+      </Menu>
+    ),
+    name: 'Menu',
+  },
+  {
+    draw: (isOpen: boolean) => (
+      <Dialog.Content isOpen={isOpen}>
+        <Dialog.Header>
+          <Dialog.Title>Headline</Dialog.Title>
+        </Dialog.Header>
+      </Dialog.Content>
+    ),
+    name: 'Dialog',
+  },
+  {
+    draw: searchView,
+    name: 'SearchView',
+  },
+]
 
 beforeEach(() => {
   jest.useFakeTimers()
@@ -164,6 +216,19 @@ describe('a panel as it closes', () => {
     expect(styleOf(present()).pointerEvents).toBe('none')
   })
 
+  // A double tap from a screen reader presses an element whatever its
+  // `pointerEvents` says.
+  it.each(CASES)('$name is hidden from a screen reader', async (item) => {
+    await render(<ThemeScope>{item.element}</ThemeScope>)
+    await arrived()
+
+    expect(present().props['aria-hidden']).not.toBe(true)
+
+    await fireEvent(present(), 'accessibilityEscape')
+
+    expect(present().props['aria-hidden']).toBe(true)
+  })
+
   it.each(CASES)('$name leaves over short2', async (item) => {
     await render(<ThemeScope>{item.element}</ThemeScope>)
     await arrived()
@@ -178,5 +243,44 @@ describe('a panel as it closes', () => {
     await advance(1)
 
     expect(panel()).toBeUndefined()
+  })
+})
+
+describe('a surface opened again while it leaves', () => {
+  it.each(REOPENED)('$name takes the screen reader again', async ({ draw }) => {
+    const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+    await render(<ThemeScope>{draw(true)}</ThemeScope>)
+    await arrived()
+    send.mockClear()
+
+    await screen.rerender(<ThemeScope>{draw(false)}</ThemeScope>)
+    await advance(motion.durationShort2 / 2)
+
+    expect(panel()).toBeDefined()
+    expect(send).not.toHaveBeenCalled()
+
+    await screen.rerender(<ThemeScope>{draw(true)}</ThemeScope>)
+    await advance(motion.durationShort3)
+
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(panel()).toBeDefined()
+  })
+
+  it('SearchView takes it again full screen', async () => {
+    const metrics = { fontScale: 1, height: 800, scale: 1, width: 400 }
+    Dimensions.set({ screen: metrics, window: metrics })
+    const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+    await render(<ThemeScope>{searchView(true)}</ThemeScope>)
+    await advance(motion.durationShort3)
+    send.mockClear()
+
+    await screen.rerender(<ThemeScope>{searchView(false)}</ThemeScope>)
+    await advance(motion.durationShort2 / 2)
+
+    expect(send).not.toHaveBeenCalled()
+
+    await screen.rerender(<ThemeScope>{searchView(true)}</ThemeScope>)
+
+    expect(send).toHaveBeenCalledTimes(1)
   })
 })

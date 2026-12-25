@@ -1,5 +1,5 @@
 import type { RefObject } from 'react'
-import type { HostInstance, ViewStyle } from 'react-native'
+import type { HostInstance, ViewProps, ViewStyle } from 'react-native'
 import type { SharedValue } from 'react-native-reanimated'
 
 import { useEffect, useRef } from 'react'
@@ -65,6 +65,16 @@ const SCALE_FROM = 0.8
 // leaves goes to what is under it rather than to a surface going away, as
 // web's exits take `pointer-events: none`.
 const LEAVING: ViewStyle = { pointerEvents: 'none' }
+
+/**
+ * Hides a leaving panel from a screen reader on iOS and Android, whose double
+ * tap presses an element whatever `pointerEvents` says, so a second one does
+ * not run an action again. On the web it hides nothing: a browser refuses
+ * `aria-hidden` over a control that still holds focus.
+ */
+function hiddenWhileLeaving(isOpen: boolean): Pick<ViewProps, 'aria-hidden'> {
+  return { 'aria-hidden': !isOpen && Platform.OS !== 'web' ? true : undefined }
+}
 
 /** The edge a panel grows from, the one facing its anchor. */
 const PANEL_ORIGINS = {
@@ -326,7 +336,8 @@ function useBackToClose(close: () => void, active: boolean) {
 
 /**
  * Sends the screen reader to `target` once `ready`, which a panel passes once
- * it has been placed, and so can be seen. React Native Web has no screen
+ * it is open and has been placed, and so can be seen. A panel opened again
+ * while it leaves is ready anew, and sends the reader in again. React Native Web has no screen
  * reader of its own to send.
  */
 function useFocusOnPlaced(ready: boolean, target: HostInstance | null) {
@@ -477,6 +488,7 @@ function useReturnFocus(
 
 export {
   DismissLayer,
+  hiddenWhileLeaving,
   LEAVING,
   PANEL_ORIGINS,
   useBackToClose,

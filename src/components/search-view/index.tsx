@@ -470,7 +470,7 @@ function SearchViewPanel({
   const covered =
     keyboardTop === null || bottom === null ? 0 : bottom - keyboardTop
 
-  useFocusOnPlaced(docked && placement.placed, input)
+  useFocusOnPlaced(isOpen && docked && placement.placed, input)
 
   if (autocomplete === null) {
     return null

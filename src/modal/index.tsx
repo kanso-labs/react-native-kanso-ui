@@ -15,6 +15,7 @@ import type { OverlayTriggerState } from 'react-stately/useOverlayTriggerState'
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -90,7 +91,9 @@ import { placeInitialFocus } from './initial-focus'
 // tap on an action, or one from a screen reader, does not run it again. On
 // the web it is `inert` rather than `aria-hidden`, which a browser refuses
 // over a control that still holds focus, so a key does not press it again
-// either.
+// either. Opened again while it leaves, the window is the same one, which shows
+// no second time, so the screen reader is sent into it as it was when it
+// showed, and on the web focus goes back to what held it.
 //
 // **It is a React Native `Modal`**, which keeps React context, so the surface
 // keeps the `ThemeScope` around it, and which is a window of its own on iOS
@@ -348,12 +351,39 @@ function ModalWindow({
   const content = useRef<HostInstance | null>(null)
 
   // On the web a leaving surface is `inert`, which React Native Web hands no
-  // element, so it is set on the element the ref holds; see the header.
+  // element, so it is set on the element the ref holds, and what it takes the
+  // focus from has it again if the surface opens again; see the header.
+  const held = useRef<HTMLElement | null>(null)
   useLayoutEffect(() => {
     const node: unknown = content.current
     if (typeof HTMLElement !== 'undefined' && node instanceof HTMLElement) {
+      const { activeElement, body: page } = node.ownerDocument
+      if (!isOpen) {
+        held.current =
+          activeElement instanceof HTMLElement && node.contains(activeElement)
+            ? activeElement
+            : null
+      }
       node.inert = !isOpen
+      if (isOpen && (activeElement === null || activeElement === page)) {
+        held.current?.focus()
+      }
     }
+  }, [isOpen])
+
+  // Until TalkBack has settled the content is still held from it, and the
+  // reader is sent once it shows.
+  const sendAgain = useEffectEvent(() => {
+    if (!talkBack.settling) {
+      sendFocus()
+    }
+  })
+  const wasOpen = useRef(isOpen)
+  useEffect(() => {
+    if (isOpen && !wasOpen.current) {
+      sendAgain()
+    }
+    wasOpen.current = isOpen
   }, [isOpen])
 
   useInitialFocus(focus, critical.marked)

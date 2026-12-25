@@ -29,6 +29,7 @@ import { insetsOf, ModalWindow, NO_INSETS, panelRoleOf } from '../modal'
 import { Overlay, useAnchoredPlacement } from '../overlay'
 import {
   DismissLayer,
+  hiddenWhileLeaving,
   LEAVING,
   PANEL_ORIGINS,
   useBackToClose,
@@ -175,6 +176,7 @@ function PickerDocked({
       <Animated.View
         aria-label={label}
         onAccessibilityEscape={close}
+        {...hiddenWhileLeaving(isOpen)}
         onLayout={placement.onLayout}
         ref={setPanel}
         role="dialog"

@@ -57,6 +57,7 @@ import { useMessages } from '../../i18n/provider'
 import { Overlay, useAnchoredPlacement } from '../../overlay'
 import {
   DismissLayer,
+  hiddenWhileLeaving,
   LEAVING,
   PANEL_ORIGINS,
   useBackToClose,
@@ -1014,7 +1015,7 @@ function MenuPanel<T extends object>({
   const focusKey = firstItemKey(state)
 
   useBackToClose(close, isOpen)
-  useFocusOnPlaced(placement.placed, focusTarget)
+  useFocusOnPlaced(isOpen && placement.placed, focusTarget)
 
   const activate = useCallback(
     (node: Node<T>) => {
@@ -1073,6 +1074,7 @@ function MenuPanel<T extends object>({
         onAccessibilityEscape={close}
         role="menu"
         {...props}
+        {...hiddenWhileLeaving(isOpen)}
         onLayout={placement.onLayout}
         ref={ref}
         style={composeStyles<AnimatedStyle<ViewStyle>>(

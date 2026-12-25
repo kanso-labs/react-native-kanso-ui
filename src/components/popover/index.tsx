@@ -40,6 +40,7 @@ import { ModalWindow, panelRoleOf, useTitleName } from '../../modal'
 import { Overlay, useAnchoredPlacement } from '../../overlay'
 import {
   DismissLayer,
+  hiddenWhileLeaving,
   LEAVING,
   PANEL_ORIGINS,
   useBackToClose,
@@ -546,7 +547,7 @@ function PopoverPanel({
   const slots = useMemo<ButtonSlots>(() => ({ close }), [close])
 
   useBackToClose(close, !modal && isOpen)
-  useFocusOnPlaced(placement.placed && !byPointer, title ?? panel)
+  useFocusOnPlaced(isOpen && placement.placed && !byPointer, title ?? panel)
 
   return (
     <>
@@ -563,6 +564,7 @@ function PopoverPanel({
         onPointerEnter={hover.panelEnter}
         onPointerLeave={hover.panelLeave}
         {...props}
+        {...hiddenWhileLeaving(isOpen)}
         onLayout={placement.onLayout}
         ref={refsOf(setPanel, ref)}
         style={composeStyles<AnimatedStyle<ViewStyle>>(

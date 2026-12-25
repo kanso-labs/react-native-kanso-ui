@@ -103,7 +103,7 @@ function child(node: TestInstance['children'][number] | undefined) {
 }
 
 function dateNamed(name: string) {
-  return screen.getByRole('button', { name })
+  return screen.getByRole('button', { includeHiddenElements: true, name })
 }
 
 // Whom focus was sent to, in turn, by role and name: a view says both through

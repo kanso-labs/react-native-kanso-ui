@@ -48,6 +48,7 @@ import { useReducedMotion, useReduceMotion } from '../../motion'
 import { Overlay, useAnchoredPlacement } from '../../overlay'
 import {
   DismissLayer,
+  hiddenWhileLeaving,
   LEAVING,
   useBackToClose,
   useFocusOnPlaced,
@@ -606,6 +607,7 @@ function FabMenuPanel({
       <Animated.View
         aria-label={label}
         onAccessibilityEscape={close}
+        {...hiddenWhileLeaving(isOpen)}
         onLayout={placement.onLayout}
         role="menu"
         style={composeStyles<AnimatedStyle<ViewStyle>>(

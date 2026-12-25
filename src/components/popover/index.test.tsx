@@ -176,8 +176,9 @@ function layer() {
   return child(siblings[siblings.indexOf(panel()) - 1])
 }
 
+// The panel, a leaving one included, which is hidden from a screen reader.
 function panel() {
-  return screen.getByTestId('panel')
+  return screen.getByTestId('panel', { includeHiddenElements: true })
 }
 
 // Renders a popover with a trigger, a title, a description and a button that
@@ -273,7 +274,9 @@ describe('Popover', () => {
     it('opens from its trigger and shows its title and description', async () => {
       await renderPopover()
 
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(
+        screen.queryByTestId('panel', { includeHiddenElements: true }),
+      ).toBe(null)
 
       await fireEvent.press(trigger())
 
@@ -288,7 +291,9 @@ describe('Popover', () => {
       await fireEvent.press(layer())
       await advance(motion.durationShort2)
 
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(
+        screen.queryByTestId('panel', { includeHiddenElements: true }),
+      ).toBe(null)
     })
 
     it('closes from a second press on its trigger', async () => {
@@ -302,7 +307,9 @@ describe('Popover', () => {
 
       await advance(motion.durationShort2)
 
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(
+        screen.queryByTestId('panel', { includeHiddenElements: true }),
+      ).toBe(null)
     })
 
     it('closes from a button given slot="close"', async () => {
@@ -312,7 +319,9 @@ describe('Popover', () => {
       await fireEvent.press(screen.getByRole('button', { name: 'Dismiss' }))
       await advance(motion.durationShort2)
 
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(
+        screen.queryByTestId('panel', { includeHiddenElements: true }),
+      ).toBe(null)
     })
 
     it('opens nothing from a button inside the panel', async () => {
@@ -356,7 +365,9 @@ describe('Popover', () => {
       await advance(motion.durationShort2)
 
       expect(handled).toBe(true)
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(
+        screen.queryByTestId('panel', { includeHiddenElements: true }),
+      ).toBe(null)
     })
 
     it("closes from VoiceOver's escape gesture", async () => {
@@ -365,7 +376,9 @@ describe('Popover', () => {
       await fireEvent(panel(), 'accessibilityEscape')
       await advance(motion.durationShort2)
 
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(
+        screen.queryByTestId('panel', { includeHiddenElements: true }),
+      ).toBe(null)
     })
 
     it('follows isOpen when the call site holds the state', async () => {
@@ -388,7 +401,9 @@ describe('Popover', () => {
 
       await advance(1)
 
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(
+        screen.queryByTestId('panel', { includeHiddenElements: true }),
+      ).toBe(null)
     })
 
     it('stays mounted until its exit has been drawn, however late its frames run', async () => {
@@ -399,14 +414,18 @@ describe('Popover', () => {
       const frames = holdFrames()
       await fireEvent.press(layer())
       await advance(motion.durationShort2 * 2)
-      const during = screen.queryByTestId('panel')
+      const during = screen.queryByTestId('panel', {
+        includeHiddenElements: true,
+      })
       frames.release()
 
       expect(during).not.toBe(null)
 
       await advance(0)
 
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(
+        screen.queryByTestId('panel', { includeHiddenElements: true }),
+      ).toBe(null)
     })
 
     it('takes presses through once it starts to close', async () => {
@@ -521,7 +540,9 @@ describe('Popover', () => {
 
       await user.longPress(trigger(), { duration: 500 })
 
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(
+        screen.queryByTestId('panel', { includeHiddenElements: true }),
+      ).toBe(null)
 
       await user.longPress(trigger(), { duration: 600 })
 
@@ -534,7 +555,9 @@ describe('Popover', () => {
 
       await user.longPress(trigger(), { duration: 900 })
 
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(
+        screen.queryByTestId('panel', { includeHiddenElements: true }),
+      ).toBe(null)
 
       await user.longPress(trigger(), { duration: 1000 })
 
@@ -553,7 +576,9 @@ describe('Popover', () => {
       await fireEvent.press(layer())
       await advance(motion.durationShort2)
 
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(
+        screen.queryByTestId('panel', { includeHiddenElements: true }),
+      ).toBe(null)
     })
 
     it('opens once a pointer has rested on the trigger for delay', async () => {
@@ -562,7 +587,9 @@ describe('Popover', () => {
       await fireEvent(trigger(), 'hoverIn')
       await advance(599)
 
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(
+        screen.queryByTestId('panel', { includeHiddenElements: true }),
+      ).toBe(null)
 
       await advance(1)
 
@@ -577,7 +604,9 @@ describe('Popover', () => {
       await fireEvent(trigger(), 'hoverOut')
       await advance(600)
 
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(
+        screen.queryByTestId('panel', { includeHiddenElements: true }),
+      ).toBe(null)
     })
 
     it('closes closeDelay after the pointer leaves', async () => {
@@ -871,7 +900,9 @@ describe('Popover', () => {
 
       await fireEvent.press(layer())
 
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(
+        screen.queryByTestId('panel', { includeHiddenElements: true }),
+      ).toBe(null)
     })
   })
 
