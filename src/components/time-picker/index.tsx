@@ -1344,6 +1344,7 @@ function TimePickerModal({ state, trigger, ...props }: ModalProps) {
   return (
     <ModalWindow
       isKeyboardDismissDisabled={false}
+      isOpen={state.isOpen}
       labelledBy={`${headlineId} ${labelId}`}
       onClose={close}
       onScrimPress={state.isOpen ? close : undefined}

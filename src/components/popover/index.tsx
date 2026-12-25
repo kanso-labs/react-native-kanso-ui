@@ -40,6 +40,7 @@ import { ModalWindow, panelRoleOf, useTitleName } from '../../modal'
 import { Overlay, useAnchoredPlacement } from '../../overlay'
 import {
   DismissLayer,
+  LEAVING,
   PANEL_ORIGINS,
   useBackToClose,
   useFocusOnPlaced,
@@ -98,13 +99,12 @@ import { ARROW_REACH, PanelArrow } from './arrow'
 // web, and one a pointer opened draws no layer under it, which would take
 // the pointer off the trigger.
 //
-// **It fades and scales in and out**, from 95% and from the edge facing its
+// **It fades and scales in and out**, from 80% and from the edge facing its
 // anchor: in over the short3 duration on the emphasised decelerating curve,
 // once it has been placed, and out over short2 on the accelerating one, as
-// src/overlay's panel moves every anchored panel. Web only animates in, since
-// React Aria keeps a closing surface mounted only while a CSS animation runs;
-// here the panel stays mounted until its exit has run. Under reduced motion it
-// appears and leaves at once, as web's does.
+// src/overlay's panel moves every anchored panel, and web's. The panel stays
+// mounted until its exit has run, and takes no touch from the moment it starts
+// to close. Under reduced motion it appears and leaves at once, as web's does.
 //
 // **A screen reader follows a press.** Opened by a press, or by a press held
 // on a hover trigger, it is sent to the title, or to the panel without one,
@@ -472,6 +472,7 @@ function PopoverContent({ triggerRef, ...props }: PopoverContentProps) {
   return (
     <ModalWindow
       isKeyboardDismissDisabled={false}
+      isOpen={isOpen}
       labelledBy={labelledBy}
       onClose={close}
       onScrimPress={isOpen ? close : undefined}
@@ -573,6 +574,7 @@ function PopoverPanel({
           { transformOrigin: PANEL_ORIGINS[placement.side] },
           motion,
           style,
+          isOpen ? undefined : LEAVING,
         )}
       >
         {arrow &&

@@ -31,6 +31,7 @@ import type { TooltipProps } from '.'
 
 import { Tooltip } from '.'
 import { PlusGlyph } from '../../glyphs'
+import { holdFrames } from '../../testing/frames'
 import { ThemeScope } from '../../theme-scope'
 import { scopeFor } from '../../theme/scope'
 import { Button } from '../button'
@@ -417,13 +418,32 @@ describe('Tooltip', () => {
     it('stays mounted until its exit has run', async () => {
       await renderTooltip({ closeDelay: 0, defaultOpen: true })
       await laidOut()
+      await advance(motion.durationShort2)
 
       await fireEvent(trigger(), 'pressIn', PRESS)
-      await advance(motion.durationShort2 - 1)
+      await advance(motion.durationShort1 - 1)
 
       expect(shown()).toBe(true)
 
       await advance(1)
+
+      expect(shown()).toBe(false)
+    })
+
+    it('stays mounted until its exit has been drawn, however late its frames run', async () => {
+      await renderTooltip({ closeDelay: 0, defaultOpen: true })
+      await laidOut()
+      await advance(motion.durationShort2)
+
+      const held = holdFrames()
+      await fireEvent(trigger(), 'pressIn', PRESS)
+      await advance(motion.durationShort2 * 2)
+      const during = shown()
+      held.release()
+
+      expect(during).toBe(true)
+
+      await advance(0)
 
       expect(shown()).toBe(false)
     })

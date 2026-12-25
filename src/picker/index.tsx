@@ -29,6 +29,7 @@ import { insetsOf, ModalWindow, NO_INSETS, panelRoleOf } from '../modal'
 import { Overlay, useAnchoredPlacement } from '../overlay'
 import {
   DismissLayer,
+  LEAVING,
   PANEL_ORIGINS,
   useBackToClose,
   usePanelShown,
@@ -182,6 +183,7 @@ function PickerDocked({
           placement.style,
           { transformOrigin: PANEL_ORIGINS[placement.side] },
           motion,
+          isOpen ? undefined : LEAVING,
         )}
       >
         <PickerScroll>
@@ -220,6 +222,7 @@ function PickerModal({
   return (
     <ModalWindow
       isKeyboardDismissDisabled={false}
+      isOpen={isOpen}
       label={label}
       labelledBy={undefined}
       onClose={close}

@@ -84,6 +84,14 @@ import { placeInitialFocus } from './initial-focus'
 // tree have no cursor of their own to wait for, and reach the content as the
 // window shows, where the focus is sent.
 //
+// **A surface that is leaving takes nothing.** From the moment it starts to
+// close until its exit has been drawn, what the window holds takes no touch
+// and is hidden from screen readers, as a leaving Snackbar is, so a second
+// tap on an action, or one from a screen reader, does not run it again. On
+// the web it is `inert` rather than `aria-hidden`, which a browser refuses
+// over a control that still holds focus, so a key does not press it again
+// either.
+//
 // **It is a React Native `Modal`**, which keeps React context, so the surface
 // keeps the `ThemeScope` around it, and which is a window of its own on iOS
 // and Android, above the screen and its overlays. The window therefore hosts
@@ -129,11 +137,15 @@ const stylesOf = themedStyles(({ colors }: ResolvedTheme) =>
       outlineStyle: 'solid',
       outlineWidth: 0,
     },
-    // The surface's content, inside the listener measuring the window's safe
-    // area, which takes no touches itself.
+    // The surface's content, and the listener measuring the window's safe
+    // area around it, which take no touches themselves.
     content: {
       ...StyleSheet.absoluteFill,
       pointerEvents: 'box-none',
+    },
+    // The content while the surface leaves; see the header.
+    leaving: {
+      pointerEvents: 'none',
     },
     // The scrim role at full strength. The token is a black that carries its
     // own opacity, 40% in light and 60% in dark, so it is drawn as it is
@@ -176,6 +188,11 @@ type ModalWindowProps = {
   readonly focus?: PanelFocusParts & { readonly ready: boolean }
   /** Whether Android's back gesture and Escape on web leave it open. */
   readonly isKeyboardDismissDisabled: boolean
+  /**
+   * Whether the surface is open. The window outlasts it by the exit, through
+   * which its content takes nothing; see the header.
+   */
+  readonly isOpen: boolean
   /**
    * The window's name on web, for a surface with no headline to be
    * labelled by.
@@ -295,6 +312,7 @@ function ModalWindow({
   children,
   focus,
   isKeyboardDismissDisabled,
+  isOpen,
   label,
   labelledBy,
   onClose,
@@ -325,10 +343,18 @@ function ModalWindow({
     settles,
     useScreenReader() !== false,
   )
-  // The content is held in views of its own where it settles or measures the
-  // window's safe area, and in none otherwise.
-  const held =
+  const measures =
     settles || (Platform.OS !== 'web' && onInsetsChange !== undefined)
+  const content = useRef<HostInstance | null>(null)
+
+  // On the web a leaving surface is `inert`, which React Native Web hands no
+  // element, so it is set on the element the ref holds; see the header.
+  useLayoutEffect(() => {
+    const node: unknown = content.current
+    if (typeof HTMLElement !== 'undefined' && node instanceof HTMLElement) {
+      node.inert = !isOpen
+    }
+  }, [isOpen])
 
   useInitialFocus(focus, critical.marked)
 
@@ -339,6 +365,23 @@ function ModalWindow({
       warnUntitled(part)
     }
   }, [part, ready, title])
+
+  const body = (
+    <View
+      aria-hidden={!isOpen && Platform.OS !== 'web' ? true : undefined}
+      collapsable={false}
+      importantForAccessibility={
+        talkBack.settling || !isOpen ? 'no-hide-descendants' : 'auto'
+      }
+      ref={content}
+      style={composeStyles<ViewStyle>(
+        styles.content,
+        isOpen ? undefined : styles.leaving,
+      )}
+    >
+      {children}
+    </View>
+  )
 
   return (
     <Modal
@@ -388,25 +431,15 @@ function ModalWindow({
                             )}
                             tabIndex={-1}
                           />
-                          {held ? (
+                          {measures ? (
                             <SafeAreaListener
                               onChange={reportOf(onInsetsChange)}
                               style={styles.content}
                             >
-                              <View
-                                collapsable={false}
-                                importantForAccessibility={
-                                  talkBack.settling
-                                    ? 'no-hide-descendants'
-                                    : 'auto'
-                                }
-                                style={styles.content}
-                              >
-                                {children}
-                              </View>
+                              {body}
                             </SafeAreaListener>
                           ) : (
-                            children
+                            body
                           )}
                         </OverlayHost>
                       </StandardIconColorContext>

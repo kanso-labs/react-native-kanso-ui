@@ -151,6 +151,12 @@ function child(node: TestNode | undefined): TestInstance {
   return node
 }
 
+// The panel wherever it is drawn, a leaving one included, which is hidden
+// from screen readers and so from the plain queries.
+function drawn() {
+  return screen.queryByTestId('panel', { includeHiddenElements: true })
+}
+
 // The headline laid out in these lines, as iOS and Android report them.
 async function headlineLaidOut(lines: readonly string[]) {
   await fireEvent(screen.getByText('Headline'), 'textLayout', {
@@ -239,6 +245,11 @@ async function keyboardUp() {
       },
     })
   })
+}
+
+// The same, for a case that reads it.
+function leaving() {
+  return screen.getByTestId('panel', { includeHiddenElements: true })
 }
 
 // The `Modal` the dialog is drawn in, which carries the back gesture and the
@@ -491,7 +502,7 @@ describe('Dialog', () => {
       const user = setUpUser()
       await renderDialog()
 
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(drawn()).toBe(null)
 
       await user.press(screen.getByRole('button', { name: 'Open' }))
 
@@ -521,7 +532,7 @@ describe('Dialog', () => {
       const user = setUpUser()
       const seen: boolean[] = []
       const onPress = jest.fn(() => {
-        seen.push(screen.queryByTestId('panel') !== null)
+        seen.push(drawn() !== null)
       })
       await render(
         <Dialog>
@@ -664,7 +675,7 @@ describe('Dialog', () => {
       await fireEvent.press(scrim())
       await advance(EXIT)
 
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(drawn()).toBe(null)
     })
 
     it('stays open on a press on the scrim when isDismissable is false', async () => {
@@ -682,7 +693,7 @@ describe('Dialog', () => {
       await fireEvent(modal(), 'requestClose')
       await advance(EXIT)
 
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(drawn()).toBe(null)
     })
 
     it('closes from the escape gesture', async () => {
@@ -691,7 +702,7 @@ describe('Dialog', () => {
       await fireEvent(screen.getByTestId('panel'), 'accessibilityEscape')
       await advance(EXIT)
 
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(drawn()).toBe(null)
     })
 
     it('stays open on either gesture given isKeyboardDismissDisabled', async () => {
@@ -717,7 +728,7 @@ describe('Dialog', () => {
       await fireEvent(modal(), 'requestClose')
       await advance(EXIT)
 
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(drawn()).toBe(null)
     })
 
     it('follows isOpen when the call site holds the state', async () => {
@@ -733,7 +744,7 @@ describe('Dialog', () => {
       await advance(EXIT)
 
       expect(onOpenChange).toHaveBeenCalledWith(false)
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(drawn()).toBe(null)
     })
   })
 
@@ -753,7 +764,7 @@ describe('Dialog', () => {
       )
       await render(content(false))
 
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(drawn()).toBe(null)
 
       await screen.rerender(content(true))
       await fireEvent.press(scrim())
@@ -764,7 +775,7 @@ describe('Dialog', () => {
       await screen.rerender(content(false))
       await advance(EXIT)
 
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(drawn()).toBe(null)
     })
 
     it('keeps its own state given defaultOpen', async () => {
@@ -780,7 +791,7 @@ describe('Dialog', () => {
       await user.press(screen.getByRole('button', { name: 'Cancel' }))
       await advance(EXIT)
 
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(drawn()).toBe(null)
     })
   })
 
@@ -1515,11 +1526,11 @@ describe('Dialog', () => {
       await fireEvent.press(scrim())
       await advance(EXIT - 1)
 
-      expect(screen.getByTestId('panel')).toBeTruthy()
+      expect(drawn()).not.toBe(null)
 
       await advance(1)
 
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(drawn()).toBe(null)
     })
 
     it('stays drawn until its exit has been drawn, however late its frames run', async () => {
@@ -1529,14 +1540,57 @@ describe('Dialog', () => {
       const frames = holdFrames()
       await fireEvent.press(scrim())
       await advance(EXIT * 2)
-      const during = screen.queryByTestId('panel')
+      const during = drawn()
       frames.release()
 
       expect(during).not.toBe(null)
 
       await advance(0)
 
+      expect(drawn()).toBe(null)
+    })
+
+    it('runs an action once however often it is pressed as the dialog leaves', async () => {
+      const onPress = jest.fn()
+      await render(
+        <Dialog.Content defaultOpen testID="panel">
+          <Dialog.Footer>
+            <Button onPress={onPress} slot="close">
+              Confirm
+            </Button>
+          </Dialog.Footer>
+        </Dialog.Content>,
+      )
+      await advance(motion.durationMedium2)
+      const action = screen.getByRole('button', { name: 'Confirm' })
+
+      await fireEvent.press(action)
+      await fireEvent.press(action)
+
+      expect(onPress).toHaveBeenCalledTimes(1)
+      // Drawn still, and out of a screen reader's reach.
+      expect(drawn()).not.toBe(null)
       expect(screen.queryByTestId('panel')).toBe(null)
+    })
+
+    it('takes presses again when it opens again before it has left', async () => {
+      const onPress = jest.fn()
+      const dialog = (isOpen: boolean) => (
+        <Dialog.Content isOpen={isOpen} testID="panel">
+          <Dialog.Footer>
+            <Button onPress={onPress}>Confirm</Button>
+          </Dialog.Footer>
+        </Dialog.Content>
+      )
+      await render(dialog(true))
+      await advance(motion.durationMedium2)
+      await screen.rerender(dialog(false))
+      await advance(EXIT / 2)
+      await screen.rerender(dialog(true))
+
+      await fireEvent.press(screen.getByRole('button', { name: 'Confirm' }))
+
+      expect(onPress).toHaveBeenCalledTimes(1)
     })
 
     it('runs the panel out on the short duration', async () => {
@@ -1546,9 +1600,7 @@ describe('Dialog', () => {
       await fireEvent.press(scrim())
       await advance(motion.durationShort3 - 1)
 
-      expect(
-        getAnimatedStyle(screen.getByTestId('panel')).opacity,
-      ).toBeGreaterThan(0)
+      expect(getAnimatedStyle(leaving()).opacity).toBeGreaterThan(0)
     })
 
     it('stays open, and mounted, when it is opened again while it leaves', async () => {
@@ -1602,16 +1654,14 @@ describe('Dialog', () => {
         await fireEvent.press(scrim())
         await advance(motion.durationShort3 / 2)
 
-        expect(getAnimatedStyle(screen.getByTestId('panel'))).toMatchObject({
+        expect(getAnimatedStyle(leaving())).toMatchObject({
           transform: [{ translateY: 0 }],
         })
-        expect(
-          getAnimatedStyle(screen.getByTestId('panel')).opacity,
-        ).toBeGreaterThan(0)
+        expect(getAnimatedStyle(leaving()).opacity).toBeGreaterThan(0)
 
         await advance(EXIT)
 
-        expect(screen.queryByTestId('panel')).toBe(null)
+        expect(drawn()).toBe(null)
       })
     })
   })

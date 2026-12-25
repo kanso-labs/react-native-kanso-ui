@@ -57,6 +57,7 @@ import { useMessages } from '../../i18n/provider'
 import { Overlay, useAnchoredPlacement } from '../../overlay'
 import {
   DismissLayer,
+  LEAVING,
   PANEL_ORIGINS,
   useBackToClose,
   useFocusOnPlaced,
@@ -1080,6 +1081,7 @@ function MenuPanel<T extends object>({
           { transformOrigin: PANEL_ORIGINS[placement.side] },
           motion,
           style,
+          isOpen ? undefined : LEAVING,
         )}
       >
         <Ground fill={theme.colors.kansoSurface}>

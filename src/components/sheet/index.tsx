@@ -978,6 +978,7 @@ function SheetWindow({
     <ModalWindow
       focus={focus}
       isKeyboardDismissDisabled={isKeyboardDismissDisabled}
+      isOpen={isOpen}
       labelledBy={labelledBy}
       onClose={close}
       onScrimPress={isDismissable && isOpen ? close : undefined}

@@ -819,33 +819,37 @@ describe('Popover', () => {
         'aria-modal': true,
         role: 'dialog',
       })
-      // Around the view the Modal's overlay host keeps its content in.
-      expect(panel().parent?.parent?.type).toBe('Modal')
-      expect(panel().parent?.parent?.props.visible).toBe(true)
+      // Around the view that holds the window's content, and the one the
+      // Modal's overlay host keeps that in.
+      const modal = panel().parent?.parent?.parent
+      expect(modal?.type).toBe('Modal')
+      expect(modal?.props.visible).toBe(true)
     })
 
     it('draws a modal scrim that takes presses and shows nothing', async () => {
       await renderPopover({ defaultOpen: true, modal: true })
 
-      const scrim = child(panel().parent?.children[0])
+      const scrim = child(panel().parent?.parent?.children[0])
 
       expect(styleOf(scrim).opacity).toBe(0)
 
       await fireEvent.press(scrim)
       await advance(motion.durationShort2)
 
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(
+        screen.queryByTestId('panel', { includeHiddenElements: true }),
+      ).toBe(null)
     })
   })
 
   describe('motion', () => {
-    it('fades and scales in from 95% once it is placed', async () => {
+    it('fades and scales in from 80% once it is placed', async () => {
       await renderPopover({ defaultOpen: true })
       await advance(motion.durationShort3)
 
       expect(getAnimatedStyle(panel())).toMatchObject({
         opacity: 0,
-        transform: [{ scale: 0.95 }],
+        transform: [{ scale: 0.8 }],
       })
 
       await laidOut()

@@ -23,7 +23,7 @@ import type { ResolvedTheme } from '../../theme/scope'
 
 import { ButtonTooltipContext } from '../../button/slots'
 import { useForcedColors } from '../../field/contrast'
-import { useReducedMotion, useReduceMotion } from '../../motion'
+import { useReducedMotion, useReduceMotion, whenFinished } from '../../motion'
 import { Overlay, useAnchoredPlacement } from '../../overlay'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
@@ -33,10 +33,10 @@ import { useTypeRole } from '../../typography/roles'
 // Kanso's 8dp corner and `shadow-2`, at most 240dp wide, holding
 // `t-caption`, 12/16 at weight 500, in `on-ink`, padded 6dp above and below
 // and 10dp at the ends. It opens 4dp below the control it names, centred,
-// and flips above it where there is no room below. It fades in and out over
-// `duration-short2`; under reduced motion it appears and goes at once. It
-// takes no press and draws no layer under it, so the screen stays usable
-// while it shows.
+// and flips above it where there is no room below. It fades in over
+// `duration-short2` and out over `duration-short1`, quicker than it came;
+// under reduced motion it appears and goes at once. It takes no press and
+// draws no layer under it, so the screen stays usable while it shows.
 //
 // **It is placed by src/overlay's anchored placement**, in the overlay host
 // above the screen: on `side`, lined up by `align`, flipped to the opposite
@@ -385,8 +385,9 @@ function TooltipSurface({
 }
 
 // Kanso's fade: in once the tooltip is placed, over `duration-short2` on the
-// standard curve, and out the same way, after which it is unmounted. Under
-// reduced motion it appears and goes at once.
+// standard curve, and out over `duration-short1` on the accelerating one, as
+// web's leaves, and it is unmounted when that animation ends. Under reduced
+// motion it appears and goes at once.
 function useFade(
   isOpen: boolean,
   placed: boolean,
@@ -401,24 +402,41 @@ function useFade(
     if (isOpen && !placed) {
       return undefined
     }
-    const duration = reduceMotion ? 0 : motion.durationShort2
-    const timing = {
-      duration,
-      easing: Easing.bezier(...motion.easingStandard),
-      reduceMotion: motionMode,
-    }
     if (isOpen) {
-      shown.set(withTiming(1, timing))
+      shown.set(
+        reduceMotion
+          ? 1
+          : withTiming(1, {
+              duration: motion.durationShort2,
+              easing: Easing.bezier(...motion.easingStandard),
+              reduceMotion: motionMode,
+            }),
+      )
       return undefined
     }
-    shown.set(withTiming(0, timing))
-    const timer = setTimeout(() => {
-      setPresent(false)
-    }, duration)
 
-    return () => {
-      clearTimeout(timer)
+    if (reduceMotion) {
+      shown.set(0)
+      setPresent(false)
+      return undefined
     }
+
+    const gone = whenFinished(1, () => {
+      setPresent(false)
+    })
+    shown.set(
+      withTiming(
+        0,
+        {
+          duration: motion.durationShort1,
+          easing: Easing.bezier(...motion.easingEmphasizedAccelerate),
+          reduceMotion: motionMode,
+        },
+        gone.onFinish,
+      ),
+    )
+
+    return gone.cancel
   }, [isOpen, motion, motionMode, placed, reduceMotion, setPresent, shown])
 
   return useAnimatedStyle(() => {

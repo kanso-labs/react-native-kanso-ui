@@ -1229,7 +1229,9 @@ describe('TimePicker', () => {
 
       await advance(motion.durationShort2)
 
-      expect(screen.queryByTestId('picker-modal')).toBeNull()
+      expect(
+        screen.queryByTestId('picker-modal', { includeHiddenElements: true }),
+      ).toBeNull()
     })
 
     it("keeps a date and time's date", async () => {
@@ -1283,7 +1285,9 @@ describe('TimePicker', () => {
       await fireEvent.press(scrim())
       await advance(motion.durationShort2)
 
-      expect(screen.queryByTestId('picker-modal')).toBeNull()
+      expect(
+        screen.queryByTestId('picker-modal', { includeHiddenElements: true }),
+      ).toBeNull()
 
       await open()
       await fireEvent(modal(), 'requestClose')
@@ -1307,7 +1311,9 @@ describe('TimePicker', () => {
       await open()
 
       expect(onOpenChange).toHaveBeenLastCalledWith(true)
-      expect(screen.queryByTestId('picker-modal')).toBeNull()
+      expect(
+        screen.queryByTestId('picker-modal', { includeHiddenElements: true }),
+      ).toBeNull()
 
       await renderPicker({ isOpen: true })
 

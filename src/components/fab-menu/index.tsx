@@ -11,7 +11,7 @@ import type { AnimatedStyle } from 'react-native-reanimated'
 import type { Key, Node } from 'react-stately'
 import type { TreeProps, TreeState } from 'react-stately/useTreeState'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import {
   I18nManager,
   Text as NativeText,
@@ -22,7 +22,6 @@ import {
 import Animated, {
   Easing,
   useAnimatedStyle,
-  useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
 import { useMenuTriggerState } from 'react-stately/useMenuTriggerState'
@@ -49,8 +48,10 @@ import { useReducedMotion, useReduceMotion } from '../../motion'
 import { Overlay, useAnchoredPlacement } from '../../overlay'
 import {
   DismissLayer,
+  LEAVING,
   useBackToClose,
   useFocusOnPlaced,
+  usePanelShown,
   useReturnFocus,
 } from '../../overlay/panel'
 import { usePressFeedback } from '../../press'
@@ -100,8 +101,10 @@ import { useTypeRole } from '../../typography/roles'
 // Menu's items are, so `FabMenu.Item` renders nothing on its own. They are
 // drawn in the overlay host above the screen with src/overlay's anchored
 // placement, on the FAB's top side at its end, and rise 8dp into place over
-// the short3 duration on the emphasised decelerating curve, at once under
-// reduced motion. As on web, they leave at once.
+// the short3 duration on the emphasised decelerating curve. As on web, they
+// sink back and fade out over short2 on the accelerating one, taking no touch
+// from the moment they start to leave. Under reduced motion they come and go
+// at once.
 //
 // They are placed against the close button, a square of its 56dp edge in
 // the FAB's bottom trailing corner, which is the FAB itself now that it has
@@ -312,7 +315,15 @@ function FabMenu({
     state.close()
   }, [state])
 
-  useReturnFocus(open, false, fab)
+  const [present, setPresent] = useState(open)
+
+  // The actions are mounted the moment the menu opens, and kept until their
+  // exit has run.
+  if (open && !present) {
+    setPresent(true)
+  }
+
+  useReturnFocus(present, false, fab)
 
   return (
     <>
@@ -352,13 +363,15 @@ function FabMenu({
           </IconStyleContext>
         </View>
       </AnimatedPressable>
-      {open ? (
+      {present ? (
         <Overlay>
           <FabMenuPanel
             anchor={anchor}
             close={close}
+            isOpen={open}
             label={label}
             onAction={onAction}
+            setPresent={setPresent}
             tone={tone}
           >
             {children}
@@ -536,15 +549,19 @@ function FabMenuPanel({
   anchor,
   children,
   close,
+  isOpen,
   label,
   onAction,
+  setPresent,
   tone,
 }: {
   readonly anchor: RefObject<Pick<HostInstance, 'measure' | 'measureInWindow'>>
   readonly children: ReactNode
   readonly close: () => void
+  readonly isOpen: boolean
   readonly label: string
   readonly onAction: ((key: Key) => void) | undefined
+  readonly setPresent: (present: boolean) => void
   readonly tone: FabTone
 }) {
   const theme = useTheme()
@@ -562,7 +579,7 @@ function FabMenuPanel({
     side: 'top',
     sideOffset: theme.spacing.kansoSm,
   })
-  const rise = useRiseIn(placement.placed)
+  const rise = useRise(isOpen, placement.placed, setPresent)
   const [focusTarget, setFocusTarget] = useState<HostInstance | null>(null)
   const focusKey = firstActionKey(state)
   const activate = useCallback(
@@ -580,12 +597,12 @@ function FabMenuPanel({
     [close, onAction],
   )
 
-  useBackToClose(close, true)
-  useFocusOnPlaced(placement.placed, focusTarget)
+  useBackToClose(close, isOpen)
+  useFocusOnPlaced(isOpen && placement.placed, focusTarget)
 
   return (
     <>
-      <DismissLayer onPress={close} />
+      {isOpen ? <DismissLayer onPress={close} /> : null}
       <Animated.View
         aria-label={label}
         onAccessibilityEscape={close}
@@ -595,6 +612,7 @@ function FabMenuPanel({
           own.menu,
           placement.style,
           rise,
+          isOpen ? undefined : LEAVING,
         )}
       >
         {[...state.collection].map((node) => (
@@ -734,31 +752,17 @@ function useCloseMorph(isOpen: boolean, isPressed: boolean, tone: FabTone) {
 }
 
 /**
- * The actions' arrival: they fade in and rise 8dp into place over short3 on
- * the emphasised decelerating curve once they have been placed, and stay
- * transparent until then. Under reduced motion they arrive at once.
+ * The actions' way in and out, on the timing every panel here keeps: they fade
+ * in and rise 8dp into place once they have been placed, transparent until
+ * then, and sink back as they fade out, after which they are unmounted. Under
+ * reduced motion they come and go at once.
  */
-function useRiseIn(placed: boolean) {
-  const { motion } = useTheme()
-  const reduceMotion = useReducedMotion()
-  const motionMode = useReduceMotion()
-  const shown = useSharedValue(0)
-
-  useEffect(() => {
-    if (!placed) {
-      return
-    }
-
-    shown.set(
-      reduceMotion
-        ? 1
-        : withTiming(1, {
-            duration: motion.durationShort3,
-            easing: Easing.bezier(...motion.easingEmphasizedDecelerate),
-            reduceMotion: motionMode,
-          }),
-    )
-  }, [motion, motionMode, placed, reduceMotion, shown])
+function useRise(
+  isOpen: boolean,
+  placed: boolean,
+  setPresent: (present: boolean) => void,
+) {
+  const shown = usePanelShown(isOpen, placed, setPresent)
 
   return useAnimatedStyle(() => {
     'worklet'

@@ -35,6 +35,7 @@ import { useLocaleOf, useMessages } from '../../i18n/provider'
 import { Overlay, useAnchoredPlacement } from '../../overlay'
 import {
   DismissLayer,
+  LEAVING,
   PANEL_ORIGINS,
   useBackToClose,
   useFocusOnPlaced,
@@ -441,6 +442,7 @@ function SelectList({
           placement.style,
           { transformOrigin: PANEL_ORIGINS[placement.side] },
           motion,
+          isOpen ? undefined : LEAVING,
         )}
       >
         <Ground fill={theme.colors.kansoSurface}>

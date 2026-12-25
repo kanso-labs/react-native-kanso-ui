@@ -1497,11 +1497,14 @@ describe('Menu', () => {
   })
 
   describe('motion', () => {
-    it('fades and scales in from 95% once it is placed', async () => {
+    it('fades and scales in from 80% once it is placed', async () => {
       await renderMenu({ defaultOpen: true })
       await advance(motion.durationShort3)
 
-      expect(getAnimatedStyle(panel())).toMatchObject({ opacity: 0 })
+      expect(getAnimatedStyle(panel())).toMatchObject({
+        opacity: 0,
+        transform: [{ scale: 0.8 }],
+      })
 
       await laidOut()
       await advance(motion.durationShort3)
