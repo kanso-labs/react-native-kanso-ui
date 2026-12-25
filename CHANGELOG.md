@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.29.1](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.29.0...v0.29.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **overlay:** unmount closing surfaces on their exit animation's end ([#1206](https://github.com/kanso-labs/react-native-kanso-ui/issues/1206)) ([2c2e75a](https://github.com/kanso-labs/react-native-kanso-ui/commit/2c2e75a5fe50338b467fa1972305ee6f64467e96))
+
 ## [0.29.0](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.28.10...v0.29.0) (2026-12-25)
 
 
