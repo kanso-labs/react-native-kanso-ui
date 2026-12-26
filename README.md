@@ -1682,6 +1682,13 @@ const { bar, contentInset, scrollView } = useAppBarCollapse()
   is let go.
 - **Collapsed, the headline is one line**, cut with an ellipsis. A screen reader
   reads the whole of it, and finds one heading throughout.
+- **`collapsedHeadline` says something shorter there**, such as the figure alone
+  out of a headline that holds one: `headline="You have 12 items left"` with
+  `collapsedHeadline="12 items"`. A screen reader still reads the full
+  `headline`, so leave out of it only what can wait for the top of the screen.
+- **The collapsed headline grows up to 1.4 times** with the device's text size,
+  so a figure such as `$1,245.32` stays whole beside Back and two actions in a
+  360dp window. The page head grows it all the way.
 - **The kicker's controls go with it.** They are taken out once the kicker has
   gone under the top bar, so one that keeps state of its own starts again.
 

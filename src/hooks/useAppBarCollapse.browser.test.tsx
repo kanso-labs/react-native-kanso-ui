@@ -12,6 +12,7 @@ import type { AppBarProps } from '../components/app-bar'
 import { AppBar } from '../components/app-bar'
 import * as stories from '../components/app-bar/index.stories'
 import { Link } from '../components/link'
+import { chromiumNameOf } from '../testing/chromium'
 import { ThemeScope } from '../theme-scope'
 import { useAppBarCollapse } from './useAppBarCollapse'
 
@@ -122,6 +123,7 @@ async function mounted(name: string, props: ScreenProps) {
 
 async function mountedAs(name: string, element: ReactNode) {
   const container = document.createElement('div')
+  container.id = name
   document.body.append(container)
   AppRegistry.registerComponent(name, () => () => (
     <ThemeScope scheme="light">
@@ -158,6 +160,11 @@ function Screen({ bar: own, content, inset = true }: ScreenProps) {
       </Animated.ScrollView>
     </View>
   )
+}
+
+// A headline that draws words of its own.
+function Whole() {
+  return <Text>A headline that holds $1,245.32</Text>
 }
 
 const NONE = { bottom: 0, top: 0 }
@@ -272,6 +279,22 @@ describe('a bar that collapses with the scroll', () => {
 
     await scrollTo(0)
     expect(focusable()).toEqual(['Parent', 'Headline'])
+  })
+
+  // The headline is a component, whose words no prop holds, and the one the
+  // name is read off is `inert` by then.
+  it('names a shorter headline by the whole one', async () => {
+    await mounted('app-bar-short-headline', {
+      bar: { collapsedHeadline: '$1,245.32', headline: <Whole /> },
+      content: 2000,
+    })
+    await scrollTo(700)
+
+    expect(elementOf('app-bar-large').inert).toBe(true)
+    expect(elementOf('app-bar-small').textContent).toContain('$1,245.32')
+    expect(
+      await chromiumNameOf('app-bar-short-headline', 'aria-labelledby'),
+    ).toBe('A headline that holds $1,245.32')
   })
 
   it('opens the scrolled story on scrolled content', async () => {
