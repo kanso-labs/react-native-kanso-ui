@@ -221,10 +221,6 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     pointerEvents: 'none',
   },
-  // Words the bar is not showing take no press.
-  gone: {
-    pointerEvents: 'none',
-  },
   // The page head, hanging from the row's foot out of the bar's flow.
   head: {
     end: 0,
@@ -274,7 +270,10 @@ const styles = StyleSheet.create({
   safeArea: {
     alignItems: 'center',
   },
-  // Words the bar shows take theirs, and leave the rest to what is beneath.
+  // What the bar's words sit in leaves a touch beside them to what is
+  // beneath. The animated views say so by the prop, since React Native Web
+  // reads `box-none` only off a style it has registered, and Reanimated hands
+  // it a flattened one.
   shown: {
     pointerEvents: 'box-none',
   },
@@ -966,12 +965,9 @@ function CollapsingBar({
             ) : null}
             <Animated.View
               {...(inRow ? null : HIDDEN)}
+              pointerEvents={inRow && !words ? 'box-none' : 'none'}
               ref={rowWords}
-              style={composeStyles<AnimatedStyle<ViewStyle>>(
-                own.text,
-                inRow && !words ? styles.shown : styles.gone,
-                small,
-              )}
+              style={composeStyles<AnimatedStyle<ViewStyle>>(own.text, small)}
               testID="app-bar-small"
             >
               {hasContent(headline) ? (
@@ -1013,10 +1009,10 @@ function CollapsingBar({
             >
               <Animated.View
                 {...(inRow ? HIDDEN : null)}
+                pointerEvents={inRow ? 'none' : 'box-none'}
                 ref={headWords}
                 style={composeStyles<AnimatedStyle<ViewStyle>>(
                   own.textBelow,
-                  inRow ? styles.gone : styles.shown,
                   { minHeight: least, paddingHorizontal: inset },
                   wordsSlide,
                 )}
@@ -1025,8 +1021,8 @@ function CollapsingBar({
                 {kicker === null ? null : (
                   <Animated.View
                     onLayout={spanTo(setKickerBox)}
+                    pointerEvents={isPlain(kicker) ? 'none' : 'box-none'}
                     style={composeStyles<AnimatedStyle<ViewStyle>>(
-                      isPlain(kicker) ? styles.gone : styles.shown,
                       kickerGone ? { height: kickerBox.height } : null,
                       kickerFade,
                     )}
@@ -1041,9 +1037,9 @@ function CollapsingBar({
                 )}
                 <Animated.View
                   onLayout={topTo(setHeadlineTop)}
+                  pointerEvents={words ? 'none' : 'box-none'}
                   style={composeStyles<AnimatedStyle<ViewStyle>>(
                     own.lines,
-                    words ? styles.gone : styles.shown,
                     large,
                   )}
                   testID="app-bar-large-words"

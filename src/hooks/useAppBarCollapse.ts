@@ -439,7 +439,11 @@ function useAppBarCollapse<
       const at = offset.get()
       range.set(height)
       if (grew && height !== before && at >= Math.max(before, AT_REST)) {
-        scrollTo(ref, 0, at + height - before, false)
+        const to = at + height - before
+        // No scroll is reported between two of these in one commit, as a new
+        // bar's worked out height and its measured one are.
+        offset.set(to)
+        scrollTo(ref, 0, to, false)
       }
     })
   }, [offset, page, range, ref])
@@ -455,7 +459,10 @@ function useAppBarCollapse<
       onTouchEnd,
       onTouchStart,
       ref,
-      scrollEventThrottle: 16,
+      // Every event, as Reanimated's own scroll views ask for: React Native
+      // Web drops one that comes sooner after the last than this says, and the
+      // bar would stand still for it.
+      scrollEventThrottle: 1,
       scrollIndicatorInsets: { top: head },
     },
   }

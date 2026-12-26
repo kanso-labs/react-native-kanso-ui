@@ -89,6 +89,10 @@ function focusable() {
     if (!(link instanceof HTMLElement)) {
       return []
     }
+    // A link made `inert` while it has the focus keeps it until the next frame.
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur()
+    }
     link.focus()
     return document.activeElement === link ? [link.textContent] : []
   })
@@ -208,14 +212,14 @@ describe('a bar that collapses with the scroll', () => {
     await mounted('app-bar-words', { content: 2000 })
     const start = boxOf('app-bar-large').top
 
-    await scrollTo(40)
+    await scrollTo(20)
 
-    expect(boxOf('app-bar-large').top).toBe(start - 40)
-    // The headline's line starts 8dp down the head, so 32dp of it is under
-    // the row, whose paper is drawn over it. Neither takes a press, so both
-    // are asked for with that let go.
+    expect(boxOf('app-bar-large').top).toBe(start - 20)
+    // The headline's line starts 8dp down the head, so 12dp of it is under
+    // the row, whose paper is drawn over it, before the row takes it over. Neither takes a press, nor does
+    // what holds them, so each is asked for with that let go.
     const cover = elementOf('app-bar-cover')
-    const words = elementOf('app-bar-large-words')
+    const words = elementOf('app-bar-large')
     for (const drawnView of [cover, words]) {
       drawnView.style.setProperty('pointer-events', 'auto', 'important')
     }
@@ -263,9 +267,8 @@ describe('a bar that collapses with the scroll', () => {
 
     await scrollTo(700)
     expect(focusable()).toEqual(['Headline'])
-    expect(elementOf('app-bar-small').contains(document.activeElement)).toBe(
-      true,
-    )
+    expect(elementOf('app-bar-small').inert).toBe(false)
+    expect(elementOf('app-bar-large').inert).toBe(true)
 
     await scrollTo(0)
     expect(focusable()).toEqual(['Parent', 'Headline'])

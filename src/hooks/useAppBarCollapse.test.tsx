@@ -107,19 +107,6 @@ function hidden(testID: string) {
   return screen.getByTestId(testID, { includeHiddenElements: true })
 }
 
-// The host view a rendered one stands for, whose DOM API measures nothing
-// under Jest unless a test says what it does.
-async function hostPrototype(): Promise<object> {
-  const ref = createRef<ComponentRef<typeof View>>()
-  const { unmount } = await render(<View ref={ref} />)
-  const prototype: unknown = Object.getPrototypeOf(ref.current)
-  await unmount()
-  if (typeof prototype !== 'object' || prototype === null) {
-    throw new TypeError('expected a host view')
-  }
-  return prototype
-}
-
 function kickerStyle() {
   return styleOf(hidden('app-bar-kicker').props.style)
 }
@@ -143,6 +130,30 @@ function linesOf(testID: string) {
   return hidden(testID)
     .queryAll((view) => view.type === 'Text')
     .map((text): unknown => text.props.numberOfLines)
+}
+
+// Has every host view say it is `height` tall as it is committed, which
+// Jest's say nothing of, until the function handed back is called.
+async function measuring(height: number) {
+  const ref = createRef<ComponentRef<typeof View>>()
+  const { unmount } = await render(<View ref={ref} />)
+  const prototype: unknown = Object.getPrototypeOf(ref.current)
+  await unmount()
+  if (typeof prototype !== 'object' || prototype === null) {
+    throw new TypeError('expected a host view')
+  }
+  const had = Object.getOwnPropertyDescriptor(prototype, 'offsetHeight')
+  Object.defineProperty(prototype, 'offsetHeight', {
+    configurable: true,
+    get: () => height,
+  })
+  return () => {
+    if (had === undefined) {
+      Reflect.deleteProperty(prototype, 'offsetHeight')
+    } else {
+      Object.defineProperty(prototype, 'offsetHeight', had)
+    }
+  }
 }
 
 function opacityOf(testID: string) {
@@ -172,14 +183,25 @@ async function run(ms = 0) {
 }
 
 function Screen({
+  barKey,
   initialOffset,
   ...props
-}: Partial<AppBarProps> & { readonly initialOffset?: number }) {
+}: Partial<AppBarProps> & {
+  readonly barKey?: string
+  readonly initialOffset?: number
+}) {
   const { bar, contentInset, scrollView } = useAppBarCollapse({ initialOffset })
 
   return (
     <>
-      <AppBar headline="Headline" size="lg" testID="bar" {...props} {...bar} />
+      <AppBar
+        headline="Headline"
+        key={barKey}
+        size="lg"
+        testID="bar"
+        {...props}
+        {...bar}
+      />
       <Animated.ScrollView
         {...scrollView}
         contentContainerStyle={paddingFor(contentInset)}
@@ -232,7 +254,8 @@ function styleOf(style: unknown): ViewStyle {
 
 // A view with nothing said takes every touch in its box.
 function touchesOf(view: TestInstance) {
-  return styleOf(view.props.style).pointerEvents ?? 'auto'
+  const said: unknown = view.props.pointerEvents
+  return said ?? styleOf(view.props.style).pointerEvents ?? 'auto'
 }
 
 beforeEach(() => {
@@ -317,12 +340,8 @@ describe('useAppBarCollapse', () => {
       await show({ kicker: 'Kicker', subtitle: 'Subtitle' })
       await scroll(offset)
 
-      expect(
-        styleOf(hidden('app-bar-large-words').props.style).pointerEvents,
-      ).toBe('none')
-      expect(styleOf(hidden('app-bar-kicker').props.style).pointerEvents).toBe(
-        'none',
-      )
+      expect(touchesOf(hidden('app-bar-large-words'))).toBe('none')
+      expect(touchesOf(hidden('app-bar-kicker'))).toBe('none')
       // Every view from the head's words up to the bar, the paper's clip, and
       // what each does with a touch.
       const touches: unknown[] = [touchesOf(paperClip())]
@@ -518,7 +537,7 @@ describe('useAppBarCollapse', () => {
     it('takes its controls with it, and leaves their room', async () => {
       await show({ kicker: BACK, kickerLayout: 'row' })
       await layKicker(KICKER)
-      expect(kickerStyle()).toMatchObject({ pointerEvents: 'box-none' })
+      expect(touchesOf(hidden('app-bar-kicker'))).toBe('box-none')
       expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy()
 
       // Gone, and the headline still in the head.
@@ -537,14 +556,11 @@ describe('useAppBarCollapse', () => {
     it('leaves a link in the headline to be pressed', async () => {
       await show({ headline: LINK })
 
-      const words = hidden('app-bar-large-words')
-      expect(styleOf(words.props.style).pointerEvents).toBe('box-none')
+      expect(touchesOf(hidden('app-bar-large-words'))).toBe('box-none')
 
       await scroll(HEAD)
       expect(screen.getAllByRole('link')).toHaveLength(1)
-      expect(
-        styleOf(screen.getByTestId('app-bar-small').props.style).pointerEvents,
-      ).toBe('box-none')
+      expect(touchesOf(screen.getByTestId('app-bar-small'))).toBe('box-none')
     })
   })
 
@@ -844,14 +860,36 @@ describe('useAppBarCollapse', () => {
       expect(scrollTo).not.toHaveBeenCalled()
     })
 
+    // A new bar tells the height it worked out and the one it measured in one
+    // commit, with no scroll reported between the two.
+    it.each<[string, 'lg' | 'sm', string, number]>([
+      ['a small bar becomes a large one', 'sm', 'first', 400 + 136],
+      ['another bar takes its place', 'lg', 'second', 400],
+    ])(
+      'keeps the content where it is as %s with two lines',
+      async (_name, size, barKey, end) => {
+        const restore = await measuring(136)
+        try {
+          await show({ barKey: 'first', size })
+          if (size === 'lg') {
+            await layHead(136)
+          }
+          await scroll(400)
+
+          await screen.rerender(<Screen barKey={barKey} size="lg" />)
+          await run()
+          await layHead(136)
+
+          expect(paddingOf('paddingTop')).toBe(136)
+          expect(at).toBe(end)
+        } finally {
+          restore()
+        }
+      },
+    )
+
     it('is measured before it is painted, by its layout and not its scale', async () => {
-      const prototype = await hostPrototype()
-      const height = jest.fn(() => 136)
-      const had = Object.getOwnPropertyDescriptor(prototype, 'offsetHeight')
-      Object.defineProperty(prototype, 'offsetHeight', {
-        configurable: true,
-        get: height,
-      })
+      const restore = await measuring(136)
       try {
         await render(<Screen />)
         expect(paddingOf('paddingTop')).toBe(136)
@@ -862,11 +900,7 @@ describe('useAppBarCollapse', () => {
         await scroll(400)
         expect(paddingOf('paddingTop')).toBe(136.4)
       } finally {
-        if (had === undefined) {
-          Reflect.deleteProperty(prototype, 'offsetHeight')
-        } else {
-          Object.defineProperty(prototype, 'offsetHeight', had)
-        }
+        restore()
       }
     })
   })
