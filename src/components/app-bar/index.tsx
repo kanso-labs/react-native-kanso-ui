@@ -12,7 +12,7 @@ import type {
 import type { AnimatedStyle } from 'react-native-reanimated'
 import type { Edge } from 'react-native-safe-area-context'
 
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import {
   Platform,
   Text as RNText,
@@ -32,6 +32,7 @@ import type { ResolvedTheme } from '../../theme/scope'
 import type { TypeRole } from '../../typography/roles'
 
 import { warnDeprecated, warnIgnored } from '../../deprecation'
+import { followWords, tidy } from '../../drawn-words'
 import { useForcedColors } from '../../field/contrast'
 import { IconStyleContext } from '../../glyphs/icon-style'
 import { COLLAPSED_BLOCK_SIZE } from '../../hooks/useAppBarScroll'
@@ -92,8 +93,8 @@ import { useTypeRole } from '../../typography/roles'
 //   can say something shorter there. Compose's two-row bar takes its title per
 //   state for the same reason, and iOS keeps a `largeTitle` beside its
 //   `title`. The heading keeps the full headline's name.
-// - The row's headline grows no further than `ROW_TEXT_SCALE` with the
-//   device's text size; the head, a scroll away, has it at the full size.
+// - The row's headline and subtitle grow no further than `ROW_TEXT_SCALE`
+//   with the device's text size; the head, a scroll away, has them at the full size.
 // - A screen reader finds one of the two, the head's until the middle of that
 //   fade and the row's after, which is a render of the bar, as the kicker's
 //   going is. On the web the other of the two is `inert`, so the keyboard
@@ -163,11 +164,13 @@ const HEADLINE_ROLES: Readonly<Record<AppBarSize, TypeRole>> = {
 // is written here, as kanso-ui writes it.
 const KICKER_TRACKING = 0.2
 
-// How far the OS text size grows the headline in the row of a bar with a page
+// How far the OS text size grows the text in the row of a bar with a page
 // head. The row holds one line beside the slots, about 200dp of it in a 360dp
 // window with Back and two actions, and a figure is one word, which a second
-// line would break in the middle. In `t-section` a figure of eleven or twelve
-// characters is up to 134dp wide, so it stays whole to 1.4 and no further.
+// line would break in the middle. In `t-section` `$1,245.32` is about 99dp
+// wide, `R$ 1.245,32` 121dp and `US$ 1,245.32` 137dp, so the widest of them
+// stays whole at 1.4, in 192dp. The subtitle has the same limit, so it never
+// outgrows the headline.
 // Flutter holds a Material bar's title to 1.34 and an iOS bar's to 1.235;
 // Compose lets it grow, and cuts it.
 const ROW_TEXT_SCALE = 1.4
@@ -407,11 +410,11 @@ type AppBarProps = Omit<ViewProps, 'children'> & {
    * ellipsis; a screen reader still reads the whole headline.
    * `collapsedHeadline` says something shorter there.
    *
-   * The collapsed headline grows with the device's text size up to 1.4 times.
+   * Collapsed, the two grow with the device's text size up to 1.4 times.
    * Nothing is lost at 200%, since the page head, at the top of the page, has
-   * the headline at the full size. The limit is the library's own, from the
-   * width of `t-section`'s figures: one of up to twelve characters stays whole
-   * beside Back and two actions in a 360dp window. Flutter limits its bars'
+   * both at the full size. The limit is the library's own, from the
+   * width of figures in `t-section`: `$1,245.32`, `R$ 1.245,32` and
+   * `US$ 1,245.32` stay whole beside Back and two actions in a 360dp window. Flutter limits its bars'
    * titles too, to 1.34 times in `material/app_bar.dart` and
    * 1.235 in `cupertino/nav_bar.dart`.
    */
@@ -842,9 +845,9 @@ function CollapsingBar({
   // The headline's first line as it was drawn, which on Android is shorter
   // than its size times the text size, a large text growing by less.
   const [firstLine, setFirstLine] = useState<number>()
-  // Its words as they were drawn, for a headline that draws its own.
+  // Its words as they were drawn, which are all of them where a component in
+  // the headline draws its own.
   const [drawnWords, setDrawnWords] = useState<string>()
-  const headlineId = useId()
   // The headline's top and the kicker's box in the head, once laid out.
   const [headlineTop, setHeadlineTop] = useState<number>()
   const [kickerBox, setKickerBox] = useState<Span>()
@@ -914,12 +917,17 @@ function CollapsingBar({
   const short = hasHead && hasContent(collapsedHeadline)
   const rowHeadline = short ? collapsedHeadline : headline
   const rowTouches = touchesOn(isPlain(rowHeadline) && isPlain(subtitle))
-  // The full headline's name for the shorter one: off the headline itself on
-  // the web, where a reference reads an `inert` element's words too, and by
-  // its words on native, which has no such reference.
-  const web = Platform.OS === 'web'
-  const fullName =
-    short && !web ? (spokenTextOf(headline) ?? drawnWords) : undefined
+  // The shorter headline is named by the words the head draws, which native
+  // says as it lays them out and the web is read for. It is a label rather
+  // than a reference to the head, since Chromium reads no words in an element
+  // that is `inert`. The words that can be read off the prop stand in until
+  // the first are drawn.
+  const fullName = short ? (drawnWords ?? spokenTextOf(headline)) : undefined
+  const largeWords = useRef<HostInstance | null>(null)
+  useLayoutEffect(
+    () => (short ? followWords(largeWords.current, setDrawnWords) : undefined),
+    [short],
+  )
 
   const paperSlide = useAnimatedStyle(() => {
     'worklet'
@@ -1038,7 +1046,6 @@ function CollapsingBar({
                   centred={centred}
                   heading
                   label={fullName}
-                  labelledBy={short && web ? headlineId : undefined}
                   maxScale={hasHead ? ROW_TEXT_SCALE : undefined}
                   numberOfLines={hasHead ? 1 : undefined}
                   ref={inRow ? headlineRef : undefined}
@@ -1051,6 +1058,7 @@ function CollapsingBar({
               {hasSubtitle ? (
                 <Line
                   centred={centred}
+                  maxScale={hasHead ? ROW_TEXT_SCALE : undefined}
                   numberOfLines={hasHead ? 1 : undefined}
                   role="tBodySmall"
                   style={own.subtitle}
@@ -1114,6 +1122,7 @@ function CollapsingBar({
               <Animated.View
                 onLayout={topTo(setHeadlineTop)}
                 pointerEvents={words}
+                ref={largeWords}
                 style={composeStyles<AnimatedStyle<ViewStyle>>(
                   own.lines,
                   large,
@@ -1124,7 +1133,6 @@ function CollapsingBar({
                   <Line
                     centred={centred}
                     heading
-                    id={headlineId}
                     onTextLayout={drawnTo(setFirstLine, setDrawnWords)}
                     ref={inRow ? undefined : headlineRef}
                     role={HEADLINE_ROLES[size]}
@@ -1163,10 +1171,7 @@ function drawnTo(
     if (first !== undefined && first.height > 0) {
       reportLine(first.height)
     }
-    const words = lines
-      .map((line) => line.text)
-      .join('')
-      .trim()
+    const words = tidy(lines.map((line) => line.text).join(''))
     if (words !== '') {
       reportWords(words)
     }
@@ -1268,9 +1273,7 @@ function Line({
   centred,
   children,
   heading = false,
-  id,
   label,
-  labelledBy,
   maxScale,
   numberOfLines,
   onTextLayout,
@@ -1281,11 +1284,8 @@ function Line({
   readonly centred: boolean
   readonly children: ReactNode
   readonly heading?: boolean
-  readonly id?: string
   /** What a screen reader says in place of the words drawn. */
   readonly label?: string
-  /** The element whose words those are, on the web. */
-  readonly labelledBy?: string
   /** How far the OS text size grows it; all the way without one. */
   readonly maxScale?: number
   readonly numberOfLines?: number
@@ -1299,8 +1299,6 @@ function Line({
   return (
     <RNText
       aria-label={label}
-      aria-labelledby={labelledBy}
-      id={id}
       maxFontSizeMultiplier={maxScale}
       numberOfLines={numberOfLines}
       onTextLayout={onTextLayout}

@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react'
 
 import { composeStories } from '@storybook/react'
+import { Fragment, useEffect, useState } from 'react'
 import { AppRegistry, Text, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
@@ -75,12 +76,32 @@ function boxOf(id: string) {
   return elementOf(id).getBoundingClientRect()
 }
 
+// A headline that changes its words with no render of the bar.
+function Counting() {
+  const [count, setCount] = useState(1)
+  useEffect(() => {
+    const add = () => {
+      setCount((now) => now + 1)
+    }
+    window.addEventListener('app-bar-count', add)
+    return () => {
+      window.removeEventListener('app-bar-count', add)
+    }
+  }, [])
+
+  return <Text>A headline that holds {count}</Text>
+}
+
 function elementOf(id: string) {
   const found = document.querySelector(`[data-testid="${id}"]`)
   if (!(found instanceof HTMLElement)) {
     throw new TypeError(`expected ${id}`)
   }
   return found
+}
+
+function Figure() {
+  return <Text>$1,245.32</Text>
 }
 
 // The links that take the focus, by their words.
@@ -281,20 +302,42 @@ describe('a bar that collapses with the scroll', () => {
     expect(focusable()).toEqual(['Parent', 'Headline'])
   })
 
-  // The headline is a component, whose words no prop holds, and the one the
-  // name is read off is `inert` by then.
-  it('names a shorter headline by the whole one', async () => {
+  // The whole one is `inert` by then, whose words Chromium reads for no name.
+  it.each([
+    ['words', 'A headline that holds $1,245.32'],
+    ['a component', <Whole key="whole" />],
+    [
+      'words around a component',
+      <Fragment key="mixed">
+        A headline that holds <Figure />
+      </Fragment>,
+    ],
+  ])('names a shorter headline by the whole one, %s', async (_, headline) => {
     await mounted('app-bar-short-headline', {
-      bar: { collapsedHeadline: '$1,245.32', headline: <Whole /> },
+      bar: { collapsedHeadline: '$1,245.32', headline },
       content: 2000,
     })
     await scrollTo(700)
 
     expect(elementOf('app-bar-large').inert).toBe(true)
     expect(elementOf('app-bar-small').textContent).toContain('$1,245.32')
-    expect(
-      await chromiumNameOf('app-bar-short-headline', 'aria-labelledby'),
-    ).toBe('A headline that holds $1,245.32')
+    expect(await chromiumNameOf('app-bar-short-headline', 'aria-label')).toBe(
+      'A headline that holds $1,245.32',
+    )
+  })
+
+  it('follows the words of a headline that changes them itself', async () => {
+    await mounted('app-bar-own-headline', {
+      bar: { collapsedHeadline: 'Label', headline: <Counting /> },
+      content: 2000,
+    })
+    await scrollTo(700)
+    window.dispatchEvent(new Event('app-bar-count'))
+    await frames(4)
+
+    expect(await chromiumNameOf('app-bar-own-headline', 'aria-label')).toBe(
+      'A headline that holds 2',
+    )
   })
 
   it('opens the scrolled story on scrolled content', async () => {
