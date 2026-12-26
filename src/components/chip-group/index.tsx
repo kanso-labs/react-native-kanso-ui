@@ -30,8 +30,8 @@ import {
   ChipLabel,
   measureThen,
   paintOf,
-  reserveOf,
   targetOf,
+  useCheck,
   useEasedColors,
 } from '../../chip'
 import {
@@ -104,7 +104,7 @@ import { useTypeRole } from '../../typography/roles'
 // Two departures from web. Arrow keys do not move between the chips, and
 // Backspace and Delete do not remove one: each chip and each close target is
 // a stop of its own for a hardware keyboard. And the close glyph takes the
-// label's colour at once rather than easing with it, as the check does.
+// label's colour at once rather than easing with it.
 
 type ChipGroupChipProps = Omit<
   PressableProps,
@@ -488,6 +488,7 @@ function GroupChip<T>({
   const removable = onRemove !== undefined
   const paint = paintOf(theme, { disabled: isDisabled, selected })
   const eased = useEasedColors(paint)
+  const check = useCheck({ icon, removable, selectable, selected })
 
   const feedback = usePressFeedback({
     color: paint.layer,
@@ -504,7 +505,6 @@ function GroupChip<T>({
 
   const pill = composeStyles<AnimatedStyle<ViewStyle>>(
     stylesOf(theme).pill,
-    reserveOf(theme, { icon, removable, selectable, selected }),
     removable ? stylesOf(theme).withRemove : undefined,
     eased.container,
     feedback.ring,
@@ -513,8 +513,16 @@ function GroupChip<T>({
   const content = (
     <>
       {selectable ? feedback.layer : null}
-      <ChipGlyph color={paint.glyph} icon={icon} selected={selected} />
-      <ChipLabel color={eased.label}>{children}</ChipLabel>
+      <ChipGlyph
+        check={check}
+        disabled={isDisabled}
+        icon={icon}
+        selectable={selectable}
+        selected={selected}
+      />
+      <ChipLabel color={eased.label} shift={check.label}>
+        {children}
+      </ChipLabel>
     </>
   )
   const target = hitSlop ?? targetOf(width, theme.spacing.kansoSm)

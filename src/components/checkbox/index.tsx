@@ -45,7 +45,8 @@ import { composeStyles } from '../../theme/styles'
 //
 // The box eases between its colours over the motion tokens' short duration
 // on the standard curve, as web's transition does, and at once for a reader
-// who asks the device for reduced motion. The mark arrives with the fill.
+// who asks the device for reduced motion. The mark
+// fades and grows in, or shrinks out, with the fill.
 //
 // The row, the label and the line under it are src/control's, which Radio
 // and Switch draw through as well: the label in Kanso's `t-body`, in `ink`,
