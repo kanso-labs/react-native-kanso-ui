@@ -339,6 +339,7 @@ function FabMenu({
         ref={refsOf<HostInstance>(fab, ref)}
         style={composeStyles<AnimatedStyle<ViewStyle>>(
           styles.base,
+          fabSizesOf(theme).md,
           morph.container,
           fabShadowOf(false, theme),
           feedback.ring,
@@ -713,14 +714,17 @@ function useCloseButtonAnchor(
  * while the closed FAB is pressed, rounded into the circle as the menu opens,
  * and its container, eased to the state's over medium1 on the emphasised
  * curve, at once under reduced motion. The corner is returned twice, for the
- * container and for the clip its press feedback is drawn in.
+ * container and for the clip its press feedback is drawn in. The FAB's 56dp
+ * size stays in its static style, so the animated style holds only the
+ * corner and the colour, which Reanimated can write without a layout pass,
+ * rather than sending the size, as layout, each time the style is worked out
+ * again.
  */
 function useCloseMorph(isOpen: boolean, isPressed: boolean, tone: FabTone) {
   const theme = useTheme()
   const reduceMotion = useReducedMotion()
   const motionMode = useReduceMotion()
   const { motion, sizing } = theme
-  const edge = fabSizesOf(theme).md.width
   const corners = fabCornersOf(theme)
   const corner = isOpen
     ? sizing.kansoControlXl / 2
@@ -739,8 +743,6 @@ function useCloseMorph(isOpen: boolean, isPressed: boolean, tone: FabTone) {
     return {
       backgroundColor: reduceMotion ? fill : withTiming(fill, timing),
       borderRadius: reduceMotion ? corner : withTiming(corner, timing),
-      height: edge,
-      width: edge,
     }
   })
   const clip = useAnimatedStyle(() => {
