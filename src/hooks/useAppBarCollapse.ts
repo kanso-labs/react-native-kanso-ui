@@ -21,6 +21,7 @@ import {
   useAnimatedReaction,
   useAnimatedRef,
   useAnimatedScrollHandler,
+  useDerivedValue,
   useSharedValue,
   withDelay,
   withTiming,
@@ -232,6 +233,7 @@ function useAppBarCollapse<
   const range = useSharedValue(0)
   // Where the settling scroll is, and the wait for a fling before it.
   const settled = useSharedValue(0)
+  const settling = useSharedValue(false)
   const wait = useSharedValue(0)
   const known = useSharedValue<Extent>({ content: 0, viewport: 0 })
   // Whether a finger is scrolling, or is down without having moved.
@@ -255,12 +257,25 @@ function useAppBarCollapse<
       return
     }
     settled.set(at)
+    const to = at < end / 2 ? 0 : end
+    settling.set(true)
     settled.set(
-      withTiming(at < end / 2 ? 0 : end, {
-        duration,
-        easing: Easing.bezier(x1, y1, x2, y2),
-        reduceMotion: ReduceMotion.Never,
-      }),
+      withTiming(
+        to,
+        {
+          duration,
+          easing: Easing.bezier(x1, y1, x2, y2),
+          reduceMotion: ReduceMotion.Never,
+        },
+        (finished) => {
+          'worklet'
+          if (finished === true) {
+            // The event for the last step is still to come.
+            offset.set(to)
+            settling.set(false)
+          }
+        },
+      ),
     )
   }
 
@@ -290,6 +305,7 @@ function useAppBarCollapse<
   const hold = () => {
     'worklet'
     held.set(true)
+    settling.set(false)
     cancelAnimation(settled)
   }
 
@@ -301,7 +317,16 @@ function useAppBarCollapse<
     }
   }
 
-  // The bar is wherever the offset puts it, so it settles by scrolling.
+  // Where the content is, for the bar. A settling scroll moves the content from
+  // within Reanimated's update, and the event it answers with waits for the
+  // next one, so the bar takes the settling offset itself or it trails the
+  // content by a frame.
+  const place = useDerivedValue(() => {
+    'worklet'
+    return settling.get() ? settled.get() : offset.get()
+  })
+
+  // The bar settles by scrolling the content.
   useAnimatedReaction(
     () => {
       'worklet'
@@ -379,6 +404,7 @@ function useAppBarCollapse<
       'worklet'
       dragging.set(true)
       held.set(false)
+      settling.set(false)
       cancelAnimation(settled)
     },
     onEndDrag: () => {
@@ -449,7 +475,7 @@ function useAppBarCollapse<
   }, [offset, page, range, ref])
 
   return {
-    bar: { collapse: { initialOffset, offset, onHead }, pinned: true },
+    bar: { collapse: { initialOffset, offset: place, onHead }, pinned: true },
     contentInset: { bottom, top: head },
     scrollView: {
       onContentSizeChange,

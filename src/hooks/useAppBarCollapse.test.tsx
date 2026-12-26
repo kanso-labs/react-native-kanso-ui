@@ -630,6 +630,40 @@ describe('useAppBarCollapse', () => {
       expect(at).toBeLessThan(60 + (HEAD - 60) * eased(0.5 + frames))
     })
 
+    // The scroll event that answers a settling step comes a frame after it, and
+    // none comes here at all.
+    it('moves the bar in the step that moves the content', async () => {
+      await show()
+
+      await drag(60)
+      await run(50 + motion.durationMedium1 / 4)
+      expect(at).toBeGreaterThan(60)
+      expect(collapsed()).toBeCloseTo(at)
+
+      await run(motion.durationMedium1)
+      expect(collapsed()).toBeCloseTo(HEAD)
+
+      // Then the finger has the bar again.
+      await scroll(20)
+      expect(collapsed()).toBe(20)
+    })
+
+    it('gives the bar back to a finger that stops the settling', async () => {
+      await show()
+      await drag(60)
+      await run(100)
+
+      await fireEvent(scroller(), 'touchStart', { nativeEvent: {} })
+      await scroll(40)
+      expect(collapsed()).toBe(40)
+
+      await fireEvent(scroller(), 'touchEnd', { nativeEvent: { touches: [] } })
+      await run(100)
+      await fireEvent(scroller(), 'scrollBeginDrag', eventAt(at))
+      await scroll(30)
+      expect(collapsed()).toBe(30)
+    })
+
     it('waits for the last of two quick drags', async () => {
       await show()
       await drag(30)
