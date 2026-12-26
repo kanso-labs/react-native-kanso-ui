@@ -645,13 +645,13 @@ describe('useAppBarCollapse', () => {
 
     it('holds the whole headline in the row’s heading on the web', async () => {
       jest.replaceProperty(Platform, 'OS', 'web')
-      await show({ collapsedHeadline: FIGURE, headline: DRAWN })
+      await show({ collapsedHeadline: FIGURE, headline: WHOLE })
       const heading = within(hidden('app-bar-small')).getByRole('heading', {
         includeHiddenElements: true,
       })
       const words = { includeHiddenElements: true }
 
-      expect(heading.props.accessibilityLabel).toBeUndefined()
+      expect(heading.props['aria-label']).toBeUndefined()
       expect(within(heading).getByText(WHOLE, words)).toBeTruthy()
       expect(
         within(heading).getByText(FIGURE, words).props['aria-hidden'] ??
@@ -694,9 +694,7 @@ describe('useAppBarCollapse', () => {
         await scroll(HEAD)
 
         expect(screen.getByRole('heading')).toHaveTextContent(WHOLE)
-        expect(screen.getByRole('heading').props.accessibilityLabel).toBe(
-          undefined,
-        )
+        expect(screen.getByRole('heading').props['aria-label']).toBeUndefined()
       },
     )
 
