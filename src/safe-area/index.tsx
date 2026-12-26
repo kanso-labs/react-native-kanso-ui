@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { StyleProp, ViewStyle } from 'react-native'
-import type { Edge } from 'react-native-safe-area-context'
+import type { Edge, EdgeInsets } from 'react-native-safe-area-context'
 
 import { StyleSheet } from 'react-native'
 import { SafeAreaListener, SafeAreaView } from 'react-native-safe-area-context'
@@ -45,24 +45,34 @@ type SafeAreaProps = {
   readonly contentStyle?: StyleProp<ViewStyle>
   /** The edges padded where the view meets them. Every edge, left out. */
   readonly edges?: readonly Edge[]
+  /** Told the insets of its own box, which something beside it can clear. */
+  readonly onInsets?: (insets: EdgeInsets) => void
   /** Its place in its parent, which takes no size of its own at rest. */
   readonly style?: StyleProp<ViewStyle>
 }
 
-// The listener reports to nothing: what it is for is being the provider the
-// view finds.
-function ignore() {
-  // Nothing to report.
+// What the listener is for is being the provider the view finds, so it mostly
+// reports to nothing.
+function insetsTo(report: ((insets: EdgeInsets) => void) | undefined) {
+  return ({ insets }: { readonly insets: EdgeInsets }) => {
+    report?.(insets)
+  }
 }
 
 /**
  * A `SafeAreaView` padded by the system bars, the notch and a rounded corner
  * only where its own box meets them.
  */
-function SafeArea({ children, contentStyle, edges, style }: SafeAreaProps) {
+function SafeArea({
+  children,
+  contentStyle,
+  edges,
+  onInsets,
+  style,
+}: SafeAreaProps) {
   return (
     <SafeAreaListener
-      onChange={ignore}
+      onChange={insetsTo(onInsets)}
       style={composeStyles<ViewStyle>(styles.inflexible, style)}
     >
       <SafeAreaView

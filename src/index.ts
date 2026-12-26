@@ -511,6 +511,14 @@ export type { FieldVariant } from './field'
 export type { PickedFile } from './files'
 export { useIconStyle } from './glyphs/icon-style'
 export type { IconStyle } from './glyphs/icon-style'
+export { useAppBarCollapse } from './hooks/useAppBarCollapse'
+export type {
+  AppBarCollapse,
+  AppBarCollapseOptions,
+  AppBarCollapseResult,
+  AppBarScroller,
+} from './hooks/useAppBarCollapse'
+// oxlint-disable-next-line typescript/no-deprecated -- kept exported until a later breaking release removes it
 export { useAppBarScroll } from './hooks/useAppBarScroll'
 export type { AppBarScroll, AppBarScrollOptions } from './hooks/useAppBarScroll'
 export { useWindowSizeClass } from './hooks/useWindowSizeClass'
