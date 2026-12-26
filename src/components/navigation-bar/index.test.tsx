@@ -340,6 +340,16 @@ function textStyleOf(element: {
   return StyleSheet.flatten([element.props.style]) ?? {}
 }
 
+// How much of its whole width a destination's fill is drawn at, once the
+// frame has run.
+async function widthOf(name: string): Promise<number> {
+  await act(() => {
+    jest.advanceTimersByTime(0)
+  })
+  const drawn = JSON.stringify(getAnimatedStyle(fillOf(name)).transform)
+  return Number(/"scaleX":([\d.]+)/.exec(drawn)?.[1])
+}
+
 describe('NavigationBar', () => {
   describe('semantics', () => {
     it('is a tab list of its destinations, each a tab named by its label', async () => {
@@ -729,26 +739,63 @@ describe('NavigationBar', () => {
   })
 
   describe('the fill', () => {
-    it('fades in behind a destination as it becomes current, over short2 on the standard curve', async () => {
+    it('grows from its centre behind a destination as it becomes current, over long2 on the emphasized curve', async () => {
       await renderBar()
+      expect(await widthOf('First item')).toBeCloseTo(0.4)
+      expect(await shownOf('First item')).toBe(0)
+
+      mockTimings.length = 0
+      await screen.rerender(<Sample selectedRoute="/first" />)
+
+      // One move for the destination left and one for the one opened.
+      const move = expect.objectContaining({
+        duration: motion.durationLong2,
+        easing: expect.objectContaining({
+          bezier: [...motion.easingEmphasized],
+        }),
+      })
+      expect(mockTimings).toEqual([move, move])
+
+      const start = await widthOf('First item')
+      await act(() => {
+        jest.advanceTimersByTime(motion.durationLong2 / 5)
+      })
+      const early = await widthOf('First item')
+      await act(() => {
+        jest.advanceTimersByTime(motion.durationLong2 / 5)
+      })
+      const late = await widthOf('First item')
+
+      expect(start).toBeLessThan(early)
+      expect(early).toBeLessThan(late)
+      expect(late).toBeLessThan(1)
+
+      await act(() => {
+        jest.advanceTimersByTime(motion.durationLong2)
+      })
+
+      expect(await widthOf('First item')).toBe(1)
+      expect(await shownOf('First item')).toBe(1)
+    })
+
+    it('shrinks back behind the destination it leaves, and out of sight', async () => {
+      await renderBar()
+      expect(await widthOf('Second item')).toBe(1)
 
       await screen.rerender(<Sample selectedRoute="/first" />)
       await act(() => {
-        jest.advanceTimersByTime(motion.durationShort2 / 2)
+        jest.advanceTimersByTime(motion.durationLong2 / 5)
       })
 
-      const fading = await shownOf('First item')
-      expect(fading).toBeGreaterThan(0)
-      expect(fading).toBeLessThan(1)
-      expect(mockTimings.at(-1)).toMatchObject({
-        duration: motion.durationShort2,
-      })
+      const midway = await widthOf('Second item')
+      expect(midway).toBeGreaterThan(0.4)
+      expect(midway).toBeLessThan(1)
 
       await act(() => {
-        jest.advanceTimersByTime(motion.durationShort2)
+        jest.advanceTimersByTime(motion.durationLong2)
       })
 
-      expect(await shownOf('First item')).toBe(1)
+      expect(await widthOf('Second item')).toBeCloseTo(0.4)
       expect(await shownOf('Second item')).toBe(0)
     })
 
@@ -759,6 +806,7 @@ describe('NavigationBar', () => {
       await screen.rerender(<Sample selectedRoute="/first" />)
 
       expect(await shownOf('First item')).toBe(1)
+      expect(await widthOf('First item')).toBe(1)
       expect(await shownOf('Second item')).toBe(0)
       expect(mockTimings).toEqual([])
     })
