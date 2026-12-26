@@ -100,8 +100,7 @@ import { useTypeRole } from '../../typography/roles'
 // every view down to the words leave a touch beside them to what is beneath.
 // The safe area's provider cannot, since Android gives it no `pointerEvents`,
 // so it is around the row alone, and the head pads itself by the side insets
-// the provider reports. Words with nothing in them to press take no touch
-// either, so a drag that begins on the headline scrolls the screen.
+// the provider reports. A drag that begins on the headline scrolls the screen.
 //
 // Four things differ from web's, each because of the platform.
 //
@@ -868,9 +867,7 @@ function CollapsingBar({
     setInert(headWords.current, inRow)
   })
 
-  // Words alone leave a touch to the screen beneath; a link among them takes
-  // its own.
-  const words = isPlain(headline) && isPlain(subtitle)
+  const words = touchesOn(isPlain(headline) && isPlain(subtitle))
 
   const paperSlide = useAnimatedStyle(() => {
     'worklet'
@@ -979,7 +976,7 @@ function CollapsingBar({
             ) : null}
             <Animated.View
               {...(inRow ? null : HIDDEN)}
-              pointerEvents={inRow && !words ? 'box-none' : 'none'}
+              pointerEvents={inRow ? words : 'none'}
               ref={rowWords}
               style={composeStyles<AnimatedStyle<ViewStyle>>(own.text, small)}
               testID="app-bar-small"
@@ -1045,7 +1042,7 @@ function CollapsingBar({
               {kicker === null ? null : (
                 <Animated.View
                   onLayout={spanTo(setKickerBox)}
-                  pointerEvents={isPlain(kicker) ? 'none' : 'box-none'}
+                  pointerEvents={touchesOn(isPlain(kicker))}
                   style={composeStyles<AnimatedStyle<ViewStyle>>(
                     kickerGone ? { height: kickerBox.height } : null,
                     kickerFade,
@@ -1061,7 +1058,7 @@ function CollapsingBar({
               )}
               <Animated.View
                 onLayout={topTo(setHeadlineTop)}
-                pointerEvents={words ? 'none' : 'box-none'}
+                pointerEvents={words}
                 style={composeStyles<AnimatedStyle<ViewStyle>>(
                   own.lines,
                   large,
@@ -1285,6 +1282,13 @@ function topTo(report: (top: number) => void) {
   return (event: LayoutChangeEvent) => {
     report(event.nativeEvent.layout.y)
   }
+}
+
+// What a line does with a touch: words alone leave it to the screen beneath,
+// and a link among them takes its own. Android's text takes none anyway, and a
+// screen reader's finger there finds nothing in a view that says so.
+function touchesOn(plain: boolean): 'box-none' | 'none' {
+  return plain && Platform.OS !== 'android' ? 'none' : 'box-none'
 }
 
 export { AppBar }

@@ -14,7 +14,7 @@ import {
 } from '@jest/globals'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { createRef } from 'react'
-import { Dimensions, StyleSheet, Text, View } from 'react-native'
+import { Dimensions, Platform, StyleSheet, Text, View } from 'react-native'
 import Animated, { Easing, getAnimatedStyle } from 'react-native-reanimated'
 
 import type { AppBarProps } from '../components/app-bar'
@@ -279,6 +279,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  jest.restoreAllMocks()
   jest.useRealTimers()
 })
 
@@ -370,6 +371,18 @@ describe('useAppBarCollapse', () => {
         offset === 0 ? 'box-none' : 'none',
         ...Array.from({ length: 3 }, () => 'box-none'),
       ])
+    })
+
+    // TalkBack finds nothing under a finger in a view that takes no touch.
+    it('leaves its words to a screen reader’s finger on Android', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android')
+      await show({ kicker: 'Kicker' })
+      expect(touchesOf(hidden('app-bar-kicker'))).toBe('box-none')
+      expect(touchesOf(hidden('app-bar-large-words'))).toBe('box-none')
+
+      await scroll(900)
+      expect(touchesOf(hidden('app-bar-small'))).toBe('box-none')
+      expect(touchesOf(hidden('app-bar-large'))).toBe('none')
     })
 
     it('starts the scroll indicator under its head', async () => {
