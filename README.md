@@ -1688,7 +1688,12 @@ const { bar, contentInset, scrollView } = useAppBarCollapse()
   `headline`, so leave out of it only what can wait for the top of the screen.
 - **The collapsed headline grows up to 1.4 times** with the device's text size,
   so a figure such as `$1,245.32` stays whole beside Back and two actions in a
-  360dp window. The page head grows it all the way.
+  360dp window. The page head, at the top of the page, grows it all the way, so
+  nothing is lost at 200%. The limit is the library's own, from the width of the
+  figures in that face; Flutter limits the title too, to 1.34 times in its
+  [Material bar](https://github.com/flutter/flutter/blob/master/packages/flutter/lib/src/material/app_bar.dart)
+  and 1.235 in its
+  [iOS bar](https://github.com/flutter/flutter/blob/master/packages/flutter/lib/src/cupertino/nav_bar.dart).
 - **The kicker's controls go with it.** They are taken out once the kicker has
   gone under the top bar, so one that keeps state of its own starts again.
 

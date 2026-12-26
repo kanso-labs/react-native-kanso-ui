@@ -405,9 +405,15 @@ type AppBarProps = Omit<ViewProps, 'children'> & {
    *
    * Collapsed, the headline and the subtitle are a line each, cut with an
    * ellipsis; a screen reader still reads the whole headline.
-   * `collapsedHeadline` says something shorter there. The headline grows with
-   * the device's text size up to 1.4 times there, and all the way in the page
-   * head.
+   * `collapsedHeadline` says something shorter there.
+   *
+   * The collapsed headline grows with the device's text size up to 1.4 times.
+   * Nothing is lost at 200%, since the page head, at the top of the page, has
+   * the headline at the full size. The limit is the library's own, from the
+   * width of `t-section`'s figures: one of up to twelve characters stays whole
+   * beside Back and two actions in a 360dp window. Flutter limits its bars'
+   * titles too, to 1.34 times in `material/app_bar.dart` and
+   * 1.235 in `cupertino/nav_bar.dart`.
    */
   readonly collapse?: AppBarCollapse
   /**
