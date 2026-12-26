@@ -274,10 +274,23 @@ function switchParts() {
   }
 }
 
-// A switch's track fill and handle width as they stand.
+// A switch's track fill, and the width its handle is drawn at: its laid out
+// width by its scale.
 function switchState() {
   const { handle, track } = switchParts()
-  return { fill: look(track).backgroundColor, size: look(handle).width }
+  const { transform, width } = look(handle)
+  const first: unknown = Array.isArray(transform) ? transform.at(0) : undefined
+  const scale =
+    typeof first === 'object' &&
+    first !== null &&
+    'scale' in first &&
+    typeof first.scale === 'number'
+      ? first.scale
+      : 1
+  return {
+    fill: look(track).backgroundColor,
+    size: typeof width === 'number' ? Math.round(width * scale) : width,
+  }
 }
 
 // A text's colour, a slider's head row included, which is hidden from a
