@@ -243,11 +243,11 @@ describe('Dialog', () => {
     const inert: boolean[] = []
     const observer = new MutationObserver((records) => {
       for (const { target } of records) {
-        inert.push(
-          target instanceof HTMLElement &&
-            target.inert &&
-            target.contains(panel),
-        )
+        // The layer that panels open in the dialog are drawn in is made inert
+        // too, beside the content rather than around it.
+        if (target instanceof HTMLElement && target.contains(panel)) {
+          inert.push(target.inert)
+        }
       }
     })
     observer.observe(document.body, {
