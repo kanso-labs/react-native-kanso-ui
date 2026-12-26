@@ -205,8 +205,19 @@ function pressedAt(y: number) {
   return found
 }
 
+// Scrolls, and waits for the event that says so before the frames that draw it:
+// under load Chromium can run several frames' callbacks before it sends one,
+// and the bar hears of the scroll from nothing else.
 async function scrollTo(offset: number) {
-  elementOf('scroller').scrollTop = offset
+  const scroller = elementOf('scroller')
+  const before = scroller.scrollTop
+  const heard = new Promise((resolve) => {
+    scroller.addEventListener('scroll', resolve, { once: true })
+  })
+  scroller.scrollTop = offset
+  if (scroller.scrollTop !== before) {
+    await heard
+  }
   await frames(4)
 }
 
