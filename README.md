@@ -1619,6 +1619,70 @@ out and says nothing.
   only while it holds. In a selecting ButtonGroup a button with a reason is
   disabled instead, and still draws and is described by its reason.
 
+### AppBar that follows the scroll
+
+`useAppBarCollapse` ties a `md` or `lg` AppBar to its screen's scroll. The page
+head leaves with the content, dp for dp, and comes back when the content is at
+its top again; the headline fades into the top bar as its first line goes under
+it. Let go halfway, the bar settles at the nearer end. All of it runs on the UI
+thread.
+
+```tsx
+const { bar, contentInset, scrollView } = useAppBarCollapse()
+
+<View style={{ flex: 1 }}>
+  <AppBar {...bar} headline="Headline" size="lg" />
+  <Animated.ScrollView
+    {...scrollView}
+    contentContainerStyle={{
+      paddingBottom: contentInset.bottom,
+      paddingTop: contentInset.top,
+    }}
+    refreshControl={
+      <RefreshControl
+        onRefresh={refresh}
+        progressViewOffset={contentInset.top}
+        refreshing={refreshing}
+      />
+    }
+    style={{ flex: 1 }}
+  >
+    …
+  </Animated.ScrollView>
+</View>
+```
+
+- **The bar is drawn over the top of the scroll view**, so the content has to
+  start `contentInset.top` lower, on top of any padding of its own. A screen
+  that leaves it out hides its first content, and a development build warns. The
+  inset grows with a headline that wraps and with the device's text size.
+- **`contentInset.bottom` is 0 on most screens.** One that overflows by less
+  than the page head takes it as extra room at its end, so the bar can collapse
+  whole. Content that fits under the expanded bar does not scroll.
+- **The view that scrolls is one of Reanimated's**, or is drawn with one, such
+  as `KeyboardAwareScrollView`. Spread `scrollView` before the screen's own
+  props. An `onScroll` of the screen's own is composed with
+  `useComposedEventHandler([scrollView.onScroll, own])`, and `scrollView.ref`
+  has the view's own `scrollTo`, which counts from the top of the content with
+  the inset in it.
+- **A `FlatList`** is Reanimated's `Animated.FlatList` with the same two
+  paddings in its `contentContainerStyle`, and its ref is named by
+  `useAppBarCollapse<FlatList<Item>>()`. Its `getItemLayout`, if it has one,
+  adds `contentInset.top` to every offset. **A `SectionList`** is
+  `Animated.createAnimatedComponent(SectionList)`, in the same way.
+- **A sticky header** needs nothing more: it stops at the scroll view's top
+  edge, which is the collapsed bar's foot.
+- **A screen that opens scrolled** passes the offset it hands to `contentOffset`
+  as `initialOffset`, and opens on the collapsed bar.
+- **Under reduced motion** the bar still follows the scroll, and rests where it
+  is let go.
+- **Collapsed, the headline is one line**, cut with an ellipsis. A screen reader
+  reads the whole of it, and finds one heading throughout.
+
+**Deprecated:** `useAppBarScroll`, whose bar changes at once, and on Android
+only after the scroll has stopped. It still works, and a development build warns
+once. `collapsed` and `scrolled` stay for a bar a screen sets itself.
+
 ### EmptyState's detail line
 
 A done EmptyState, a list emptied, takes `detail`, kanso-ui's second line under

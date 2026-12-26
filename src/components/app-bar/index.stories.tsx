@@ -1,23 +1,21 @@
 import type { Meta, StoryObj } from '@storybook/react'
 import type { ViewStyle } from 'react-native'
 
-import { ScrollView, StyleSheet, View } from 'react-native'
+import { useCallback, useEffect, useState } from 'react'
+import { RefreshControl, StyleSheet, View } from 'react-native'
+import Animated from 'react-native-reanimated'
 
 import type { AppBarProps } from '.'
 
 import { AppBar } from '.'
 import { ArrowBackGlyph, ChevronEndGlyph, SearchGlyph } from '../../glyphs'
-import { useAppBarScroll } from '../../hooks/useAppBarScroll'
+import { useAppBarCollapse } from '../../hooks/useAppBarCollapse'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 import { IconButton } from '../icon-button'
 import { Link } from '../link'
 import { Stack } from '../stack'
 import { Text } from '../text'
-
-// How far the screen scrolls before the bar collapses. The figure is the
-// call site's to choose.
-const COLLAPSE_AFTER = 24
 
 // The slots, hoisted so neither is a new element on every render, which is
 // what react-perf's JSX rule is after. Each glyph is the library's own, at
@@ -56,8 +54,12 @@ const DAY_STEPS = (
 const LONG_WORD = 'Unterstützungszeilenüberschrift'
 
 // The scrolling screen's paragraphs, enough that the bar has somewhere to
-// collapse into.
-const PARAGRAPHS = Array.from({ length: 12 }, (_unused, index) => index)
+// collapse into, and few enough that they overflow by less than its head.
+const PARAGRAPHS = Array.from({ length: 24 }, (_unused, index) => index)
+const SHORT = PARAGRAPHS.slice(0, 5)
+
+// How long the screen takes to refresh, in ms.
+const REFRESH = 1000
 
 const styles = StyleSheet.create({
   // Narrow enough to make the headline wrap, which a page head grows to
@@ -78,7 +80,7 @@ const stylesOf = themedStyles(({ colors, radii, spacing }) =>
   StyleSheet.create({
     body: {
       gap: spacing.kansoMd,
-      padding: spacing.kansoLg,
+      paddingHorizontal: spacing.kansoLg,
     },
     // A frame around each sample, so a bar's own paper shows against the
     // page rather than blending into it.
@@ -93,6 +95,18 @@ const stylesOf = themedStyles(({ colors, radii, spacing }) =>
 
 type SampleProps = AppBarProps & {
   readonly label: string
+}
+
+// The circle a pull draws, `top` below the scroll view's top edge: at the
+// expanded bar's foot.
+function refresherAt(top: number, refreshing: boolean, refresh: () => void) {
+  return (
+    <RefreshControl
+      onRefresh={refresh}
+      progressViewOffset={top}
+      refreshing={refreshing}
+    />
+  )
 }
 
 function Sample({ label, ...props }: SampleProps) {
@@ -110,46 +124,79 @@ function Sample({ label, ...props }: SampleProps) {
   )
 }
 
-// Both props come off one hook, because both answer the same scroll. The
-// bar is pinned: drawn above the scroll view, which its content scrolls
-// beneath.
-function ScrollingScreen() {
-  const own = stylesOf(useTheme())
-  const { collapsed, onLayout, onScroll, scrolled } = useAppBarScroll({
-    collapseAfter: COLLAPSE_AFTER,
+// The bar and the scroll view come off one hook, which moves the bar by the
+// scroll view's own offset. The two paddings are the hook's, added to the
+// screen's: the expanded bar is drawn over the top of the scroll view.
+function ScrollingScreen({
+  opensAt = 0,
+  paragraphs = PARAGRAPHS,
+  ...props
+}: Partial<AppBarProps> & {
+  readonly opensAt?: number
+  readonly paragraphs?: readonly number[]
+}) {
+  const theme = useTheme()
+  const own = stylesOf(theme)
+  const { bar, contentInset, scrollView } = useAppBarCollapse({
+    initialOffset: opensAt,
   })
+  const padding = theme.spacing.kansoLg
+  // Pulled past its top the screen refreshes, its circle under the bar.
+  const [refreshing, setRefreshing] = useState(false)
+  useEffect(() => {
+    if (!refreshing) {
+      return undefined
+    }
+    const done = setTimeout(() => {
+      setRefreshing(false)
+    }, REFRESH)
+    return () => {
+      clearTimeout(done)
+    }
+  }, [refreshing])
+  const refresh = useCallback(() => {
+    setRefreshing(true)
+  }, [])
 
   return (
     <View style={composeStyles<ViewStyle>(own.frame, styles.screen)}>
       <AppBar
-        collapsed={collapsed}
         headline="Headline"
+        kicker="Kicker"
         leading={LEADING}
-        onLayout={onLayout}
-        pinned
-        scrolled={scrolled}
         size="lg"
         subtitle="Supporting line"
         trailing={TRAILING}
+        {...props}
+        {...bar}
       />
       {/* Focusable, so a keyboard can scroll it: its content holds nothing a
           keyboard can reach otherwise. */}
-      <ScrollView
-        contentContainerStyle={own.body}
+      <Animated.ScrollView
+        {...scrollView}
+        contentContainerStyle={composeStyles<ViewStyle>(own.body, {
+          paddingBottom: padding + contentInset.bottom,
+          paddingTop: padding + contentInset.top,
+        })}
+        contentOffset={startAt(opensAt)}
         focusable
-        onScroll={onScroll}
-        scrollEventThrottle={16}
+        refreshControl={refresherAt(contentInset.top, refreshing, refresh)}
         style={styles.scroller}
+        testID="scroller"
       >
-        {PARAGRAPHS.map((index) => (
+        {paragraphs.map((index) => (
           <Text key={index} tone="muted">
             Supporting line. Scroll this screen to watch the bar give its height
             back to the content.
           </Text>
         ))}
-      </ScrollView>
+      </Animated.ScrollView>
     </View>
   )
+}
+
+function startAt(y: number) {
+  return { x: 0, y }
 }
 
 const meta = {
@@ -217,13 +264,42 @@ const Sizes: Story = {
   ),
 }
 
-// The one story that has to be driven rather than described: both props are
-// controlled, so what a reader needs to see is the wiring. The device
-// Storybook draws a story in a scroll view of its own, which a screen
-// scrolling by itself must not sit inside, so this one opts out of it.
+// The one bar that has to be scrolled rather than described: its page head
+// leaves with the content, pixel for pixel, and the headline crosses into the
+// top bar as it goes under it. The device Storybook draws a story in a scroll
+// view of its own, which a screen scrolling by itself must not sit inside, so
+// these opt out of it.
 const Collapsing: Story = {
   parameters: { scrolls: true },
   render: () => <ScrollingScreen />,
+}
+
+// A headline of three lines, whose bar is as tall as they are and collapses to
+// one line of it.
+const CollapsingLongHeadline: Story = {
+  parameters: { scrolls: true },
+  render: () => (
+    <View style={styles.narrow}>
+      <ScrollingScreen
+        headline="A headline long enough to need three lines of a narrow window"
+        kicker={undefined}
+        subtitle={undefined}
+      />
+    </View>
+  ),
+}
+
+// A screen that opens already scrolled opens on its collapsed bar.
+const CollapsingScrolled: Story = {
+  parameters: { scrolls: true },
+  render: () => <ScrollingScreen opensAt={400} />,
+}
+
+// A screen that overflows by less than the page head, which is given the room
+// to collapse it whole, so the bar neither stops halfway nor covers content.
+const CollapsingShort: Story = {
+  parameters: { scrolls: true },
+  render: () => <ScrollingScreen paragraphs={SHORT} />,
 }
 
 // Its own story because the heights are minimums rather than fixed: in a
@@ -330,6 +406,17 @@ const Kicker: Story = {
   ),
 }
 
-export { Centered, Collapsing, Default, Kicker, Large, LongHeadline, Sizes }
+export {
+  Centered,
+  Collapsing,
+  CollapsingLongHeadline,
+  CollapsingScrolled,
+  CollapsingShort,
+  Default,
+  Kicker,
+  Large,
+  LongHeadline,
+  Sizes,
+}
 
 export default meta

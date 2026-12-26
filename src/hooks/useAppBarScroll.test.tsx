@@ -1,3 +1,4 @@
+/* oxlint-disable typescript/no-deprecated -- the deprecated hook, which works until it goes */
 import type { TextStyle } from 'react-native'
 
 import { afterEach, describe, expect, it, jest } from '@jest/globals'

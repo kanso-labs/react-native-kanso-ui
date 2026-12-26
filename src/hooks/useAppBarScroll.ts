@@ -7,6 +7,8 @@ import type {
 import { useEffect, useRef, useState } from 'react'
 import { Platform } from 'react-native'
 
+import { warnOnce } from '../deprecation'
+
 /**
  * Kanso's 56dp top bar, the small bar's height, which is what a page head
  * collapses to. AppBar draws its small height from this, so the hook's
@@ -44,6 +46,9 @@ type AppBarScrollOptions = {
 }
 
 /**
+ * @deprecated Use `useAppBarCollapse`, whose bar follows the scroll rather
+ * than changing at once.
+ *
  * Derives an `AppBar`'s `scrolled` and `collapsed` from the view its screen
  * scrolls in. Pass `onLayout` to the bar and `onScroll` to that view, and
  * hand the bar the two states.
@@ -85,6 +90,11 @@ type AppBarScrollOptions = {
 function useAppBarScroll({
   collapseAfter = 0,
 }: AppBarScrollOptions = {}): AppBarScroll {
+  warnOnce(
+    'useAppBarScroll',
+    'useAppBarScroll is deprecated, since its bar collapses at once. Use useAppBarCollapse, whose bar follows the scroll; useAppBarScroll will be removed in a later breaking release.',
+  )
+
   const height = useRef(COLLAPSED_BLOCK_SIZE)
   // The scrolling view's height in the event before, which tells the event
   // its own resizing sends apart from one a scroll does.
@@ -144,5 +154,6 @@ function useAppBarScroll({
   return { collapsed, onLayout, onScroll, scrolled }
 }
 
+// oxlint-disable-next-line typescript/no-deprecated -- kept until a later breaking release removes it
 export { COLLAPSED_BLOCK_SIZE, useAppBarScroll }
 export type { AppBarScroll, AppBarScrollOptions }
