@@ -1686,7 +1686,8 @@ const { bar, contentInset, scrollView } = useAppBarCollapse()
   out of a headline that holds one: `headline="You have 12 items left"` with
   `collapsedHeadline="12 items"`. A screen reader still reads the full
   `headline`, a component's words included, so leave out of it only what can
-  wait for the top of the screen.
+  wait for the top of the screen. On the web a link in `headline` still takes
+  the keyboard's focus, and the bar shows the whole headline while it does.
 - **The collapsed headline and subtitle grow up to 1.4 times** with the device's
   text size, so a figure such as `$1,245.32` or `US$ 1,245.32` stays whole
   beside Back and two actions in a 360dp window. The page head, at the top of

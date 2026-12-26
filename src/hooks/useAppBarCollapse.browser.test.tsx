@@ -157,6 +157,16 @@ async function mountedAs(name: string, element: ReactNode) {
   await frames(10)
 }
 
+// The name Chromium gives the heading in the row.
+async function nameInRow() {
+  const heading = elementOf('app-bar-small').querySelector('[role="heading"]')
+  if (heading === null) {
+    throw new TypeError('expected a heading in the row')
+  }
+  heading.id = 'app-bar-row-heading'
+  return chromiumNameOf(heading.id, 'id')
+}
+
 function Screen({ bar: own, content, inset = true }: ScreenProps) {
   const { bar, contentInset, scrollView } = useAppBarCollapse()
 
@@ -331,10 +341,11 @@ describe('a bar that collapses with the scroll', () => {
     await scrollTo(700)
 
     expect(elementOf('app-bar-large').inert).toBe(true)
-    expect(elementOf('app-bar-small').textContent).toContain('$1,245.32')
-    expect(await chromiumNameOf('app-bar-short-headline', 'aria-label')).toBe(
-      'A headline that holds $1,245.32',
+    // The words shown stay inside the row, whose heading holds both.
+    expect(elementOf('app-bar-small').scrollWidth).toBeLessThanOrEqual(
+      elementOf('app-bar-small').clientWidth,
     )
+    expect(await nameInRow()).toBe('A headline that holds $1,245.32')
   })
 
   it('follows the words of a headline that changes them itself', async () => {
@@ -346,9 +357,41 @@ describe('a bar that collapses with the scroll', () => {
     window.dispatchEvent(new Event('app-bar-count'))
     await frames(4)
 
-    expect(await chromiumNameOf('app-bar-own-headline', 'aria-label')).toBe(
-      'A headline that holds 2',
-    )
+    expect(await nameInRow()).toBe('A headline that holds 2')
+  })
+
+  it('shows the whole of a shortened headline while the focus is in it', async () => {
+    await mounted('app-bar-short-link', {
+      bar: {
+        collapsedHeadline: 'Label',
+        headline: <Link href="/headline">Headline</Link>,
+        subtitle: undefined,
+      },
+      content: 2000,
+    })
+    await scrollTo(700)
+    const row = elementOf('app-bar-small')
+    const link = row.querySelector('[role="link"]')
+    if (
+      !(link instanceof HTMLElement) ||
+      !(link.parentElement instanceof HTMLElement)
+    ) {
+      throw new TypeError('expected a link in the row')
+    }
+    const whole = link.parentElement
+    expect(row.textContent).toBe('LabelHeadline')
+    expect(getComputedStyle(whole).clipPath).toBe('inset(50%)')
+
+    link.focus()
+    await frames(4)
+    expect(document.activeElement).toBe(link)
+    expect(row.textContent).toBe('Headline')
+    expect(getComputedStyle(whole).clipPath).toBe('none')
+
+    link.blur()
+    await frames(4)
+    expect(row.textContent).toBe('LabelHeadline')
+    expect(getComputedStyle(whole).clipPath).toBe('inset(50%)')
   })
 
   it('opens the scrolled story on scrolled content', async () => {

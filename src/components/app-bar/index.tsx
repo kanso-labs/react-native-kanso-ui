@@ -32,7 +32,6 @@ import type { ResolvedTheme } from '../../theme/scope'
 import type { TypeRole } from '../../typography/roles'
 
 import { warnDeprecated, warnIgnored } from '../../deprecation'
-import { followWords, tidy } from '../../drawn-words'
 import { useForcedColors } from '../../field/contrast'
 import { IconStyleContext } from '../../glyphs/icon-style'
 import { COLLAPSED_BLOCK_SIZE } from '../../hooks/useAppBarScroll'
@@ -303,6 +302,20 @@ const COLLAPSING_AREA = [styles.safeArea, styles.shown]
 // which takes them from the keyboard as well, and which a browser does not
 // refuse over a control that holds the focus.
 const HIDDEN = Platform.OS === 'web' ? null : ({ 'aria-hidden': true } as const)
+
+// Text a screen reader reads and nobody sees, on the web alone: a dp square at
+// the start of its line, clipped away. React Native's types name no
+// `clipPath`, which React Native Web hands to the DOM as it is.
+const UNSEEN = {
+  clipPath: 'inset(50%)',
+  height: 1,
+  left: 0,
+  overflow: 'hidden',
+  position: 'absolute',
+  top: 0,
+  width: 1,
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see above
+} as TextStyle
 
 const NO_SIDES: Sides = { left: 0, right: 0 }
 
@@ -845,7 +858,7 @@ function CollapsingBar({
   // The headline's first line as it was drawn, which on Android is shorter
   // than its size times the text size, a large text growing by less.
   const [firstLine, setFirstLine] = useState<number>()
-  // Its words as they were drawn, which are all of them where a component in
+  // Its words as native drew them, which are all of them where a component in
   // the headline draws its own.
   const [drawnWords, setDrawnWords] = useState<string>()
   // The headline's top and the kicker's box in the head, once laid out.
@@ -917,17 +930,12 @@ function CollapsingBar({
   const short = hasHead && hasContent(collapsedHeadline)
   const rowHeadline = short ? collapsedHeadline : headline
   const rowTouches = touchesOn(isPlain(rowHeadline) && isPlain(subtitle))
-  // The shorter headline is named by the words the head draws, which native
-  // says as it lays them out and the web is read for. It is a label rather
-  // than a reference to the head, since Chromium reads no words in an element
-  // that is `inert`. The words that can be read off the prop stand in until
-  // the first are drawn.
-  const fullName = short ? (drawnWords ?? spokenTextOf(headline)) : undefined
-  const largeWords = useRef<HostInstance | null>(null)
-  useLayoutEffect(
-    () => (short ? followWords(largeWords.current, setDrawnWords) : undefined),
-    [short],
-  )
+  // On native the shorter headline is named by the words the head draws, and
+  // by those that can be read off the prop until the first are drawn. On the
+  // web the heading holds the whole headline, and the browser names it.
+  const web = Platform.OS === 'web'
+  const fullName =
+    short && !web ? (drawnWords ?? spokenTextOf(headline)) : undefined
 
   const paperSlide = useAnimatedStyle(() => {
     'worklet'
@@ -1052,7 +1060,11 @@ function CollapsingBar({
                   role="tSection"
                   style={own.line}
                 >
-                  {rowHeadline}
+                  {short && web ? (
+                    <Shortened whole={headline}>{collapsedHeadline}</Shortened>
+                  ) : (
+                    rowHeadline
+                  )}
                 </Line>
               ) : null}
               {hasSubtitle ? (
@@ -1122,7 +1134,6 @@ function CollapsingBar({
               <Animated.View
                 onLayout={topTo(setHeadlineTop)}
                 pointerEvents={words}
-                ref={largeWords}
                 style={composeStyles<AnimatedStyle<ViewStyle>>(
                   own.lines,
                   large,
@@ -1163,7 +1174,7 @@ function CollapsingBar({
 // web does not say.
 function drawnTo(
   reportLine: (height: number) => void,
-  reportWords: (words: string) => void,
+  reportWords: (words: string | undefined) => void,
 ) {
   return (event: TextLayoutEvent) => {
     const { lines } = event.nativeEvent
@@ -1171,10 +1182,14 @@ function drawnTo(
     if (first !== undefined && first.height > 0) {
       reportLine(first.height)
     }
-    const words = tidy(lines.map((line) => line.text).join(''))
-    if (words !== '') {
-      reportWords(words)
-    }
+    // On one line, and without the character that stands for a view.
+    const words = lines
+      .map((line) => line.text)
+      .join('')
+      .replaceAll('\uFFFC', ' ')
+      .replaceAll(/\s+/gu, ' ')
+      .trim()
+    reportWords(words === '' ? undefined : words)
   }
 }
 
@@ -1321,6 +1336,41 @@ function setInert(node: HostInstance | null, inert: boolean) {
   if (typeof HTMLElement !== 'undefined' && node instanceof HTMLElement) {
     node.inert = inert
   }
+}
+
+// The web's heading in the row where it says something shorter: the words
+// shown, out of a screen reader's reach, and the whole headline, which nobody
+// sees and the browser names the heading by. It is the headline itself rather
+// than a label, so the browser follows it as it changes, and a link in it
+// still takes the keyboard's focus. While one does, the whole headline is what
+// shows, so the focus is never on something unseen.
+function Shortened({
+  children,
+  whole,
+}: {
+  readonly children: ReactNode
+  readonly whole: ReactNode
+}) {
+  const [focused, setFocused] = useState(false)
+  // React Native's types give a text neither, which React Native Web hands to
+  // the DOM.
+  const follow = {
+    onBlur: () => {
+      setFocused(false)
+    },
+    onFocus: () => {
+      setFocused(true)
+    },
+  }
+
+  return (
+    <>
+      {focused ? null : <RNText aria-hidden>{children}</RNText>}
+      <RNText {...follow} style={focused ? null : UNSEEN}>
+        {whole}
+      </RNText>
+    </>
+  )
 }
 
 // The row's safe area says its insets again whenever any of its box changes.

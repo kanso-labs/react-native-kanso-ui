@@ -633,6 +633,33 @@ describe('useAppBarCollapse', () => {
       expect(screen.getByRole('heading', { name: WHOLE })).toBeTruthy()
     })
 
+    it('forgets the words drawn once the headline draws none', async () => {
+      await show({ collapsedHeadline: FIGURE, headline: DRAWN })
+      await draws(WHOLE)
+      await scroll(HEAD)
+      expect(screen.getByRole('heading', { name: WHOLE })).toBeTruthy()
+
+      await draws('\uFFFC')
+      expect(screen.queryByRole('heading', { name: WHOLE })).toBeNull()
+    })
+
+    it('holds the whole headline in the row’s heading on the web', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
+      await show({ collapsedHeadline: FIGURE, headline: DRAWN })
+      const heading = within(hidden('app-bar-small')).getByRole('heading', {
+        includeHiddenElements: true,
+      })
+      const words = { includeHiddenElements: true }
+
+      expect(heading.props.accessibilityLabel).toBeUndefined()
+      expect(within(heading).getByText(WHOLE, words)).toBeTruthy()
+      expect(
+        within(heading).getByText(FIGURE, words).props['aria-hidden'] ??
+          within(heading).getByText(FIGURE, words).props
+            .accessibilityElementsHidden,
+      ).toBe(true)
+    })
+
     it('keeps the one heading as its words change, come and go', async () => {
       await show({ collapsedHeadline: FIGURE, headline: WHOLE })
       await scroll(HEAD)
