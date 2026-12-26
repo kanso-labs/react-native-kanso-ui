@@ -1658,7 +1658,9 @@ const { bar, contentInset, scrollView } = useAppBarCollapse()
   inset grows with a headline that wraps and with the device's text size.
 - **`contentInset.bottom` is 0 on most screens.** One that overflows by less
   than the page head takes it as extra room at its end, so the bar can collapse
-  whole. Content that fits under the expanded bar does not scroll.
+  whole. Content that fits under the expanded bar does not scroll. A page that
+  can still scroll only part of the head, as one that fits may while the
+  keyboard is open, settles open.
 - **The view that scrolls is one of Reanimated's**, or is drawn with one, such
   as `KeyboardAwareScrollView`. Spread `scrollView` before the screen's own
   props, and call its handlers from any of the same name the screen has, such as
