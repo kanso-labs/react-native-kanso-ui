@@ -96,17 +96,32 @@ function glyphPath(): unknown {
   return glyph === undefined ? undefined : pathsIn(glyph).at(0)
 }
 
+// Each glyph the box holds, in the order drawn, with how opaque it is and how
+// much of its size it is drawn at.
+function marksNow() {
+  return child(checkbox().children.at(0))
+    .children.slice(2)
+    .map((node) => {
+      const mark = child(node)
+      const { opacity, transform } = getAnimatedStyle(mark)
+      const scale = /"scale":([\d.]+)/.exec(JSON.stringify(transform))?.[1]
+
+      return { opacity, path: pathsIn(mark).at(0), scale: Number(scale) }
+    })
+}
+
 // The 40dp disc, the press feedback's layer inside it, the box over that, and
-// the glyph over the box while one is drawn.
+// the glyph over the box, inside the view that fades it, once one is drawn.
 function parts() {
   const disc = child(checkbox().children.at(0))
   const surface = child(disc.children.at(0))
-  const glyph = disc.children.at(2)
+  const mark = disc.children.at(2)
   return {
     box: child(disc.children.at(1)),
     disc,
-    glyph: glyph === undefined ? undefined : child(glyph),
+    glyph: mark === undefined ? undefined : child(child(mark).children.at(0)),
     layer: child(surface.children.at(0)),
+    mark: mark === undefined ? undefined : child(mark),
     ripple: surface.children.at(1),
     surface,
   }
@@ -374,7 +389,7 @@ describe('Checkbox', () => {
         fill: same(colors.kansoSurface),
         rule: same(colors.outline),
       })
-      expect(parts().glyph).toBeUndefined()
+      expect(marksNow()).toEqual([])
     })
 
     it('fills a selected box with ink and draws the check in on ink', async () => {
@@ -423,6 +438,72 @@ describe('Checkbox', () => {
       await advance(0)
 
       expect(fillOf()).toBe(same(colors.ink))
+    })
+
+    // Material Design's expressive form, as web draws it: the mark fades and
+    // grows from half its size, with the fill.
+    it('fades and grows the tick in over the short duration', async () => {
+      await render(<Checkbox>Label</Checkbox>)
+
+      await fireEvent.press(checkbox())
+      await advance(0)
+      expect(marksNow()).toEqual([{ opacity: 0, path: checkPath, scale: 0.5 }])
+
+      await advance(motion.durationShort2 / 2)
+      const [midway] = marksNow()
+      expect(midway.opacity).toBeGreaterThan(0)
+      expect(midway.opacity).toBeLessThan(1)
+      expect(midway.scale).toBeGreaterThan(0.5)
+      expect(midway.scale).toBeLessThan(1)
+
+      await advance(motion.durationShort2 / 2)
+      expect(marksNow()).toEqual([{ opacity: 1, path: checkPath, scale: 1 }])
+    })
+
+    it('fades and shrinks the tick out as it is cleared', async () => {
+      await render(<Checkbox defaultSelected>Label</Checkbox>)
+      await advance(0)
+      expect(marksNow()).toEqual([{ opacity: 1, path: checkPath, scale: 1 }])
+
+      await fireEvent.press(checkbox())
+      await advance(motion.durationShort2 / 2)
+      const [midway] = marksNow()
+      expect(midway.opacity).toBeGreaterThan(0)
+      expect(midway.opacity).toBeLessThan(1)
+
+      await advance(motion.durationShort2)
+      expect(marksNow()).toEqual([{ opacity: 0, path: checkPath, scale: 0.5 }])
+    })
+
+    it('crosses from the dash to the tick', async () => {
+      await render(<Checkbox isIndeterminate>Label</Checkbox>)
+
+      await screen.rerender(<Checkbox isSelected>Label</Checkbox>)
+      await advance(motion.durationShort2 / 2)
+
+      const [tick, dash] = marksNow()
+      expect(tick.path).toBe(checkPath)
+      expect(dash.path).toBe(minusPath)
+      expect(tick.opacity).toBeGreaterThan(0)
+      expect(tick.opacity).toBeLessThan(1)
+      expect(dash.opacity).toBeGreaterThan(0)
+      expect(dash.opacity).toBeLessThan(1)
+
+      await advance(motion.durationShort2)
+      expect(marksNow().map(({ opacity }) => opacity)).toEqual([1, 0])
+    })
+
+    it('draws the mark at once under reduced motion', async () => {
+      mockReducedMotion = true
+      await render(<Checkbox>Label</Checkbox>)
+
+      await fireEvent.press(checkbox())
+      await advance(0)
+      expect(marksNow()).toEqual([{ opacity: 1, path: checkPath, scale: 1 }])
+
+      await fireEvent.press(checkbox())
+      await advance(0)
+      expect(marksNow()).toEqual([{ opacity: 0, path: checkPath, scale: 0.5 }])
     })
 
     // The box takes Kanso's error colour, and the line under it keeps the
@@ -602,7 +683,7 @@ describe('Checkbox', () => {
         width: 20,
       })
       // The glyph covers the whole box, rule included.
-      expect(styleOf(parts().glyph ?? { props: {} })).toMatchObject({
+      expect(styleOf(parts().mark ?? { props: {} })).toMatchObject({
         left: 11,
         position: 'absolute',
         top: 11,

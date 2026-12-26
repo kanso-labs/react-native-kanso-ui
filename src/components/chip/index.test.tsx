@@ -19,7 +19,7 @@ import {
   userEvent,
 } from '@testing-library/react-native'
 import { createRef } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { I18nManager, StyleSheet, Text, View } from 'react-native'
 import { getAnimatedStyle } from 'react-native-reanimated'
 
 import type { ChipProps } from '.'
@@ -130,6 +130,25 @@ async function advance(milliseconds: number) {
   await act(() => {
     jest.advanceTimersByTime(milliseconds)
   })
+}
+
+// The colour a bare chip's check is drawn in, inside the view that fades it.
+function checkColor(): unknown {
+  return child(child(glyph().children.at(0)).children.at(0)).props.color
+}
+
+// How opaque a bare chip's check is, or nothing before it is first drawn, and
+// how far its label is drawn from where the check leaves it.
+function checkNow() {
+  const check = glyph().children.at(0)
+  const { transform } = getAnimatedStyle(label())
+  const shift = /"translateX":(-?[\d.]+)/.exec(JSON.stringify(transform))
+
+  return {
+    opacity:
+      check === undefined ? undefined : getAnimatedStyle(child(check)).opacity,
+    shift: shift === null ? undefined : Number(shift[1]),
+  }
 }
 
 function child(element: null | TestNode | undefined) {
@@ -413,7 +432,7 @@ describe('the filter chip', () => {
   it('draws the check before its label once selected', async () => {
     await render(<Chip testID="chip">Label</Chip>)
 
-    expect(chip().children).toHaveLength(2)
+    expect(pathsIn(glyph())).toEqual([])
 
     await fireEvent.press(chip())
 
@@ -545,7 +564,7 @@ describe('the colours', () => {
       </Chip>,
     )
 
-    expect(child(glyph().children.at(0)).props.color).toBe(DISABLED_CONTENT)
+    expect(checkColor()).toBe(DISABLED_CONTENT)
   })
 })
 
@@ -601,6 +620,70 @@ describe('the ease', () => {
   })
 })
 
+describe('the check', () => {
+  // The slot is 18dp less its 2dp tuck, and the 6dp gap after it: half of
+  // it, (18 - 2 + 6) / 2, puts a bare label in the middle of its pill.
+  it('fades in as the label makes way for it, over the short duration', async () => {
+    await render(<Chip testID="chip">Label</Chip>)
+    await advance(0)
+    expect(checkNow()).toEqual({ opacity: undefined, shift: -11 })
+
+    await fireEvent.press(chip())
+    await advance(motion.durationShort2 / 2)
+    const midway = checkNow()
+    expect(midway.opacity).toBeGreaterThan(0)
+    expect(midway.opacity).toBeLessThan(1)
+    expect(midway.shift).toBeGreaterThan(-11)
+    expect(midway.shift).toBeLessThan(0)
+
+    await advance(motion.durationShort2)
+    expect(checkNow()).toEqual({ opacity: 1, shift: 0 })
+  })
+
+  it('fades out in the colour it was drawn in, and the label slides back', async () => {
+    await render(
+      <Chip defaultSelected testID="chip">
+        Label
+      </Chip>,
+    )
+    await advance(0)
+    expect(checkNow()).toEqual({ opacity: 1, shift: 0 })
+
+    await fireEvent.press(chip())
+    await advance(motion.durationShort2 / 2)
+    const midway = checkNow()
+    expect(midway.opacity).toBeGreaterThan(0)
+    expect(midway.opacity).toBeLessThan(1)
+    expect(midway.shift).toBeGreaterThan(-11)
+    expect(midway.shift).toBeLessThan(0)
+    expect(checkColor()).toBe(colors.onInk)
+
+    await advance(motion.durationShort2)
+    expect(checkNow()).toEqual({ opacity: 0, shift: -11 })
+  })
+
+  it('slides the label the other way in a right-to-left layout', async () => {
+    jest.replaceProperty(I18nManager, 'isRTL', true)
+    await render(<Chip testID="chip">Label</Chip>)
+    await advance(0)
+
+    expect(checkNow().shift).toBe(11)
+  })
+
+  it('comes and goes at once under reduced motion', async () => {
+    mockReducedMotion = true
+    await render(<Chip testID="chip">Label</Chip>)
+
+    await fireEvent.press(chip())
+    await advance(0)
+    expect(checkNow()).toEqual({ opacity: 1, shift: 0 })
+
+    await fireEvent.press(chip())
+    await advance(0)
+    expect(checkNow()).toEqual({ opacity: 0, shift: -11 })
+  })
+})
+
 describe('the shape', () => {
   it("draws Kanso's pill: 32dp, a pill corner and a 1dp rule", async () => {
     await render(
@@ -622,20 +705,17 @@ describe('the shape', () => {
     expect(styleOf(chip()).paddingVertical).toBeUndefined()
   })
 
-  // The check's 18dp slot less its 2dp tuck, and the 6dp gap after it, half
-  // either side: (18 - 2 + 6) / 2.
-  it("keeps the check's room either side of the label while unselected", async () => {
+  it("keeps the check's slot before the label, selected or not", async () => {
     await render(<Chip testID="chip">Label</Chip>)
+    const slot = { height: 18, marginStart: -2, width: 18 }
 
-    expect(styleOf(chip())).toMatchObject({
-      paddingHorizontal: spacing.kansoMd + 11,
-    })
+    expect(styleOf(glyph())).toMatchObject(slot)
+    expect(styleOf(chip()).paddingHorizontal).toBe(spacing.kansoMd)
 
     await fireEvent.press(chip())
 
-    expect(styleOf(chip())).toMatchObject({
-      paddingHorizontal: spacing.kansoMd,
-    })
+    expect(styleOf(glyph())).toMatchObject(slot)
+    expect(styleOf(chip()).paddingHorizontal).toBe(spacing.kansoMd)
   })
 
   it('keeps no room for the check where it takes an icon’s place', async () => {
@@ -678,8 +758,12 @@ describe('the shape', () => {
     })
   })
 
-  it('draws no slot without an icon', async () => {
-    await render(<Chip testID="chip">Label</Chip>)
+  it('draws no slot on an assist chip without an icon', async () => {
+    await render(
+      <Chip testID="chip" variant="assist">
+        Label
+      </Chip>,
+    )
 
     // The press feedback's surface and the label, and nothing between.
     expect(chip().children).toHaveLength(2)

@@ -18,10 +18,10 @@ const GLYPH_SIZE = 'iconSm' satisfies IconStep
 const GAP = 6
 const ICON_TUCK = 2
 
-// The room the check takes at the leading end, its slot less the tuck and the
-// gap after it, shared out half and half either side of the label while it is
-// not drawn: `(18 − 2 + 6) / 2`, 11dp a side. See the header of `./index.tsx`.
-const RESERVE_HALF = (18 - ICON_TUCK + GAP) / 2
+// How far back an unselected chip draws a bare label: half the room its check's
+// slot takes, the slot less the tuck and the gap after it. See the header of
+// `./index.tsx`.
+const CHECK_SHIFT = (18 - ICON_TUCK + GAP) / 2
 
 // The remove button Kanso's input chip draws: a 24dp circle, 4dp from the
 // pill's end, 6dp after the label.
@@ -66,15 +66,6 @@ const stylesOf = themedStyles(({ radii, sizing, spacing }) =>
       minHeight: sizing.kansoControlSm,
       paddingHorizontal: spacing.kansoMd,
     },
-    // A selectable chip with no icon, while it draws no check: the check's
-    // room either side of the label, so the label sits in the middle.
-    reserved: {
-      paddingHorizontal: spacing.kansoMd + RESERVE_HALF,
-    },
-    // The same, all of it at the start, beside a remove button at the end.
-    reservedStart: {
-      paddingStart: spacing.kansoMd + 2 * RESERVE_HALF,
-    },
     // A removable pill leaves room at its end for the remove button, the 6dp
     // gap before it and Kanso's 4dp after it.
     withRemove: {
@@ -101,6 +92,7 @@ const tokenStylesOf = themedStyles(({ radii, sizing, spacing }) =>
 )
 
 export {
+  CHECK_SHIFT,
   GAP,
   GLYPH_SIZE,
   REMOVE_SIZE,
