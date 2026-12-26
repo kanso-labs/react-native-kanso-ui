@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.31.0](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.30.0...v0.31.0) (2026-12-26)
+
+
+### Features
+
+* **app-bar:** let a collapsed bar say something shorter than its headline ([#1228](https://github.com/kanso-labs/react-native-kanso-ui/issues/1228)) ([bf61303](https://github.com/kanso-labs/react-native-kanso-ui/commit/bf6130314365fac04c23dfd168820ea8e76db2de)), refs [#1227](https://github.com/kanso-labs/react-native-kanso-ui/issues/1227)
+
 ## [0.30.0](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.29.1...v0.30.0) (2026-12-26)
 
 
