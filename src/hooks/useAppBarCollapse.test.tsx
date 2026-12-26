@@ -631,21 +631,75 @@ describe('useAppBarCollapse', () => {
     })
 
     // The scroll event that answers a settling step comes a frame after it, and
-    // none comes here at all.
-    it('moves the bar in the step that moves the content', async () => {
+    // none comes here until the test sends one.
+    it.each(['ios', 'web'] as const)(
+      'on %s moves the bar in the step that moves the content',
+      async (os) => {
+        jest.replaceProperty(Platform, 'OS', os)
+        await show()
+
+        await drag(60)
+        await run(50 + motion.durationMedium1 / 4)
+        expect(at).toBeGreaterThan(60)
+        expect(collapsed()).toBeCloseTo(at)
+
+        await run(motion.durationMedium1)
+        expect(collapsed()).toBeCloseTo(HEAD)
+
+        // Then the finger has the bar again.
+        await scroll(20)
+        expect(collapsed()).toBe(20)
+      },
+    )
+
+    // Android can run the scroll a frame after it is asked for.
+    it('on Android moves the bar with the event that says the content moved', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android')
       await show()
 
       await drag(60)
       await run(50 + motion.durationMedium1 / 4)
       expect(at).toBeGreaterThan(60)
+      expect(collapsed()).toBe(60)
+
+      await scroll(at)
       expect(collapsed()).toBeCloseTo(at)
 
       await run(motion.durationMedium1)
-      expect(collapsed()).toBeCloseTo(HEAD)
+      expect(at).toBeCloseTo(HEAD)
+      expect(collapsed()).toBeLessThan(HEAD)
 
-      // Then the finger has the bar again.
-      await scroll(20)
-      expect(collapsed()).toBe(20)
+      await scroll(at)
+      expect(collapsed()).toBeCloseTo(HEAD)
+    })
+
+    // A page that fits scrolls once a keyboard takes room under it, and one
+    // whose room at the end is still to be drawn scrolls by less than the head.
+    describe.each(['android', 'ios'] as const)('on %s', (os) => {
+      it.each([
+        ['fits but for the keyboard', VIEWPORT - 50, 0],
+        ['scrolls by less than the head', VIEWPORT + 60, 0],
+        ['ends just short of the head', VIEWPORT + HEAD - 2, 0],
+        [
+          'ends a rounding short of the head',
+          VIEWPORT + HEAD - 0.6,
+          HEAD - 0.6,
+        ],
+        ['ends exactly at the head', VIEWPORT + HEAD, HEAD],
+        ['ends just past the head', VIEWPORT + HEAD + 1, HEAD],
+      ])('a page that %s settles with its bar', async (_page, height, end) => {
+        jest.replaceProperty(Platform, 'OS', os)
+        await show({}, height - HEAD)
+
+        await drag(50)
+        await run(50 + motion.durationMedium1 + 50)
+        expect(at).toBeCloseTo(end)
+
+        await scroll(at)
+        await run(1000)
+        expect(collapsed()).toBeCloseTo(end)
+        expect(at).toBeCloseTo(end)
+      })
     })
 
     it('gives the bar back to a finger that stops the settling', async () => {
