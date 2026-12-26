@@ -49,7 +49,7 @@ import { Overlay, useAnchoredPlacement } from '../../overlay'
 import {
   DismissLayer,
   hiddenWhileLeaving,
-  LEAVING,
+  leavingStyle,
   useBackToClose,
   useFocusOnPlaced,
   usePanelShown,
@@ -615,7 +615,7 @@ function FabMenuPanel({
           own.menu,
           placement.style,
           rise,
-          isOpen ? undefined : LEAVING,
+          leavingStyle(isOpen),
         )}
       >
         {[...state.collection].map((node) => (

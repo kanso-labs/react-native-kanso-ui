@@ -56,7 +56,7 @@ import { Overlay, useAnchoredPlacement } from '../../overlay'
 import {
   DismissLayer,
   hiddenWhileLeaving,
-  LEAVING,
+  leavingStyle,
   PANEL_ORIGINS,
   useBackToClose,
   useFocusOnPlaced,
@@ -615,7 +615,7 @@ function ComboBoxList({
           placement.style,
           { transformOrigin: PANEL_ORIGINS[placement.side] },
           motion,
-          isOpen ? undefined : LEAVING,
+          leavingStyle(isOpen),
         )}
       >
         <Ground fill={theme.colors.kansoSurface}>

@@ -25,7 +25,7 @@ import {
 } from '@testing-library/react-native'
 import { createRef, useCallback, useState } from 'react'
 import { Dimensions, Platform, StyleSheet, Text, View } from 'react-native'
-import { getAnimatedStyle } from 'react-native-reanimated'
+import { Easing, getAnimatedStyle } from 'react-native-reanimated'
 
 import type { TooltipProps } from '.'
 
@@ -39,6 +39,15 @@ import { Chip } from '../chip'
 import { Fab } from '../fab'
 import { IconButton } from '../icon-button'
 import { Popover } from '../popover'
+
+// What the next tooltip the device draws is told about reduced motion.
+let mockReducedMotion = false
+
+jest.mock('react-native-reanimated', () => ({
+  __esModule: true,
+  ...jest.requireActual<object>('react-native-reanimated'),
+  useReducedMotion: () => mockReducedMotion,
+}))
 
 type Frame = readonly [x: number, y: number, width: number, height: number]
 
@@ -118,6 +127,15 @@ function Held() {
         <Button testID="trigger">Label</Button>
       </Tooltip>
     </>,
+  )
+}
+
+// A tooltip the call site holds open or closed.
+function heldOpen(isOpen: boolean) {
+  return withScope(
+    <Tooltip isOpen={isOpen} label="Supporting text" testID="tooltip">
+      <Button testID="trigger">Label</Button>
+    </Tooltip>,
   )
 }
 
@@ -224,6 +242,7 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
+  mockReducedMotion = false
   Reflect.deleteProperty(globalThis, 'matchMedia')
   Dimensions.set(INITIAL)
   jest.clearAllMocks()
@@ -444,6 +463,44 @@ describe('Tooltip', () => {
       expect(during).toBe(true)
 
       await advance(0)
+
+      expect(shown()).toBe(false)
+    })
+
+    it('fades out on the accelerating curve', async () => {
+      await render(heldOpen(true))
+      await laidOut()
+      await advance(motion.durationShort2)
+      await screen.rerender(heldOpen(false))
+      await advance(motion.durationShort1 / 2)
+
+      const ease = Easing.bezier(...motion.easingEmphasizedAccelerate).factory()
+
+      expect(getAnimatedStyle(surface()).opacity).toBeCloseTo(1 - ease(0.5), 2)
+    })
+
+    it('stays when it is opened again before it has left', async () => {
+      await render(heldOpen(true))
+      await laidOut()
+      await advance(motion.durationShort2)
+      await screen.rerender(heldOpen(false))
+      await advance(motion.durationShort1 / 2)
+      await screen.rerender(heldOpen(true))
+      await advance(motion.durationShort2)
+
+      expect(shown()).toBe(true)
+      expect(getAnimatedStyle(surface()).opacity).toBe(1)
+    })
+
+    it('appears and goes at once under reduced motion', async () => {
+      mockReducedMotion = true
+      await render(heldOpen(true))
+      await laidOut()
+      await advance(0)
+
+      expect(getAnimatedStyle(surface()).opacity).toBe(1)
+
+      await screen.rerender(heldOpen(false))
 
       expect(shown()).toBe(false)
     })

@@ -30,7 +30,7 @@ import { Overlay, useAnchoredPlacement } from '../overlay'
 import {
   DismissLayer,
   hiddenWhileLeaving,
-  LEAVING,
+  leavingStyle,
   PANEL_ORIGINS,
   useBackToClose,
   usePanelShown,
@@ -185,7 +185,7 @@ function PickerDocked({
           placement.style,
           { transformOrigin: PANEL_ORIGINS[placement.side] },
           motion,
-          isOpen ? undefined : LEAVING,
+          leavingStyle(isOpen),
         )}
       >
         <PickerScroll>

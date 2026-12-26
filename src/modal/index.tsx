@@ -336,7 +336,14 @@ function ModalWindow({
       ? null
       : (TextInput.State.currentlyFocusedInput() ?? null),
   )
-  const sendFocus = focusOf(title, panel, critical.drawn, texts.first, before)
+  const sendTo = focusOf(title, panel, critical.drawn, texts.first, before)
+  // Nowhere while the surface leaves, since its content is hidden by then: a
+  // window can show, or TalkBack settle, after the surface has closed.
+  const sendFocus = () => {
+    if (isOpen) {
+      sendTo()
+    }
+  }
   // On Android a dialog's and a sheet's content, which name their part, is
   // held from TalkBack while it settles, unless no screen reader is running;
   // see the header.
@@ -445,7 +452,7 @@ function ModalWindow({
                   <ButtonTooltipContext value={null}>
                     <DividerOrientationContext value={null}>
                       <StandardIconColorContext value={null}>
-                        <OverlayHost>
+                        <OverlayHost isLeaving={!isOpen}>
                           {/* A screen reader and a keyboard skip the scrim: the first
               closes the surface with the back or escape gesture, the second
               with Escape. React Native Web's Pressable is a tab stop unless

@@ -41,7 +41,7 @@ import { Overlay, useAnchoredPlacement } from '../../overlay'
 import {
   DismissLayer,
   hiddenWhileLeaving,
-  LEAVING,
+  leavingStyle,
   PANEL_ORIGINS,
   useBackToClose,
   useFocusOnPlaced,
@@ -576,7 +576,7 @@ function PopoverPanel({
           { transformOrigin: PANEL_ORIGINS[placement.side] },
           motion,
           style,
-          isOpen ? undefined : LEAVING,
+          leavingStyle(isOpen),
         )}
       >
         {arrow &&

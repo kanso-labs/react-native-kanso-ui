@@ -1268,6 +1268,27 @@ describe('TimePicker', () => {
       expect(dialLabels()[0]).toBe('12')
     })
 
+    it('scales up from 90% as it opens, and back down to it as it closes', async () => {
+      await renderPicker()
+      await open()
+      await advance(0)
+
+      expect(transformOf(container()).scale).toBe(0.9)
+
+      await advance(motion.durationShort3)
+
+      expect(transformOf(container()).scale).toBe(1)
+
+      await fireEvent(container(), 'accessibilityEscape')
+      await advance(motion.durationShort2 - 1)
+      const { scale } = transformOf(
+        screen.getByTestId('picker-modal', { includeHiddenElements: true }),
+      )
+
+      expect(scale).toBeGreaterThan(0.9)
+      expect(scale).toBeLessThan(0.91)
+    })
+
     it('starts again from the field when opened again while its exit runs', async () => {
       await renderPicker()
       await open()

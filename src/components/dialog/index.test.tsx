@@ -1,4 +1,4 @@
-import type { ComponentRef, ReactNode } from 'react'
+import type { ComponentRef, ReactNode, Ref } from 'react'
 import type {
   GestureResponderEvent,
   HostInstance,
@@ -380,6 +380,17 @@ function textStyleOf(element: {
   props: { style?: StyleProp<TextStyle> }
 }): TextStyle {
   return StyleSheet.flatten([element.props.style]) ?? {}
+}
+
+// A dialog the call site holds open or closed, with a headline.
+function titled(isOpen: boolean, ref?: Ref<ComponentRef<typeof Text>>) {
+  return (
+    <Dialog.Content isOpen={isOpen} testID="panel">
+      <Dialog.Header>
+        <Dialog.Title ref={ref}>Headline</Dialog.Title>
+      </Dialog.Header>
+    </Dialog.Content>
+  )
 }
 
 // A body with actions under it, or without.
@@ -1777,6 +1788,55 @@ describe('Dialog', () => {
       expect(String(textOfNode(send.mock.calls[0][0]))).toBe(
         'It can’t be undone.',
       )
+    })
+
+    it('sends TalkBack nowhere when it settles as the dialog leaves, and to the title if it opens again', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android')
+      talkBack(true)
+      const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      const ref = createRef<ComponentRef<typeof Text>>()
+      await render(titled(true, ref))
+      await fireEvent(modal(), 'show')
+      await advance(1450)
+      await screen.rerender(titled(false, ref))
+      await advance(100)
+
+      expect(drawn()).not.toBe(null)
+      expect(held()).toBe('no-hide-descendants')
+      expect(send).not.toHaveBeenCalled()
+
+      await screen.rerender(titled(true, ref))
+
+      expect(held()).toBe('auto')
+      expect(send).toHaveBeenCalledTimes(1)
+      expect(send).toHaveBeenCalledWith(ref.current, 'focus')
+    })
+
+    it('waits for TalkBack to settle when it opens again before that', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android')
+      talkBack(true)
+      const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      await render(titled(true))
+      await fireEvent(modal(), 'show')
+      await advance(500)
+      await screen.rerender(titled(false))
+      await advance(50)
+      await screen.rerender(titled(true))
+
+      expect(send).not.toHaveBeenCalled()
+
+      await advance(950)
+
+      expect(send).toHaveBeenCalledTimes(1)
+    })
+
+    it('sends it nowhere when the window shows after the dialog has closed', async () => {
+      const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      await render(titled(true))
+      await screen.rerender(titled(false))
+      await fireEvent(modal(), 'show')
+
+      expect(send).not.toHaveBeenCalled()
     })
 
     // Switch Access, Voice Access and a test reading the accessibility tree

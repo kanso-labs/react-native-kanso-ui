@@ -62,6 +62,15 @@ const styles = StyleSheet.create({
     right: 0,
     top: 0,
   },
+  // The layer while the surface around it leaves, taking no touch.
+  leaving: {
+    bottom: 0,
+    left: 0,
+    pointerEvents: 'none',
+    position: 'absolute',
+    right: 0,
+    top: 0,
+  },
   // The screen, in a view of its own that fills the host's, so a screen
   // reader can be kept from it as a whole while a panel is open. It is never
   // flattened away, or hiding it would make it a view of its own and remount
@@ -142,9 +151,19 @@ function Overlay({ children }: { readonly children?: ReactNode }) {
  * device. Either only listens, so whatever was touched takes the touch as
  * before.
  *
+ * A modal surface's window hosts its own. While that surface leaves,
+ * `isLeaving` keeps touches and screen readers from what is open in it, as
+ * from the surface: a list opened from a field in a dialog goes with it.
+ *
  * The outermost `ThemeScope` renders one, so an app has one at its root.
  */
-function OverlayHost({ children }: { readonly children?: ReactNode }) {
+function OverlayHost({
+  children,
+  isLeaving = false,
+}: {
+  readonly children?: ReactNode
+  readonly isLeaving?: boolean
+}) {
   const [store] = useState(storeFor)
   const hiddenBelow = useSyncExternalStore(store.subscribe, store.hiddenBelow)
 
@@ -158,7 +177,7 @@ function OverlayHost({ children }: { readonly children?: ReactNode }) {
       >
         {children}
       </View>
-      <OverlayLayer attach={store.attach} store={store} />
+      <OverlayLayer attach={store.attach} isLeaving={isLeaving} store={store} />
     </OverlayHostContext>
   )
 }
@@ -169,16 +188,42 @@ function OverlayHost({ children }: { readonly children?: ReactNode }) {
 // from as a ref itself, and the store is read during render.
 function OverlayLayer({
   attach,
+  isLeaving,
   store,
 }: {
   readonly attach: OverlayStore['attach']
+  readonly isLeaving: boolean
   readonly store: OverlayStore
 }) {
   const entries = useSyncExternalStore(store.subscribe, store.entries)
   const hiddenBelow = useSyncExternalStore(store.subscribe, store.hiddenBelow)
 
+  // `inert` on the web, which React Native Web hands no element, so it is set
+  // on the layer itself, as src/modal sets it on a leaving surface's content,
+  // and in place of `aria-hidden` for the reason given there.
+  useLayoutEffect(() => {
+    if (!isLeaving || typeof HTMLElement === 'undefined') {
+      return undefined
+    }
+
+    const node: unknown = store.layer()
+    if (!(node instanceof HTMLElement)) {
+      return undefined
+    }
+
+    node.inert = true
+
+    return () => {
+      node.inert = false
+    }
+  }, [isLeaving, store])
+
   return (
-    <View ref={attach} style={styles.fill}>
+    <View
+      aria-hidden={hiddenOf(isLeaving)}
+      ref={attach}
+      style={isLeaving ? styles.leaving : styles.fill}
+    >
       {entries.map(([key, content], index) => (
         <View
           aria-hidden={hiddenOf(index < hiddenBelow)}

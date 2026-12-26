@@ -61,11 +61,6 @@ type KeyTarget = {
 // back to 0.8, and so does MDC Web's menu surface.
 const SCALE_FROM = 0.8
 
-// Laid over a panel from the moment it starts to close: a press on it while it
-// leaves goes to what is under it rather than to a surface going away, as
-// web's exits take `pointer-events: none`.
-const LEAVING: ViewStyle = { pointerEvents: 'none' }
-
 /**
  * Hides a leaving panel from a screen reader on iOS and Android, whose double
  * tap presses an element whatever `pointerEvents` says, so a second one does
@@ -74,6 +69,20 @@ const LEAVING: ViewStyle = { pointerEvents: 'none' }
  */
 function hiddenWhileLeaving(isOpen: boolean): Pick<ViewProps, 'aria-hidden'> {
   return { 'aria-hidden': !isOpen && Platform.OS !== 'web' ? true : undefined }
+}
+
+/**
+ * What a panel takes of a touch from the moment it starts to close. On iOS
+ * and Android the panel takes the touch itself and nothing in it does, so the
+ * second tap of a double tap neither runs an action again nor lands on what
+ * is under the panel. On the web a press goes to what is under it, as web's
+ * exits take `pointer-events: none`.
+ */
+function leavingStyle(isOpen: boolean): undefined | ViewStyle {
+  if (isOpen) {
+    return undefined
+  }
+  return { pointerEvents: Platform.OS === 'web' ? 'none' : 'box-only' }
 }
 
 /** The edge a panel grows from, the one facing its anchor. */
@@ -337,8 +346,8 @@ function useBackToClose(close: () => void, active: boolean) {
 /**
  * Sends the screen reader to `target` once `ready`, which a panel passes once
  * it is open and has been placed, and so can be seen. A panel opened again
- * while it leaves is ready anew, and sends the reader in again. React Native Web has no screen
- * reader of its own to send.
+ * while it leaves is ready anew, and sends the reader in again. React Native
+ * Web has no screen reader of its own to send.
  */
 function useFocusOnPlaced(ready: boolean, target: HostInstance | null) {
   useEffect(() => {
@@ -489,7 +498,7 @@ function useReturnFocus(
 export {
   DismissLayer,
   hiddenWhileLeaving,
-  LEAVING,
+  leavingStyle,
   PANEL_ORIGINS,
   useBackToClose,
   useFocusOnPlaced,
