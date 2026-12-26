@@ -12,7 +12,13 @@ import {
   it,
   jest,
 } from '@jest/globals'
-import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native'
 import { createRef } from 'react'
 import { Dimensions, Platform, StyleSheet, Text, View } from 'react-native'
 import Animated, { Easing, getAnimatedStyle } from 'react-native-reanimated'
@@ -91,6 +97,21 @@ async function drag(...offsets: number[]) {
   await fireEvent(scroller(), 'scrollEndDrag', eventAt(at))
 }
 
+function Drawn({ children }: { readonly children: string }) {
+  return <Text>{children}</Text>
+}
+
+// The large headline's lines, laid out as `lines`.
+async function draws(...lines: string[]) {
+  await fireEvent(
+    within(hidden('app-bar-large-words')).getByRole('heading', {
+      includeHiddenElements: true,
+    }),
+    'textLayout',
+    { nativeEvent: { lines: lines.map((text) => ({ height: 52, text })) } },
+  )
+}
+
 function eventAt(offset: number) {
   return {
     nativeEvent: {
@@ -101,6 +122,10 @@ function eventAt(offset: number) {
       zoomScale: 1,
     },
   }
+}
+
+function Figure() {
+  return <Text>$1,245.32</Text>
 }
 
 function hidden(testID: string) {
@@ -123,6 +148,13 @@ async function layKicker(height: number) {
     nativeEvent: { layout: { height, width: 400, x: 0, y: spacing.kansoSm } },
   })
   await run()
+}
+
+// The most the device's text size grows each text in a view.
+function limitsOf(testID: string) {
+  return hidden(testID)
+    .queryAll((view) => view.type === 'Text')
+    .map((text): unknown => text.props.maxFontSizeMultiplier)
 }
 
 // How many lines each text in a view is held to.
@@ -531,6 +563,164 @@ describe('useAppBarCollapse', () => {
 
       await scroll(0)
       expect(headlineRef.current).toBe(large)
+    })
+  })
+
+  describe('the shorter headline', () => {
+    const WHOLE = 'A headline that holds $1,245.32 overall'
+    const FIGURE = '$1,245.32'
+    // A headline that draws words of its own, which cannot be read off it.
+    const DRAWN = <Drawn>{WHOLE}</Drawn>
+
+    it('is what the row says, and the head says the whole one', async () => {
+      await show({ collapsedHeadline: FIGURE, headline: WHOLE })
+
+      const words = { includeHiddenElements: true }
+      expect(
+        within(hidden('app-bar-small')).getByText(FIGURE, words),
+      ).toBeTruthy()
+      expect(
+        within(hidden('app-bar-small')).queryByText(WHOLE, words),
+      ).toBeNull()
+      expect(
+        within(hidden('app-bar-large')).getByText(WHOLE, words),
+      ).toBeTruthy()
+      expect(
+        within(hidden('app-bar-large')).queryByText(FIGURE, words),
+      ).toBeNull()
+    })
+
+    it('is one heading of the whole headline’s name at every offset', async () => {
+      await show({ collapsedHeadline: FIGURE, headline: WHOLE })
+
+      for (let offset = 0; offset <= HEAD; offset += 1) {
+        await scroll(offset)
+
+        expect(screen.getAllByRole('heading')).toHaveLength(1)
+        expect(screen.getByRole('heading', { name: WHOLE })).toBeTruthy()
+      }
+    })
+
+    it('is named by the words drawn where the headline draws its own', async () => {
+      await show({ collapsedHeadline: FIGURE, headline: DRAWN })
+      await draws('A headline that ', 'holds $1,245.32 ', 'overall')
+
+      await scroll(HEAD)
+      expect(screen.getAllByRole('heading')).toHaveLength(1)
+      expect(screen.getByRole('heading', { name: WHOLE })).toBeTruthy()
+
+      // And follows them, whatever drew them anew.
+      await draws('A headline that ', 'holds $9.00')
+      expect(
+        screen.getByRole('heading', { name: 'A headline that holds $9.00' }),
+      ).toBeTruthy()
+    })
+
+    // The component says nothing of its words, and those around it are not
+    // the whole of the headline.
+    it('is named by the words drawn where only some can be read off it', async () => {
+      await show({
+        collapsedHeadline: FIGURE,
+        headline: (
+          <>
+            A headline that holds <Figure /> overall
+          </>
+        ),
+      })
+      await draws('A headline that ', 'holds $1,245.32\n', 'overall \uFFFC')
+
+      await scroll(HEAD)
+      expect(screen.getByRole('heading', { name: WHOLE })).toBeTruthy()
+    })
+
+    it('forgets the words drawn once the headline draws none', async () => {
+      await show({ collapsedHeadline: FIGURE, headline: DRAWN })
+      await draws(WHOLE)
+      await scroll(HEAD)
+      expect(screen.getByRole('heading', { name: WHOLE })).toBeTruthy()
+
+      await draws('\uFFFC')
+      expect(screen.queryByRole('heading', { name: WHOLE })).toBeNull()
+    })
+
+    it('holds the whole headline in the row’s heading on the web', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
+      await show({ collapsedHeadline: FIGURE, headline: WHOLE })
+      const heading = within(hidden('app-bar-small')).getByRole('heading', {
+        includeHiddenElements: true,
+      })
+      const words = { includeHiddenElements: true }
+
+      expect(heading.props['aria-label']).toBeUndefined()
+      expect(within(heading).getByText(WHOLE, words)).toBeTruthy()
+      expect(
+        within(heading).getByText(FIGURE, words).props['aria-hidden'] ??
+          within(heading).getByText(FIGURE, words).props
+            .accessibilityElementsHidden,
+      ).toBe(true)
+    })
+
+    it('keeps the one heading as its words change, come and go', async () => {
+      await show({ collapsedHeadline: FIGURE, headline: WHOLE })
+      await scroll(HEAD)
+      const heading = screen.getByRole('heading')
+
+      for (const collapsedHeadline of [
+        '$9.00',
+        <Figure key="a" />,
+        undefined,
+      ]) {
+        await screen.rerender(
+          <Screen collapsedHeadline={collapsedHeadline} headline={WHOLE} />,
+        )
+        await run()
+
+        expect(screen.getByRole('heading')).toBe(heading)
+      }
+    })
+
+    it('leaves a press on its words to the screen, whatever the whole one holds', async () => {
+      await show({ collapsedHeadline: FIGURE, headline: LINK })
+      expect(touchesOf(hidden('app-bar-large-words'))).toBe('box-none')
+
+      await scroll(HEAD)
+      expect(touchesOf(hidden('app-bar-small'))).toBe('none')
+    })
+
+    it.each([undefined, null, false, ''])(
+      'is the headline without one: %p',
+      async (collapsedHeadline) => {
+        await show({ collapsedHeadline, headline: WHOLE })
+        await scroll(HEAD)
+
+        expect(screen.getByRole('heading')).toHaveTextContent(WHOLE)
+        expect(screen.getByRole('heading').props['aria-label']).toBeUndefined()
+      },
+    )
+
+    it('is not for a bar with no page head', async () => {
+      await show({ collapsedHeadline: FIGURE, headline: WHOLE, size: 'sm' })
+
+      expect(screen.getByRole('heading')).toHaveTextContent(WHOLE)
+      expect(screen.queryByText(FIGURE)).toBeNull()
+    })
+  })
+
+  describe('the text size', () => {
+    it.each([undefined, '$1,245.32'])(
+      'grows the row’s two lines by 1.4 at most, and the head’s all the way: %p',
+      async (collapsedHeadline) => {
+        await show({ collapsedHeadline, subtitle: 'Supporting line' })
+
+        expect(limitsOf('app-bar-small')).toEqual([1.4, 1.4])
+        expect(limitsOf('app-bar-large')).toEqual([undefined, undefined])
+      },
+    )
+
+    it('grows a bar with no page head all the way', async () => {
+      await show({ size: 'sm', subtitle: 'Supporting line' })
+
+      expect(limitsOf('app-bar-small')).toEqual([undefined, undefined])
     })
   })
 

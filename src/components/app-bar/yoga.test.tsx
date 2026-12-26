@@ -1,15 +1,22 @@
 import type { TestInstance } from 'test-renderer'
 
 import { afterEach, beforeAll, describe, expect, it } from '@jest/globals'
-import { fireEvent, render, screen } from '@testing-library/react-native'
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native'
 import { Dimensions, StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 
+import type { AppBarProps } from '.'
 import type { Laid } from '../../testing/yoga'
 
 import { AppBar } from '.'
 import { useAppBarCollapse } from '../../hooks/useAppBarCollapse'
 import { layoutOf, loadLayout } from '../../testing/yoga'
+import { IconButton } from '../icon-button'
 
 // Where a collapsing bar's views lie, as Yoga lays them out on a device; see
 // src/testing/yoga.ts. The bar takes its top bar's height of the column it is
@@ -32,6 +39,25 @@ const HEIGHT = 800
 const TOP_BAR = 56
 // A large bar's page head with a subtitle, at the text's own size.
 const HEAD = 106
+// The narrowest phone, and `t-section`'s line.
+const NARROW = 360
+const LINE = 28
+
+const BACK = (
+  <IconButton aria-label="Back">
+    <View />
+  </IconButton>
+)
+const ACTIONS = (
+  <>
+    <IconButton aria-label="First">
+      <View />
+    </IconButton>
+    <IconButton aria-label="Second">
+      <View />
+    </IconButton>
+  </>
+)
 
 const styles = StyleSheet.create({
   scroller: { flex: 1 },
@@ -61,18 +87,21 @@ function area(type: string): TestInstance {
   return found
 }
 
-async function rendered() {
+async function rendered(
+  props: Partial<AppBarProps> = {},
+  { fontScale = 1, width = PHONE } = {},
+) {
   Dimensions.set({
-    screen: { ...INITIAL.screen, fontScale: 1, width: PHONE },
-    window: { ...INITIAL.window, fontScale: 1, width: PHONE },
+    screen: { ...INITIAL.screen, fontScale, width },
+    window: { ...INITIAL.window, fontScale, width },
   })
-  await render(<Screen />)
+  await render(<Screen {...props} />)
   laid = layoutOf(screen.root)
-  laid.layout(PHONE, HEIGHT)
+  laid.layout(width, HEIGHT)
   return laid
 }
 
-function Screen() {
+function Screen(props: Partial<AppBarProps>) {
   const { bar, scrollView } = useAppBarCollapse()
 
   return (
@@ -83,6 +112,7 @@ function Screen() {
         size="lg"
         subtitle="Supporting line"
         testID="bar"
+        {...props}
       />
       <Animated.ScrollView
         {...scrollView}
@@ -158,5 +188,40 @@ describe('a collapsing AppBar in Yoga', () => {
       left: 40,
       width: PHONE - 40 - 24,
     })
+  })
+
+  // The harness gives a character more room than the figures of `t-section`'s
+  // face take, so one that fits here fits a device. It wraps
+  // a text that a device would cut, so a cut figure is two lines here.
+  it.each([1, 1.3, 2, 3.1])(
+    'keeps a figure on one line of its row at %d times the text size',
+    async (fontScale) => {
+      const tree = await rendered(
+        {
+          collapsedHeadline: '$1,245.32',
+          headline: 'A headline that holds $1,245.32 overall',
+          leading: BACK,
+          subtitle: undefined,
+          trailing: ACTIONS,
+        },
+        { fontScale, width: NARROW },
+      )
+
+      const figure = within(view('app-bar-small')).getByText('$1,245.32', {
+        includeHiddenElements: true,
+      })
+      const { height } = tree.boxOf(figure)
+      expect(height).toBeGreaterThanOrEqual(LINE)
+      expect(height).toBeLessThan(2 * LINE)
+      // And the row is as tall as ever around it.
+      expect(tree.boxOf(view('app-bar-cover')).height).toBe(TOP_BAR)
+    },
+  )
+
+  it('grows the headline all the way in its head', async () => {
+    const tree = await rendered({}, { fontScale: 1.5 })
+
+    const headline = within(view('app-bar-large-words')).getByText('Headline')
+    expect(tree.boxOf(headline).height).toBe(1.5 * 52)
   })
 })

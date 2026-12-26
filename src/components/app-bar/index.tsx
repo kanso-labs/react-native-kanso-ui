@@ -35,7 +35,7 @@ import { warnDeprecated, warnIgnored } from '../../deprecation'
 import { useForcedColors } from '../../field/contrast'
 import { IconStyleContext } from '../../glyphs/icon-style'
 import { COLLAPSED_BLOCK_SIZE } from '../../hooks/useAppBarScroll'
-import { textOf } from '../../plain-text'
+import { spokenTextOf, textOf } from '../../plain-text'
 import { TARGET_SIZE } from '../../press'
 import { hasContent } from '../../row'
 import { SafeArea } from '../../safe-area'
@@ -88,6 +88,12 @@ import { useTypeRole } from '../../typography/roles'
 //   opacities adding to one, so a bar resting anywhere else shows one
 //   headline at full strength. Compose fades both over the whole collapse,
 //   which leaves a stretch where neither can be read.
+// - The row has room for one line beside the slots, so `collapsedHeadline`
+//   can say something shorter there. Compose's two-row bar takes its title per
+//   state for the same reason, and iOS keeps a `largeTitle` beside its
+//   `title`. The heading keeps the full headline's name.
+// - The row's headline and subtitle grow no further than `ROW_TEXT_SCALE`
+//   with the device's text size; the head, a scroll away, has them at the full size.
 // - A screen reader finds one of the two, the head's until the middle of that
 //   fade and the row's after, which is a render of the bar, as the kicker's
 //   going is. On the web the other of the two is `inert`, so the keyboard
@@ -156,6 +162,17 @@ const HEADLINE_ROLES: Readonly<Record<AppBarSize, TypeRole>> = {
 // itself is untracked, and the type scale has no token for the figure, so it
 // is written here, as kanso-ui writes it.
 const KICKER_TRACKING = 0.2
+
+// How far the OS text size grows the text in the row of a bar with a page
+// head. The row holds one line beside the slots, about 200dp of it in a 360dp
+// window with Back and two actions, and a figure is one word, which a second
+// line would break in the middle. In `t-section` `$1,245.32` is about 99dp
+// wide, `R$ 1.245,32` 121dp and `US$ 1,245.32` 137dp, so the widest of them
+// stays whole at 1.4, in 192dp. The subtitle has the same limit, so it never
+// outgrows the headline.
+// Flutter holds a Material bar's title to 1.34 and an iOS bar's to 1.235;
+// Compose lets it grow, and cuts it.
+const ROW_TEXT_SCALE = 1.4
 
 // How much of the headline's first line has gone under the row as the row's
 // headline starts to fade in, and as it is whole, which is kanso-ui's too. A
@@ -286,6 +303,22 @@ const COLLAPSING_AREA = [styles.safeArea, styles.shown]
 // refuse over a control that holds the focus.
 const HIDDEN = Platform.OS === 'web' ? null : ({ 'aria-hidden': true } as const)
 
+// Text a screen reader reads and nobody sees, on the web alone: a dp square at
+// the start of its line, clipped away. React Native's types name no
+// `clipPath`, which React Native Web hands to the DOM as it is.
+const UNSEEN = {
+  clipPath: 'inset(50%)',
+  height: 1,
+  left: 0,
+  overflow: 'hidden',
+  position: 'absolute',
+  top: 0,
+  // Out of a selection too, which would copy it after the words shown.
+  userSelect: 'none',
+  width: 1,
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see above
+} as TextStyle
+
 const NO_SIDES: Sides = { left: 0, right: 0 }
 
 // What has left the head: nothing, the kicker, or the headline too, which the
@@ -390,6 +423,15 @@ type AppBarProps = Omit<ViewProps, 'children'> & {
    *
    * Collapsed, the headline and the subtitle are a line each, cut with an
    * ellipsis; a screen reader still reads the whole headline.
+   * `collapsedHeadline` says something shorter there.
+   *
+   * Collapsed, the two grow with the device's text size up to 1.4 times.
+   * Nothing is lost at 200%, since the page head, at the top of the page, has
+   * both at the full size. The limit is the library's own, from the
+   * width of figures in `t-section`: `$1,245.32`, `R$ 1.245,32` and
+   * `US$ 1,245.32` stay whole beside Back and two actions in a 360dp window. Flutter limits its bars'
+   * titles too, to 1.34 times in `material/app_bar.dart` and
+   * 1.235 in `cupertino/nav_bar.dart`.
    */
   readonly collapse?: AppBarCollapse
   /**
@@ -407,6 +449,20 @@ type AppBarProps = Omit<ViewProps, 'children'> & {
    * @default false
    */
   readonly collapsed?: boolean
+  /**
+   * What a bar that follows the scroll shows in place of `headline` once it
+   * has collapsed, for a headline that one line beside the slots would cut:
+   * the figure alone out of a sentence that holds one, or a shorter title. A
+   * screen reader reads the full `headline` at every offset, so this may leave
+   * out anything but must not say anything `headline` does not. Give it words
+   * alone, never a `Link`: on native a screen reader reads a lone one by the
+   * link's own words, and on the web, where these words are hidden from it,
+   * one would still take the keyboard's focus.
+   *
+   * Only for a bar with `collapse` and a page head, and a `headline`. Without
+   * it the collapsed bar shows `headline`.
+   */
+  readonly collapsedHeadline?: ReactNode
   /**
    * Where the bar's content starts on each edge, in dp: the headline where
    * nothing comes before it, and the leading icon's glyph where something
@@ -516,6 +572,7 @@ type AppBarSize = 'lg' | 'md' | 'sm'
 type CollapsingBarProps = Omit<ViewProps, 'children'> &
   Pick<
     AppBarProps,
+    | 'collapsedHeadline'
     | 'contentMaxInlineSize'
     | 'headline'
     | 'headlineRef'
@@ -570,6 +627,7 @@ function AppBar({
   align = 'start',
   collapse: follows,
   collapsed = false,
+  collapsedHeadline,
   contentInset,
   contentMaxInlineSize,
   headline,
@@ -644,6 +702,7 @@ function AppBar({
         {...props}
         centred={centred}
         collapse={follows}
+        collapsedHeadline={collapsedHeadline}
         contentMaxInlineSize={contentMaxInlineSize}
         headline={headline}
         headlineRef={headlineRef}
@@ -761,6 +820,7 @@ function collapsedBy(offset: number, head: number): number {
 function CollapsingBar({
   centred,
   collapse,
+  collapsedHeadline,
   contentMaxInlineSize,
   headline,
   headlineRef,
@@ -802,6 +862,9 @@ function CollapsingBar({
   // The headline's first line as it was drawn, which on Android is shorter
   // than its size times the text size, a large text growing by less.
   const [firstLine, setFirstLine] = useState<number>()
+  // Its words as native drew them, which are all of them where a component in
+  // the headline draws its own.
+  const [drawnWords, setDrawnWords] = useState<string>()
   // The headline's top and the kicker's box in the head, once laid out.
   const [headlineTop, setHeadlineTop] = useState<number>()
   const [kickerBox, setKickerBox] = useState<Span>()
@@ -868,6 +931,15 @@ function CollapsingBar({
   })
 
   const words = touchesOn(isPlain(headline) && isPlain(subtitle))
+  const short = hasHead && hasContent(collapsedHeadline)
+  const rowHeadline = short ? collapsedHeadline : headline
+  const rowTouches = touchesOn(isPlain(rowHeadline) && isPlain(subtitle))
+  // On native the shorter headline is named by the words the head draws, and
+  // by those that can be read off the prop until the first are drawn. On the
+  // web the heading holds the whole headline, and the browser names it.
+  const web = Platform.OS === 'web'
+  const fullName =
+    short && !web ? (drawnWords ?? spokenTextOf(headline)) : undefined
 
   const paperSlide = useAnimatedStyle(() => {
     'worklet'
@@ -976,7 +1048,7 @@ function CollapsingBar({
             ) : null}
             <Animated.View
               {...(inRow ? null : HIDDEN)}
-              pointerEvents={inRow ? words : 'none'}
+              pointerEvents={inRow ? rowTouches : 'none'}
               ref={rowWords}
               style={composeStyles<AnimatedStyle<ViewStyle>>(own.text, small)}
               testID="app-bar-small"
@@ -985,17 +1057,24 @@ function CollapsingBar({
                 <Line
                   centred={centred}
                   heading
+                  label={fullName}
+                  maxScale={hasHead ? ROW_TEXT_SCALE : undefined}
                   numberOfLines={hasHead ? 1 : undefined}
                   ref={inRow ? headlineRef : undefined}
                   role="tSection"
                   style={own.line}
                 >
-                  {headline}
+                  {short && web ? (
+                    <Shortened whole={headline}>{collapsedHeadline}</Shortened>
+                  ) : (
+                    rowHeadline
+                  )}
                 </Line>
               ) : null}
               {hasSubtitle ? (
                 <Line
                   centred={centred}
+                  maxScale={hasHead ? ROW_TEXT_SCALE : undefined}
                   numberOfLines={hasHead ? 1 : undefined}
                   role="tBodySmall"
                   style={own.subtitle}
@@ -1069,7 +1148,7 @@ function CollapsingBar({
                   <Line
                     centred={centred}
                     heading
-                    onTextLayout={firstLineTo(setFirstLine)}
+                    onTextLayout={drawnTo(setFirstLine, setDrawnWords)}
                     ref={inRow ? undefined : headlineRef}
                     role={HEADLINE_ROLES[size]}
                     style={own.line}
@@ -1095,6 +1174,29 @@ function CollapsingBar({
   )
 }
 
+// The headline's first line and its words as the platform drew them, which the
+// web does not say.
+function drawnTo(
+  reportLine: (height: number) => void,
+  reportWords: (words: string | undefined) => void,
+) {
+  return (event: TextLayoutEvent) => {
+    const { lines } = event.nativeEvent
+    const first = lines.at(0)
+    if (first !== undefined && first.height > 0) {
+      reportLine(first.height)
+    }
+    // On one line, and without the character that stands for a view.
+    const words = lines
+      .map((line) => line.text)
+      .join('')
+      .replaceAll('\uFFFC', ' ')
+      .replaceAll(/\s+/gu, ' ')
+      .trim()
+    reportWords(words === '' ? undefined : words)
+  }
+}
+
 // The row's padding on one edge, for the inset the call site gave. Where the
 // edge holds a slot the row stops short of the inset by how far an icon sits
 // inside its target, so a leading glyph, rather than the edge of its target,
@@ -1110,15 +1212,15 @@ function edgePadding(
   return hasSlot ? Math.max(0, inset - glyphInset) : inset
 }
 
-// The headline's first line as the platform drew it, which the web does not
-// say.
-function firstLineTo(report: (height: number) => void) {
-  return (event: TextLayoutEvent) => {
-    const first = event.nativeEvent.lines.at(0)
-    if (first !== undefined && first.height > 0) {
-      report(first.height)
-    }
+// The element in `node` that has the page's focus, on the web.
+function focusIn(node: unknown): HTMLElement | undefined {
+  if (typeof HTMLElement === 'undefined' || !(node instanceof HTMLElement)) {
+    return undefined
   }
+  const { activeElement } = node.ownerDocument
+  return activeElement instanceof HTMLElement && node.contains(activeElement)
+    ? activeElement
+    : undefined
 }
 
 // A view's height as it is committed, or 0 where it has no DOM API to ask.
@@ -1201,6 +1303,8 @@ function Line({
   centred,
   children,
   heading = false,
+  label,
+  maxScale,
   numberOfLines,
   onTextLayout,
   ref,
@@ -1210,6 +1314,10 @@ function Line({
   readonly centred: boolean
   readonly children: ReactNode
   readonly heading?: boolean
+  /** What a screen reader says in place of the words drawn. */
+  readonly label?: string
+  /** How far the OS text size grows it; all the way without one. */
+  readonly maxScale?: number
   readonly numberOfLines?: number
   readonly onTextLayout?: (event: TextLayoutEvent) => void
   readonly ref?: Ref<ComponentRef<typeof NativeText>>
@@ -1220,6 +1328,8 @@ function Line({
 
   return (
     <RNText
+      aria-label={label}
+      maxFontSizeMultiplier={maxScale}
       numberOfLines={numberOfLines}
       onTextLayout={onTextLayout}
       ref={ref}
@@ -1241,6 +1351,63 @@ function setInert(node: HostInstance | null, inert: boolean) {
   if (typeof HTMLElement !== 'undefined' && node instanceof HTMLElement) {
     node.inert = inert
   }
+}
+
+// The web's heading in the row where it says something shorter: the words
+// shown, out of a screen reader's reach, and the whole headline, which nobody
+// sees and the browser names the heading by. It is the headline itself rather
+// than a label, so the browser follows it as it changes, and a link in it
+// still takes the keyboard's focus. While one does, the whole headline is what
+// shows, scrolled to the link where the line cuts it, so the focus is never on
+// something unseen.
+function Shortened({
+  children,
+  whole,
+}: {
+  readonly children: ReactNode
+  readonly whole: ReactNode
+}) {
+  const [focused, setFocused] = useState(false)
+  const text = useRef<ComponentRef<typeof NativeText>>(null)
+  // React Native's types give a text neither, which React Native Web hands to
+  // the DOM.
+  const follow = {
+    onBlur: () => {
+      setFocused(false)
+    },
+    onFocus: () => {
+      setFocused(true)
+    },
+  }
+
+  // The browser scrolled to the link while it was still unseen, so it is
+  // asked again once the whole headline is drawn.
+  useLayoutEffect(() => {
+    if (focused) {
+      focusIn(text.current)?.scrollIntoView({
+        block: 'nearest',
+        inline: 'nearest',
+      })
+    }
+  }, [focused])
+
+  // On every render, since a link that goes away with the focus in it says
+  // nothing of losing it.
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- any change of the headline can take the link, and one that did not sets nothing
+  useLayoutEffect(() => {
+    if (focused && focusIn(text.current) === undefined) {
+      setFocused(false)
+    }
+  })
+
+  return (
+    <>
+      {focused ? null : <RNText aria-hidden>{children}</RNText>}
+      <RNText {...follow} ref={text} style={focused ? null : UNSEEN}>
+        {whole}
+      </RNText>
+    </>
+  )
 }
 
 // The row's safe area says its insets again whenever any of its box changes.

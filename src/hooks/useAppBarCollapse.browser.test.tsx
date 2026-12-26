@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react'
 
 import { composeStories } from '@storybook/react'
+import { Fragment, useEffect, useState } from 'react'
 import { AppRegistry, Text, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
@@ -12,6 +13,7 @@ import type { AppBarProps } from '../components/app-bar'
 import { AppBar } from '../components/app-bar'
 import * as stories from '../components/app-bar/index.stories'
 import { Link } from '../components/link'
+import { chromiumNameOf } from '../testing/chromium'
 import { ThemeScope } from '../theme-scope'
 import { useAppBarCollapse } from './useAppBarCollapse'
 
@@ -74,12 +76,32 @@ function boxOf(id: string) {
   return elementOf(id).getBoundingClientRect()
 }
 
+// A headline that changes its words with no render of the bar.
+function Counting() {
+  const [count, setCount] = useState(1)
+  useEffect(() => {
+    const add = () => {
+      setCount((now) => now + 1)
+    }
+    window.addEventListener('app-bar-count', add)
+    return () => {
+      window.removeEventListener('app-bar-count', add)
+    }
+  }, [])
+
+  return <Text>A headline that holds {count}</Text>
+}
+
 function elementOf(id: string) {
   const found = document.querySelector(`[data-testid="${id}"]`)
   if (!(found instanceof HTMLElement)) {
     throw new TypeError(`expected ${id}`)
   }
   return found
+}
+
+function Figure() {
+  return <Text>$1,245.32</Text>
 }
 
 // The links that take the focus, by their words.
@@ -106,6 +128,14 @@ async function frames(count: number): Promise<void> {
   await frames(count - 1)
 }
 
+function linkInRow() {
+  const link = elementOf('app-bar-small').querySelector('[role="link"]')
+  if (!(link instanceof HTMLElement)) {
+    throw new TypeError('expected a link in the row')
+  }
+  return link
+}
+
 // The foot of the bar as it is drawn, less the scroll view's top edge.
 function measure() {
   const screen = boxOf('screen').top
@@ -122,6 +152,7 @@ async function mounted(name: string, props: ScreenProps) {
 
 async function mountedAs(name: string, element: ReactNode) {
   const container = document.createElement('div')
+  container.id = name
   document.body.append(container)
   AppRegistry.registerComponent(name, () => () => (
     <ThemeScope scheme="light">
@@ -132,6 +163,16 @@ async function mountedAs(name: string, element: ReactNode) {
   drawn.push({ container, root })
   await document.fonts.ready
   await frames(10)
+}
+
+// The name Chromium gives the heading in the row.
+async function nameInRow() {
+  const heading = elementOf('app-bar-small').querySelector('[role="heading"]')
+  if (heading === null) {
+    throw new TypeError('expected a heading in the row')
+  }
+  heading.id = 'app-bar-row-heading'
+  return chromiumNameOf(heading.id, 'id')
 }
 
 function Screen({ bar: own, content, inset = true }: ScreenProps) {
@@ -160,6 +201,11 @@ function Screen({ bar: own, content, inset = true }: ScreenProps) {
   )
 }
 
+// A headline that draws words of its own.
+function Whole() {
+  return <Text>A headline that holds $1,245.32</Text>
+}
+
 const NONE = { bottom: 0, top: 0 }
 
 function paddingFor({ bottom, top }: { bottom: number; top: number }) {
@@ -177,13 +223,47 @@ function pressedAt(y: number) {
   return found
 }
 
+// Scrolls, and waits for the event that says so before the frames that draw it:
+// under load Chromium can run several frames' callbacks before it sends one,
+// and the bar hears of the scroll from nothing else.
 async function scrollTo(offset: number) {
-  elementOf('scroller').scrollTop = offset
+  const scroller = elementOf('scroller')
+  const before = scroller.scrollTop
+  const heard = new Promise((resolve) => {
+    scroller.addEventListener('scroll', resolve, { once: true })
+  })
+  scroller.scrollTop = offset
+  if (scroller.scrollTop !== before) {
+    await heard
+  }
   await frames(4)
 }
 
 function tall(height: number) {
   return { height }
+}
+
+const LINKED = {
+  collapsedHeadline: 'Label',
+  headline: <Link href="/headline">Headline</Link>,
+  subtitle: undefined,
+}
+const UNLINKED = { ...LINKED, headline: 'Plain headline' }
+
+// A screen whose headline is a link until it is told to be words alone.
+function Unlinking() {
+  const [linked, setLinked] = useState(true)
+  useEffect(() => {
+    const unlink = () => {
+      setLinked(false)
+    }
+    window.addEventListener('app-bar-unlink', unlink)
+    return () => {
+      window.removeEventListener('app-bar-unlink', unlink)
+    }
+  }, [])
+
+  return <Screen bar={linked ? LINKED : UNLINKED} content={2000} />
 }
 
 describe('a bar that collapses with the scroll', () => {
@@ -272,6 +352,132 @@ describe('a bar that collapses with the scroll', () => {
 
     await scrollTo(0)
     expect(focusable()).toEqual(['Parent', 'Headline'])
+  })
+
+  // The whole one is `inert` by then, whose words Chromium reads for no name.
+  it.each([
+    ['words', 'A headline that holds $1,245.32'],
+    ['a component', <Whole key="whole" />],
+    [
+      'words around a component',
+      <Fragment key="mixed">
+        A headline that holds <Figure />
+      </Fragment>,
+    ],
+  ])('names a shorter headline by the whole one, %s', async (_, headline) => {
+    await mounted('app-bar-short-headline', {
+      bar: { collapsedHeadline: '$1,245.32', headline },
+      content: 2000,
+    })
+    await scrollTo(700)
+
+    expect(elementOf('app-bar-large').inert).toBe(true)
+    // The words shown stay inside the row, whose heading holds both.
+    expect(elementOf('app-bar-small').scrollWidth).toBeLessThanOrEqual(
+      elementOf('app-bar-small').clientWidth,
+    )
+    expect(await nameInRow()).toBe('A headline that holds $1,245.32')
+  })
+
+  it('follows the words of a headline that changes them itself', async () => {
+    await mounted('app-bar-own-headline', {
+      bar: { collapsedHeadline: 'Label', headline: <Counting /> },
+      content: 2000,
+    })
+    await scrollTo(700)
+    window.dispatchEvent(new Event('app-bar-count'))
+    await frames(4)
+
+    expect(await nameInRow()).toBe('A headline that holds 2')
+  })
+
+  it('shows the whole of a shortened headline while the focus is in it', async () => {
+    await mounted('app-bar-short-link', {
+      bar: {
+        collapsedHeadline: 'Label',
+        headline: <Link href="/headline">Headline</Link>,
+        subtitle: undefined,
+      },
+      content: 2000,
+    })
+    await scrollTo(700)
+    const row = elementOf('app-bar-small')
+    const link = linkInRow()
+    const whole = link.parentElement ?? link
+    expect(row.textContent).toBe('LabelHeadline')
+    expect(getComputedStyle(whole).clipPath).toBe('inset(50%)')
+
+    link.focus()
+    await frames(4)
+    expect(document.activeElement).toBe(link)
+    expect(row.textContent).toBe('Headline')
+    expect(getComputedStyle(whole).clipPath).toBe('none')
+
+    link.blur()
+    await frames(4)
+    expect(row.textContent).toBe('LabelHeadline')
+    expect(getComputedStyle(whole).clipPath).toBe('inset(50%)')
+  })
+
+  it('scrolls a shortened headline to the link that takes the focus', async () => {
+    await mounted('app-bar-long-link', {
+      bar: {
+        collapsedHeadline: 'Label',
+        headline: (
+          <>
+            A headline that is long before it holds its{' '}
+            <Link href="/headline">Link</Link>
+          </>
+        ),
+      },
+      content: 2000,
+    })
+    await scrollTo(700)
+    const row = elementOf('app-bar-small')
+    const line = row.querySelector('[role="heading"]')
+
+    linkInRow().focus()
+    await frames(4)
+    const { left, right } = linkInRow().getBoundingClientRect()
+    const box = row.getBoundingClientRect()
+    expect(right - left).toBeGreaterThan(20)
+    expect(left).toBeGreaterThanOrEqual(box.left - 1)
+    expect(right).toBeLessThanOrEqual(box.right + 1)
+    expect(line?.scrollLeft).toBeGreaterThan(0)
+
+    linkInRow().blur()
+    await frames(4)
+    expect(line?.scrollLeft).toBe(0)
+  })
+
+  it('shortens the headline again when the link that had the focus goes', async () => {
+    await mountedAs('app-bar-lost-link', <Unlinking />)
+    await scrollTo(700)
+    const row = elementOf('app-bar-small')
+    linkInRow().focus()
+    await frames(4)
+    expect(row.textContent).toBe('Headline')
+
+    window.dispatchEvent(new Event('app-bar-unlink'))
+    await frames(4)
+    expect(row.textContent).toBe('LabelPlain headline')
+  })
+
+  it('leaves the hidden headline out of a selection', async () => {
+    await mounted('app-bar-selection', {
+      bar: {
+        collapsedHeadline: 'Label',
+        headline: 'Headline',
+        subtitle: undefined,
+      },
+      content: 2000,
+    })
+    await scrollTo(700)
+    const selection = window.getSelection()
+    selection?.selectAllChildren(elementOf('app-bar-small'))
+
+    expect(selection?.toString().trim()).toBe('Label')
+    selection?.removeAllRanges()
   })
 
   it('opens the scrolled story on scrolled content', async () => {

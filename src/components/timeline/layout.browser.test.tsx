@@ -1,5 +1,4 @@
 /// <reference lib="dom" />
-/// <reference types="@vitest/browser-playwright" />
 import type { ReactElement } from 'react'
 import type { RootTag } from 'react-native'
 
@@ -7,12 +6,12 @@ import { composeStories } from '@storybook/react'
 import { Children, isValidElement } from 'react'
 import { AppRegistry, View } from 'react-native'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cdp } from 'vitest/browser'
 
 import type { TimelineItemProps } from '.'
 
 import { Timeline } from '.'
 import { I18nProvider } from '../../i18n/provider'
+import { chromiumNameOf } from '../../testing/chromium'
 import { ThemeScope } from '../../theme-scope'
 import { LARGE_TEXT, RIGHT_TO_LEFT, textAt } from '../../theming/samples'
 import * as stories from './index.stories'
@@ -111,51 +110,8 @@ afterEach(() => {
   }
 })
 
-// A node of the document the DevTools protocol returns, as far as it is read
-// here.
-interface DomNode {
-  readonly attributes?: string[]
-  readonly backendNodeId: number
-  readonly children?: DomNode[]
-  readonly contentDocument?: DomNode
-}
-
-function attributeOf(node: DomNode, name: string) {
-  const attributes = node.attributes ?? []
-  const index = attributes.findIndex(
-    (value, place) => place % 2 === 0 && value === name,
-  )
-  return index === -1 ? undefined : attributes[index + 1]
-}
-
 function boxOf(element: Element) {
   return element.getBoundingClientRect()
-}
-
-// The name Chromium gives the disclosure in `container`, read from its own
-// accessibility tree over the DevTools protocol rather than worked out again
-// in JavaScript, since how Chromium joins an inline comma, a block and a line
-// break is what is being pinned. The session is the page's and the test runs
-// in its frame, so the document is read with the frames pierced.
-async function chromiumNameOf(container: HTMLElement) {
-  const session = cdp()
-  const { root } = await session.send('DOM.getDocument', {
-    depth: -1,
-    pierce: true,
-  })
-  const trigger = findNode(
-    findNode(root, (node) => attributeOf(node, 'id') === container.id),
-    (node) => attributeOf(node, 'aria-expanded') !== undefined,
-  )
-  const { nodes } = await session.send('Accessibility.getPartialAXTree', {
-    backendNodeId: trigger.backendNodeId,
-    fetchRelatives: false,
-  })
-  const name: unknown = nodes[0]?.name?.value
-  if (typeof name !== 'string') {
-    throw new TypeError('expected the disclosure to be named')
-  }
-  return name
 }
 
 // That `element` draws `text` whole, or broken only between its words.
@@ -167,22 +123,6 @@ function expectWholeWords(element: HTMLElement, text: string) {
   for (const line of lines) {
     expect(words).toEqual(expect.arrayContaining(line.split(' ')))
   }
-}
-
-// The first node under `root`, itself included, that `test` accepts, across
-// the frames.
-function findNode(root: DomNode, test: (node: DomNode) => boolean): DomNode {
-  const queue = [root]
-  for (let node = queue.shift(); node !== undefined; node = queue.shift()) {
-    if (test(node)) {
-      return node
-    }
-    queue.push(
-      ...(node.children ?? []),
-      ...(node.contentDocument === undefined ? [] : [node.contentDocument]),
-    )
-  }
-  throw new Error('expected the node')
 }
 
 // The lines a text element is drawn on, each as the text it holds, read from
@@ -698,7 +638,7 @@ describe("a timeline's layout", () => {
         </I18nProvider>,
       )
 
-      expect(await chromiumNameOf(container)).toBe(name)
+      expect(await chromiumNameOf(container.id, 'aria-expanded')).toBe(name)
     },
   )
 })

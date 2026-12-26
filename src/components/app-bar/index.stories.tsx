@@ -70,6 +70,9 @@ const styles = StyleSheet.create({
   narrow: {
     width: 320,
   },
+  phone: {
+    width: 360,
+  },
   // The scrolling screen's height, which the bar and the scroll view share.
   screen: {
     height: 420,
@@ -313,6 +316,27 @@ const CollapsingLongHeadline: Story = {
   ),
 }
 
+// A headline that holds a figure, which the row would cut: collapsed, the bar
+// shows the figure alone, and a screen reader still reads the whole headline.
+// The first screen is at its top and the second opens scrolled.
+const CollapsedHeadline: Story = {
+  parameters: { scrolls: true },
+  render: () => (
+    <Stack gap="lg" style={styles.phone}>
+      {[0, 400].map((opensAt) => (
+        <ScrollingScreen
+          collapsedHeadline="$1,245.32"
+          headline="A headline that holds $1,245.32 overall"
+          key={opensAt}
+          kicker={undefined}
+          opensAt={opensAt}
+          subtitle={undefined}
+        />
+      ))}
+    </Stack>
+  ),
+}
+
 // A screen that opens already scrolled opens on its collapsed bar.
 const CollapsingScrolled: Story = {
   parameters: { scrolls: true },
@@ -432,6 +456,7 @@ const Kicker: Story = {
 
 export {
   Centered,
+  CollapsedHeadline,
   Collapsing,
   CollapsingLinks,
   CollapsingLongHeadline,
