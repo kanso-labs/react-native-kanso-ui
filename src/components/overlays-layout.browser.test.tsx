@@ -223,6 +223,47 @@ describe('Dialog', () => {
     expect(getComputedStyle(body).outlineWidth).toBe('0px')
   })
 
+  // The run asks for reduced motion, so the dialog is gone a frame or two after
+  // it starts to close: what is set on its content is recorded as it happens.
+  it('is inert from the moment it starts to close until it is gone', async () => {
+    await mounted(
+      'dialog-leaving',
+      <Dialog.Content defaultOpen testID="panel">
+        <Dialog.Header>
+          <Dialog.Title>Headline</Dialog.Title>
+        </Dialog.Header>
+        <Dialog.Footer>
+          <Button slot="close" testID="close">
+            Close
+          </Button>
+        </Dialog.Footer>
+      </Dialog.Content>,
+    )
+    const panel = elementOf('panel')
+    const inert: boolean[] = []
+    const observer = new MutationObserver((records) => {
+      for (const { target } of records) {
+        // The layer that panels open in the dialog are drawn in is made inert
+        // too, beside the content rather than around it.
+        if (target instanceof HTMLElement && target.contains(panel)) {
+          inert.push(target.inert)
+        }
+      }
+    })
+    observer.observe(document.body, {
+      attributeFilter: ['inert'],
+      subtree: true,
+    })
+
+    expect(panel.closest('[inert]')).toBeNull()
+
+    await userEvent.click(elementOf('close'))
+    await expect.poll(() => panel.isConnected).toBe(false)
+    observer.disconnect()
+
+    expect(inert).toEqual([true])
+  })
+
   it('focuses Cancel in an alert dialog, never the destructive action', async () => {
     await mounted(
       'dialog-destructive',

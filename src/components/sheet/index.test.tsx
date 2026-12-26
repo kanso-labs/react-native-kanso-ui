@@ -113,6 +113,12 @@ async function drag(along: readonly number[], velocity = 0) {
   })
 }
 
+// The panel wherever it is drawn, a leaving one included, which is hidden
+// from screen readers and so from the plain queries.
+function drawn() {
+  return screen.queryByTestId('panel', { includeHiddenElements: true })
+}
+
 // A sheet whose open state the call site holds, with the change it reports.
 function Held({
   onOpenChange,
@@ -182,6 +188,11 @@ async function layOut(height: number) {
   })
 }
 
+// The same, for a case that reads it.
+function leaving() {
+  return screen.getByTestId('panel', { includeHiddenElements: true })
+}
+
 // The `Modal` the surface is drawn in: the nearest one above the panel.
 function modal() {
   let node = screen.getByTestId('panel', { includeHiddenElements: true }).parent
@@ -193,7 +204,7 @@ function modal() {
 
 // How far the bottom sheet's panel is moved down, as it stands.
 function offset() {
-  return transformOf(screen.getByTestId('panel')).translateY
+  return transformOf(leaving()).translateY
 }
 
 function parentOf(node: TestInstance): TestInstance {
@@ -325,7 +336,7 @@ describe('Sheet', () => {
     it('opens from its trigger as a modal dialog named by its title', async () => {
       await renderSheet()
 
-      expect(screen.queryByTestId('panel')).toBeNull()
+      expect(drawn()).toBeNull()
 
       await fireEvent.press(screen.getByText('Open'))
 
@@ -784,11 +795,11 @@ describe('Sheet', () => {
       await advance(EXIT - 1)
 
       expect(offset()).toBeGreaterThan(0)
-      expect(screen.getByTestId('panel')).toBeTruthy()
+      expect(drawn()).not.toBeNull()
 
       await advance(1)
 
-      expect(screen.queryByTestId('panel')).toBeNull()
+      expect(drawn()).toBeNull()
     })
 
     it('stays drawn until its exit has been drawn, however late its frames run', async () => {
@@ -799,13 +810,37 @@ describe('Sheet', () => {
       const frames = holdFrames()
       await fireEvent.press(screen.getByText('Cancel'))
       await advance(EXIT * 2)
-      const during = screen.queryByTestId('panel')
+      const during = drawn()
       frames.release()
 
       expect(during).not.toBeNull()
 
       await advance(0)
 
+      expect(drawn()).toBeNull()
+    })
+
+    it('runs an action once however often it is pressed as the sheet leaves', async () => {
+      const onPress = jest.fn()
+      await render(
+        <Sheet.Content defaultOpen testID="panel">
+          <Sheet.Footer>
+            <Button onPress={onPress} slot="close">
+              Confirm
+            </Button>
+          </Sheet.Footer>
+        </Sheet.Content>,
+      )
+      await layOut(SHORT)
+      await advance(ENTER)
+      const action = screen.getByRole('button', { name: 'Confirm' })
+
+      await fireEvent.press(action)
+      await fireEvent.press(action)
+
+      expect(onPress).toHaveBeenCalledTimes(1)
+      // Drawn still, and out of a screen reader's reach.
+      expect(drawn()).not.toBeNull()
       expect(screen.queryByTestId('panel')).toBeNull()
     })
 
@@ -828,13 +863,11 @@ describe('Sheet', () => {
       await advance(motion.durationShort2 / 2)
 
       expect(offset()).toBe(0)
-      expect(
-        getAnimatedStyle(screen.getByTestId('panel')).opacity,
-      ).toBeLessThan(1)
+      expect(getAnimatedStyle(leaving()).opacity).toBeLessThan(1)
 
       await advance(EXIT)
 
-      expect(screen.queryByTestId('panel')).toBeNull()
+      expect(drawn()).toBeNull()
     })
 
     it('fades the side sheet in without sliding it under reduced motion', async () => {
@@ -1202,7 +1235,7 @@ describe('Sheet', () => {
       await fireEvent.press(screen.getByRole('button', { name: 'Close' }))
       await advance(EXIT)
 
-      expect(screen.queryByTestId('panel')).toBeNull()
+      expect(drawn()).toBeNull()
     })
   })
 })

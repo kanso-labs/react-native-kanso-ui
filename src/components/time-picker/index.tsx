@@ -159,6 +159,11 @@ const HANDLE = 24
 // minute boxes above it carry the time at the full text size.
 const DIAL_TEXT_SCALE = 1.3
 
+// What the container scales up from as it arrives, and back down to as it
+// leaves: web's time picker's figure, rather than the 80% a panel grows out of
+// its trigger from, since this one is centred in the window.
+const SCALE_FROM = 0.9
+
 // The page's measurements that are its own rather than the scale's: the
 // container's width, which is the 280dp time selector and the padding either
 // side, the dial variant's box height, the colon's width, the period
@@ -1322,7 +1327,7 @@ function TimePickerModal({ state, trigger, ...props }: ModalProps) {
     {},
   )
   const shown = usePanelShown(state.isOpen, true, setPresent)
-  const motion = usePanelStyle(shown)
+  const motion = usePanelStyle(shown, SCALE_FROM)
   const scrim = useAnimatedStyle(() => {
     'worklet'
     return { opacity: shown.get() }
@@ -1344,6 +1349,7 @@ function TimePickerModal({ state, trigger, ...props }: ModalProps) {
   return (
     <ModalWindow
       isKeyboardDismissDisabled={false}
+      isOpen={state.isOpen}
       labelledBy={`${headlineId} ${labelId}`}
       onClose={close}
       onScrimPress={state.isOpen ? close : undefined}

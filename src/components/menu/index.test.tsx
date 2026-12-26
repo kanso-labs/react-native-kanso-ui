@@ -110,7 +110,7 @@ async function advance(milliseconds: number) {
 // `checked` option reads the state for checkboxes, radios and switches alone.
 function checkedItems() {
   return screen
-    .getAllByRole('menuitem')
+    .getAllByRole('menuitem', { includeHiddenElements: true })
     .filter((row) => checkedOf(row) === true)
 }
 
@@ -203,8 +203,9 @@ function onlyHost(predicate: (node: TestInstance) => boolean) {
   return found
 }
 
+// The panel, a leaving one included, which is hidden from a screen reader.
 function panel() {
-  return screen.getByTestId('panel')
+  return screen.getByTestId('panel', { includeHiddenElements: true })
 }
 
 // What the probe in a leading slot was handed: its colour, then its size.
@@ -353,7 +354,9 @@ describe('Menu', () => {
     it('opens from its trigger and shows its items by role and name', async () => {
       await renderMenu()
 
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(
+        screen.queryByTestId('panel', { includeHiddenElements: true }),
+      ).toBe(null)
 
       await fireEvent.press(trigger())
 
@@ -369,7 +372,9 @@ describe('Menu', () => {
       await fireEvent.press(layer())
       await advance(motion.durationShort2)
 
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(
+        screen.queryByTestId('panel', { includeHiddenElements: true }),
+      ).toBe(null)
     })
 
     it('closes from a second press on its trigger', async () => {
@@ -423,13 +428,17 @@ describe('Menu', () => {
 
       await advance(1)
 
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(
+        screen.queryByTestId('panel', { includeHiddenElements: true }),
+      ).toBe(null)
     })
 
     it('follows isOpen when the call site holds the state', async () => {
       const view = await renderMenu({ isOpen: false })
 
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(
+        screen.queryByTestId('panel', { includeHiddenElements: true }),
+      ).toBe(null)
 
       await view.rerender(
         withScope(
@@ -463,7 +472,9 @@ describe('Menu', () => {
       await fireEvent.press(trigger())
 
       expect(onPress).toHaveBeenCalledTimes(1)
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(
+        screen.queryByTestId('panel', { includeHiddenElements: true }),
+      ).toBe(null)
 
       await fireEvent(trigger(), 'longPress')
 
@@ -518,14 +529,18 @@ describe('Menu', () => {
       const onAction = jest.fn()
       await renderChipMenu({}, onAction)
 
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(
+        screen.queryByTestId('panel', { includeHiddenElements: true }),
+      ).toBe(null)
 
       await fireEvent.press(trigger())
       await choose('Second item')
       await advance(motion.durationShort2)
 
       expect(onAction).toHaveBeenCalledWith('second')
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(
+        screen.queryByTestId('panel', { includeHiddenElements: true }),
+      ).toBe(null)
     })
 
     it('closes from a second press on the chip', async () => {
@@ -576,7 +591,9 @@ describe('Menu', () => {
       await fireEvent.press(trigger())
 
       expect(onPress).toHaveBeenCalledTimes(1)
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(
+        screen.queryByTestId('panel', { includeHiddenElements: true }),
+      ).toBe(null)
 
       await fireEvent(trigger(), 'longPress')
 
@@ -777,7 +794,12 @@ describe('Menu', () => {
 
       await choose('Third item')
 
-      expect(checkedItems()).toEqual([item('Second item')])
+      expect(checkedItems()).toEqual([
+        screen.getByRole('menuitem', {
+          includeHiddenElements: true,
+          name: 'Second item',
+        }),
+      ])
     })
 
     it('reports no checked state while the menu selects nothing', async () => {
@@ -884,7 +906,9 @@ describe('Menu', () => {
 
       expect(onOpenChange).toHaveBeenCalledWith(false)
       expect(screen.queryByTestId('submenu')).toBe(null)
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(
+        screen.queryByTestId('panel', { includeHiddenElements: true }),
+      ).toBe(null)
     })
 
     it('closes the whole menu from an action in the submenu', async () => {
@@ -912,7 +936,9 @@ describe('Menu', () => {
 
       expect(onAction).toHaveBeenCalledWith('ada')
       expect(onOpenChange).toHaveBeenCalledWith(false)
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(
+        screen.queryByTestId('panel', { includeHiddenElements: true }),
+      ).toBe(null)
     })
 
     it('draws no layer of its own, so its parent stays in reach', async () => {
@@ -1497,11 +1523,14 @@ describe('Menu', () => {
   })
 
   describe('motion', () => {
-    it('fades and scales in from 95% once it is placed', async () => {
+    it('fades and scales in from 80% once it is placed', async () => {
       await renderMenu({ defaultOpen: true })
       await advance(motion.durationShort3)
 
-      expect(getAnimatedStyle(panel())).toMatchObject({ opacity: 0 })
+      expect(getAnimatedStyle(panel())).toMatchObject({
+        opacity: 0,
+        transform: [{ scale: 0.8 }],
+      })
 
       await laidOut()
       await advance(motion.durationShort3)
@@ -1519,7 +1548,9 @@ describe('Menu', () => {
 
       await fireEvent.press(layer())
 
-      expect(screen.queryByTestId('panel')).toBe(null)
+      expect(
+        screen.queryByTestId('panel', { includeHiddenElements: true }),
+      ).toBe(null)
     })
   })
 

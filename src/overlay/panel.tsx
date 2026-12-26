@@ -1,5 +1,5 @@
 import type { RefObject } from 'react'
-import type { HostInstance, ViewStyle } from 'react-native'
+import type { HostInstance, ViewProps, ViewStyle } from 'react-native'
 import type { SharedValue } from 'react-native-reanimated'
 
 import { useEffect, useRef } from 'react'
@@ -55,8 +55,35 @@ type KeyTarget = {
   ) => void
 }
 
-// What the panel scales up from as it arrives, web's keyframes'.
-const SCALE_FROM = 0.95
+// What a panel scales up from as it arrives, and back down to as it leaves,
+// web's keyframes' figure. Kanso's motion tokens hold durations and curves but
+// no scale, so it is Material Design's: Compose's menu grows from and shrinks
+// back to 0.8, and so does MDC Web's menu surface.
+const SCALE_FROM = 0.8
+
+/**
+ * Hides a leaving panel from a screen reader on iOS and Android, whose double
+ * tap presses an element whatever `pointerEvents` says, so a second one does
+ * not run an action again. On the web it hides nothing: a browser refuses
+ * `aria-hidden` over a control that still holds focus.
+ */
+function hiddenWhileLeaving(isOpen: boolean): Pick<ViewProps, 'aria-hidden'> {
+  return { 'aria-hidden': !isOpen && Platform.OS !== 'web' ? true : undefined }
+}
+
+/**
+ * What a panel takes of a touch from the moment it starts to close. On iOS
+ * and Android the panel takes the touch itself and nothing in it does, so the
+ * second tap of a double tap neither runs an action again nor lands on what
+ * is under the panel. On the web a press goes to what is under it, as web's
+ * exits take `pointer-events: none`.
+ */
+function leavingStyle(isOpen: boolean): undefined | ViewStyle {
+  if (isOpen) {
+    return undefined
+  }
+  return { pointerEvents: Platform.OS === 'web' ? 'none' : 'box-only' }
+}
 
 /** The edge a panel grows from, the one facing its anchor. */
 const PANEL_ORIGINS = {
@@ -318,8 +345,9 @@ function useBackToClose(close: () => void, active: boolean) {
 
 /**
  * Sends the screen reader to `target` once `ready`, which a panel passes once
- * it has been placed, and so can be seen. React Native Web has no screen
- * reader of its own to send.
+ * it is open and has been placed, and so can be seen. A panel opened again
+ * while it leaves is ready anew, and sends the reader in again. React Native
+ * Web has no screen reader of its own to send.
  */
 function useFocusOnPlaced(ready: boolean, target: HostInstance | null) {
   useEffect(() => {
@@ -331,18 +359,20 @@ function useFocusOnPlaced(ready: boolean, target: HostInstance | null) {
 
 /**
  * A panel's motion, which unmounts it when its exit animation ends: it
- * fades and scales up from 95% over the short3 duration on the emphasised
- * decelerating curve, and back over short2 on the accelerating one. The
- * entrance waits for the panel to be placed, so it is not spent while the
- * panel is still hidden being measured, and the panel stays transparent
- * until then. Under reduced motion it arrives and leaves at once.
+ * fades and scales up from 80%, or from `scaleFrom`, over the short3 duration
+ * on the emphasised decelerating curve, and back over short2 on the
+ * accelerating one. The entrance waits for the panel to be placed, so it is
+ * not spent while the panel is still hidden being measured, and the panel
+ * stays transparent until then. Under reduced motion it arrives and leaves
+ * at once.
  */
 function usePanelMotion(
   isOpen: boolean,
   placed: boolean,
   setPresent: (present: boolean) => void,
+  scaleFrom = SCALE_FROM,
 ) {
-  return usePanelStyle(usePanelShown(isOpen, placed, setPresent))
+  return usePanelStyle(usePanelShown(isOpen, placed, setPresent), scaleFrom)
 }
 
 /**
@@ -406,14 +436,14 @@ function usePanelShown(
 }
 
 /** The panel's fade and scale, for how far it has arrived. */
-function usePanelStyle(shown: SharedValue<number>) {
+function usePanelStyle(shown: SharedValue<number>, scaleFrom = SCALE_FROM) {
   return useAnimatedStyle(() => {
     'worklet'
     const progress = shown.get()
 
     return {
       opacity: progress,
-      transform: [{ scale: SCALE_FROM + (1 - SCALE_FROM) * progress }],
+      transform: [{ scale: scaleFrom + (1 - scaleFrom) * progress }],
     }
   })
 }
@@ -467,6 +497,8 @@ function useReturnFocus(
 
 export {
   DismissLayer,
+  hiddenWhileLeaving,
+  leavingStyle,
   PANEL_ORIGINS,
   useBackToClose,
   useFocusOnPlaced,

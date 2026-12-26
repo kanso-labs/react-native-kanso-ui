@@ -118,6 +118,12 @@ function clearButton() {
   return screen.queryByRole('button', { name: 'Clear search' })
 }
 
+// The view wherever it is drawn, a leaving one included, which is hidden from
+// screen readers and so from the plain queries.
+function drawn() {
+  return screen.queryByTestId('panel', { includeHiddenElements: true })
+}
+
 // What the trigger tells a screen reader about the view it opens.
 function expanded() {
   const state: unknown = trigger().props.accessibilityState
@@ -307,7 +313,7 @@ describe('SearchView', () => {
     it('opens from its trigger, which says whether it is open', async () => {
       await renderView()
 
-      expect(screen.queryByTestId('panel')).toBeNull()
+      expect(drawn()).toBeNull()
       expect(expanded()).toBe(false)
 
       await fireEvent.press(trigger())
@@ -324,7 +330,7 @@ describe('SearchView', () => {
       await advance(motion.durationShort2)
 
       expect(onOpenChange).toHaveBeenCalledWith(false)
-      expect(screen.queryByTestId('panel')).toBeNull()
+      expect(drawn()).toBeNull()
     })
 
     it("closes from Android's back gesture and from Escape on web", async () => {
@@ -333,7 +339,7 @@ describe('SearchView', () => {
       await fireEvent(modal(), 'requestClose')
       await advance(motion.durationShort2)
 
-      expect(screen.queryByTestId('panel')).toBeNull()
+      expect(drawn()).toBeNull()
     })
 
     it("closes from VoiceOver's escape gesture", async () => {
@@ -342,7 +348,7 @@ describe('SearchView', () => {
       await fireEvent(panel(), 'accessibilityEscape')
       await advance(motion.durationShort2)
 
-      expect(screen.queryByTestId('panel')).toBeNull()
+      expect(drawn()).toBeNull()
     })
 
     it('closes the docked view from a press outside it', async () => {
@@ -363,7 +369,7 @@ describe('SearchView', () => {
       await fireEvent.press(scrim)
       await advance(motion.durationShort2)
 
-      expect(screen.queryByTestId('panel')).toBeNull()
+      expect(drawn()).toBeNull()
     })
 
     it('stays mounted until its exit has run', async () => {
@@ -374,11 +380,11 @@ describe('SearchView', () => {
       await fireEvent.press(backButton())
       await advance(motion.durationShort2 - 1)
 
-      expect(panel()).toBeTruthy()
+      expect(drawn()).not.toBeNull()
 
       await advance(1)
 
-      expect(screen.queryByTestId('panel')).toBeNull()
+      expect(drawn()).toBeNull()
     })
 
     it('follows isOpen when the call site holds the state', async () => {
@@ -389,7 +395,7 @@ describe('SearchView', () => {
       await fireEvent.press(backButton())
       await advance(motion.durationShort2)
 
-      expect(screen.queryByTestId('panel')).toBeNull()
+      expect(drawn()).toBeNull()
     })
 
     it('stays open while the call site holds it open', async () => {
@@ -508,6 +514,29 @@ describe('SearchView', () => {
     })
   })
 
+  describe('full screen, as it comes and goes', () => {
+    it('grows from 95% about its own centre, not from the edge of what opened it', async () => {
+      await renderView({ defaultOpen: true })
+
+      expect(getAnimatedStyle(panel())).toMatchObject({
+        opacity: 0,
+        transform: [{ scale: 0.95 }],
+      })
+      expect(styleOf(panel()).transformOrigin).toBe('center')
+    })
+
+    it('takes nothing from the moment it starts to leave', async () => {
+      await renderView({ defaultOpen: true })
+      await advance(motion.durationShort3)
+      expect(backButton()).toBeTruthy()
+
+      await fireEvent.press(backButton())
+
+      expect(drawn()).not.toBeNull()
+      expect(screen.queryByTestId('panel')).toBeNull()
+    })
+  })
+
   describe('from a medium window up', () => {
     beforeEach(() => {
       resize(MEDIUM)
@@ -562,13 +591,13 @@ describe('SearchView', () => {
       })
     })
 
-    it('fades and scales in from 95% once it is placed', async () => {
+    it('fades and scales in from 80% once it is placed', async () => {
       await renderView({ defaultOpen: true })
       await advance(motion.durationShort3)
 
       expect(getAnimatedStyle(panel())).toMatchObject({
         opacity: 0,
-        transform: [{ scale: 0.95 }],
+        transform: [{ scale: 0.8 }],
       })
 
       await laidOut()
@@ -852,7 +881,7 @@ describe('SearchView', () => {
 
       await fireEvent.press(backButton())
 
-      expect(screen.queryByTestId('panel')).toBeNull()
+      expect(drawn()).toBeNull()
     })
   })
 

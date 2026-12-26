@@ -91,14 +91,20 @@ import { IconButton } from '../icon-button'
 // as the view opens, and a screen reader is sent to it once the view shows,
 // and back to the trigger once it has gone. The back button closes it, as
 // Android's back gesture, VoiceOver's escape gesture and Escape on web do.
-// It fades and scales in and out, as src/overlay's anchored panels do, and
-// at once under reduced motion.
+// It fades and scales in and out, docked as src/overlay's anchored panels do,
+// from the edge facing what opened it, and full screen from 95% about its own
+// centre: it covers the window, so it grows out of nothing on the screen, and
+// a panel's 80% would sweep its edges across the whole of it. Under reduced
+// motion it comes and goes at once.
 
 // The page's full-screen header, and the docked view's bounds.
 const FULL_HEADER = 72
 const MIN_WIDTH = 360
 const MAX_WIDTH = 720
 const MIN_RESULTS = 240
+
+// What the full-screen view scales up from; see the header.
+const FULL_SCALE_FROM = 0.95
 
 // The docked view's scrim takes presses and draws nothing.
 const UNSEEN: ViewStyle = { opacity: 0 }
@@ -255,7 +261,7 @@ function fullOf(insets: EdgeInsets, covered: number): ViewStyle {
   return {
     ...insetsOf(insets),
     paddingBottom: Math.max(insets.bottom, covered),
-    transformOrigin: 'top',
+    transformOrigin: 'center',
   }
 }
 
@@ -388,6 +394,7 @@ function SearchViewContent<T extends object = object>({
     >
       <ModalWindow
         isKeyboardDismissDisabled={false}
+        isOpen={state.isOpen}
         label={label}
         labelledBy={undefined}
         onClose={close}
@@ -443,7 +450,12 @@ function SearchViewPanel({
   const insets = use(SafeAreaInsetsContext) ?? NO_INSETS
   const keyboardTop = useKeyboardTop()
   const placement = useAnchoredPlacement({ align: 'start', anchor })
-  const motion = usePanelMotion(isOpen, !docked || placement.placed, setPresent)
+  const motion = usePanelMotion(
+    isOpen,
+    !docked || placement.placed,
+    setPresent,
+    docked ? undefined : FULL_SCALE_FROM,
+  )
   const [panel, setPanel] = useState<HostInstance | null>(null)
   const [input, setOwnInput] = useState<ComponentRef<typeof TextInput> | null>(
     null,
@@ -458,7 +470,7 @@ function SearchViewPanel({
   const covered =
     keyboardTop === null || bottom === null ? 0 : bottom - keyboardTop
 
-  useFocusOnPlaced(docked && placement.placed, input)
+  useFocusOnPlaced(isOpen && docked && placement.placed, input)
 
   if (autocomplete === null) {
     return null

@@ -57,6 +57,8 @@ import { useMessages } from '../../i18n/provider'
 import { Overlay, useAnchoredPlacement } from '../../overlay'
 import {
   DismissLayer,
+  hiddenWhileLeaving,
+  leavingStyle,
   PANEL_ORIGINS,
   useBackToClose,
   useFocusOnPlaced,
@@ -1013,7 +1015,7 @@ function MenuPanel<T extends object>({
   const focusKey = firstItemKey(state)
 
   useBackToClose(close, isOpen)
-  useFocusOnPlaced(placement.placed, focusTarget)
+  useFocusOnPlaced(isOpen && placement.placed, focusTarget)
 
   const activate = useCallback(
     (node: Node<T>) => {
@@ -1072,6 +1074,7 @@ function MenuPanel<T extends object>({
         onAccessibilityEscape={close}
         role="menu"
         {...props}
+        {...hiddenWhileLeaving(isOpen)}
         onLayout={placement.onLayout}
         ref={ref}
         style={composeStyles<AnimatedStyle<ViewStyle>>(
@@ -1080,6 +1083,7 @@ function MenuPanel<T extends object>({
           { transformOrigin: PANEL_ORIGINS[placement.side] },
           motion,
           style,
+          leavingStyle(isOpen),
         )}
       >
         <Ground fill={theme.colors.kansoSurface}>
@@ -1303,9 +1307,12 @@ function SubmenuRow<T>({
   readonly node: Node<T>
   readonly panel: PanelValue<T>
 }) {
-  const { openLink, root } = panel.level
+  const { isOpen: isParentOpen, openLink, root } = panel.level
   const anchor = useRef<HostInstance>(null)
   const submenuState = useSubmenuTriggerState({ triggerKey: node.key }, root)
+  // A submenu leaves with the menu it opens from, whoever closes that one: a
+  // call site that holds a menu's state closes it without closing the submenu.
+  const isOpen = submenuState.isOpen && isParentOpen
   const close = useLatest(() => {
     submenuState.close()
   })
@@ -1316,19 +1323,19 @@ function SubmenuRow<T>({
     () => ({
       anchor,
       close,
-      isOpen: submenuState.isOpen,
+      isOpen,
       openLink,
       root,
       submenu: true,
     }),
-    [close, openLink, root, submenuState.isOpen],
+    [close, isOpen, openLink, root],
   )
 
   return (
     <>
       <MenuRow
         anchor={anchor}
-        expanded={submenuState.isOpen}
+        expanded={isOpen}
         node={node}
         onActivate={toggle}
         panel={panel}

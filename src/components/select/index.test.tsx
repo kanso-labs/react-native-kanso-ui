@@ -229,7 +229,7 @@ function layer(): TestInstance {
 
 // The list of options, named by the field's label.
 function list() {
-  return screen.getByLabelText('Label')
+  return screen.getByLabelText('Label', { includeHiddenElements: true })
 }
 
 // Reports the list's own size, which is what a FlatList scrolls against.
@@ -535,7 +535,9 @@ describe('Select', () => {
       const onOpenChange = jest.fn()
       await renderSelect({ onChange, onOpenChange })
 
-      expect(screen.queryByLabelText('Label')).toBeNull()
+      expect(
+        screen.queryByLabelText('Label', { includeHiddenElements: true }),
+      ).toBeNull()
 
       await fireEvent.press(box())
       await laidOut()
@@ -547,7 +549,9 @@ describe('Select', () => {
 
       await advance(motion.durationShort2)
 
-      expect(screen.queryByLabelText('Label')).toBeNull()
+      expect(
+        screen.queryByLabelText('Label', { includeHiddenElements: true }),
+      ).toBeNull()
     })
 
     it('stays open as several are chosen', async () => {
@@ -581,7 +585,9 @@ describe('Select', () => {
       await fireEvent.press(layer())
       await advance(motion.durationShort2)
 
-      expect(screen.queryByLabelText('Label')).toBeNull()
+      expect(
+        screen.queryByLabelText('Label', { includeHiddenElements: true }),
+      ).toBeNull()
     })
 
     it("closes from Android's back gesture", async () => {
@@ -601,7 +607,9 @@ describe('Select', () => {
       await advance(motion.durationShort2)
 
       expect(handled).toBe(true)
-      expect(screen.queryByLabelText('Label')).toBeNull()
+      expect(
+        screen.queryByLabelText('Label', { includeHiddenElements: true }),
+      ).toBeNull()
     })
 
     it("closes from VoiceOver's escape gesture", async () => {
@@ -610,7 +618,9 @@ describe('Select', () => {
       await fireEvent(panel(), 'accessibilityEscape')
       await advance(motion.durationShort2)
 
-      expect(screen.queryByLabelText('Label')).toBeNull()
+      expect(
+        screen.queryByLabelText('Label', { includeHiddenElements: true }),
+      ).toBeNull()
     })
 
     it('stays mounted until its exit has run', async () => {
@@ -625,7 +635,9 @@ describe('Select', () => {
 
       await advance(1)
 
-      expect(screen.queryByLabelText('Label')).toBeNull()
+      expect(
+        screen.queryByLabelText('Label', { includeHiddenElements: true }),
+      ).toBeNull()
     })
 
     it('opens nothing while disabled', async () => {
@@ -635,7 +647,9 @@ describe('Select', () => {
       await fireEvent.press(box())
 
       expect(onOpenChange).not.toHaveBeenCalled()
-      expect(screen.queryByLabelText('Label')).toBeNull()
+      expect(
+        screen.queryByLabelText('Label', { includeHiddenElements: true }),
+      ).toBeNull()
     })
 
     it('opens nothing with no options, unless it allows an empty list', async () => {
@@ -643,7 +657,9 @@ describe('Select', () => {
 
       await fireEvent.press(box())
 
-      expect(screen.queryByLabelText('Label')).toBeNull()
+      expect(
+        screen.queryByLabelText('Label', { includeHiddenElements: true }),
+      ).toBeNull()
 
       await screen.rerender(
         <ThemeScope>

@@ -357,6 +357,9 @@ describe('FabMenu', () => {
 
       expect(onAction.mock.calls).toEqual([['second']])
       expect(onOpenChange.mock.calls).toEqual([[false]])
+
+      await advance(motion.durationShort2)
+
       expect(queryMenu()).toBe(null)
     })
 
@@ -384,6 +387,9 @@ describe('FabMenu', () => {
 
       expect(own).toHaveBeenCalledTimes(1)
       expect(onAction).not.toHaveBeenCalled()
+
+      await advance(motion.durationShort2)
+
       expect(queryMenu()).toBe(null)
     })
 
@@ -462,6 +468,7 @@ describe('FabMenu', () => {
       await laidOut()
 
       await fireEvent.press(layer())
+      await advance(motion.durationShort2)
 
       expect(onOpenChange.mock.calls).toEqual([[false]])
       expect(queryMenu()).toBe(null)
@@ -939,7 +946,23 @@ describe('FabMenu', () => {
       })
     })
 
-    it('arrives at once under reduced motion', async () => {
+    it('sinks back 8dp as it fades out over short2, and is then unmounted', async () => {
+      await renderMenu({ defaultOpen: true })
+      await laidOut()
+      await advance(motion.durationShort3)
+
+      await fireEvent.press(layer())
+      await advance(motion.durationShort2 - 1)
+
+      expect(getAnimatedStyle(menu()).opacity).toBeLessThan(0.5)
+      expect(riseOf()).toBeGreaterThan(4)
+
+      await advance(1)
+
+      expect(queryMenu()).toBe(null)
+    })
+
+    it('arrives and leaves at once under reduced motion', async () => {
       mockReducedMotion = true
       await renderMenu({ defaultOpen: true })
       await laidOut()
@@ -949,6 +972,10 @@ describe('FabMenu', () => {
         opacity: 1,
         transform: [{ translateY: 0 }],
       })
+
+      await fireEvent.press(layer())
+
+      expect(queryMenu()).toBe(null)
     })
   })
 
@@ -987,6 +1014,7 @@ describe('FabMenu', () => {
       await laidOut()
       send.mockClear()
       await fireEvent.press(layer())
+      await advance(motion.durationShort2)
 
       expect(send).toHaveBeenCalledTimes(1)
       expect(testIdOf(send.mock.calls[0]?.[0])).toBe('fab')

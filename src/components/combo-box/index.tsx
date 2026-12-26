@@ -55,6 +55,8 @@ import { useLocaleOf, useMessages } from '../../i18n/provider'
 import { Overlay, useAnchoredPlacement } from '../../overlay'
 import {
   DismissLayer,
+  hiddenWhileLeaving,
+  leavingStyle,
   PANEL_ORIGINS,
   useBackToClose,
   useFocusOnPlaced,
@@ -604,6 +606,7 @@ function ComboBoxList({
       ) : null}
       <Animated.View
         onAccessibilityEscape={close}
+        {...hiddenWhileLeaving(isOpen)}
         onLayout={placement.onLayout}
         ref={setPanel}
         style={composeStyles<AnimatedStyle<ViewStyle>>(
@@ -612,6 +615,7 @@ function ComboBoxList({
           placement.style,
           { transformOrigin: PANEL_ORIGINS[placement.side] },
           motion,
+          leavingStyle(isOpen),
         )}
       >
         <Ground fill={theme.colors.kansoSurface}>

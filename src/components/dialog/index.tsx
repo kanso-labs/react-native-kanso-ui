@@ -811,6 +811,7 @@ function DialogContent({
     <ModalWindow
       focus={focus}
       isKeyboardDismissDisabled={isKeyboardDismissDisabled}
+      isOpen={state.isOpen}
       labelledBy={labelledBy}
       onClose={close}
       onInsetsChange={setWindowInsets}

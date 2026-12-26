@@ -493,6 +493,17 @@ describe('Checkbox', () => {
       expect(marksNow().map(({ opacity }) => opacity)).toEqual([1, 0])
     })
 
+    it('draws the dash alone in a box both selected and indeterminate', async () => {
+      await render(
+        <Checkbox isIndeterminate isSelected>
+          Label
+        </Checkbox>,
+      )
+      await advance(0)
+
+      expect(marksNow()).toEqual([{ opacity: 1, path: minusPath, scale: 1 }])
+    })
+
     it('draws the mark at once under reduced motion', async () => {
       mockReducedMotion = true
       await render(<Checkbox>Label</Checkbox>)

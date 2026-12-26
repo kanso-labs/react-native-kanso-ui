@@ -29,6 +29,8 @@ import { insetsOf, ModalWindow, NO_INSETS, panelRoleOf } from '../modal'
 import { Overlay, useAnchoredPlacement } from '../overlay'
 import {
   DismissLayer,
+  hiddenWhileLeaving,
+  leavingStyle,
   PANEL_ORIGINS,
   useBackToClose,
   usePanelShown,
@@ -174,6 +176,7 @@ function PickerDocked({
       <Animated.View
         aria-label={label}
         onAccessibilityEscape={close}
+        {...hiddenWhileLeaving(isOpen)}
         onLayout={placement.onLayout}
         ref={setPanel}
         role="dialog"
@@ -182,6 +185,7 @@ function PickerDocked({
           placement.style,
           { transformOrigin: PANEL_ORIGINS[placement.side] },
           motion,
+          leavingStyle(isOpen),
         )}
       >
         <PickerScroll>
@@ -220,6 +224,7 @@ function PickerModal({
   return (
     <ModalWindow
       isKeyboardDismissDisabled={false}
+      isOpen={isOpen}
       label={label}
       labelledBy={undefined}
       onClose={close}
