@@ -128,6 +128,14 @@ async function frames(count: number): Promise<void> {
   await frames(count - 1)
 }
 
+function linkInRow() {
+  const link = elementOf('app-bar-small').querySelector('[role="link"]')
+  if (!(link instanceof HTMLElement)) {
+    throw new TypeError('expected a link in the row')
+  }
+  return link
+}
+
 // The foot of the bar as it is drawn, less the scroll view's top edge.
 function measure() {
   const screen = boxOf('screen').top
@@ -233,6 +241,29 @@ async function scrollTo(offset: number) {
 
 function tall(height: number) {
   return { height }
+}
+
+const LINKED = {
+  collapsedHeadline: 'Label',
+  headline: <Link href="/headline">Headline</Link>,
+  subtitle: undefined,
+}
+const UNLINKED = { ...LINKED, headline: 'Plain headline' }
+
+// A screen whose headline is a link until it is told to be words alone.
+function Unlinking() {
+  const [linked, setLinked] = useState(true)
+  useEffect(() => {
+    const unlink = () => {
+      setLinked(false)
+    }
+    window.addEventListener('app-bar-unlink', unlink)
+    return () => {
+      window.removeEventListener('app-bar-unlink', unlink)
+    }
+  }, [])
+
+  return <Screen bar={linked ? LINKED : UNLINKED} content={2000} />
 }
 
 describe('a bar that collapses with the scroll', () => {
@@ -371,14 +402,8 @@ describe('a bar that collapses with the scroll', () => {
     })
     await scrollTo(700)
     const row = elementOf('app-bar-small')
-    const link = row.querySelector('[role="link"]')
-    if (
-      !(link instanceof HTMLElement) ||
-      !(link.parentElement instanceof HTMLElement)
-    ) {
-      throw new TypeError('expected a link in the row')
-    }
-    const whole = link.parentElement
+    const link = linkInRow()
+    const whole = link.parentElement ?? link
     expect(row.textContent).toBe('LabelHeadline')
     expect(getComputedStyle(whole).clipPath).toBe('inset(50%)')
 
@@ -392,6 +417,67 @@ describe('a bar that collapses with the scroll', () => {
     await frames(4)
     expect(row.textContent).toBe('LabelHeadline')
     expect(getComputedStyle(whole).clipPath).toBe('inset(50%)')
+  })
+
+  it('scrolls a shortened headline to the link that takes the focus', async () => {
+    await mounted('app-bar-long-link', {
+      bar: {
+        collapsedHeadline: 'Label',
+        headline: (
+          <>
+            A headline that is long before it holds its{' '}
+            <Link href="/headline">Link</Link>
+          </>
+        ),
+      },
+      content: 2000,
+    })
+    await scrollTo(700)
+    const row = elementOf('app-bar-small')
+    const line = row.querySelector('[role="heading"]')
+
+    linkInRow().focus()
+    await frames(4)
+    const { left, right } = linkInRow().getBoundingClientRect()
+    const box = row.getBoundingClientRect()
+    expect(right - left).toBeGreaterThan(20)
+    expect(left).toBeGreaterThanOrEqual(box.left - 1)
+    expect(right).toBeLessThanOrEqual(box.right + 1)
+    expect(line?.scrollLeft).toBeGreaterThan(0)
+
+    linkInRow().blur()
+    await frames(4)
+    expect(line?.scrollLeft).toBe(0)
+  })
+
+  it('shortens the headline again when the link that had the focus goes', async () => {
+    await mountedAs('app-bar-lost-link', <Unlinking />)
+    await scrollTo(700)
+    const row = elementOf('app-bar-small')
+    linkInRow().focus()
+    await frames(4)
+    expect(row.textContent).toBe('Headline')
+
+    window.dispatchEvent(new Event('app-bar-unlink'))
+    await frames(4)
+    expect(row.textContent).toBe('LabelPlain headline')
+  })
+
+  it('leaves the hidden headline out of a selection', async () => {
+    await mounted('app-bar-selection', {
+      bar: {
+        collapsedHeadline: 'Label',
+        headline: 'Headline',
+        subtitle: undefined,
+      },
+      content: 2000,
+    })
+    await scrollTo(700)
+    const selection = window.getSelection()
+    selection?.selectAllChildren(elementOf('app-bar-small'))
+
+    expect(selection?.toString().trim()).toBe('Label')
+    selection?.removeAllRanges()
   })
 
   it('opens the scrolled story on scrolled content', async () => {

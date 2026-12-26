@@ -313,6 +313,8 @@ const UNSEEN = {
   overflow: 'hidden',
   position: 'absolute',
   top: 0,
+  // Out of a selection too, which would copy it after the words shown.
+  userSelect: 'none',
   width: 1,
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see above
 } as TextStyle
@@ -453,7 +455,9 @@ type AppBarProps = Omit<ViewProps, 'children'> & {
    * the figure alone out of a sentence that holds one, or a shorter title. A
    * screen reader reads the full `headline` at every offset, so this may leave
    * out anything but must not say anything `headline` does not. Give it words
-   * alone: a screen reader reads a lone `Link` here by the link's own words.
+   * alone, never a `Link`: on native a screen reader reads a lone one by the
+   * link's own words, and on the web, where these words are hidden from it,
+   * one would still take the keyboard's focus.
    *
    * Only for a bar with `collapse` and a page head, and a `headline`. Without
    * it the collapsed bar shows `headline`.
@@ -1208,6 +1212,17 @@ function edgePadding(
   return hasSlot ? Math.max(0, inset - glyphInset) : inset
 }
 
+// The element in `node` that has the page's focus, on the web.
+function focusIn(node: unknown): HTMLElement | undefined {
+  if (typeof HTMLElement === 'undefined' || !(node instanceof HTMLElement)) {
+    return undefined
+  }
+  const { activeElement } = node.ownerDocument
+  return activeElement instanceof HTMLElement && node.contains(activeElement)
+    ? activeElement
+    : undefined
+}
+
 // A view's height as it is committed, or 0 where it has no DOM API to ask.
 // `offsetHeight` is the layout's own, where a bounding box is what a panel
 // that opens from a smaller scale draws.
@@ -1343,7 +1358,8 @@ function setInert(node: HostInstance | null, inert: boolean) {
 // sees and the browser names the heading by. It is the headline itself rather
 // than a label, so the browser follows it as it changes, and a link in it
 // still takes the keyboard's focus. While one does, the whole headline is what
-// shows, so the focus is never on something unseen.
+// shows, scrolled to the link where the line cuts it, so the focus is never on
+// something unseen.
 function Shortened({
   children,
   whole,
@@ -1352,6 +1368,7 @@ function Shortened({
   readonly whole: ReactNode
 }) {
   const [focused, setFocused] = useState(false)
+  const text = useRef<ComponentRef<typeof NativeText>>(null)
   // React Native's types give a text neither, which React Native Web hands to
   // the DOM.
   const follow = {
@@ -1363,10 +1380,30 @@ function Shortened({
     },
   }
 
+  // The browser scrolled to the link while it was still unseen, so it is
+  // asked again once the whole headline is drawn.
+  useLayoutEffect(() => {
+    if (focused) {
+      focusIn(text.current)?.scrollIntoView({
+        block: 'nearest',
+        inline: 'nearest',
+      })
+    }
+  }, [focused])
+
+  // On every render, since a link that goes away with the focus in it says
+  // nothing of losing it.
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- any change of the headline can take the link, and one that did not sets nothing
+  useLayoutEffect(() => {
+    if (focused && focusIn(text.current) === undefined) {
+      setFocused(false)
+    }
+  })
+
   return (
     <>
       {focused ? null : <RNText aria-hidden>{children}</RNText>}
-      <RNText {...follow} style={focused ? null : UNSEEN}>
+      <RNText {...follow} ref={text} style={focused ? null : UNSEEN}>
         {whole}
       </RNText>
     </>
