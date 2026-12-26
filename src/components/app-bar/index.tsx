@@ -1,8 +1,10 @@
 import type { ComponentRef, ReactNode, Ref } from 'react'
 import type {
   ColorValue,
+  HostInstance,
   LayoutChangeEvent,
   Text as NativeText,
+  TextLayoutEvent,
   TextStyle,
   ViewProps,
   ViewStyle,
@@ -12,6 +14,7 @@ import type { Edge } from 'react-native-safe-area-context'
 
 import { useLayoutEffect, useRef, useState } from 'react'
 import {
+  Platform,
   Text as RNText,
   StyleSheet,
   useWindowDimensions,
@@ -32,6 +35,7 @@ import { warnDeprecated, warnIgnored } from '../../deprecation'
 import { useForcedColors } from '../../field/contrast'
 import { IconStyleContext } from '../../glyphs/icon-style'
 import { COLLAPSED_BLOCK_SIZE } from '../../hooks/useAppBarScroll'
+import { textOf } from '../../plain-text'
 import { TARGET_SIZE } from '../../press'
 import { hasContent } from '../../row'
 import { SafeArea } from '../../safe-area'
@@ -70,26 +74,32 @@ import { useTypeRole } from '../../typography/roles'
 //
 // `collapse`, from `useAppBarCollapse`, ties the two states together instead:
 // the page head leaves with the scroll, pixel for pixel, on the UI thread.
-// The bar then keeps its expanded height, pulled back out of the column by a
-// negative margin as tall as the head, so the scroll view after it never
-// changes size and the head is drawn over its top. What moves is drawn by
-// transforms and opacities alone:
+// The bar is then as tall as its top bar whatever the scroll, so the scroll
+// view after it never changes size, and the head hangs under it, out of its
+// flow, over the scroll view's top. What moves is drawn by transforms and
+// opacities alone:
 //
 // - The `paper` and the hairline on its foot slide up behind the row.
 // - The head's words slide up with them, under the row, which paints its own
-//   `paper` over them. Nothing clips them there, which would take the presses
-//   a kicker's link reaches for above its line.
+//   `paper` over them. The kicker fades as it goes under and is then taken
+//   out, so its controls are nobody's to reach.
 // - The headline is drawn twice, in the head and in the row, and only while
 //   its first line leaves under the row does one fade into the other, their
 //   opacities adding to one, so a bar resting anywhere else shows one
 //   headline at full strength. Compose fades both over the whole collapse,
 //   which leaves a stretch where neither can be read.
 // - A screen reader finds one of the two, the head's until the middle of that
-//   fade and the row's after, which is the bar's one render per collapse.
+//   fade and the row's after, which is a render of the bar, as the kicker's
+//   going is. On the web the other of the two is `inert`, so the keyboard
+//   does not reach a link it holds either; on native a link in a headline is
+//   a span of it, which takes no focus of its own.
 //
-// The bar's root takes no press where it draws nothing, so the content its
-// box still covers once collapsed is the scroll view's to press, and on
-// Android a drag that begins on the head scrolls the screen.
+// **Nothing of the bar lies over the content but the head's own views**, each
+// of which leaves a touch to what is beneath it. The safe area's provider has
+// to end with the row for that: Android gives it no `pointerEvents`, so one
+// that held the head would take every touch on the content once the head had
+// gone. Words with nothing in them to press take no touch either, so a drag
+// that begins on the headline scrolls the screen.
 //
 // Four things differ from web's, each because of the platform.
 //
@@ -165,7 +175,6 @@ const styles = StyleSheet.create({
   backdrop: {
     bottom: 0,
     end: 0,
-    pointerEvents: 'none',
     position: 'absolute',
     start: 0,
     top: 0,
@@ -173,9 +182,18 @@ const styles = StyleSheet.create({
   center: {
     textAlign: 'center',
   },
-  // A collapsing bar's own box, which cuts off what slides past its top.
-  collapsing: {
+  // The bar's box as it is expanded, which cuts off the `paper` that slides
+  // past its top.
+  clip: {
+    end: 0,
     overflow: 'hidden',
+    pointerEvents: 'none',
+    position: 'absolute',
+    start: 0,
+    top: 0,
+  },
+  // A collapsing bar's own box, its top bar, drawn over the scroll view.
+  collapsing: {
     pointerEvents: 'box-none',
     zIndex: 1,
   },
@@ -189,13 +207,14 @@ const styles = StyleSheet.create({
   column: {
     width: '100%',
   },
-  // The `paper` the head's words slide under, up to the bar's top.
+  // The `paper` the head's words slide under.
   cover: {
     bottom: 0,
     end: 0,
     pointerEvents: 'none',
     position: 'absolute',
     start: 0,
+    top: 0,
   },
   // Between the strip's slots, holding them at either end.
   gap: {
@@ -205,6 +224,14 @@ const styles = StyleSheet.create({
   // Words the bar is not showing take no press.
   gone: {
     pointerEvents: 'none',
+  },
+  // The page head, hanging from the row's foot out of the bar's flow.
+  head: {
+    end: 0,
+    pointerEvents: 'box-none',
+    position: 'absolute',
+    start: 0,
+    top: '100%',
   },
   // The kicker's line, as wide as its words rather than the bar, so a link
   // in it takes a press on its words alone.
@@ -257,8 +284,16 @@ const styles = StyleSheet.create({
 // words to the scroll view.
 const COLLAPSING_AREA = [styles.safeArea, styles.shown]
 
-// Words out of a screen reader's reach.
-const HIDDEN = { 'aria-hidden': true } as const
+// Words out of a screen reader's reach. On the web they are `inert` instead,
+// which takes them from the keyboard as well, and which a browser does not
+// refuse over a control that holds the focus.
+const HIDDEN = Platform.OS === 'web' ? null : ({ 'aria-hidden': true } as const)
+
+// What has left the head: nothing, the kicker, or the headline too, which the
+// row has then taken over.
+const WHOLE = 0
+const KICKER_GONE = 1
+const HANDED = 2
 
 const stylesOf = themedStyles(({ colors, sizing, spacing }) =>
   StyleSheet.create({
@@ -759,49 +794,78 @@ function CollapsingBar({
 
   const headView = useRef<ComponentRef<typeof View>>(null)
   const [measured, setMeasured] = useState<number>()
+  const [laidOut, setLaidOut] = useState(false)
+  // The headline's first line as it was drawn, which on Android is shorter
+  // than its size times the text size, a large text growing by less.
+  const [firstLine, setFirstLine] = useState<number>()
   // The headline's top and the kicker's box in the head, once laid out.
   const [headlineTop, setHeadlineTop] = useState<number>()
   const [kickerBox, setKickerBox] = useState<Span>()
   const head = hasHead ? (measured ?? least) : 0
 
   // Measured as the head is committed, before it is painted, where the
-  // platform can; the layout event says the rest.
+  // platform can, in whole dp; the layout event says it exactly, and stands
+  // until the head changes by more than that rounding.
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- any render can change the head's height, and a height that did not change sets nothing
   useLayoutEffect(() => {
     const height = heightOf(headView.current)
     if (height > 0) {
-      setMeasured(height)
+      setMeasured((now) =>
+        now !== undefined && Math.abs(now - height) <= 0.5 ? now : height,
+      )
     }
   })
+  const known = laidOut || !hasHead
   useLayoutEffect(() => {
-    onHead(head)
-  }, [head, onHead])
+    onHead(head, known)
+  }, [head, known, onHead])
 
-  const line = theme.typography[`${HEADLINE_ROLES[size]}LineHeight`] * fontScale
+  const line =
+    firstLine ??
+    theme.typography[`${HEADLINE_ROLES[size]}LineHeight`] * fontScale
   const top = headlineTop ?? theme.spacing.kansoSm + kickerHeight
   const from = top + HANDOVER.from * line
   const to = top + HANDOVER.to * line
   const middle = (from + to) / 2
   const kickerTop = kickerBox?.top ?? theme.spacing.kansoSm
-  const kickerEnd = kickerTop + (kickerBox?.height ?? kickerHeight)
-
-  // Which of the two headlines a screen reader finds.
-  const [handed, setHanded] = useState(
-    !hasHead || Math.min(initialOffset, head) >= middle,
+  // Gone before its top could pass the row's, over which nothing covers it.
+  const kickerEnd = Math.min(
+    kickerTop + (kickerBox?.height ?? kickerHeight),
+    COLLAPSED_BLOCK_SIZE,
   )
-  const inRow = handed || !hasHead
+  const kickerLeaves = kicker === null ? middle : kickerEnd
+
+  const [left, setLeft] = useState(() =>
+    leftAt(collapsedBy(initialOffset, head), kickerLeaves, middle),
+  )
+  // Which of the two headlines a screen reader finds.
+  const inRow = left === HANDED || !hasHead
+  // Its room stays, so it is taken out only once that is known.
+  const kickerGone = left !== WHOLE && kickerBox !== undefined
   useAnimatedReaction(
     () => {
       'worklet'
-      return collapsedBy(offset.get(), head) >= middle
+      return leftAt(collapsedBy(offset.get(), head), kickerLeaves, middle)
     },
     (now, before) => {
       'worklet'
       if (now !== before) {
-        scheduleOnRN(setHanded, now)
+        scheduleOnRN(setLeft, now)
       }
     },
   )
+
+  const rowWords = useRef<HostInstance | null>(null)
+  const headWords = useRef<HostInstance | null>(null)
+  // On every render, since a bar that changes size draws its head's anew.
+  useLayoutEffect(() => {
+    setInert(rowWords.current, !inRow)
+    setInert(headWords.current, inRow)
+  })
+
+  // Words alone leave a touch to the screen beneath; a link among them takes
+  // its own.
+  const words = isPlain(headline) && isPlain(subtitle)
 
   const paperSlide = useAnimatedStyle(() => {
     'worklet'
@@ -847,33 +911,32 @@ function CollapsingBar({
   const { backgroundColor, ...place } = StyleSheet.flatten([style]) ?? {}
 
   return (
-    <View
-      {...props}
-      style={composeStyles<ViewStyle>(
-        styles.collapsing,
-        { marginBottom: -head },
-        place,
-      )}
-    >
-      <Animated.View
-        style={composeStyles<AnimatedStyle<ViewStyle>>(
-          styles.backdrop,
-          own.paper,
-          backgroundColor === undefined ? null : { backgroundColor },
-          paperSlide,
-        )}
-        testID="app-bar-paper"
-      >
+    <View {...props} style={composeStyles<ViewStyle>(styles.collapsing, place)}>
+      <View style={composeStyles<ViewStyle>(styles.clip, { bottom: -head })}>
         <Animated.View
           style={composeStyles<AnimatedStyle<ViewStyle>>(
-            styles.rule,
-            forced ? own.ruleForced : own.rule,
-            rule,
+            styles.backdrop,
+            own.paper,
+            backgroundColor === undefined ? null : { backgroundColor },
+            paperSlide,
           )}
-          testID="app-bar-rule"
-        />
-      </Animated.View>
-      <SafeArea contentStyle={COLLAPSING_AREA} edges={EDGES}>
+          testID="app-bar-paper"
+        >
+          <Animated.View
+            style={composeStyles<AnimatedStyle<ViewStyle>>(
+              styles.rule,
+              forced ? own.ruleForced : own.rule,
+              rule,
+            )}
+            testID="app-bar-rule"
+          />
+        </Animated.View>
+      </View>
+      <SafeArea
+        contentStyle={COLLAPSING_AREA}
+        edges={EDGES}
+        style={styles.shown}
+      >
         <View
           style={composeStyles<ViewStyle>(styles.column, styles.shown, {
             maxWidth: contentMaxInlineSize,
@@ -895,17 +958,18 @@ function CollapsingBar({
                 styles.cover,
                 own.paper,
                 backgroundColor === undefined ? null : { backgroundColor },
-                { top: -head },
               )}
+              testID="app-bar-cover"
             />
             {hasLeading ? (
               <Slot color={theme.colors.ink}>{leading}</Slot>
             ) : null}
             <Animated.View
               {...(inRow ? null : HIDDEN)}
+              ref={rowWords}
               style={composeStyles<AnimatedStyle<ViewStyle>>(
                 own.text,
-                inRow ? styles.shown : styles.gone,
+                inRow && !words ? styles.shown : styles.gone,
                 small,
               )}
               testID="app-bar-small"
@@ -939,13 +1003,17 @@ function CollapsingBar({
           </View>
           {hasHead ? (
             <View
-              onLayout={heightTo(setMeasured)}
+              onLayout={heightTo((height) => {
+                setMeasured(height)
+                setLaidOut(true)
+              })}
               ref={headView}
-              style={styles.shown}
+              style={styles.head}
               testID="app-bar-head"
             >
               <Animated.View
                 {...(inRow ? HIDDEN : null)}
+                ref={headWords}
                 style={composeStyles<AnimatedStyle<ViewStyle>>(
                   own.textBelow,
                   inRow ? styles.gone : styles.shown,
@@ -958,20 +1026,24 @@ function CollapsingBar({
                   <Animated.View
                     onLayout={spanTo(setKickerBox)}
                     style={composeStyles<AnimatedStyle<ViewStyle>>(
-                      styles.shown,
+                      isPlain(kicker) ? styles.gone : styles.shown,
+                      kickerGone ? { height: kickerBox.height } : null,
                       kickerFade,
                     )}
+                    testID="app-bar-kicker"
                   >
-                    <Kicker centred={centred} layout={kickerLayout}>
-                      {kicker}
-                    </Kicker>
+                    {kickerGone ? null : (
+                      <Kicker centred={centred} layout={kickerLayout}>
+                        {kicker}
+                      </Kicker>
+                    )}
                   </Animated.View>
                 )}
                 <Animated.View
                   onLayout={topTo(setHeadlineTop)}
                   style={composeStyles<AnimatedStyle<ViewStyle>>(
                     own.lines,
-                    styles.shown,
+                    words ? styles.gone : styles.shown,
                     large,
                   )}
                   testID="app-bar-large-words"
@@ -980,6 +1052,7 @@ function CollapsingBar({
                     <Line
                       centred={centred}
                       heading
+                      onTextLayout={firstLineTo(setFirstLine)}
                       ref={inRow ? undefined : headlineRef}
                       role={HEADLINE_ROLES[size]}
                       style={own.line}
@@ -1021,21 +1094,25 @@ function edgePadding(
   return hasSlot ? Math.max(0, inset - glyphInset) : inset
 }
 
-// A view's height as it is committed, or 0 where it has no DOM API to ask.
-function heightOf(view: null | object): number {
-  if (
-    view === null ||
-    !('getBoundingClientRect' in view) ||
-    typeof view.getBoundingClientRect !== 'function'
-  ) {
-    return 0
+// The headline's first line as the platform drew it, which the web does not
+// say.
+function firstLineTo(report: (height: number) => void) {
+  return (event: TextLayoutEvent) => {
+    const first = event.nativeEvent.lines.at(0)
+    if (first !== undefined && first.height > 0) {
+      report(first.height)
+    }
   }
-  const box: unknown = Reflect.apply(view.getBoundingClientRect, view, [])
-  return typeof box === 'object' &&
-    box !== null &&
-    'height' in box &&
-    typeof box.height === 'number'
-    ? box.height
+}
+
+// A view's height as it is committed, or 0 where it has no DOM API to ask.
+// `offsetHeight` is the layout's own, where a bounding box is what a panel
+// that opens from a smaller scale draws.
+function heightOf(view: null | object): number {
+  return view !== null &&
+    'offsetHeight' in view &&
+    typeof view.offsetHeight === 'number'
+    ? view.offsetHeight
     : 0
 }
 
@@ -1054,6 +1131,11 @@ function iconStyleOf(
   sizing: ResolvedTheme['sizing'],
 ): IconStyle {
   return { color, size: sizing[ICON_SIZE] }
+}
+
+// Whether a slot holds words alone, with nothing in them to press.
+function isPlain(node: ReactNode): boolean {
+  return !hasContent(node) || textOf(node) !== undefined
 }
 
 // Kanso's date line: words in the bar's `t-label`, or controls laid out as
@@ -1088,6 +1170,15 @@ function Kicker({
   )
 }
 
+// What has left the head once the bar has collapsed by `at`.
+function leftAt(at: number, kickerLeaves: number, middle: number): number {
+  'worklet'
+  if (at >= middle) {
+    return HANDED
+  }
+  return at >= kickerLeaves ? KICKER_GONE : WHOLE
+}
+
 // One line of the bar's text, in a Kanso type role. The headline is the one
 // heading, and the screen's title.
 function Line({
@@ -1095,6 +1186,7 @@ function Line({
   children,
   heading = false,
   numberOfLines,
+  onTextLayout,
   ref,
   role,
   style,
@@ -1103,6 +1195,7 @@ function Line({
   readonly children: ReactNode
   readonly heading?: boolean
   readonly numberOfLines?: number
+  readonly onTextLayout?: (event: TextLayoutEvent) => void
   readonly ref?: Ref<ComponentRef<typeof NativeText>>
   readonly role: TypeRole
   readonly style: TextStyle
@@ -1112,6 +1205,7 @@ function Line({
   return (
     <RNText
       numberOfLines={numberOfLines}
+      onTextLayout={onTextLayout}
       ref={ref}
       role={heading ? 'heading' : undefined}
       style={composeStyles<TextStyle>(
@@ -1123,6 +1217,14 @@ function Line({
       {children}
     </RNText>
   )
+}
+
+// React Native Web hands no element `inert`, so it is set on the element a
+// ref holds. Nothing on native is an `HTMLElement`.
+function setInert(node: HostInstance | null, inert: boolean) {
+  if (typeof HTMLElement !== 'undefined' && node instanceof HTMLElement) {
+    node.inert = inert
+  }
 }
 
 // A slot's icons draw at 24dp in `ink`. An icon button inside it hands its

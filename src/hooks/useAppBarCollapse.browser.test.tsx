@@ -1,10 +1,17 @@
 /// <reference lib="dom" />
+import type { ReactNode } from 'react'
+
+import { composeStories } from '@storybook/react'
 import { AppRegistry, Text, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import type { AppBarProps } from '../components/app-bar'
+
 import { AppBar } from '../components/app-bar'
+import * as stories from '../components/app-bar/index.stories'
+import { Link } from '../components/link'
 import { ThemeScope } from '../theme-scope'
 import { useAppBarCollapse } from './useAppBarCollapse'
 
@@ -12,7 +19,9 @@ import { useAppBarCollapse } from './useAppBarCollapse'
 // needs layout, so it is measured in Chromium through `npm run test:storybook`:
 // the content stays right under the bar's foot at every offset, the scroll
 // view never changes size, and a screen that only just overflows can still
-// collapse the bar whole. A device's own scroll is read on a device.
+// collapse the bar whole. So is what a press meets where the bar's head is and
+// was, and what the keyboard reaches. A device's own scroll is read on a
+// device.
 
 const SCREEN = { height: 600, width: 360 }
 const FILL = { flex: 1 }
@@ -31,11 +40,15 @@ type Mounted = {
 }
 
 type ScreenProps = {
+  /** The bar's own props, over a headline and a subtitle of words. */
+  readonly bar?: Partial<AppBarProps>
   /** How tall the content is, without the bar's room. */
   readonly content: number
   /** Whether the screen leaves the bar's room. */
   readonly inset?: boolean
 }
+
+const { CollapsingScrolled } = composeStories(stories)
 
 const drawn: Mounted[] = []
 
@@ -69,6 +82,18 @@ function elementOf(id: string) {
   return found
 }
 
+// The links that take the focus, by their words.
+function focusable() {
+  const links = document.querySelectorAll('[role="link"]')
+  return [...links].flatMap((link) => {
+    if (!(link instanceof HTMLElement)) {
+      return []
+    }
+    link.focus()
+    return document.activeElement === link ? [link.textContent] : []
+  })
+}
+
 async function frames(count: number): Promise<void> {
   if (count === 0) {
     return
@@ -88,13 +113,15 @@ function measure() {
 }
 
 async function mounted(name: string, props: ScreenProps) {
+  await mountedAs(name, <Screen {...props} />)
+}
+
+async function mountedAs(name: string, element: ReactNode) {
   const container = document.createElement('div')
   document.body.append(container)
   AppRegistry.registerComponent(name, () => () => (
     <ThemeScope scheme="light">
-      <SafeAreaProvider initialMetrics={METRICS}>
-        <Screen {...props} />
-      </SafeAreaProvider>
+      <SafeAreaProvider initialMetrics={METRICS}>{element}</SafeAreaProvider>
     </ThemeScope>
   ))
   const root = runApplication(name, { initialProps: {}, rootTag: container })
@@ -103,16 +130,17 @@ async function mounted(name: string, props: ScreenProps) {
   await frames(10)
 }
 
-function Screen({ content, inset = true }: ScreenProps) {
+function Screen({ bar: own, content, inset = true }: ScreenProps) {
   const { bar, contentInset, scrollView } = useAppBarCollapse()
 
   return (
     <View style={SCREEN} testID="screen">
       <AppBar
-        {...bar}
         headline="Headline"
         size="lg"
         subtitle="Supporting line"
+        {...own}
+        {...bar}
       />
       <Animated.ScrollView
         {...scrollView}
@@ -132,6 +160,17 @@ const NONE = { bottom: 0, top: 0 }
 
 function paddingFor({ bottom, top }: { bottom: number; top: number }) {
   return { paddingBottom: bottom, paddingTop: top }
+}
+
+// What a press meets `y` below the screen's top, a little in from its start,
+// where the bar's words are.
+function pressedAt(y: number) {
+  const { left, top } = boxOf('screen')
+  const found = document.elementFromPoint(left + 40, top + y)
+  if (found === null) {
+    throw new TypeError('expected something to press')
+  }
+  return found
 }
 
 async function scrollTo(offset: number) {
@@ -163,6 +202,80 @@ describe('a bar that collapses with the scroll', () => {
 
     await scrollTo(700)
     expect(measure()).toEqual({ content: EXPANDED - 700, foot: TOP_BAR, view })
+  })
+
+  it('moves the head’s words with its foot, under the row', async () => {
+    await mounted('app-bar-words', { content: 2000 })
+    const start = boxOf('app-bar-large').top
+
+    await scrollTo(40)
+
+    expect(boxOf('app-bar-large').top).toBe(start - 40)
+    // The headline's line starts 8dp down the head, so 32dp of it is under
+    // the row, whose paper is drawn over it. Neither takes a press, so both
+    // are asked for with that let go.
+    const cover = elementOf('app-bar-cover')
+    const words = elementOf('app-bar-large-words')
+    for (const drawnView of [cover, words]) {
+      drawnView.style.setProperty('pointer-events', 'auto', 'important')
+    }
+    const { bottom, top } = boxOf('app-bar-cover')
+    const layers = document.elementsFromPoint(
+      boxOf('screen').left + 40,
+      bottom - 4,
+    )
+    const under = layers.findIndex((layer) => words.contains(layer))
+    expect(top).toBe(boxOf('screen').top)
+    expect(under).toBeGreaterThan(0)
+    expect(layers.slice(0, under)).toContain(cover)
+    expect(getComputedStyle(cover).backgroundColor).toBe(
+      getComputedStyle(elementOf('app-bar-paper')).backgroundColor,
+    )
+  })
+
+  it('leaves the content under a collapsed bar to be pressed', async () => {
+    await mounted('app-bar-press', { content: 2000 })
+    const scroller = elementOf('scroller')
+
+    // The head, whose words are only words, is the scroll view's to drag.
+    for (const y of [TOP_BAR + 2, 90, 130, EXPANDED - 2]) {
+      expect(scroller.contains(pressedAt(y))).toBe(true)
+    }
+
+    await scrollTo(700)
+    const content = elementOf('content')
+    for (const y of [TOP_BAR + 2, 90, 130, EXPANDED - 2, 300]) {
+      expect(content.contains(pressedAt(y))).toBe(true)
+    }
+    expect(scroller.contains(pressedAt(TOP_BAR - 4))).toBe(false)
+  })
+
+  it('leaves one headline link for the keyboard, and no kicker’s once gone', async () => {
+    await mounted('app-bar-links', {
+      bar: {
+        headline: <Link href="/headline">Headline</Link>,
+        kicker: <Link href="/parent">Parent</Link>,
+        subtitle: undefined,
+      },
+      content: 2000,
+    })
+    expect(focusable()).toEqual(['Parent', 'Headline'])
+
+    await scrollTo(700)
+    expect(focusable()).toEqual(['Headline'])
+    expect(elementOf('app-bar-small').contains(document.activeElement)).toBe(
+      true,
+    )
+
+    await scrollTo(0)
+    expect(focusable()).toEqual(['Parent', 'Headline'])
+  })
+
+  it('opens the scrolled story on scrolled content', async () => {
+    await mountedAs('app-bar-scrolled', <CollapsingScrolled />)
+    await frames(10)
+
+    expect(elementOf('scroller').scrollTop).toBe(400)
   })
 
   it('does not scroll a screen whose content fits under it', async () => {

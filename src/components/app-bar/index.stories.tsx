@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react'
 import type { ViewStyle } from 'react-native'
 
 import { useCallback, useEffect, useState } from 'react'
-import { RefreshControl, StyleSheet, View } from 'react-native'
+import { Platform, RefreshControl, StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 
 import type { AppBarProps } from '.'
@@ -34,6 +34,9 @@ const TRAILING = (
 // A kicker naming the parent a detail screen opened from, as a link back to
 // it.
 const PARENT = <Link href="/parent">Parent</Link>
+
+// A headline that is a link itself, which a collapsing bar draws twice.
+const LINKED_HEADLINE = <Link href="/headline">Headline</Link>
 
 // A kicker of controls, stepping between days either side of the day itself.
 const DAY_STEPS = (
@@ -157,6 +160,13 @@ function ScrollingScreen({
   const refresh = useCallback(() => {
     setRefreshing(true)
   }, [])
+  // React Native Web's scroll view does not read `contentOffset`.
+  const { ref } = scrollView
+  useEffect(() => {
+    if (Platform.OS === 'web' && opensAt > 0) {
+      ref.current?.scrollTo({ animated: false, y: opensAt })
+    }
+  }, [opensAt, ref])
 
   return (
     <View style={composeStyles<ViewStyle>(own.frame, styles.screen)}>
@@ -272,6 +282,20 @@ const Sizes: Story = {
 const Collapsing: Story = {
   parameters: { scrolls: true },
   render: () => <ScrollingScreen />,
+}
+
+// Links in the page head, on the collapsed bar: the kicker's has gone with the
+// head, and of the headline's two only the top bar's can be reached.
+const CollapsingLinks: Story = {
+  parameters: { scrolls: true },
+  render: () => (
+    <ScrollingScreen
+      headline={LINKED_HEADLINE}
+      kicker={PARENT}
+      opensAt={400}
+      subtitle={undefined}
+    />
+  ),
 }
 
 // A headline of three lines, whose bar is as tall as they are and collapses to
@@ -409,6 +433,7 @@ const Kicker: Story = {
 export {
   Centered,
   Collapsing,
+  CollapsingLinks,
   CollapsingLongHeadline,
   CollapsingScrolled,
   CollapsingShort,

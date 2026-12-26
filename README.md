@@ -1661,10 +1661,11 @@ const { bar, contentInset, scrollView } = useAppBarCollapse()
   whole. Content that fits under the expanded bar does not scroll.
 - **The view that scrolls is one of Reanimated's**, or is drawn with one, such
   as `KeyboardAwareScrollView`. Spread `scrollView` before the screen's own
-  props. An `onScroll` of the screen's own is composed with
-  `useComposedEventHandler([scrollView.onScroll, own])`, and `scrollView.ref`
-  has the view's own `scrollTo`, which counts from the top of the content with
-  the inset in it.
+  props, and call its handlers from any of the same name the screen has, such as
+  `onLayout` or `onTouchStart`. An `onScroll` of the screen's own is composed
+  with `useComposedEventHandler([scrollView.onScroll, own])`, and
+  `scrollView.ref` has the view's own `scrollTo`, which counts from the top of
+  the content with the inset in it.
 - **A `FlatList`** is Reanimated's `Animated.FlatList` with the same two
   paddings in its `contentContainerStyle`, and its ref is named by
   `useAppBarCollapse<FlatList<Item>>()`. Its `getItemLayout`, if it has one,
@@ -1673,11 +1674,14 @@ const { bar, contentInset, scrollView } = useAppBarCollapse()
 - **A sticky header** needs nothing more: it stops at the scroll view's top
   edge, which is the collapsed bar's foot.
 - **A screen that opens scrolled** passes the offset it hands to `contentOffset`
-  as `initialOffset`, and opens on the collapsed bar.
+  as `initialOffset`, and opens on the collapsed bar. React Native Web reads no
+  `contentOffset`, so on the web the screen scrolls there itself.
 - **Under reduced motion** the bar still follows the scroll, and rests where it
   is let go.
 - **Collapsed, the headline is one line**, cut with an ellipsis. A screen reader
   reads the whole of it, and finds one heading throughout.
+- **The kicker's controls go with it.** They are taken out once the kicker has
+  gone under the top bar, so one that keeps state of its own starts again.
 
 **Deprecated:** `useAppBarScroll`, whose bar changes at once, and on Android
 only after the scroll has stopped. It still works, and a development build warns

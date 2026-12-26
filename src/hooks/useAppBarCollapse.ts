@@ -1,6 +1,7 @@
 import type { ComponentRef } from 'react'
 import type {
   FlatList,
+  GestureResponderEvent,
   LayoutChangeEvent,
   ScrollView,
   SectionList,
@@ -54,6 +55,8 @@ import { useTheme } from '../theme/scope'
 // slack and nothing a person waits for.
 const FLING_WAIT = 50
 
+const NO_HEAD: Head = { grew: false, height: 0, laidOut: false }
+
 // Within this many dp of an end the bar is at it. An offset comes back
 // rounded to the screen's pixels.
 const AT_REST = 0.5
@@ -64,8 +67,11 @@ type AppBarCollapse = {
   readonly initialOffset: number
   /** The scroll view's offset, in dp, on the UI thread. */
   readonly offset: SharedValue<number>
-  /** Told how tall the bar's page head is, in dp, before the bar is drawn. */
-  readonly onHead: (head: number) => void
+  /**
+   * Told how tall the bar's page head is, in dp, before the bar is drawn, and
+   * whether that has been laid out rather than worked out.
+   */
+  readonly onHead: (height: number, laidOut: boolean) => void
 }
 
 type AppBarCollapseOptions = {
@@ -97,13 +103,16 @@ type AppBarCollapseResult<T extends AppBarScroller> = {
    * Props for the view that scrolls, spread onto it: one of Reanimated's,
    * such as `Animated.ScrollView` or `Animated.FlatList`, or one drawn with
    * them. A screen with an `onScroll` of its own composes the two with
-   * Reanimated's `useComposedEventHandler`, and one with an `onLayout` or an
-   * `onContentSizeChange` calls these from it.
+   * Reanimated's `useComposedEventHandler`, and one with another of these
+   * handlers of its own calls this one from it.
    */
   readonly scrollView: {
     readonly onContentSizeChange: (width: number, height: number) => void
     readonly onLayout: (event: LayoutChangeEvent) => void
     readonly onScroll: ScrollHandlerProcessed
+    readonly onTouchCancel: () => void
+    readonly onTouchEnd: (event: GestureResponderEvent) => void
+    readonly onTouchStart: () => void
     readonly ref: AnimatedRef<T>
     readonly scrollEventThrottle: number
     readonly scrollIndicatorInsets: { readonly top: number }
@@ -116,15 +125,21 @@ type AppBarScroller = ComponentRef<typeof ScrollView> | FlatList | SectionList
 // A view as the DOM API React Native and a browser share describes one.
 type Element = {
   readonly firstElementChild?: Element | null
-  readonly getBoundingClientRect?: () => {
-    readonly height: number
-    readonly top: number
-  }
   readonly lastElementChild?: Element | null
+  readonly offsetHeight?: number
+  readonly offsetTop?: number
 }
 
 // How tall the scroll view and its content are, in dp.
 type Extent = { readonly content: number; readonly viewport: number }
+
+// The bar's page head as it was last told, in dp.
+type Head = {
+  /** Whether the head it replaces had been laid out. */
+  readonly grew: boolean
+  readonly height: number
+  readonly laidOut: boolean
+}
 
 // The host view under a scroll view's or a list's ref.
 function nodeOf(scroller: unknown): Element | null {
@@ -194,12 +209,24 @@ function useAppBarCollapse<
   const { motion } = useTheme()
   const reduced = useReducedMotion()
   const ref = useAnimatedRef<T>()
-  const [head, setHead] = useState(0)
+  const [page, setPage] = useState<Head>(NO_HEAD)
+  const head = page.height
+  const onHead = useCallback((height: number, laidOut: boolean) => {
+    setPage((now) =>
+      now.height === height && (now.laidOut || !laidOut)
+        ? now
+        : { grew: now.laidOut, height, laidOut: now.laidOut || laidOut },
+    )
+  }, [])
   const [bottom, setBottom] = useState(0)
   // The view and its content without the room at the end, and that room as it
   // was last drawn, which is what a height the platform reports has in it.
   const extent = useRef<Extent>({ content: 0, viewport: 0 })
   const drawn = useRef(0)
+  // The whole height last reported, and the one reported before the room last
+  // changed, which can arrive again after it.
+  const reported = useRef(0)
+  const late = useRef<number>(undefined)
 
   const offset = useSharedValue(initialOffset)
   const range = useSharedValue(0)
@@ -207,6 +234,9 @@ function useAppBarCollapse<
   const settled = useSharedValue(0)
   const wait = useSharedValue(0)
   const known = useSharedValue<Extent>({ content: 0, viewport: 0 })
+  // Whether a finger is scrolling, or is down without having moved.
+  const dragging = useSharedValue(false)
+  const held = useSharedValue(false)
 
   const [x1, y1, x2, y2] = motion.easingStandard
   const duration = motion.durationMedium1
@@ -215,7 +245,13 @@ function useAppBarCollapse<
     'worklet'
     const at = offset.get()
     const end = range.get()
-    if (reduced || at <= AT_REST || at >= end - AT_REST) {
+    if (
+      reduced ||
+      held.get() ||
+      dragging.get() ||
+      at <= AT_REST ||
+      at >= end - AT_REST
+    ) {
       return
     }
     settled.set(at)
@@ -226,6 +262,43 @@ function useAppBarCollapse<
         reduceMotion: ReduceMotion.Never,
       }),
     )
+  }
+
+  // Settles once a finger has lifted, unless a fling has taken over by then.
+  const rest = () => {
+    'worklet'
+    const from = offset.get()
+    wait.set(0)
+    wait.set(
+      withDelay(
+        FLING_WAIT,
+        withTiming(
+          1,
+          { duration: 0, reduceMotion: ReduceMotion.Never },
+          (finished) => {
+            'worklet'
+            if (finished === true && offset.get() === from) {
+              settle()
+            }
+          },
+        ),
+        ReduceMotion.Never,
+      ),
+    )
+  }
+
+  const hold = () => {
+    'worklet'
+    held.set(true)
+    cancelAnimation(settled)
+  }
+
+  const release = () => {
+    'worklet'
+    if (held.get()) {
+      held.set(false)
+      rest()
+    }
   }
 
   // The bar is wherever the offset puts it, so it settles by scrolling.
@@ -243,16 +316,26 @@ function useAppBarCollapse<
   )
 
   useLayoutEffect(() => {
-    drawn.current = bottom
+    if (drawn.current !== bottom) {
+      late.current = reported.current
+      drawn.current = bottom
+    }
   }, [bottom])
 
   // The room at the end, from what the scroll view last reported. Content
   // that fits under the expanded bar takes none, so it does not scroll; any
   // that does not is given what it lacks to scroll the whole head.
   const fit = useCallback(
-    (next: Partial<Extent>) => {
-      extent.current = { ...extent.current, ...next }
-      const { content, viewport } = extent.current
+    (viewport: number, total?: number) => {
+      // A height from before the room was drawn has none of it to take off.
+      if (total !== undefined && total !== late.current) {
+        late.current = undefined
+        reported.current = total
+        extent.current = { content: total - drawn.current, viewport }
+      } else {
+        extent.current = { ...extent.current, viewport }
+      }
+      const { content } = extent.current
       if (content === 0 || viewport === 0) {
         return
       }
@@ -269,7 +352,7 @@ function useAppBarCollapse<
 
   const onContentSizeChange = useCallback(
     (_width: number, height: number) => {
-      fit({ content: height - drawn.current })
+      fit(extent.current.viewport, height)
       warnUninset(ref.current, head)
     },
     [fit, head, ref],
@@ -277,7 +360,7 @@ function useAppBarCollapse<
 
   const onLayout = useCallback(
     (event: LayoutChangeEvent) => {
-      fit({ viewport: event.nativeEvent.layout.height })
+      fit(event.nativeEvent.layout.height)
     },
     [fit],
   )
@@ -286,7 +369,7 @@ function useAppBarCollapse<
   // `onLayout` or `onContentSizeChange` of its own in place of these.
   const onExtent = useCallback(
     (content: number, viewport: number) => {
-      fit({ content: content - drawn.current, viewport })
+      fit(viewport, content)
     },
     [fit],
   )
@@ -294,28 +377,15 @@ function useAppBarCollapse<
   const onScroll = useAnimatedScrollHandler({
     onBeginDrag: () => {
       'worklet'
-      cancelAnimation(wait)
+      dragging.set(true)
+      held.set(false)
       cancelAnimation(settled)
     },
     onEndDrag: () => {
       'worklet'
-      wait.set(0)
-      wait.set(
-        withDelay(
-          FLING_WAIT,
-          withTiming(
-            1,
-            { duration: 0, reduceMotion: ReduceMotion.Never },
-            (finished) => {
-              'worklet'
-              if (finished === true) {
-                settle()
-              }
-            },
-          ),
-          ReduceMotion.Never,
-        ),
-      )
+      dragging.set(false)
+      held.set(false)
+      rest()
     },
     onMomentumBegin: () => {
       'worklet'
@@ -342,28 +412,48 @@ function useAppBarCollapse<
     },
   })
 
+  // A scroll view that stands still says nothing of a finger put down on it,
+  // so the bar hears of one from its touches. A drag takes the finger over.
+  const onTouchStart = () => {
+    scheduleOnUI(hold)
+  }
+  const onTouchCancel = () => {
+    scheduleOnUI(release)
+  }
+  const onTouchEnd = (event: GestureResponderEvent) => {
+    if (event.nativeEvent.touches.length === 0) {
+      scheduleOnUI(release)
+    }
+  }
+
   // A head that changes height under a collapsed bar, as a headline that
-  // takes a second line makes it, moves the content's start with it, so the
-  // offset moves as far and what is on the screen stays where it is.
+  // takes a second line or a bar that becomes large makes it, moves the
+  // content's start with it, so the offset moves as far and what is on the
+  // screen stays where it is. The first height laid out is no change: the
+  // offset the screen opened at counts it in already.
   useLayoutEffect(() => {
+    const { grew, height } = page
     scheduleOnUI(() => {
       'worklet'
       const before = range.get()
       const at = offset.get()
-      range.set(head)
-      if (before > 0 && head !== before && at >= before) {
-        scrollTo(ref, 0, at + head - before, false)
+      range.set(height)
+      if (grew && height !== before && at >= Math.max(before, AT_REST)) {
+        scrollTo(ref, 0, at + height - before, false)
       }
     })
-  }, [head, offset, range, ref])
+  }, [offset, page, range, ref])
 
   return {
-    bar: { collapse: { initialOffset, offset, onHead: setHead }, pinned: true },
+    bar: { collapse: { initialOffset, offset, onHead }, pinned: true },
     contentInset: { bottom, top: head },
     scrollView: {
       onContentSizeChange,
       onLayout,
       onScroll,
+      onTouchCancel,
+      onTouchEnd,
+      onTouchStart,
       ref,
       scrollEventThrottle: 16,
       scrollIndicatorInsets: { top: head },
@@ -381,15 +471,9 @@ function warnUninset(scroller: unknown, head: number) {
     return
   }
   // A refresh control comes before the content on iOS.
-  const content = nodeOf(scroller)?.lastElementChild
-  const start = content?.getBoundingClientRect?.()
-  const first = content?.firstElementChild?.getBoundingClientRect?.()
-  if (
-    start !== undefined &&
-    first !== undefined &&
-    first.height > 0 &&
-    first.top - start.top < head - 1
-  ) {
+  const first = nodeOf(scroller)?.lastElementChild?.firstElementChild
+  const { offsetHeight = 0, offsetTop = 0 } = first ?? {}
+  if (offsetHeight > 0 && offsetTop < head - 1) {
     warnOnce(
       'useAppBarCollapse:contentInset',
       "useAppBarCollapse's screen starts its content under the AppBar, which hides it. Add `contentInset.top` to the `paddingTop` of the scroll view's `contentContainerStyle`, and `contentInset.bottom` to its `paddingBottom`.",

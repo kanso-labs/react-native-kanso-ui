@@ -14,12 +14,15 @@ import {
 } from '@jest/globals'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { createRef } from 'react'
-import { Dimensions, StyleSheet, Text } from 'react-native'
-import Animated, { getAnimatedStyle } from 'react-native-reanimated'
+import { Dimensions, StyleSheet, Text, View } from 'react-native'
+import Animated, { Easing, getAnimatedStyle } from 'react-native-reanimated'
 
 import type { AppBarProps } from '../components/app-bar'
 
 import { AppBar } from '../components/app-bar'
+import { IconButton } from '../components/icon-button'
+import { Link } from '../components/link'
+import { ArrowBackGlyph } from '../glyphs'
 import { scopeFor } from '../theme/scope'
 import { useAppBarCollapse } from './useAppBarCollapse'
 
@@ -33,7 +36,7 @@ jest.mock('react-native-reanimated', () => ({
   useReducedMotion: () => mockReducedMotion,
 }))
 
-const { motion, spacing, typography } = scopeFor('light', {}).theme
+const { colors, motion, spacing, typography } = scopeFor('light', {}).theme
 
 // A large bar's page head: 140dp less the 56dp top bar.
 const HEAD = 84
@@ -47,6 +50,14 @@ const LONG = 2000
 const LINE = typography.tDisplayLineHeight * Dimensions.get('window').fontScale
 const FROM = spacing.kansoSm + 0.25 * LINE
 const TO = spacing.kansoSm + 0.65 * LINE
+
+// Slots that hold something to press.
+const BACK = (
+  <IconButton aria-label="Back">
+    <ArrowBackGlyph />
+  </IconButton>
+)
+const LINK = <Link href="/headline">Headline</Link>
 
 // Where the scroll view stands, which a `scrollTo` moves as a device does.
 let at = 0
@@ -96,6 +107,44 @@ function hidden(testID: string) {
   return screen.getByTestId(testID, { includeHiddenElements: true })
 }
 
+// The host view a rendered one stands for, whose DOM API measures nothing
+// under Jest unless a test says what it does.
+async function hostPrototype(): Promise<object> {
+  const ref = createRef<ComponentRef<typeof View>>()
+  const { unmount } = await render(<View ref={ref} />)
+  const prototype: unknown = Object.getPrototypeOf(ref.current)
+  await unmount()
+  if (typeof prototype !== 'object' || prototype === null) {
+    throw new TypeError('expected a host view')
+  }
+  return prototype
+}
+
+function kickerStyle() {
+  return styleOf(hidden('app-bar-kicker').props.style)
+}
+
+async function layHead(height: number) {
+  await fireEvent(hidden('app-bar-head'), 'layout', {
+    nativeEvent: { layout: { height, width: 400, x: 0, y: 56 } },
+  })
+  await run()
+}
+
+async function layKicker(height: number) {
+  await fireEvent(hidden('app-bar-kicker'), 'layout', {
+    nativeEvent: { layout: { height, width: 400, x: 0, y: spacing.kansoSm } },
+  })
+  await run()
+}
+
+// How many lines each text in a view is held to.
+function linesOf(testID: string) {
+  return hidden(testID)
+    .queryAll((view) => view.type === 'Text')
+    .map((text): unknown => text.props.numberOfLines)
+}
+
 function opacityOf(testID: string) {
   return Number(getAnimatedStyle(hidden(testID)).opacity)
 }
@@ -106,6 +155,14 @@ function paddingFor({ bottom, top }: { bottom: number; top: number }) {
 
 function paddingOf(edge: 'paddingBottom' | 'paddingTop') {
   return styleOf(scroller().props.contentContainerStyle)[edge]
+}
+
+function paperClip() {
+  const clip = screen.getByTestId('app-bar-paper').parent
+  if (clip === null) {
+    throw new TypeError('expected the paper to be clipped')
+  }
+  return clip
 }
 
 async function run(ms = 0) {
@@ -144,6 +201,12 @@ function scroller(): TestInstance {
   return screen.getByTestId('scroller')
 }
 
+// How far down a view is drawn from where it is laid out.
+function shiftOf(testID: string) {
+  const { transform } = getAnimatedStyle(hidden(testID))
+  return transform
+}
+
 // The screen laid out, over content `height` tall before the bar's room.
 async function show(
   props: Parameters<typeof Screen>[0] = {},
@@ -152,6 +215,9 @@ async function show(
   content = height + HEAD
   await render(<Screen {...props} />)
   await run()
+  if (props.size !== 'sm') {
+    await layHead(HEAD)
+  }
   await fireEvent(scroller(), 'layout', {
     nativeEvent: { layout: { height: VIEWPORT, width: 400, x: 0, y: 0 } },
   })
@@ -162,6 +228,11 @@ async function show(
 function styleOf(style: unknown): ViewStyle {
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a rendered view's props are untyped
   return StyleSheet.flatten([style as StyleProp<ViewStyle>]) ?? {}
+}
+
+// A view with nothing said takes every touch in its box.
+function touchesOf(view: TestInstance) {
+  return styleOf(view.props.style).pointerEvents ?? 'auto'
 }
 
 beforeEach(() => {
@@ -205,8 +276,7 @@ describe('useAppBarCollapse', () => {
       expect(collapsed()).toBe(HEAD - 10)
     })
 
-    // What keeps the content still: the bar takes the top bar's height of the
-    // column whatever the scroll, and the content starts lower by the rest.
+    // What keeps the content still; its boxes are in the bar's yoga.test.tsx.
     it('never changes size, and starts the content under its head', async () => {
       await show()
       const before = styleOf(screen.getByTestId('bar').props.style)
@@ -215,9 +285,65 @@ describe('useAppBarCollapse', () => {
       await scroll(900)
 
       const after = styleOf(screen.getByTestId('bar').props.style)
-      expect(before).toMatchObject({ marginBottom: -HEAD })
       expect(after).toEqual(before)
       expect(paddingOf('paddingTop')).toBe(HEAD)
+    })
+
+    it('slides the head’s words with its paper, under the row', async () => {
+      await show()
+
+      await scroll(40)
+
+      expect(shiftOf('app-bar-large')).toEqual([{ translateY: -40 }])
+      expect(shiftOf('app-bar-paper')).toEqual([{ translateY: -40 }])
+      const cover = screen.getByTestId('app-bar-cover')
+      expect(styleOf(cover.props.style)).toMatchObject({
+        backgroundColor: colors.paper,
+        bottom: 0,
+        end: 0,
+        start: 0,
+        top: 0,
+      })
+      expect(styleOf(cover.parent?.props.style)).toMatchObject({ zIndex: 1 })
+      expect(styleOf(hidden('app-bar-head').props.style).zIndex).toBe(undefined)
+      expect(styleOf(screen.getByTestId('bar').props.style)).toMatchObject({
+        zIndex: 1,
+      })
+    })
+
+    // A drag that begins on the head, or on the content where the head was, is
+    // the scroll view's.
+    it.each([0, 900])('takes no touch of its own at %d', async (offset) => {
+      await show({ kicker: 'Kicker', subtitle: 'Subtitle' })
+      await scroll(offset)
+
+      expect(
+        styleOf(hidden('app-bar-large-words').props.style).pointerEvents,
+      ).toBe('none')
+      expect(styleOf(hidden('app-bar-kicker').props.style).pointerEvents).toBe(
+        'none',
+      )
+      // Every view from the head's words up to the bar, the paper's clip, and
+      // what each does with a touch.
+      const touches: unknown[] = [touchesOf(paperClip())]
+      for (
+        let view: null | TestInstance = hidden('app-bar-large');
+        view !== null;
+        view = view.props.testID === 'bar' ? null : view.parent
+      ) {
+        touches.push(touchesOf(view))
+      }
+      expect(touches).toEqual([
+        'none',
+        offset === 0 ? 'box-none' : 'none',
+        ...Array.from({ length: 5 }, () => 'box-none'),
+      ])
+    })
+
+    it('starts the scroll indicator under its head', async () => {
+      await show()
+
+      expect(scroller().props.scrollIndicatorInsets).toEqual({ top: HEAD })
     })
 
     it('opens collapsed on a screen that opens scrolled', async () => {
@@ -296,6 +422,7 @@ describe('useAppBarCollapse', () => {
 
     it('hands over by where the first line was laid out', async () => {
       await show({ kicker: 'Kicker' })
+      await layHead(HEAD + 32)
       await fireEvent(hidden('app-bar-large-words'), 'layout', {
         nativeEvent: { layout: { height: 104, width: 400, x: 0, y: 40 } },
       })
@@ -305,6 +432,33 @@ describe('useAppBarCollapse', () => {
 
       await scroll(40 + 0.45 * LINE)
       expect(opacityOf('app-bar-small')).toBeCloseTo(0.5)
+    })
+
+    // Android grows a large text by less than the text size says.
+    it('hands over by the first line as it was drawn', async () => {
+      const line = 64
+      await show()
+      await fireEvent(
+        screen.getByRole('heading', { name: 'Headline' }),
+        'textLayout',
+        { nativeEvent: { lines: [{ height: line }, { height: 10 }] } },
+      )
+
+      await scroll(spacing.kansoSm + 0.25 * line)
+      expect(opacityOf('app-bar-small')).toBeCloseTo(0)
+
+      await scroll(spacing.kansoSm + 0.45 * line)
+      expect(opacityOf('app-bar-small')).toBeCloseTo(0.5)
+
+      await scroll(spacing.kansoSm + 0.65 * line)
+      expect(opacityOf('app-bar-small')).toBeCloseTo(1)
+    })
+
+    it('is a line in the row and as many as it needs in the head', async () => {
+      await show({ subtitle: 'Subtitle' })
+
+      expect(linesOf('app-bar-small')).toEqual([1, 1])
+      expect(linesOf('app-bar-large-words')).toEqual([undefined, undefined])
     })
 
     it('is one heading of one name, before, at and after the handover', async () => {
@@ -335,6 +489,65 @@ describe('useAppBarCollapse', () => {
     })
   })
 
+  describe('the kicker', () => {
+    const KICKER = 20
+
+    it('fades over its own line as it goes under the row', async () => {
+      await show({ kicker: 'Kicker' })
+      await layKicker(KICKER)
+
+      await scroll(spacing.kansoSm)
+      expect(opacityOf('app-bar-kicker')).toBe(1)
+
+      await scroll(spacing.kansoSm + KICKER / 2)
+      expect(opacityOf('app-bar-kicker')).toBe(0.5)
+
+      await scroll(spacing.kansoSm + KICKER)
+      expect(opacityOf('app-bar-kicker')).toBe(0)
+    })
+
+    it('has faded before its top could leave the row', async () => {
+      await show({ kicker: 'Kicker' })
+      await layKicker(120)
+
+      await scroll(56)
+
+      expect(opacityOf('app-bar-kicker')).toBe(0)
+    })
+
+    it('takes its controls with it, and leaves their room', async () => {
+      await show({ kicker: BACK, kickerLayout: 'row' })
+      await layKicker(KICKER)
+      expect(kickerStyle()).toMatchObject({ pointerEvents: 'box-none' })
+      expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy()
+
+      // Gone, and the headline still in the head.
+      await scroll(spacing.kansoSm + KICKER)
+      expect(opacityOf('app-bar-small')).toBe(0)
+      expect(
+        screen.queryByRole('button', { includeHiddenElements: true }),
+      ).toBeNull()
+      expect(kickerStyle()).toMatchObject({ height: KICKER })
+
+      await scroll(0)
+      expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy()
+      expect(kickerStyle()).not.toHaveProperty('height')
+    })
+
+    it('leaves a link in the headline to be pressed', async () => {
+      await show({ headline: LINK })
+
+      const words = hidden('app-bar-large-words')
+      expect(styleOf(words.props.style).pointerEvents).toBe('box-none')
+
+      await scroll(HEAD)
+      expect(screen.getAllByRole('link')).toHaveLength(1)
+      expect(
+        styleOf(screen.getByTestId('app-bar-small').props.style).pointerEvents,
+      ).toBe('box-none')
+    })
+  })
+
   describe('let go halfway', () => {
     it.each([
       [30, 0],
@@ -358,6 +571,100 @@ describe('useAppBarCollapse', () => {
 
       expect(at).toBeGreaterThan(60)
       expect(at).toBeLessThan(HEAD)
+    })
+
+    it('settles on the easing token, most of the way in its first half', async () => {
+      await show()
+
+      await drag(60)
+      await run(50 + motion.durationMedium1 / 2)
+
+      const [x1, y1, x2, y2] = motion.easingStandard
+      const eased = Easing.bezierFn(x1, y1, x2, y2)
+      // Two frames either way of the half, since the wait ends on one.
+      const frames = 32 / motion.durationMedium1
+      expect(eased(0.5 - frames)).toBeGreaterThan(0.6)
+      expect(at).toBeGreaterThan(60 + (HEAD - 60) * eased(0.5 - frames))
+      expect(at).toBeLessThan(60 + (HEAD - 60) * eased(0.5 + frames))
+    })
+
+    it('waits for the last of two quick drags', async () => {
+      await show()
+      await drag(30)
+      await run(20)
+
+      // Down again before the wait is over, and still.
+      await fireEvent(scroller(), 'scrollBeginDrag', eventAt(at))
+      await run(1000)
+
+      expect(scrollTo).not.toHaveBeenCalled()
+    })
+
+    it('stops under a finger put down without moving, and goes on after it', async () => {
+      await show()
+      await drag(60)
+      await run(100)
+      expect(at).toBeGreaterThan(60)
+
+      await fireEvent(scroller(), 'touchStart', { nativeEvent: {} })
+      await run()
+      scrollTo.mockClear()
+      await run(1000)
+      expect(scrollTo).not.toHaveBeenCalled()
+
+      // One of two fingers up is not the last.
+      await fireEvent(scroller(), 'touchEnd', { nativeEvent: { touches: [1] } })
+      await run(1000)
+      expect(scrollTo).not.toHaveBeenCalled()
+
+      await scroll(at)
+      await fireEvent(scroller(), 'touchEnd', { nativeEvent: { touches: [] } })
+      await run(1000)
+      expect(at).toBeCloseTo(HEAD)
+    })
+
+    it('leaves a finger that starts to drag to the drag', async () => {
+      await show()
+      await fireEvent(scroller(), 'touchStart', { nativeEvent: {} })
+      await run()
+      await fireEvent(scroller(), 'scrollBeginDrag', eventAt(at))
+      await scroll(60)
+      await fireEvent(scroller(), 'touchCancel', { nativeEvent: {} })
+      await run(1000)
+
+      expect(scrollTo).not.toHaveBeenCalled()
+    })
+
+    it('does not settle a screen a finger has stopped the fling of', async () => {
+      await show()
+      await drag(10)
+      await fireEvent(scroller(), 'momentumScrollBegin', eventAt(at))
+      await scroll(60)
+      await fireEvent(scroller(), 'touchStart', { nativeEvent: {} })
+      await run()
+      await fireEvent(scroller(), 'momentumScrollEnd', eventAt(at))
+      await run(1000)
+
+      expect(scrollTo).not.toHaveBeenCalled()
+    })
+
+    it('waits for a fling that is slow to move', async () => {
+      await show()
+      await drag(30)
+      await fireEvent(scroller(), 'momentumScrollBegin', eventAt(at))
+      await run(1000)
+
+      expect(scrollTo).not.toHaveBeenCalled()
+    })
+
+    it('does not settle a screen that is still moving', async () => {
+      await show()
+      await drag(30)
+      await run(20)
+      await scroll(34)
+      await run(1000)
+
+      expect(scrollTo).not.toHaveBeenCalled()
     })
 
     it('leaves a bar at either end, and a screen past it, alone', async () => {
@@ -453,6 +760,28 @@ describe('useAppBarCollapse', () => {
       expect(paddingOf('paddingBottom')).toBe(HEAD - 10)
     })
 
+    // A size on its way from before the room was drawn has none of it in it.
+    it('stays put as a size from before it was drawn arrives late', async () => {
+      await show({}, VIEWPORT - HEAD + 10)
+      const before = VIEWPORT + 10
+      const rooms: unknown[] = []
+
+      for (const height of [before, before + HEAD - 10, before + HEAD - 10]) {
+        await fireEvent(scroller(), 'contentSizeChange', 400, height)
+        rooms.push(paddingOf('paddingBottom'))
+      }
+
+      expect(rooms).toEqual([HEAD - 10, HEAD - 10, HEAD - 10])
+    })
+
+    it('goes once the content grows past it', async () => {
+      await show({}, VIEWPORT - HEAD + 10)
+
+      await fireEvent(scroller(), 'contentSizeChange', 400, LONG)
+
+      expect(paddingOf('paddingBottom')).toBe(0)
+    })
+
     it('comes from the scroll for a view whose layout is not handed over', async () => {
       content = VIEWPORT + 10
       await render(<Screen />)
@@ -463,16 +792,82 @@ describe('useAppBarCollapse', () => {
     })
   })
 
-  it('keeps the content where it is as a collapsed head grows', async () => {
-    await show()
-    await scroll(400)
+  describe('a head that changes height', () => {
+    it('keeps the content where it is under a collapsed bar', async () => {
+      await show()
+      await scroll(400)
 
-    await fireEvent(hidden('app-bar-head'), 'layout', {
-      nativeEvent: { layout: { height: HEAD + LINE, width: 400, x: 0, y: 56 } },
+      await layHead(HEAD + LINE)
+
+      expect(paddingOf('paddingTop')).toBe(HEAD + LINE)
+      expect(at).toBe(400 + LINE)
     })
-    await run()
 
-    expect(paddingOf('paddingTop')).toBe(HEAD + LINE)
-    expect(at).toBe(400 + LINE)
+    it('keeps the content where it is as a small bar becomes large', async () => {
+      await show({ size: 'sm' })
+      await scroll(400)
+
+      await screen.rerender(<Screen size="lg" />)
+      await run()
+
+      expect(paddingOf('paddingTop')).toBe(HEAD)
+      expect(at).toBe(400 + HEAD)
+    })
+
+    it('opens a small bar that becomes large at the top', async () => {
+      await show({ size: 'sm' })
+
+      await screen.rerender(<Screen size="lg" />)
+      await run()
+
+      expect(scrollTo).not.toHaveBeenCalled()
+      expect(collapsed()).toBe(0)
+    })
+
+    it('scrolls nothing while the bar is open', async () => {
+      await show()
+      await scroll(20)
+
+      await layHead(HEAD + LINE)
+
+      expect(scrollTo).not.toHaveBeenCalled()
+    })
+
+    // The offset it opened at counts the head in, however tall that is.
+    it('scrolls nothing as a screen that opens scrolled is laid out', async () => {
+      await render(<Screen initialOffset={400} />)
+      await run()
+
+      await layHead(HEAD + LINE)
+
+      expect(paddingOf('paddingTop')).toBe(HEAD + LINE)
+      expect(scrollTo).not.toHaveBeenCalled()
+    })
+
+    it('is measured before it is painted, by its layout and not its scale', async () => {
+      const prototype = await hostPrototype()
+      const height = jest.fn(() => 136)
+      const had = Object.getOwnPropertyDescriptor(prototype, 'offsetHeight')
+      Object.defineProperty(prototype, 'offsetHeight', {
+        configurable: true,
+        get: height,
+      })
+      try {
+        await render(<Screen />)
+        expect(paddingOf('paddingTop')).toBe(136)
+
+        // The layout event has the fraction `offsetHeight` rounds away, and
+        // a render after it leaves that be.
+        await layHead(136.4)
+        await scroll(400)
+        expect(paddingOf('paddingTop')).toBe(136.4)
+      } finally {
+        if (had === undefined) {
+          Reflect.deleteProperty(prototype, 'offsetHeight')
+        } else {
+          Object.defineProperty(prototype, 'offsetHeight', had)
+        }
+      }
+    })
   })
 })
