@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.30.0](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.29.1...v0.30.0) (2026-12-26)
+
+
+### Features
+
+* **navigation:** grow the bar's active indicator from its centre ([#1217](https://github.com/kanso-labs/react-native-kanso-ui/issues/1217)) ([2130726](https://github.com/kanso-labs/react-native-kanso-ui/commit/2130726270ddc6e3fd0ac82db56716feb2af70d1))
+* **selection:** fade the check of a Chip and the mark of a Checkbox in and out ([#1218](https://github.com/kanso-labs/react-native-kanso-ui/issues/1218)) ([94ceda6](https://github.com/kanso-labs/react-native-kanso-ui/commit/94ceda622ec0e4605bd953f620b99f5a07e9f74a))
+
+
+### Bug Fixes
+
+* **app-bar:** make the page head follow the scroll ([#1225](https://github.com/kanso-labs/react-native-kanso-ui/issues/1225)) ([f8edefb](https://github.com/kanso-labs/react-native-kanso-ui/commit/f8edefb898172277fffcd18c0f9159f476c8a180))
+* **overlay:** grow every panel from 80% and take nothing while a surface leaves ([#1219](https://github.com/kanso-labs/react-native-kanso-ui/issues/1219)) ([fb9a131](https://github.com/kanso-labs/react-native-kanso-ui/commit/fb9a131096d7ab1c7ed9846199c87b87b0642ed3))
+* **switch, fab-menu:** size the Switch handle by a scale and keep the FAB's size out of its animated style ([#1209](https://github.com/kanso-labs/react-native-kanso-ui/issues/1209)) ([1f52c59](https://github.com/kanso-labs/react-native-kanso-ui/commit/1f52c59d6481cb722609ad9712960997317f4e68))
+
+
+### Dependencies
+
+* update dependency tsdown to v0.23.13 ([#1224](https://github.com/kanso-labs/react-native-kanso-ui/issues/1224)) ([10156eb](https://github.com/kanso-labs/react-native-kanso-ui/commit/10156eb5723a16e4795adf43558f6903be008022))
+
 ## [0.29.1](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.29.0...v0.29.1) (2026-12-25)
 
 
