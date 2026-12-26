@@ -12,11 +12,12 @@ import { useAppBarCollapse } from '../../hooks/useAppBarCollapse'
 import { layoutOf, loadLayout } from '../../testing/yoga'
 
 // Where a collapsing bar's views lie, as Yoga lays them out on a device; see
-// src/testing/yoga.ts. The bar is its top bar alone to the column it is in,
-// so the scroll view starts at the collapsed bar's foot, and the page head
-// hangs over the scroll view's top.
+// src/testing/yoga.ts. The bar takes its top bar's height of the column it is
+// in, so the scroll view starts at the collapsed bar's foot, and its box
+// holds the page head, over the scroll view's top: Android looks for what is
+// under a screen reader's finger only inside the boxes that hold it.
 //
-// The safe area's provider has to end with the top bar too. Android gives it
+// The safe area's provider has to end with the top bar. Android gives it
 // no `pointerEvents`: the property is `ReactViewManager`'s, and the provider's
 // manager is not one. It takes every touch in its box, so one that held the
 // head would keep the content under a collapsed bar from being pressed or
@@ -49,17 +50,23 @@ afterEach(() => {
   Dimensions.set(INITIAL)
 })
 
-async function rendered(tall?: number) {
+// The bar's one safe area, or the view in it.
+function area(type: string): TestInstance {
+  const found = view('bar')
+    .queryAll((inside) => inside.type === type)
+    .at(0)
+  if (found === undefined) {
+    throw new TypeError(`expected ${type}`)
+  }
+  return found
+}
+
+async function rendered() {
   Dimensions.set({
     screen: { ...INITIAL.screen, fontScale: 1, width: PHONE },
     window: { ...INITIAL.window, fontScale: 1, width: PHONE },
   })
   await render(<Screen />)
-  if (tall !== undefined) {
-    await fireEvent(view('app-bar-head'), 'layout', {
-      nativeEvent: { layout: { height: tall, width: PHONE, x: 0, y: TOP_BAR } },
-    })
-  }
   laid = layoutOf(screen.root)
   laid.layout(PHONE, HEIGHT)
   return laid
@@ -91,19 +98,22 @@ function view(testID: string): TestInstance {
 }
 
 describe('a collapsing AppBar in Yoga', () => {
-  it('takes its top bar’s height of the column, whatever its head’s', async () => {
-    const tree = await rendered(HEAD + 52)
+  it('takes its top bar’s height of the column', async () => {
+    const tree = await rendered()
 
-    expect(tree.boxOf(view('bar'))).toMatchObject({ height: TOP_BAR, top: 0 })
     expect(tree.boxOf(view('scroller'))).toMatchObject({
       height: HEIGHT - TOP_BAR,
       top: TOP_BAR,
     })
   })
 
-  it('hangs its head from its foot, across the bar', async () => {
+  it('holds its head, under the top bar and across it', async () => {
     const tree = await rendered()
 
+    expect(tree.boxOf(view('bar'))).toMatchObject({
+      height: TOP_BAR + HEAD,
+      top: 0,
+    })
     expect(tree.boxOf(view('app-bar-head'))).toEqual({
       height: HEAD,
       left: 0,
@@ -123,24 +133,30 @@ describe('a collapsing AppBar in Yoga', () => {
 
   it('ends the safe area with the top bar, off the content', async () => {
     const tree = await rendered()
-    const areas: TestInstance[] = []
-    for (
-      let above = view('app-bar-head').parent;
-      above !== null && above.props.testID !== 'bar';
-      above = above.parent
-    ) {
-      if (above.type !== 'View') {
-        areas.push(above)
-      }
-    }
+    const provider = area('RNCSafeAreaProvider')
+    const box = tree.boxOf(provider)
 
-    expect(areas.map(({ type }) => type)).toEqual([
-      'RNCSafeAreaView',
-      'RNCSafeAreaProvider',
-    ])
-    for (const area of areas) {
-      const box = tree.boxOf(area)
-      expect(box.top + box.height).toBe(TOP_BAR)
-    }
+    expect(box.top + box.height).toBe(TOP_BAR)
+    expect(
+      provider.queryAll((inside) => inside === view('app-bar-head')),
+    ).toEqual([])
+  })
+
+  it('clears a notch at either side in its head as in its row', async () => {
+    await rendered()
+    await fireEvent(area('RNCSafeAreaProvider'), 'insetsChange', {
+      nativeEvent: {
+        frame: { height: TOP_BAR, width: PHONE, x: 0, y: 0 },
+        insets: { bottom: 0, left: 40, right: 24, top: 0 },
+      },
+    })
+    laid?.release()
+    laid = layoutOf(screen.root)
+    laid.layout(PHONE, HEIGHT)
+
+    expect(laid.boxOf(view('app-bar-head'))).toMatchObject({
+      left: 40,
+      width: PHONE - 40 - 24,
+    })
   })
 })

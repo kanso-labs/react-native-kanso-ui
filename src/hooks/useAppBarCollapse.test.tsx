@@ -176,6 +176,18 @@ function paperClip() {
   return clip
 }
 
+// The row's safe area, around the row alone.
+function provider(): TestInstance {
+  const found = screen
+    .getByTestId('bar')
+    .queryAll((inside) => inside.type === 'RNCSafeAreaProvider')
+    .at(0)
+  if (found === undefined) {
+    throw new TypeError('expected a safe area')
+  }
+  return found
+}
+
 async function run(ms = 0) {
   await act(() => {
     jest.advanceTimersByTime(ms)
@@ -308,6 +320,7 @@ describe('useAppBarCollapse', () => {
       await scroll(900)
 
       const after = styleOf(screen.getByTestId('bar').props.style)
+      expect(before).toMatchObject({ marginBottom: -HEAD })
       expect(after).toEqual(before)
       expect(paddingOf('paddingTop')).toBe(HEAD)
     })
@@ -327,7 +340,7 @@ describe('useAppBarCollapse', () => {
         start: 0,
         top: 0,
       })
-      expect(styleOf(cover.parent?.props.style)).toMatchObject({ zIndex: 1 })
+      expect(styleOf(provider().props.style)).toMatchObject({ zIndex: 1 })
       expect(styleOf(hidden('app-bar-head').props.style).zIndex).toBe(undefined)
       expect(styleOf(screen.getByTestId('bar').props.style)).toMatchObject({
         zIndex: 1,
@@ -355,7 +368,7 @@ describe('useAppBarCollapse', () => {
       expect(touches).toEqual([
         'none',
         offset === 0 ? 'box-none' : 'none',
-        ...Array.from({ length: 5 }, () => 'box-none'),
+        ...Array.from({ length: 3 }, () => 'box-none'),
       ])
     })
 
