@@ -194,7 +194,9 @@ describe('a button that collapses its label in an AppBar', () => {
     await scroll(HEAD)
 
     let sawBoth = false
+    const seen: number[] = []
     for (let frame = 0; frame < 40; frame += 1) {
+      seen.push(small())
       sawBoth ||= Number(label().width) > 0 && small() > 0
       // oxlint-disable-next-line eslint/no-await-in-loop -- frame by frame
       await run(16)
@@ -202,6 +204,8 @@ describe('a button that collapses its label in an AppBar', () => {
 
     expect(sawBoth).toBe(false)
     expect(small()).toBe(1)
+    // It comes in from clear, rather than part way.
+    expect(seen.find((opacity) => opacity > 0)).toBeLessThan(0.5)
   })
 
   it('has the label back only where the row’s headline has gone', async () => {
