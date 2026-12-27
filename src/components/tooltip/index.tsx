@@ -318,14 +318,13 @@ function Tooltip({
 
   // One disabled while it is open goes, and does not come back when it is
   // enabled again: the trigger no longer tells it that the pointer has left.
+  // One still waiting to open is closed too, which is what ends its wait.
   // Once, as it is disabled, since a call site that holds it open is asked and
   // may not answer.
   useEffect(() => {
     if (isDisabled && !wasDisabled.current) {
       hovered.current = false
-      if (state.isOpen) {
-        state.close(true)
-      }
+      state.close(true)
     }
     wasDisabled.current = isDisabled
   }, [isDisabled, state])

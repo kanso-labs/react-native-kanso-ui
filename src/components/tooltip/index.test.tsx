@@ -107,9 +107,17 @@ async function coolDown() {
   await view.unmount()
 }
 
-function disabled(isDisabled: boolean) {
+function disabled(
+  isDisabled: boolean,
+  onOpenChange?: TooltipProps['onOpenChange'],
+) {
   return withScope(
-    <Tooltip isDisabled={isDisabled} label="Supporting text" testID="tooltip">
+    <Tooltip
+      isDisabled={isDisabled}
+      label="Supporting text"
+      onOpenChange={onOpenChange}
+      testID="tooltip"
+    >
       <Button testID="trigger">Label</Button>
     </Tooltip>,
   )
@@ -541,6 +549,21 @@ describe('Tooltip', () => {
       await screen.rerender(disabled(false))
       await advance(2000)
       expect(shown()).toBe(false)
+    })
+
+    it('stays gone if it was still waiting to open', async () => {
+      const onOpenChange = jest.fn()
+      await render(disabled(false, onOpenChange))
+      await fireEvent(trigger(), 'hoverIn')
+      await advance(200)
+      await screen.rerender(disabled(true, onOpenChange))
+      await fireEvent(trigger(), 'hoverOut')
+      await advance(2000)
+      await screen.rerender(disabled(false, onOpenChange))
+      await advance(2000)
+
+      expect(shown()).toBe(false)
+      expect(onOpenChange).not.toHaveBeenCalled()
     })
 
     it('is not drawn though it is told to be open', async () => {

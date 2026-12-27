@@ -13,6 +13,7 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated'
 import type { ButtonLabels } from './slots'
 
 import { domElementOf } from '../dom-element'
+import { COLLAPSED_BLOCK_SIZE } from '../hooks/useAppBarScroll'
 import { heightOf, widthOf } from '../press/width'
 import { composeStyles } from '../theme/styles'
 
@@ -24,20 +25,21 @@ import { composeStyles } from '../theme/styles'
 //
 // The box closes in height too, where the text is large enough for the label to
 // be what makes the button tall, so the icon alone is as tall as it is wide. A
-// `lg` button keeps its label's height instead: it can be what makes the bar's
-// row tall, and nothing in the row moves as a label goes.
+// label that makes the button taller than the bar's row is at its least keeps
+// its height instead: it is what makes the row tall, and the row, with the page
+// under it, stays where it is as a label goes.
 //
 // All of the width that goes is in two views, the room before the icon and the
 // label's own box, with the gap before the label and the room after it. What
 // stays is the icon with the same room on either side.
 
 type CollapsingLabelProps = {
+  /** The button's padding above the label, and below it, in dp. */
+  readonly block: number
   /** The label, as the button draws it. */
   readonly children: ReactNode
   /** The gap between the icon and the label, in dp. */
   readonly gap: number
-  /** Whether the label's height goes with it. */
-  readonly givesHeight: boolean
   readonly labels: ButtonLabels
   /** The room at either end that goes with the label, in dp. */
   readonly lead: number
@@ -56,25 +58,25 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  // Out of the box's own layout, which would otherwise lay the label out in no
-  // more height than the box has, and tell that as the label's.
-  free: { position: 'absolute' },
   line: {
     alignItems: 'center',
     flexDirection: 'row',
   },
   // Wider than any label, so one line of it is as wide as its words however
-  // little of it the box shows.
+  // little of it the box shows. Out of the box's own layout, which would
+  // otherwise lay the label out in no more height than the box has, and tell
+  // that as the label's.
   room: {
     flexDirection: 'row',
+    position: 'absolute',
     width: 4000,
   },
 })
 
 function CollapsingLabel({
+  block,
   children,
   gap,
-  givesHeight,
   labels,
   lead,
   onWords,
@@ -83,6 +85,8 @@ function CollapsingLabel({
   const id = useId()
   const line = useRef<ComponentRef<typeof View>>(null)
   const [{ height, width }, setSize] = useState(UNMEASURED)
+  // The height the box has with the label gone.
+  const least = height + 2 * block > COLLAPSED_BLOCK_SIZE ? height : 0
 
   // Before the first paint where the platform can say, as the bar measures its
   // own, and by the layout event otherwise.
@@ -114,9 +118,11 @@ function CollapsingLabel({
     return width === 0 && share > 0
       ? { opacity: share }
       : {
+          // Written where it stays the same too, since a height left out leaves
+          // the one before it, from before the label was measured.
+          height: least + share * (height - least),
           opacity: share,
           width: share * width,
-          ...(givesHeight ? { height: share * height } : undefined),
         }
   })
   // What the first animated value is drawn over by, which was worked out
@@ -126,9 +132,9 @@ function CollapsingLabel({
     width === 0 && now > 0
       ? {}
       : {
+          height: least + now * (height - least),
           opacity: now,
           width: now * width,
-          ...(givesHeight ? { height: now * height } : undefined),
         }
 
   return (
@@ -136,15 +142,7 @@ function CollapsingLabel({
       style={composeStyles<AnimatedStyle<ViewStyle>>(styles.box, box, resting)}
       testID="button-label-box"
     >
-      <View
-        style={
-          width === 0 && now > 0
-            ? undefined
-            : givesHeight
-              ? composeStyles<ViewStyle>(styles.room, styles.free)
-              : styles.room
-        }
-      >
+      <View style={width === 0 && now > 0 ? undefined : styles.room}>
         <View
           onLayout={sizeTo((next) => {
             setSize((before) => settledAt(before, next))

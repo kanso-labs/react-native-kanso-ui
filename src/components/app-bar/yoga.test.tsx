@@ -71,6 +71,11 @@ const LARGE = (
     Add item
   </Button>
 )
+const SMALL = (
+  <Button collapsesLabel icon={<PlusGlyph />} size="xs" testID="action">
+    Add item
+  </Button>
+)
 const SQUARE = (
   <IconButton aria-label="Add item">
     <View />
@@ -311,35 +316,56 @@ describe('a collapsing AppBar in Yoga', () => {
           : { height: 40, width: 40 },
       )
       expect(laid.boxOf(view('app-bar-cover')).height).toBe(TOP_BAR)
+
+      // Part way too, where the box is narrower than the words in it.
+      laid.restyle(view('button-label-box'), { width: line.width / 3 })
+      laid.layout(NARROW, HEIGHT)
+      expect(laid.boxOf(view('button-label-line'))).toMatchObject({
+        height: 20 * fontScale,
+        width: line.width,
+      })
     },
   )
 
-  it('keeps a row a tall label made tall, as the label goes', async () => {
-    const heights: number[] = []
-    for (const initialOffset of [0, 400]) {
-      // oxlint-disable-next-line eslint/no-await-in-loop -- one bar at a time
-      const tree = await rendered(
-        { initialOffset, subtitle: undefined, trailing: LARGE },
-        { fontScale: 2 },
-      )
-      const line = tree.boxOf(view('button-label-line'))
-      tree.release()
-      // oxlint-disable-next-line eslint/no-await-in-loop -- as above
-      await fireEvent(view('button-label-line'), 'layout', {
-        nativeEvent: { layout: { ...line, x: 0, y: 0 } },
-      })
-      laid = layoutOf(screen.root)
-      laid.layout(PHONE, HEIGHT)
-      heights.push(laid.boxOf(view('app-bar-cover')).height)
-      laid.release()
-      laid = undefined
-      // oxlint-disable-next-line eslint/no-await-in-loop -- as above
-      await screen.unmount()
-    }
+  it.each([
+    ['lg', LARGE, 2],
+    ['md', ACTION, 2.3],
+    ['md', ACTION, 3.1],
+    ['xs', SMALL, 3.1],
+  ])(
+    'keeps a row a tall %s label made tall, as the label goes',
+    async (_, trailing, fontScale) => {
+      const rows: number[] = []
+      const widths: number[] = []
+      for (const initialOffset of [0, 400]) {
+        // oxlint-disable-next-line eslint/no-await-in-loop -- one bar at a time
+        const tree = await rendered(
+          { initialOffset, subtitle: undefined, trailing },
+          { fontScale },
+        )
+        const line = tree.boxOf(view('button-label-line'))
+        tree.release()
+        // oxlint-disable-next-line eslint/no-await-in-loop -- as above
+        await fireEvent(view('button-label-line'), 'layout', {
+          nativeEvent: { layout: { ...line, x: 0, y: 0 } },
+        })
+        laid = layoutOf(screen.root)
+        laid.layout(PHONE, HEIGHT)
+        rows.push(laid.boxOf(view('app-bar-cover')).height)
+        widths.push(laid.boxOf(view('button-label-box')).width)
+        laid.release()
+        laid = undefined
+        // oxlint-disable-next-line eslint/no-await-in-loop -- as above
+        await screen.unmount()
+      }
 
-    expect(heights[0]).toBeGreaterThan(TOP_BAR)
-    expect(heights[1]).toBe(heights[0])
-  })
+      // The label is there at the top, and gone from the collapsed bar.
+      expect(widths[0]).toBeGreaterThan(0)
+      expect(widths[1]).toBe(0)
+      expect(rows[0]).toBeGreaterThan(TOP_BAR)
+      expect(rows[1]).toBe(rows[0])
+    },
+  )
 
   it('grows the headline all the way in its head', async () => {
     const tree = await rendered({}, { fontScale: 1.5 })

@@ -94,9 +94,9 @@ function label() {
   }
 }
 
-async function lay(testID: string, width: number) {
+async function lay(testID: string, width: number, height = 20) {
   await fireEvent(hidden(testID), 'layout', {
-    nativeEvent: { layout: { height: 20, width, x: 0, y: 0 } },
+    nativeEvent: { layout: { height, width, x: 0, y: 0 } },
   })
 }
 
@@ -276,6 +276,22 @@ describe('a button that collapses its label in an AppBar', () => {
     await scroll(0)
     await run(1000)
     expect(label().width).toBe(LINE)
+  })
+
+  it.each([
+    ['gives up the height of a label the row holds', 40, 0],
+    ['keeps the height of a label taller than the row', 46, 46],
+  ])('%s', async (_, height, least) => {
+    // Opened as its icon, so the first height drawn is none.
+    await render(<Screen initialOffset={400} />)
+    await lay('button-label-line', LINE, height)
+    await lay('app-bar-small', ROOM)
+    await run()
+    expect(draws('button-label-box').height).toBe(least)
+
+    await scroll(0)
+    await run(1000)
+    expect(draws('button-label-box').height).toBe(height)
   })
 
   it('stays its icon where the row has no room for the label', async () => {

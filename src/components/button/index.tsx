@@ -952,8 +952,8 @@ function ButtonBody({
         drawnLabel
       ) : (
         <CollapsingLabel
+          block={blockPaddings(theme)[size]}
           gap={gapsOf(theme)[size]}
-          givesHeight={size !== 'lg'}
           labels={collapsing}
           lead={lead}
           onWords={onWords}

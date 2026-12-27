@@ -20,8 +20,9 @@ type ButtonLabels = {
   readonly isCollapsed: boolean
   /**
    * Puts a button in the tooltip that shows its name while its label is gone,
-   * and in one that never opens while it has its label or without a name, so it stays the same element.
-   * The bar brings it, since a Button elsewhere has no use for its weight.
+   * and in one that never opens while it has its label or without a name, so it
+   * stays the same element. The bar brings it, since a Button elsewhere has no
+   * use for its weight.
    */
   readonly name: (
     button: ReactElement,
