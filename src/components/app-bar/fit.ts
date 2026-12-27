@@ -4,6 +4,8 @@ import type { HostInstance, LayoutChangeEvent, Text } from 'react-native'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Platform } from 'react-native'
 
+import { widthOf } from '../../press/width'
+
 // Keeps the short headline of a collapsed bar whole in the one line it has,
 // and says when that cannot be done, as kanso-ui's `useFigureRoom` does. Where
 // it is wider than the room between the slots, its type gives up what it takes
@@ -25,10 +27,12 @@ import { Platform } from 'react-native'
 // that turns, are laid out a frame before their new width is told, and it
 // keeps them whole in that frame. React Native Web has no such prop.
 
+// A width of the room, and that of the labels it was read beside.
+type Beside = { readonly labels: number; readonly width: number }
+
 type Fit = {
   /** Whether the words do not fit at the smallest share. */
   readonly isTooWide: boolean
-  readonly onRoomLayout: (event: LayoutChangeEvent) => void
   readonly onWordsLayout: (event: LayoutChangeEvent) => void
   /** How much of its own size the line's type takes, 1 at the most. */
   readonly share: number
@@ -41,78 +45,98 @@ type FitOptions = {
   readonly fits: boolean
   /** The smallest share of its size the type may take. */
   readonly least: number
-  /** The view between the slots, as wide as the room they leave. */
-  readonly roomRef: RefObject<HostInstance | null>
+  /** The room between the slots. */
+  readonly room: Room
 }
 
-type Widths = { readonly room: number; readonly words: number }
+type Room = {
+  /** Whether it is the room beside the labels there are now. */
+  readonly isCurrent: boolean
+  readonly onLayout: (event: LayoutChangeEvent) => void
+  /** In dp, or 0 where nothing has said it. */
+  readonly width: number
+}
 
 // What the words are kept clear of the end by, in dp, since a width measured
 // before the first paint is a whole number.
 const SPARE = 1
 
-const NO_WIDTHS: Widths = { room: 0, words: 0 }
+function besideOf(now: Beside, next: Beside): Beside {
+  const width = settled(now.width, next.width)
+  return width === now.width && next.labels === now.labels
+    ? now
+    : { labels: next.labels, width }
+}
 
-// A width that could not be asked for leaves the one a layout event told.
+// A width that could not be asked for leaves the one a layout event told, and
+// so does one that differs by no more than a whole number's rounding.
 function settled(now: number, next: number): number {
   return next === 0 || Math.abs(now - next) <= 0.5 ? now : next
 }
 
-function useFit({ fits, least, roomRef }: FitOptions): Fit {
+function useFit({ fits, least, room }: FitOptions): Fit {
   const wordsRef = useRef<ComponentRef<typeof Text>>(null)
-  const [widths, setWidths] = useState<Widths>()
+  const [words, setWords] = useState<number>()
 
   // Measured as the bar is committed, before it is painted, where the platform
-  // can. A layout event then says each width exactly, and stands until it
-  // changes by more than the rounding.
-  // oxlint-disable-next-line react-hooks/exhaustive-deps -- any render can change either width, and widths that did not change set nothing
+  // can, and by the layout event after.
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- any render can change the width, and one that did not sets nothing
   useLayoutEffect(() => {
     if (fits) {
-      const room = widthOf(roomRef.current)
-      const words = widthOf(wordsRef.current)
-      setWidths((now = NO_WIDTHS) => withWidths(now, { room, words }))
+      const width = widthOf(wordsRef.current)
+      setWords((now = 0) => settled(now, width))
     }
   })
 
-  // Nothing is known on a server alone, where the web shows the headline until
-  // its code runs, rather than a figure that may be cut.
-  const { room, words } = widths ?? NO_WIDTHS
   const share =
-    room === 0 || words + SPARE <= room ? 1 : Math.max(room - SPARE, 0) / words
+    room.width === 0 || words === undefined || words + SPARE <= room.width
+      ? 1
+      : Math.max(room.width - SPARE, 0) / words
 
   return {
+    // Nothing is known on a server alone, where the web shows the headline
+    // until its code runs, rather than a figure that may be cut.
     isTooWide:
-      fits && (widths === undefined ? Platform.OS === 'web' : share < least),
-    onRoomLayout: ({ nativeEvent }) => {
-      const { width } = nativeEvent.layout
-      setWidths((now = NO_WIDTHS) => ({ ...now, room: width }))
-    },
+      fits && (words === undefined ? Platform.OS === 'web' : share < least),
     onWordsLayout: ({ nativeEvent }) => {
       const { width } = nativeEvent.layout
-      setWidths((now = NO_WIDTHS) => ({ ...now, words: width }))
+      setWords((now = 0) => settled(now, width))
     },
     share: fits ? Math.min(Math.max(share, least), 1) : 1,
     wordsRef,
   }
 }
 
-// A view's width as it is committed, or 0 where it has no DOM API to ask. The
-// layout's own, as the head's height is, so a panel that opens from a smaller
-// scale changes nothing.
-function widthOf(view: null | object): number {
-  return view !== null &&
-    'offsetWidth' in view &&
-    typeof view.offsetWidth === 'number'
-    ? view.offsetWidth
-    : 0
+/**
+ * The width of the view between the slots. `labels` is how much of the slot
+ * beside it the buttons' labels take, which the view is laid out without: a
+ * width measured before the row knew of them says less than there is.
+ */
+function useRoom(
+  view: RefObject<HostInstance | null>,
+  labels: number,
+  measures: boolean,
+): Room {
+  const [room, setRoom] = useState<Beside>({ labels: 0, width: 0 })
+
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- as the words' width
+  useLayoutEffect(() => {
+    if (measures) {
+      const width = widthOf(view.current)
+      // oxlint-disable-next-line react/set-state-in-effect -- as above
+      setRoom((now) => (width === 0 ? now : besideOf(now, { labels, width })))
+    }
+  })
+
+  return {
+    isCurrent: room.labels === labels,
+    onLayout: ({ nativeEvent }) => {
+      const { width } = nativeEvent.layout
+      setRoom((now) => besideOf(now, { labels, width }))
+    },
+    width: room.width,
+  }
 }
 
-function withWidths(now: Widths, next: Widths): Widths {
-  const room = settled(now.room, next.room)
-  const words = settled(now.words, next.words)
-  return now !== NO_WIDTHS && room === now.room && words === now.words
-    ? now
-    : { room, words }
-}
-
-export { useFit }
+export { useFit, useRoom }
+export type { Room }

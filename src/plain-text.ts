@@ -87,4 +87,21 @@ function textOf(node: ReactNode): string | undefined {
   return parts.every((part) => part !== undefined) ? parts.join('') : undefined
 }
 
-export { spokenTextOf, textOf }
+/**
+ * The words of a text as native drew its lines, on one line and without the
+ * character that stands for a view, or `undefined` where it drew none.
+ */
+function wordsOf(
+  lines: readonly { readonly text: string }[],
+): string | undefined {
+  const words = lines
+    .map((line) => line.text)
+    .join('')
+    .replaceAll('\uFFFC', ' ')
+    .replaceAll(/\s+/gu, ' ')
+    .trim()
+
+  return words === '' ? undefined : words
+}
+
+export { spokenTextOf, textOf, wordsOf }

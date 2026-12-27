@@ -2,12 +2,13 @@ import type { ComponentRef, ReactNode, Ref } from 'react'
 import type {
   PressableProps,
   StyleProp,
+  TextLayoutEvent,
   TextStyle,
   ViewStyle,
 } from 'react-native'
 import type { AnimatedStyle } from 'react-native-reanimated'
 
-import { use, useId } from 'react'
+import { use, useId, useState } from 'react'
 import { Text as NativeText, Platform, StyleSheet, View } from 'react-native'
 import Animated, { useSharedValue } from 'react-native-reanimated'
 
@@ -36,6 +37,7 @@ import {
   useCriticalMark,
   useSlotTrigger,
 } from '../../button'
+import { CollapsingLabel, LabelLead } from '../../button/collapsing-label'
 import {
   ButtonGroupItemContext,
   groupCornersOf,
@@ -55,7 +57,7 @@ import {
   usePending,
 } from '../../button/pending'
 import { drawnSize } from '../../button/size'
-import { ButtonStylesContext } from '../../button/slots'
+import { ButtonLabelsContext, ButtonStylesContext } from '../../button/slots'
 import { paletteWith, stylesWith } from '../../button/styles'
 import {
   describedByOf,
@@ -66,8 +68,10 @@ import {
 import { useForcedColors } from '../../field/contrast'
 import { IconStyleContext } from '../../glyphs/icon-style'
 import { useMessages } from '../../i18n/provider'
+import { spokenTextOf, wordsOf } from '../../plain-text'
 import { hitSlop, usePressFeedback } from '../../press'
 import { refsOf } from '../../ref'
+import { hasContent } from '../../row'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 import { useTypeRole, useWeightFace } from '../../typography/roles'
@@ -197,6 +201,18 @@ import { useTypeRole, useWeightFace } from '../../typography/roles'
 // whose corner has no container to show it, by an underline in the label's
 // colour beside the bold, as a selected tab is marked.
 //
+// **A button may give up its label in a collapsed AppBar.** Given
+// `collapsesLabel` it is drawn as its icon alone, as wide as its size is tall,
+// while the bar around it is collapsed, as Material Design's extended FAB
+// becomes a FAB as the screen scrolls. It is one button throughout: the label
+// is closed out of sight and stays in it, so its place, its press and its
+// focus do not change, and its name is said outright on iOS and Android, where
+// text nobody can see is left out of a name. The bar is what knows, through
+// `ButtonLabelsContext`, and what brings the tooltip a held press opens with
+// the name while the icon stands alone, as Android's icon buttons have, and as
+// iOS shows a bar button larger. An unavailable button keeps its label, since
+// its reason is there to be read.
+//
 // **A ButtonGroup around it hands it what the group decides**, through
 // src/button's group.ts: its size, unless the button names its own, whether
 // it is disabled, a connected group's corners in place of its own shape, and
@@ -231,6 +247,20 @@ type ButtonProps = ButtonAvailability &
      * here is rendered twice as well, with its effects, refs and `nativeID`.
      */
     readonly children?: ReactNode
+    /**
+     * Has the button give up its label for its `icon` alone while the
+     * `AppBar` whose `trailing` slot it sits in is collapsed, and take it back
+     * as the bar opens, for a bar whose title needs the room. It stays one
+     * button with one name, which a held press shows in a tooltip while the
+     * label is gone.
+     *
+     * It is for one labelled action in an `md` or `lg` bar. The button is its
+     * icon at the top of the screen as well where the row has no room for the
+     * label on one line. Anywhere else, without an `icon`, in a `ButtonGroup`
+     * and beside `unavailableReason`, it changes nothing.
+     * @default false
+     */
+    readonly collapsesLabel?: boolean
     /**
      * Draws no press ripple. A press then draws its layer flat instead, at
      * Kanso's pressed opacity, 12%, which is the opacity the ripple reaches
@@ -447,28 +477,36 @@ const boldOf = themedStyles(({ typography }) =>
   }),
 )
 
+// The gap between the icon and the label.
+function gapsOf({
+  spacing,
+}: ResolvedTheme): Readonly<Record<DrawnSize, number>> {
+  return { lg: spacing.kansoSm, md: spacing.kansoSm, xs: spacing.kansoXs }
+}
+
 // The three sizes: the container height, the padding, and the gap before an
 // icon. The height is a floor rather than a fixed size.
 const sizesOf = themedStyles((theme) => {
-  const { sizing, spacing } = theme
+  const { sizing } = theme
   const block = blockPaddings(theme)
+  const gaps = gapsOf(theme)
   const inline = inlinePaddings(theme)
 
   return StyleSheet.create({
     lg: {
-      gap: spacing.kansoSm,
+      gap: gaps.lg,
       minHeight: sizing[HEIGHTS.lg],
       paddingHorizontal: inline.lg,
       paddingVertical: block.lg,
     },
     md: {
-      gap: spacing.kansoSm,
+      gap: gaps.md,
       minHeight: sizing[HEIGHTS.md],
       paddingHorizontal: inline.md,
       paddingVertical: block.md,
     },
     xs: {
-      gap: spacing.kansoXs,
+      gap: gaps.xs,
       minHeight: sizing[HEIGHTS.xs],
       paddingHorizontal: inline.xs,
       paddingVertical: block.xs,
@@ -536,6 +574,7 @@ const edgedSizesOf = themedStyles((theme) => {
 function Button({
   accessibilityHint,
   children,
+  collapsesLabel = false,
   defaultSelected,
   delayLongPress,
   disableRipple = false,
@@ -655,6 +694,23 @@ function Button({
     own,
   )
 
+  // The app bar around it, for a button that gives up its label there.
+  const bar = use(ButtonLabelsContext)
+  const labels = collapsesLabel ? bar : null
+  const collapsing =
+    labels?.collapses === true &&
+    group === null &&
+    own === null &&
+    !reasoned &&
+    hasContent(icon) &&
+    hasContent(children)
+      ? labels
+      : null
+  const isIconAlone = collapsing?.isCollapsed === true
+  // The label's words as they were drawn, where they cannot be read off it.
+  const [drawnWords, setDrawnWords] = useState<string>()
+  const words = spokenTextOf(children) ?? drawnWords
+
   // The width a standard group widens the button from, recorded as it is
   // laid out, before the press feedback that tells the group of a press.
   const width = useSharedValue(0)
@@ -705,6 +761,11 @@ function Button({
     inlinePaddings(theme)[size] - border,
     'padding',
   )
+  // The room either side of the icon that makes the button as wide as its size
+  // is tall, and what the size's own padding is past it.
+  const height = theme.sizing[HEIGHTS[size]]
+  const around = (height - theme.sizing[ICON_SIZES[size]]) / 2
+  const lead = inlinePaddings(theme)[size] - around
   const labelStyle = composeStyles<TextStyle>(
     role,
     size === 'xs' ? boldOf(theme).xs : undefined,
@@ -715,15 +776,73 @@ function Button({
     pending ? pendingStyles.hidden : undefined,
   )
 
-  return (
+  const drawnIcon =
+    icon === undefined ? null : (
+      <PendingContent isPending={pending}>
+        <IconStyleContext
+          value={iconStyleOf(colors.content, theme.sizing, size)}
+        >
+          {icon}
+        </IconStyleContext>
+      </PendingContent>
+    )
+  const drawnLabel =
+    children === undefined ? null : reasoned ? (
+      <View style={styles.reasoned}>
+        <ButtonLabel concealed={false} style={labelStyle}>
+          {children}
+        </ButtonLabel>
+        <View {...HIDDEN_COPY} style={styles.reason}>
+          <ButtonLabel
+            concealed={false}
+            style={composeStyles<TextStyle>(labelStyle, styles.mark)}
+          >
+            {messages.reasonSeparator}
+          </ButtonLabel>
+          <ButtonLabel
+            concealed={false}
+            id={reasonId}
+            style={composeStyles<TextStyle>(labelStyle, styles.reasonText)}
+          >
+            {unavailableReason}
+          </ButtonLabel>
+        </View>
+      </View>
+    ) : selectable ? (
+      <View style={styles.reserved}>
+        <ButtonLabel concealed={pending} style={labelStyle}>
+          {children}
+        </ButtonLabel>
+        <View {...HIDDEN_COPY} style={styles.reservedCopy}>
+          <ButtonLabel
+            concealed={false}
+            style={composeStyles<TextStyle>(labelStyle, bold)}
+          >
+            {children}
+          </ButtonLabel>
+        </View>
+      </View>
+    ) : (
+      <ButtonLabel
+        concealed={pending}
+        onWords={collapsing === null ? undefined : setDrawnWords}
+        style={labelStyle}
+      >
+        {children}
+      </ButtonLabel>
+    )
+
+  const button = (
     <AnimatedPressable
       id={id}
       role={href === undefined ? 'button' : 'link'}
       {...(isToggle ? toggleState(action.selected) : undefined)}
       {...membership?.accessibility}
-      {...(selectable || (reasoned && Platform.OS !== 'web')
-        ? nameOf(children, props)
-        : undefined)}
+      {...(collapsing !== null && Platform.OS !== 'web'
+        ? nameOf(words, props)
+        : selectable || (reasoned && Platform.OS !== 'web')
+          ? nameOf(children, props)
+          : undefined)}
       {...(pending ? busyAs(ringLabel) : undefined)}
       {...props}
       {...triggerProps}
@@ -743,7 +862,8 @@ function Button({
       // false would clear the `aria-disabled` the state is read from.
       disabled={isUnavailable ? undefined : disabled}
       hitSlop={
-        ownHitSlop ?? hitSlop(own?.height ?? theme.sizing[HEIGHTS[size]])
+        ownHitSlop ??
+        hitSlop(own?.height ?? height, isIconAlone ? height : undefined)
       }
       onLayout={shaped.onLayout}
       onLongPress={pending ? undefined : longPress}
@@ -759,6 +879,9 @@ function Button({
         styles.base,
         sizesOf(theme)[size],
         edged ? edgedSizesOf(theme)[size] : undefined,
+        collapsing === null
+          ? undefined
+          : { gap: 0, paddingHorizontal: around - border },
         group?.style,
         colors.container,
         isUnavailable ? undefined : shadowOf(paletteName, theme),
@@ -778,60 +901,41 @@ function Button({
       >
         {feedback.layer}
       </Animated.View>
-      {icon === undefined ? null : (
-        <PendingContent isPending={pending}>
-          <IconStyleContext
-            value={iconStyleOf(colors.content, theme.sizing, size)}
-          >
-            {icon}
-          </IconStyleContext>
-        </PendingContent>
+      {collapsing === null ? null : (
+        <LabelLead
+          key={String(collapsing.at)}
+          labels={collapsing}
+          lead={lead}
+        />
       )}
-      {children === undefined ? null : reasoned ? (
-        <View style={styles.reasoned}>
-          <ButtonLabel concealed={false} style={labelStyle}>
-            {children}
-          </ButtonLabel>
-          <View {...HIDDEN_COPY} style={styles.reason}>
-            <ButtonLabel
-              concealed={false}
-              style={composeStyles<TextStyle>(labelStyle, styles.mark)}
-            >
-              {messages.reasonSeparator}
-            </ButtonLabel>
-            <ButtonLabel
-              concealed={false}
-              id={reasonId}
-              style={composeStyles<TextStyle>(labelStyle, styles.reasonText)}
-            >
-              {unavailableReason}
-            </ButtonLabel>
-          </View>
-        </View>
-      ) : selectable ? (
-        <View style={styles.reserved}>
-          <ButtonLabel concealed={pending} style={labelStyle}>
-            {children}
-          </ButtonLabel>
-          <View {...HIDDEN_COPY} style={styles.reservedCopy}>
-            <ButtonLabel
-              concealed={false}
-              style={composeStyles<TextStyle>(labelStyle, bold)}
-            >
-              {children}
-            </ButtonLabel>
-          </View>
-        </View>
+      {drawnIcon}
+      {collapsing === null ? (
+        drawnLabel
       ) : (
-        <ButtonLabel concealed={pending} style={labelStyle}>
-          {children}
-        </ButtonLabel>
+        <CollapsingLabel
+          gap={gapsOf(theme)[size]}
+          labels={collapsing}
+          lead={lead}
+        >
+          {drawnLabel}
+        </CollapsingLabel>
       )}
       {pending ? (
         <PendingRing color={colors.content} label={ringLabel} />
       ) : null}
     </AnimatedPressable>
   )
+
+  // In the tooltip whether or not the label is gone, which keeps the button the
+  // same one, with its focus, as it goes and comes back.
+  return labels === null
+    ? button
+    : labels.name(
+        button,
+        isIconAlone
+          ? (props['aria-label'] ?? props.accessibilityLabel ?? words)
+          : undefined,
+      )
 }
 
 // What takes the bold copy of a selectable button's label, and an unavailable
@@ -855,17 +959,21 @@ function ButtonLabel({
   children,
   concealed,
   id,
+  onWords,
   style,
 }: {
   readonly children: ReactNode
   readonly concealed: boolean
   readonly id?: string
+  /** Hears the words native draws, the whole of them however they came. */
+  readonly onWords?: (words: string | undefined) => void
   readonly style: StyleProp<TextStyle>
 }) {
   return (
     <NativeText
       {...(concealed ? CONCEALED : undefined)}
       id={id}
+      onTextLayout={onWords === undefined ? undefined : wordsTo(onWords)}
       style={style}
       textBreakStrategy="simple"
     >
@@ -948,6 +1056,12 @@ function shadowOf(
   return paletteName === 'elevated' || paletteName === 'selectedLifted'
     ? shadowsOf(theme).raised
     : undefined
+}
+
+function wordsTo(report: (words: string | undefined) => void) {
+  return (event: TextLayoutEvent) => {
+    report(wordsOf(event.nativeEvent.lines))
+  }
 }
 
 export { Button }
