@@ -507,7 +507,7 @@ describe('a bar that collapses with the scroll', () => {
   it('shortens the headline again when the link that had the focus goes', async () => {
     await mountedAs('app-bar-lost-link', <Unlinking />)
     await scrollTo(700)
-    const row = elementOf('app-bar-small')
+    const row = headingInRow()
     linkInRow().focus()
     await frames(4)
     expect(row.textContent).toBe('Headline')
