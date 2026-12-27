@@ -270,10 +270,13 @@ function Tooltip({
   // held press that opens the tooltip, and a press that closes it, at once as
   // it starts and after `closeDelay` as a held one ends, unless a pointer
   // still rests on the trigger, which keeps it until the pointer leaves.
-  const described = useMemo<ButtonTooltip | null>(
+  // A disabled tooltip still keeps the trigger's node, since Reanimated's
+  // pressable hands its node to a ref once, as it mounts, and never to one it is
+  // given later: a tooltip enabled after that would have nothing to sit against.
+  const described = useMemo<ButtonTooltip>(
     () =>
       isDisabled
-        ? null
+        ? { ref: anchor }
         : {
             hint: purpose === 'hint' ? label : undefined,
             onHoverIn: pointer

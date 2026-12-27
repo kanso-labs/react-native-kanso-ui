@@ -548,9 +548,10 @@ function BarButton({
   const { children, icon, unavailableReason } = props
   const group = use(ButtonGroupItemContext)
   const own = use(ButtonStylesContext)
-  // The label's words as they were drawn, where they cannot be read off it.
+  // The label's words as they were drawn, a component's own among them, and
+  // what can be read off it until then.
   const [drawnWords, setDrawnWords] = useState<string>()
-  const words = spokenTextOf(children) ?? drawnWords
+  const words = drawnWords ?? spokenTextOf(children)
   const collapses =
     labels.collapses &&
     group === null &&
@@ -851,7 +852,7 @@ function ButtonBody({
       </View>
     ) : selectable ? (
       <View style={styles.reserved}>
-        <ButtonLabel concealed={pending} style={labelStyle}>
+        <ButtonLabel concealed={pending} onWords={onWords} style={labelStyle}>
           {children}
         </ButtonLabel>
         <View {...HIDDEN_COPY} style={styles.reservedCopy}>
@@ -953,6 +954,7 @@ function ButtonBody({
           gap={gapsOf(theme)[size]}
           labels={collapsing}
           lead={lead}
+          onWords={onWords}
         >
           {drawnLabel}
         </CollapsingLabel>

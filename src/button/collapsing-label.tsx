@@ -29,6 +29,8 @@ type CollapsingLabelProps = {
   readonly labels: ButtonLabels
   /** The room at either end that goes with the label, in dp. */
   readonly lead: number
+  /** Hears the words the page draws, on the web, which tells of no text. */
+  readonly onWords?: ((words: string | undefined) => void) | undefined
 }
 
 const styles = StyleSheet.create({
@@ -54,6 +56,7 @@ function CollapsingLabel({
   gap,
   labels,
   lead,
+  onWords,
 }: CollapsingLabelProps) {
   const { at, open, register, rest } = labels
   const id = useId()
@@ -67,6 +70,15 @@ function CollapsingLabel({
     const now = widthOf(line.current)
     if (now > 0) {
       setWidth((before) => settledAt(before, now))
+    }
+  })
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- a component in the label can draw other words on any render, and the same ones set nothing
+  useLayoutEffect(() => {
+    if (
+      typeof HTMLElement !== 'undefined' &&
+      line.current instanceof HTMLElement
+    ) {
+      onWords?.(line.current.innerText.trim() || undefined)
     }
   })
   useLayoutEffect(() => {

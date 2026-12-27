@@ -150,7 +150,8 @@ function useFit({ fits, least, room }: FitOptions): Fit {
 /**
  * The width of the view between the slots. `labels` is how much of the slot
  * beside it the buttons' labels take, which the view is laid out without: a
- * width measured before the row knew of them says less than there is.
+ * width measured before the row knew of them says less than there is. Nothing
+ * is read, and nothing renders for it, where `measures` is false.
  */
 function useRoom(
   view: RefObject<HostInstance | null>,
@@ -158,11 +159,14 @@ function useRoom(
   measures: boolean,
 ): Room {
   const [room, setRoom] = useState<Beside>({ labels: 0, width: 0 })
+  // What a layout event told while nobody asked, for a platform that cannot be
+  // asked once somebody does.
+  const told = useRef(0)
 
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- as the words' width
   useLayoutEffect(() => {
     if (measures) {
-      const width = widthOf(view.current)
+      const width = widthOf(view.current) || told.current
       // oxlint-disable-next-line react/set-state-in-effect -- as above
       setRoom((now) => (width === 0 ? now : besideOf(now, { labels, width })))
     }
@@ -172,7 +176,10 @@ function useRoom(
     isCurrent: room.labels === labels,
     onLayout: ({ nativeEvent }) => {
       const { width } = nativeEvent.layout
-      setRoom((now) => besideOf(now, { labels, width }))
+      told.current = width
+      if (measures) {
+        setRoom((now) => besideOf(now, { labels, width }))
+      }
     },
     view,
     width: room.width,

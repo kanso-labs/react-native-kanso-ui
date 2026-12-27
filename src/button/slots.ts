@@ -129,9 +129,9 @@ type ButtonTooltip = {
   readonly hint?: string | undefined
   readonly onHoverIn?: (() => void) | undefined
   readonly onHoverOut?: (() => void) | undefined
-  readonly onLongPress: () => void
+  readonly onLongPress?: (() => void) | undefined
   readonly onPressIn?: (() => void) | undefined
-  readonly onPressOut: () => void
+  readonly onPressOut?: (() => void) | undefined
   /** Where the button's node is kept, for the tooltip to be placed against. */
   readonly ref: RefObject<HostInstance | null>
 }

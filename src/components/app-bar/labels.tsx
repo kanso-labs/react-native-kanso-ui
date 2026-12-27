@@ -164,23 +164,30 @@ function useLabels({
   }
 }
 
-/** How wide the labels of the slot's buttons are. */
-function useLabelWidths(): LabelWidths {
+/**
+ * How wide the labels of the slot's buttons are. `onRegister` hears of each
+ * button that is there, before the width it tells is kept.
+ */
+function useLabelWidths(onRegister?: () => void): LabelWidths {
   const [widths, setWidths] = useState(NONE)
-  const register = useCallback((id: string, width: number) => {
-    setWidths((now) => {
-      if ((now.get(id) ?? 0) === width) {
-        return now
-      }
-      const next = new Map(now)
-      if (width === 0) {
-        next.delete(id)
-      } else {
-        next.set(id, width)
-      }
-      return next
-    })
-  }, [])
+  const register = useCallback(
+    (id: string, width: number) => {
+      onRegister?.()
+      setWidths((now) => {
+        if ((now.get(id) ?? 0) === width) {
+          return now
+        }
+        const next = new Map(now)
+        if (width === 0) {
+          next.delete(id)
+        } else {
+          next.set(id, width)
+        }
+        return next
+      })
+    },
+    [onRegister],
+  )
 
   return {
     register,

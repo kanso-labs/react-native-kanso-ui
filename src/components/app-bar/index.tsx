@@ -12,7 +12,7 @@ import type {
 import type { AnimatedStyle } from 'react-native-reanimated'
 import type { Edge } from 'react-native-safe-area-context'
 
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import {
   Platform,
   Text as RNText,
@@ -367,12 +367,12 @@ const WHOLE = 0
 const KICKER_GONE = 1
 const HANDED = 2
 
-// What the buttons' labels do: there are none, they show, they have gone with
-// the page head, or the row has no room for them at any offset.
+// The buttons that give up their label: there are none, there are some, or the
+// row has no room for the labels at any offset. Told by twos, with one more once
+// the bar has collapsed far enough for the labels to go.
 const UNLABELLED = 0
-const SHOWN = 1
-const PAST = 2
-const TIGHT = 3
+const LABELLED = 2
+const TIGHT = 4
 
 const stylesOf = themedStyles(({ colors, sizing, spacing }) =>
   StyleSheet.create({
@@ -994,12 +994,21 @@ function CollapsingBar({
   const kickerLeaves = kicker === null ? middle : kickerEnd
 
   const rowWords = useRef<HostInstance | null>(null)
-  const widths = useLabelWidths()
-  const room = useRoom(rowWords, widths.total, hasHead)
   // The labels go as the headlines start to change over.
   const [isPast, setIsPast] = useState(
     () => collapsedBy(initialOffset, head) > from,
   )
+  // The same on the UI thread, whether or not there is a label to go. A bar
+  // without one renders nothing for it, so a button that arrives later, in a bar
+  // already collapsed, has it read as it is measured.
+  const past = useSharedValue(isPast)
+  const readPast = useCallback(() => {
+    setIsPast(past.get())
+  }, [past])
+  const widths = useLabelWidths(readPast)
+  const shortens =
+    hasHead && hasContent(headline) && hasContent(collapsedHeadline)
+  const room = useRoom(rowWords, widths.total, shortens || widths.total > 0)
   const open = useSharedValue(isPast ? 0 : 1)
   // How much of the row's headline the labels leave to be seen: none until they
   // have gone, and all of it in a bar without any.
@@ -1030,23 +1039,23 @@ function CollapsingBar({
   useAnimatedReaction(
     () => {
       'worklet'
-      if (!some || !hasHead) {
-        return UNLABELLED
-      }
-      if (isTight) {
-        return TIGHT
-      }
-      return collapsedBy(offset.get(), head) > from ? PAST : SHOWN
+      const kind = !some || !hasHead ? UNLABELLED : isTight ? TIGHT : LABELLED
+      return kind + (collapsedBy(offset.get(), head) > from ? 1 : 0)
     },
     (now, before) => {
       'worklet'
-      if (now === before || now === UNLABELLED) {
+      if (now === before) {
         return
       }
-      const gone = now !== SHOWN
+      const isNowPast = now % 2 === 1
+      const gone = isNowPast || now >= TIGHT
       // The first form the bar takes, and one its room gives it, move nothing.
       const still =
-        reduced || now === TIGHT || (before !== PAST && before !== SHOWN)
+        reduced ||
+        before === null ||
+        Math.min(before, now) < LABELLED ||
+        Math.max(before, now) >= TIGHT
+      past.set(isNowPast)
       if (still) {
         open.set(gone ? 0 : 1)
         cleared.set(gone ? 1 : 0)
@@ -1056,7 +1065,9 @@ function CollapsingBar({
           gone ? withDelay(durationMedium1, withTiming(1, coming)) : 0,
         )
       }
-      scheduleOnRN(setIsPast, now === PAST)
+      if (now >= LABELLED) {
+        scheduleOnRN(setIsPast, isNowPast)
+      }
     },
   )
 
@@ -1088,8 +1099,6 @@ function CollapsingBar({
   })
 
   const words = touchesOn(isPlain(headline) && isPlain(subtitle))
-  const shortens =
-    hasHead && hasContent(headline) && hasContent(collapsedHeadline)
   const { labelSmallSize, tBodySmallSize, tSectionSize } = theme.typography
   const { isTooWide, onWordsLayout, share, wordsRef } = useFit({
     fits: shortens,
