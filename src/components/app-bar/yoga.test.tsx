@@ -207,7 +207,7 @@ describe('a collapsing AppBar in Yoga', () => {
         { fontScale, width: NARROW },
       )
 
-      const figure = within(view('app-bar-small')).getByText('$1,245.32', {
+      const figure = within(view('app-bar-small')).getByRole('heading', {
         includeHiddenElements: true,
       })
       const { height } = tree.boxOf(figure)
@@ -217,6 +217,28 @@ describe('a collapsing AppBar in Yoga', () => {
       expect(tree.boxOf(view('app-bar-cover')).height).toBe(TOP_BAR)
     },
   )
+
+  // What the figure is measured by, which takes nothing from the row.
+  it('has a copy of the figure as wide as its words, whatever the room', async () => {
+    const props = {
+      collapsedHeadline: 'US$ 1,245.32',
+      headline: 'A headline that holds US$ 1,245.32 overall',
+      subtitle: undefined,
+      trailing: ACTIONS,
+    }
+    const wide = await rendered(props, { width: PHONE })
+    const { width } = wide.boxOf(view('app-bar-measure'))
+    wide.release()
+    await screen.unmount()
+    const narrow = await rendered(props, { width: 200 })
+
+    expect(narrow.boxOf(view('app-bar-small')).width).toBeLessThan(width)
+    expect(narrow.boxOf(view('app-bar-measure'))).toMatchObject({
+      height: LINE,
+      width,
+    })
+    expect(narrow.boxOf(view('app-bar-cover')).height).toBe(TOP_BAR)
+  })
 
   it('grows the headline all the way in its head', async () => {
     const tree = await rendered({}, { fontScale: 1.5 })

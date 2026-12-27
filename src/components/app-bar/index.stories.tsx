@@ -12,6 +12,7 @@ import { ArrowBackGlyph, ChevronEndGlyph, SearchGlyph } from '../../glyphs'
 import { useAppBarCollapse } from '../../hooks/useAppBarCollapse'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
+import { Button } from '../button'
 import { IconButton } from '../icon-button'
 import { Link } from '../link'
 import { Stack } from '../stack'
@@ -30,6 +31,10 @@ const TRAILING = (
     <SearchGlyph />
   </IconButton>
 )
+
+// Buttons that leave a figure little room in the row, and too little.
+const NARROWING = <Button size="xs">Add an item</Button>
+const WIDE = <Button>Add another item to this</Button>
 
 // A kicker naming the parent a detail screen opened from, as a link back to
 // it.
@@ -337,6 +342,37 @@ const CollapsedHeadline: Story = {
   ),
 }
 
+// A short headline in less room than it takes. It is set smaller to stay whole
+// in the first screen. In the second, beside a wider button, it does not fit at
+// the library's smallest type, so the bar shows the headline, cut at its end,
+// and in the third the words given for that.
+const CollapsedHeadlineTooWide: Story = {
+  parameters: { scrolls: true },
+  render: () => (
+    <Stack gap="lg" style={styles.phone}>
+      {[
+        { name: 'smaller', trailing: NARROWING },
+        { name: 'headline', trailing: WIDE },
+        {
+          collapsedHeadlineFallback: 'Overall…',
+          name: 'fallback',
+          trailing: WIDE,
+        },
+      ].map(({ name, ...props }) => (
+        <ScrollingScreen
+          collapsedHeadline="US$ 1,234,567.89"
+          headline="Overall it holds US$ 1,234,567.89"
+          key={name}
+          kicker={undefined}
+          opensAt={400}
+          subtitle={undefined}
+          {...props}
+        />
+      ))}
+    </Stack>
+  ),
+}
+
 // A screen that opens already scrolled opens on its collapsed bar.
 const CollapsingScrolled: Story = {
   parameters: { scrolls: true },
@@ -457,6 +493,7 @@ const Kicker: Story = {
 export {
   Centered,
   CollapsedHeadline,
+  CollapsedHeadlineTooWide,
   Collapsing,
   CollapsingLinks,
   CollapsingLongHeadline,

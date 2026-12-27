@@ -1,6 +1,6 @@
 /* oxlint-disable eslint/no-await-in-loop -- a drag is a run of scrolls, each after the last */
 import type { ComponentRef } from 'react'
-import type { StyleProp, ViewStyle } from 'react-native'
+import type { StyleProp, TextStyle, ViewStyle } from 'react-native'
 import type * as Reanimated from 'react-native-reanimated'
 import type { TestInstance } from 'test-renderer'
 
@@ -128,6 +128,12 @@ function Figure() {
   return <Text>$1,245.32</Text>
 }
 
+// The room between the slots, and the shorter headline's width at its own size.
+async function fit(room: number, words: number) {
+  await layWidth('app-bar-measure', words)
+  await layWidth('app-bar-small', room)
+}
+
 function hidden(testID: string) {
   return screen.getByTestId(testID, { includeHiddenElements: true })
 }
@@ -150,6 +156,12 @@ async function layKicker(height: number) {
   await run()
 }
 
+async function layWidth(testID: string, width: number) {
+  await fireEvent(hidden(testID), 'layout', {
+    nativeEvent: { layout: { height: 28, width, x: 0, y: 0 } },
+  })
+}
+
 // The most the device's text size grows each text in a view.
 function limitsOf(testID: string) {
   return hidden(testID)
@@ -164,26 +176,45 @@ function linesOf(testID: string) {
     .map((text): unknown => text.props.numberOfLines)
 }
 
-// Has every host view say it is `height` tall as it is committed, which
-// Jest's say nothing of, until the function handed back is called.
-async function measuring(height: number) {
-  const ref = createRef<ComponentRef<typeof View>>()
-  const { unmount } = await render(<View ref={ref} />)
-  const prototype: unknown = Object.getPrototypeOf(ref.current)
+// Has every host view say it is `size` tall, or wide, as it is committed,
+// which Jest's say nothing of, until the function handed back is called.
+async function measuring(
+  size: number,
+  edge: 'offsetHeight' | 'offsetWidth' = 'offsetHeight',
+) {
+  const view = createRef<ComponentRef<typeof View>>()
+  const text = createRef<ComponentRef<typeof Text>>()
+  const { unmount } = await render(
+    <View ref={view}>
+      <Text ref={text} />
+    </View>,
+  )
+  const prototypes = new Set(
+    [view.current, text.current].map((host): unknown =>
+      Object.getPrototypeOf(host),
+    ),
+  )
   await unmount()
-  if (typeof prototype !== 'object' || prototype === null) {
-    throw new TypeError('expected a host view')
-  }
-  const had = Object.getOwnPropertyDescriptor(prototype, 'offsetHeight')
-  Object.defineProperty(prototype, 'offsetHeight', {
-    configurable: true,
-    get: () => height,
+  const restores = [...prototypes].map((prototype) => {
+    if (typeof prototype !== 'object' || prototype === null) {
+      throw new TypeError('expected a host view')
+    }
+    const had = Object.getOwnPropertyDescriptor(prototype, edge)
+    Object.defineProperty(prototype, edge, {
+      configurable: true,
+      get: () => size,
+    })
+    return () => {
+      if (had === undefined) {
+        Reflect.deleteProperty(prototype, edge)
+      } else {
+        Object.defineProperty(prototype, edge, had)
+      }
+    }
   })
   return () => {
-    if (had === undefined) {
-      Reflect.deleteProperty(prototype, 'offsetHeight')
-    } else {
-      Object.defineProperty(prototype, 'offsetHeight', had)
+    for (const restore of restores) {
+      restore()
     }
   }
 }
@@ -218,6 +249,14 @@ function provider(): TestInstance {
     throw new TypeError('expected a safe area')
   }
   return found
+}
+
+// The type of the row's lines, without the copy that is measured.
+function rowType() {
+  return hidden('app-bar-small')
+    .queryAll((view) => view.type === 'Text')
+    .filter((text) => text.props.testID !== 'app-bar-measure')
+    .map((text) => typeOf(text))
 }
 
 async function run(ms = 0) {
@@ -300,6 +339,11 @@ function styleOf(style: unknown): ViewStyle {
 function touchesOf(view: TestInstance) {
   const said: unknown = view.props.pointerEvents
   return said ?? styleOf(view.props.style).pointerEvents ?? 'auto'
+}
+
+function typeOf(text: TestInstance): TextStyle {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a rendered text's props are untyped
+  return StyleSheet.flatten([text.props.style as StyleProp<TextStyle>]) ?? {}
 }
 
 beforeEach(() => {
@@ -577,8 +621,8 @@ describe('useAppBarCollapse', () => {
 
       const words = { includeHiddenElements: true }
       expect(
-        within(hidden('app-bar-small')).getByText(FIGURE, words),
-      ).toBeTruthy()
+        within(hidden('app-bar-small')).getByRole('heading', words),
+      ).toHaveTextContent(FIGURE)
       expect(
         within(hidden('app-bar-small')).queryByText(WHOLE, words),
       ).toBeNull()
@@ -706,13 +750,160 @@ describe('useAppBarCollapse', () => {
     })
   })
 
+  describe('the room of the shorter headline', () => {
+    const WHOLE = 'A headline that holds $1,245.32 overall'
+    const FIGURE = '$1,245.32'
+    const WORDS = 'A headline that…'
+    // The smallest type over the row's own.
+    const LEAST = typography.labelSmallSize / typography.tSectionSize
+
+    async function shown(props: Partial<AppBarProps> = {}) {
+      await show({
+        collapsedHeadline: FIGURE,
+        headline: WHOLE,
+        subtitle: 'Supporting line',
+        ...props,
+      })
+      await scroll(HEAD)
+    }
+
+    it.each([
+      ['more than it takes', 200, 100, 1],
+      ['a little less', 91, 100, 0.9],
+      ['about half', 101, 200, 0.5],
+    ])(
+      'sets it to fit where there is %s',
+      async (_name, room, words, share) => {
+        await shown()
+        await fit(room, words)
+
+        expect(screen.getByRole('heading')).toHaveTextContent(FIGURE)
+        const [figure, subtitle] = rowType()
+        expect(figure.fontSize).toBeCloseTo(typography.tSectionSize * share)
+        expect(subtitle.fontSize).toBeCloseTo(
+          Math.max(
+            typography.tBodySmallSize * share,
+            typography.labelSmallSize,
+          ),
+        )
+      },
+    )
+
+    it('keeps the line’s height as its type shrinks', async () => {
+      await shown()
+      await fit(91, 100)
+
+      expect(typeOf(screen.getByRole('heading')).lineHeight).toBe(
+        typography.tSectionLineHeight,
+      )
+    })
+
+    it('shows the whole headline, at its own size, where the smallest is too wide', async () => {
+      await shown()
+      const words = 200
+      await fit(LEAST * words, words)
+
+      const heading = screen.getByRole('heading')
+      expect(heading).toHaveTextContent(WHOLE)
+      expect(heading.props['aria-label']).toBeUndefined()
+      expect(heading.props.adjustsFontSizeToFit).not.toBe(true)
+      expect(rowType().map(({ fontSize }) => fontSize)).toEqual([
+        typography.tSectionSize,
+        typography.tBodySmallSize,
+      ])
+    })
+
+    it('shows the words it is given for that, under the headline’s name', async () => {
+      await shown({ collapsedHeadlineFallback: WORDS })
+      await fit(40, 200)
+
+      const heading = screen.getByRole('heading', { name: WHOLE })
+      expect(heading).toHaveTextContent(WORDS)
+      expect(rowType()[0]?.fontSize).toBe(typography.tSectionSize)
+    })
+
+    it('has it back once there is room, whichever of the two is shown', async () => {
+      await shown({ collapsedHeadlineFallback: WORDS })
+      const heading = screen.getByRole('heading')
+
+      for (const [room, text] of [
+        [40, WORDS],
+        [90, WORDS],
+        [150, FIGURE],
+        [90, WORDS],
+      ] as const) {
+        await fit(room, 200)
+        expect(screen.getByRole('heading')).toBe(heading)
+        expect(heading).toHaveTextContent(text)
+      }
+    })
+
+    it('fits words that change by themselves', async () => {
+      await shown()
+      await fit(100, 90)
+      await layWidth('app-bar-measure', 150)
+
+      expect(rowType()[0]?.fontSize).toBeCloseTo(
+        (typography.tSectionSize * 99) / 150,
+      )
+    })
+
+    it('has native shrink it in the frame before its width is told', async () => {
+      await shown()
+
+      const heading = screen.getByRole('heading')
+      expect(heading.props.adjustsFontSizeToFit).toBe(true)
+      expect(heading.props.minimumFontScale).toBeUndefined()
+    })
+
+    it('is measured before it is painted', async () => {
+      const restore = await measuring(100, 'offsetWidth')
+      try {
+        await render(
+          <Screen collapsedHeadline={FIGURE} headline={WHOLE} size="lg" />,
+        )
+        // Both are as wide, so the spare is what it gives up.
+        expect(rowType()[0]?.fontSize).toBeCloseTo(
+          typography.tSectionSize * 0.99,
+        )
+      } finally {
+        restore()
+      }
+    })
+
+    it('leaves a headline without one to be cut', async () => {
+      await shown({ collapsedHeadline: undefined })
+      await layWidth('app-bar-small', 40)
+
+      expect(rowType()[0]?.fontSize).toBe(typography.tSectionSize)
+      expect(screen.getByRole('heading').props.adjustsFontSizeToFit).not.toBe(
+        true,
+      )
+      expect(
+        screen.queryByTestId('app-bar-measure', {
+          includeHiddenElements: true,
+        }),
+      ).toBeNull()
+    })
+
+    it('has the measured copy read by nobody', async () => {
+      await shown()
+
+      expect(screen.queryByTestId('app-bar-measure')).toBeNull()
+      expect(screen.getAllByText(FIGURE)).toHaveLength(1)
+    })
+  })
+
   describe('the text size', () => {
     it.each([undefined, '$1,245.32'])(
       'grows the row’s two lines by 1.4 at most, and the head’s all the way: %p',
       async (collapsedHeadline) => {
         await show({ collapsedHeadline, subtitle: 'Supporting line' })
 
-        expect(limitsOf('app-bar-small')).toEqual([1.4, 1.4])
+        // The copy a shorter headline is measured by grows as the line does.
+        expect(limitsOf('app-bar-small')).toEqual(
+          collapsedHeadline === undefined ? [1.4, 1.4] : [1.4, 1.4, 1.4],
+        )
         expect(limitsOf('app-bar-large')).toEqual([undefined, undefined])
       },
     )
