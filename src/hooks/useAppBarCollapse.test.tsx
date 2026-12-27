@@ -789,6 +789,36 @@ describe('useAppBarCollapse', () => {
       },
     )
 
+    // On a device a view is an instance of an `HTMLElement` React Native
+    // declares, whose nodes have no attributes to ask for.
+    it('fits words that hold an element where a view is an HTMLElement', async () => {
+      const element = { firstElementChild: { firstElementChild: null } }
+      const { prototype: views }: { readonly prototype: object } = View
+      Object.assign(globalThis, {
+        HTMLElement: {
+          [Symbol.hasInstance]: (value: unknown) =>
+            typeof value === 'object' &&
+            value !== null &&
+            'measureInWindow' in value,
+        },
+      })
+      Object.defineProperty(views, 'firstElementChild', {
+        configurable: true,
+        get: () => element,
+      })
+
+      try {
+        await shown({ collapsedHeadline: <Text>{FIGURE}</Text> })
+        await fit(91, 100)
+
+        expect(screen.getByRole('heading')).toHaveTextContent(FIGURE)
+        expect(rowType()[0].fontSize).toBeCloseTo(typography.tSectionSize * 0.9)
+      } finally {
+        Reflect.deleteProperty(globalThis, 'HTMLElement')
+        Reflect.deleteProperty(views, 'firstElementChild')
+      }
+    })
+
     it('keeps the line’s height as its type shrinks', async () => {
       await shown()
       await fit(91, 100)

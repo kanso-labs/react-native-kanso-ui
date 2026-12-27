@@ -1705,6 +1705,19 @@ const { bar, contentInset, scrollView } = useAppBarCollapse()
   [Material bar](https://github.com/flutter/flutter/blob/master/packages/flutter/lib/src/material/app_bar.dart)
   and 1.235 in its
   [iOS bar](https://github.com/flutter/flutter/blob/master/packages/flutter/lib/src/cupertino/nav_bar.dart).
+- **A button in `trailing` can give up its label.** Give a Button with an `icon`
+  `collapsesLabel`:
+  `<Button collapsesLabel icon={<PlusGlyph />}>Add item</Button>`. It is its
+  icon alone while the bar is collapsed, as Material Design's extended FAB
+  becomes a FAB on scroll, and has its label again at the top. The label goes
+  over `duration-medium1` as the headlines start to change over, or at once
+  under reduced motion, and the collapsed headline comes in only once it has
+  gone. The headline's room is worked out for the button as its icon throughout.
+  It is one button with one name, which a held press shows in a tooltip while
+  the label is gone, so it needs no `Tooltip` around it. Where the row has no
+  room for the label on one line even at the top, the button stays its icon.
+  Outside a bar that collapses, without an `icon`, in a ButtonGroup and beside
+  `unavailableReason` it changes nothing.
 - **The kicker's controls go with it.** They are taken out once the kicker has
   gone under the top bar, so one that keeps state of its own starts again.
 

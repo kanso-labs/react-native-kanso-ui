@@ -14,8 +14,10 @@ import type { AppBarProps } from '.'
 import type { Laid } from '../../testing/yoga'
 
 import { AppBar } from '.'
+import { PlusGlyph } from '../../glyphs'
 import { useAppBarCollapse } from '../../hooks/useAppBarCollapse'
 import { layoutOf, loadLayout } from '../../testing/yoga'
+import { Button } from '../button'
 import { IconButton } from '../icon-button'
 
 // Where a collapsing bar's views lie, as Yoga lays them out on a device; see
@@ -59,6 +61,27 @@ const ACTIONS = (
   </>
 )
 
+const ACTION = (
+  <Button collapsesLabel icon={<PlusGlyph />} testID="action">
+    Add item
+  </Button>
+)
+const LARGE = (
+  <Button collapsesLabel icon={<PlusGlyph />} size="lg" testID="action">
+    Add item
+  </Button>
+)
+const SMALL = (
+  <Button collapsesLabel icon={<PlusGlyph />} size="xs" testID="action">
+    Add item
+  </Button>
+)
+const SQUARE = (
+  <IconButton aria-label="Add item">
+    <View />
+  </IconButton>
+)
+
 const styles = StyleSheet.create({
   scroller: { flex: 1 },
   window: { height: HEIGHT },
@@ -88,7 +111,7 @@ function area(type: string): TestInstance {
 }
 
 async function rendered(
-  props: Partial<AppBarProps> = {},
+  props: Partial<AppBarProps> & { readonly initialOffset?: number } = {},
   { fontScale = 1, width = PHONE } = {},
 ) {
   Dimensions.set({
@@ -101,8 +124,11 @@ async function rendered(
   return laid
 }
 
-function Screen(props: Partial<AppBarProps>) {
-  const { bar, scrollView } = useAppBarCollapse()
+function Screen({
+  initialOffset,
+  ...props
+}: Partial<AppBarProps> & { readonly initialOffset?: number }) {
+  const { bar, scrollView } = useAppBarCollapse({ initialOffset })
 
   return (
     <View style={styles.window}>
@@ -239,6 +265,107 @@ describe('a collapsing AppBar in Yoga', () => {
     })
     expect(narrow.boxOf(view('app-bar-cover')).height).toBe(TOP_BAR)
   })
+
+  // The room is the one beside the button as its icon, whichever it is.
+  it.each([
+    [1, 0],
+    [1, 400],
+    [2, 0],
+    [2, 400],
+  ])(
+    'leaves the title one room beside a label that goes, at %d times the text size and an offset of %d',
+    async (fontScale, initialOffset) => {
+      const props = { leading: BACK, subtitle: undefined }
+      const size = { fontScale, width: NARROW }
+      const plain = await rendered({ ...props, trailing: SQUARE }, size)
+      const room = plain.boxOf(view('app-bar-small'))
+      plain.release()
+      await screen.unmount()
+
+      const first = await rendered(
+        { ...props, initialOffset, trailing: ACTION },
+        size,
+      )
+      const line = first.boxOf(view('button-label-line'))
+      first.release()
+      await fireEvent(view('button-label-line'), 'layout', {
+        nativeEvent: { layout: { ...line, x: 0, y: 0 } },
+      })
+      await fireEvent(view('app-bar-small'), 'layout', {
+        nativeEvent: { layout: { ...room, x: 0, y: 0 } },
+      })
+      laid = layoutOf(screen.root)
+      laid.layout(NARROW, HEIGHT)
+
+      expect(laid.boxOf(view('app-bar-small'))).toMatchObject({
+        left: room.left,
+        width: room.width,
+      })
+      // One line, however little of it shows, so the row is as tall.
+      expect(laid.boxOf(view('button-label-line'))).toMatchObject({
+        height: 20 * fontScale,
+        width: line.width,
+      })
+      const action = laid.boxOf(view('action'))
+      // Where an icon button's box ends, whose glyph is at the 16dp margin.
+      expect(action.left + action.width).toBe(NARROW - 8)
+      // Its icon alone is as tall as it is wide, whatever its label's height.
+      expect(action).toMatchObject(
+        initialOffset === 0
+          ? { height: Math.max(40, line.height + 16), width: 50 + line.width }
+          : { height: 40, width: 40 },
+      )
+      expect(laid.boxOf(view('app-bar-cover')).height).toBe(TOP_BAR)
+
+      // Part way too, where the box is narrower than the words in it.
+      laid.restyle(view('button-label-box'), { width: line.width / 3 })
+      laid.layout(NARROW, HEIGHT)
+      expect(laid.boxOf(view('button-label-line'))).toMatchObject({
+        height: 20 * fontScale,
+        width: line.width,
+      })
+    },
+  )
+
+  it.each([
+    ['lg', LARGE, 2],
+    ['md', ACTION, 2.3],
+    ['md', ACTION, 3.1],
+    ['xs', SMALL, 3.1],
+  ])(
+    'keeps a row a tall %s label made tall, as the label goes',
+    async (_, trailing, fontScale) => {
+      const rows: number[] = []
+      const widths: number[] = []
+      for (const initialOffset of [0, 400]) {
+        // oxlint-disable-next-line eslint/no-await-in-loop -- one bar at a time
+        const tree = await rendered(
+          { initialOffset, subtitle: undefined, trailing },
+          { fontScale },
+        )
+        const line = tree.boxOf(view('button-label-line'))
+        tree.release()
+        // oxlint-disable-next-line eslint/no-await-in-loop -- as above
+        await fireEvent(view('button-label-line'), 'layout', {
+          nativeEvent: { layout: { ...line, x: 0, y: 0 } },
+        })
+        laid = layoutOf(screen.root)
+        laid.layout(PHONE, HEIGHT)
+        rows.push(laid.boxOf(view('app-bar-cover')).height)
+        widths.push(laid.boxOf(view('button-label-box')).width)
+        laid.release()
+        laid = undefined
+        // oxlint-disable-next-line eslint/no-await-in-loop -- as above
+        await screen.unmount()
+      }
+
+      // The label is there at the top, and gone from the collapsed bar.
+      expect(widths[0]).toBeGreaterThan(0)
+      expect(widths[1]).toBe(0)
+      expect(rows[0]).toBeGreaterThan(TOP_BAR)
+      expect(rows[1]).toBe(rows[0])
+    },
+  )
 
   it('grows the headline all the way in its head', async () => {
     const tree = await rendered({}, { fontScale: 1.5 })

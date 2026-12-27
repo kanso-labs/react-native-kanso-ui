@@ -107,6 +107,22 @@ async function coolDown() {
   await view.unmount()
 }
 
+function disabled(
+  isDisabled: boolean,
+  onOpenChange?: TooltipProps['onOpenChange'],
+) {
+  return withScope(
+    <Tooltip
+      isDisabled={isDisabled}
+      label="Supporting text"
+      onOpenChange={onOpenChange}
+      testID="tooltip"
+    >
+      <Button testID="trigger">Label</Button>
+    </Tooltip>,
+  )
+}
+
 // A tooltip whose open state the call site holds, opened from a press on
 // something other than its trigger.
 function Held() {
@@ -517,7 +533,60 @@ describe('Tooltip', () => {
     })
   })
 
+  describe('disabled', () => {
+    it('goes if it was open, and stays gone', async () => {
+      await render(disabled(false))
+      await fireEvent(trigger(), 'hoverIn')
+      await advance(2000)
+      await laidOut()
+      expect(shown()).toBe(true)
+
+      await screen.rerender(disabled(true))
+      await advance(1000)
+      expect(shown()).toBe(false)
+
+      await fireEvent(trigger(), 'hoverOut')
+      await screen.rerender(disabled(false))
+      await advance(2000)
+      expect(shown()).toBe(false)
+    })
+
+    it('stays gone if it was still waiting to open', async () => {
+      const onOpenChange = jest.fn()
+      await render(disabled(false, onOpenChange))
+      await fireEvent(trigger(), 'hoverIn')
+      await advance(200)
+      await screen.rerender(disabled(true, onOpenChange))
+      await fireEvent(trigger(), 'hoverOut')
+      await advance(2000)
+      await screen.rerender(disabled(false, onOpenChange))
+      await advance(2000)
+
+      expect(shown()).toBe(false)
+      expect(onOpenChange).not.toHaveBeenCalled()
+    })
+
+    it('is not drawn though it is told to be open', async () => {
+      const onOpenChange = jest.fn()
+      await renderTooltip({ isDisabled: true, isOpen: true, onOpenChange })
+      await advance(2000)
+
+      expect(shown()).toBe(false)
+      expect(onOpenChange).toHaveBeenCalledTimes(1)
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+    })
+  })
+
   describe('placement', () => {
+    it('sits by a trigger it was disabled around at first', async () => {
+      await render(disabled(true))
+      await screen.rerender(disabled(false))
+      await fireEvent(trigger(), 'longPress')
+      await laidOut()
+
+      expect(styleOf(surface())).toMatchObject({ left: 150, top: 344 })
+    })
+
     it("sits below its trigger, centred on it, Kanso's 4dp away", async () => {
       await renderTooltip({ defaultOpen: true })
       await laidOut()

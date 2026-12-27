@@ -12,7 +12,7 @@ import type {
 import type { AnimatedStyle } from 'react-native-reanimated'
 import type { Edge } from 'react-native-safe-area-context'
 
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import {
   Platform,
   Text as RNText,
@@ -21,28 +21,37 @@ import {
   View,
 } from 'react-native'
 import Animated, {
+  Easing,
   useAnimatedReaction,
   useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withTiming,
 } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 
+import type { ButtonLabels } from '../../button/slots'
 import type { IconStyle, KansoIconStep } from '../../glyphs/icon-style'
 import type { AppBarCollapse } from '../../hooks/useAppBarCollapse'
 import type { ResolvedTheme } from '../../theme/scope'
 import type { TypeRole } from '../../typography/roles'
 
+import { ButtonLabelsContext } from '../../button/slots'
 import { warnDeprecated, warnIgnored } from '../../deprecation'
+import { domElementOf } from '../../dom-element'
 import { useForcedColors } from '../../field/contrast'
 import { IconStyleContext } from '../../glyphs/icon-style'
 import { COLLAPSED_BLOCK_SIZE } from '../../hooks/useAppBarScroll'
-import { spokenTextOf, textOf } from '../../plain-text'
+import { useReducedMotion, useReduceMotion } from '../../motion'
+import { spokenTextOf, textOf, wordsOf } from '../../plain-text'
 import { TARGET_SIZE } from '../../press'
 import { hasContent } from '../../row'
 import { SafeArea } from '../../safe-area'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 import { useTypeRole } from '../../typography/roles'
-import { useFit } from './fit'
+import { useFit, useRoom } from './fit'
+import { isTightFor, Reach, useLabels, useLabelWidths } from './labels'
 
 // Kanso's app bar, from its AppBar page and the `k-topbar` and `k-pagehead`
 // classes, keeping Material Design's flexible bars' collapse, as kanso-ui's
@@ -89,6 +98,8 @@ import { useFit } from './fit'
 //   opacities adding to one, so a bar resting anywhere else shows one
 //   headline at full strength. Compose fades both over the whole collapse,
 //   which leaves a stretch where neither can be read.
+// - A button in `trailing` may give up its label as that fade begins, for the
+//   room the row's headline needs: `collapsesLabel` in Button, and labels.tsx.
 // - The row has room for one line beside the slots, so `collapsedHeadline`
 //   can say something shorter there. Compose's two-row bar takes its title per
 //   state for the same reason, and iOS keeps a `largeTitle` beside its
@@ -357,6 +368,13 @@ const WHOLE = 0
 const KICKER_GONE = 1
 const HANDED = 2
 
+// The buttons that give up their label: there are none, there are some, or the
+// row has no room for the labels at any offset. Told by twos, with one more once
+// the bar has collapsed far enough for the labels to go.
+const UNLABELLED = 0
+const LABELLED = 2
+const TIGHT = 4
+
 const stylesOf = themedStyles(({ colors, sizing, spacing }) =>
   StyleSheet.create({
     // Kanso's date line: `t-label` at its medium weight, in `ink-muted`.
@@ -602,7 +620,9 @@ type AppBarProps = Omit<ViewProps, 'children'> & {
   readonly subtitle?: ReactNode
   /**
    * Actions, at the far end, usually icon buttons. An icon here takes `ink`
-   * and a 24dp size through `useIconStyle()`.
+   * and a 24dp size through `useIconStyle()`. A `Button` with an `icon` and
+   * `collapsesLabel` is that icon alone while the bar is collapsed, and has its
+   * label again as it opens.
    */
   readonly trailing?: ReactNode
   /**
@@ -738,11 +758,30 @@ function AppBar({
     (showsKicker
       ? theme.typography.tLabelLineHeight + theme.spacing.kanso2xs
       : 0)
+  // A bar told it is collapsed changes at once, its buttons' labels with it.
+  const middle = useRef<ComponentRef<typeof View>>(null)
+  const widths = useLabelWidths()
+  const room = useRoom(middle, widths.total, widths.total > 0)
+  const open = useSharedValue(1)
+  const { context, some } = useLabels({
+    collapses: size !== 'sm',
+    isPast: collapsed,
+    moves: false,
+    open,
+    room,
+    widths,
+  })
   const leadingSlot = hasLeading ? (
     <Slot color={theme.colors.ink}>{leading}</Slot>
   ) : null
   const trailingSlot = hasTrailing ? (
-    <Slot color={theme.colors.ink}>{trailing}</Slot>
+    <Trailing
+      color={theme.colors.ink}
+      labels={context}
+      total={some ? widths.total : 0}
+    >
+      {trailing}
+    </Trailing>
   ) : null
 
   if (follows !== undefined) {
@@ -818,7 +857,7 @@ function AppBar({
               })}
             >
               {leadingSlot}
-              <View style={styles.gap} />
+              <View onLayout={room.onLayout} ref={middle} style={styles.gap} />
               {trailingSlot}
             </View>
             <View
@@ -839,7 +878,9 @@ function AppBar({
             })}
           >
             {leadingSlot}
-            <View style={own.text}>{words}</View>
+            <View onLayout={room.onLayout} ref={middle} style={own.text}>
+              {words}
+            </View>
             {trailingSlot}
           </View>
         )}
@@ -953,6 +994,84 @@ function CollapsingBar({
   )
   const kickerLeaves = kicker === null ? middle : kickerEnd
 
+  const rowWords = useRef<HostInstance | null>(null)
+  // The labels go as the headlines start to change over.
+  const [isPast, setIsPast] = useState(
+    () => collapsedBy(initialOffset, head) > from,
+  )
+  // The same on the UI thread, whether or not there is a label to go. A bar
+  // without one renders nothing for it, so a button that arrives later, in a bar
+  // already collapsed, has it read as it is measured.
+  const past = useSharedValue(isPast)
+  const readPast = useCallback(() => {
+    setIsPast(past.get())
+  }, [past])
+  const widths = useLabelWidths(readPast)
+  const shortens =
+    hasHead && hasContent(headline) && hasContent(collapsedHeadline)
+  const room = useRoom(rowWords, widths.total, shortens || widths.total > 0)
+  const open = useSharedValue(isPast ? 0 : 1)
+  // How much of the row's headline the labels leave to be seen: none until they
+  // have gone, and all of it in a bar without any.
+  const cleared = useSharedValue(isPast ? 1 : 0)
+  const isTight = isTightFor(widths.total, room)
+  const { context, some } = useLabels({
+    collapses: hasHead,
+    isPast,
+    moves: true,
+    open,
+    room,
+    widths,
+  })
+  const reduced = useReducedMotion()
+  const reduceMotion = useReduceMotion()
+  const { durationMedium1, durationShort2, easingEmphasized, easingStandard } =
+    theme.motion
+  const going = {
+    duration: durationMedium1,
+    easing: Easing.bezier(...easingEmphasized),
+    reduceMotion,
+  }
+  const coming = {
+    duration: durationShort2,
+    easing: Easing.bezier(...easingStandard),
+    reduceMotion,
+  }
+  useAnimatedReaction(
+    () => {
+      'worklet'
+      const kind = !some || !hasHead ? UNLABELLED : isTight ? TIGHT : LABELLED
+      return kind + (collapsedBy(offset.get(), head) > from ? 1 : 0)
+    },
+    (now, before) => {
+      'worklet'
+      if (now === before) {
+        return
+      }
+      const isNowPast = now % 2 === 1
+      const gone = isNowPast || now >= TIGHT
+      // The first form the bar takes, and one its room gives it, move nothing.
+      const still =
+        reduced ||
+        before === null ||
+        Math.min(before, now) < LABELLED ||
+        Math.max(before, now) >= TIGHT
+      past.set(isNowPast)
+      if (still) {
+        open.set(gone ? 0 : 1)
+        cleared.set(gone ? 1 : 0)
+      } else {
+        open.set(withTiming(gone ? 0 : 1, going))
+        cleared.set(
+          gone ? withDelay(durationMedium1, withTiming(1, coming)) : 0,
+        )
+      }
+      if (now >= LABELLED) {
+        scheduleOnRN(setIsPast, isNowPast)
+      }
+    },
+  )
+
   const [left, setLeft] = useState(() =>
     leftAt(collapsedBy(initialOffset, head), kickerLeaves, middle),
   )
@@ -973,7 +1092,6 @@ function CollapsingBar({
     },
   )
 
-  const rowWords = useRef<HostInstance | null>(null)
   const headWords = useRef<HostInstance | null>(null)
   // On every render, since a bar that changes size draws its head's anew.
   useLayoutEffect(() => {
@@ -982,13 +1100,11 @@ function CollapsingBar({
   })
 
   const words = touchesOn(isPlain(headline) && isPlain(subtitle))
-  const shortens =
-    hasHead && hasContent(headline) && hasContent(collapsedHeadline)
   const { labelSmallSize, tBodySmallSize, tSectionSize } = theme.typography
-  const { isTooWide, onRoomLayout, onWordsLayout, share, wordsRef } = useFit({
+  const { isTooWide, onWordsLayout, share, wordsRef } = useFit({
     fits: shortens,
     least: labelSmallSize / tSectionSize,
-    roomRef: rowWords,
+    room,
   })
   const fits = shortens && !isTooWide
   const shorter = fits ? collapsedHeadline : collapsedHeadlineFallback
@@ -1020,9 +1136,12 @@ function CollapsingBar({
   })
   const small = useAnimatedStyle(() => {
     'worklet'
-    return {
-      opacity: hasHead ? through(collapsedBy(offset.get(), head), from, to) : 1,
+    if (!hasHead) {
+      return { opacity: 1 }
     }
+    const shown = through(collapsedBy(offset.get(), head), from, to)
+    const seen = !some || isTight ? 1 : open.get() > 0 ? 0 : cleared.get()
+    return { opacity: shown * seen }
   })
   const kickerFade = useAnimatedStyle(() => {
     'worklet'
@@ -1109,7 +1228,7 @@ function CollapsingBar({
             ) : null}
             <Animated.View
               {...(inRow ? null : HIDDEN)}
-              onLayout={onRoomLayout}
+              onLayout={room.onLayout}
               pointerEvents={inRow ? rowTouches : 'none'}
               ref={rowWords}
               style={composeStyles<AnimatedStyle<ViewStyle>>(own.text, small)}
@@ -1170,7 +1289,13 @@ function CollapsingBar({
               ) : null}
             </Animated.View>
             {hasTrailing ? (
-              <Slot color={theme.colors.ink}>{trailing}</Slot>
+              <Trailing
+                color={theme.colors.ink}
+                labels={context}
+                total={some ? widths.total : 0}
+              >
+                {trailing}
+              </Trailing>
             ) : null}
           </View>
         </View>
@@ -1272,14 +1397,7 @@ function drawnTo(
     if (first !== undefined && first.height > 0) {
       reportLine(first.height)
     }
-    // On one line, and without the character that stands for a view.
-    const words = lines
-      .map((line) => line.text)
-      .join('')
-      .replaceAll('\uFFFC', ' ')
-      .replaceAll(/\s+/gu, ' ')
-      .trim()
-    reportWords(words === '' ? undefined : words)
+    reportWords(wordsOf(lines))
   }
 }
 
@@ -1300,13 +1418,9 @@ function edgePadding(
 
 // The element in `node` that has the page's focus, on the web.
 function focusIn(node: unknown): HTMLElement | undefined {
-  if (typeof HTMLElement === 'undefined' || !(node instanceof HTMLElement)) {
-    return undefined
-  }
-  const { activeElement } = node.ownerDocument
-  return activeElement instanceof HTMLElement && node.contains(activeElement)
-    ? activeElement
-    : undefined
+  const element = domElementOf(node)
+  const active = domElementOf(element?.ownerDocument.activeElement)
+  return element?.contains(active ?? null) === true ? active : undefined
 }
 
 // A view's height as it is committed, or 0 where it has no DOM API to ask.
@@ -1446,10 +1560,11 @@ function Line({
 }
 
 // React Native Web hands no element `inert`, so it is set on the element a
-// ref holds. Nothing on native is an `HTMLElement`.
+// ref holds.
 function setInert(node: HostInstance | null, inert: boolean) {
-  if (typeof HTMLElement !== 'undefined' && node instanceof HTMLElement) {
-    node.inert = inert
+  const element = domElementOf(node)
+  if (element !== undefined) {
+    element.inert = inert
   }
 }
 
@@ -1556,6 +1671,37 @@ function topTo(report: (top: number) => void) {
 // screen reader's finger there finds nothing in a view that says so.
 function touchesOn(plain: boolean): 'box-none' | 'none' {
   return plain && Platform.OS !== 'android' ? 'none' : 'box-none'
+}
+
+// The trailing slot, whose buttons may give up their labels; see labels.tsx.
+function Trailing({
+  children,
+  color,
+  labels,
+  total,
+}: SlotProps & {
+  readonly labels: ButtonLabels
+  /** The labels' widths together, in dp. */
+  readonly total: number
+}) {
+  const { spacing } = useTheme()
+
+  return (
+    <>
+      {total > 0 && labels.collapses ? (
+        <Reach
+          at={labels.at}
+          gap={spacing.kansoXs}
+          key={`${total} ${labels.at}`}
+          open={labels.open}
+          total={total}
+        />
+      ) : null}
+      <ButtonLabelsContext value={labels}>
+        <Slot color={color}>{children}</Slot>
+      </ButtonLabelsContext>
+    </>
+  )
 }
 
 export { AppBar }

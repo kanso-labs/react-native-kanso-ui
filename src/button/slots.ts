@@ -1,7 +1,41 @@
-import type { RefObject } from 'react'
+import type { ReactElement, Ref, RefObject } from 'react'
 import type { GestureResponderEvent, HostInstance } from 'react-native'
+import type { SharedValue } from 'react-native-reanimated'
 
 import { createContext } from 'react'
+
+/**
+ * What an AppBar tells the buttons in its trailing slot that give up their
+ * label while it is collapsed: `collapsesLabel` in Button.
+ */
+type ButtonLabels = {
+  /**
+   * How much of the labels shows where nothing moves it, 0 or 1, and `null`
+   * where `open` says.
+   */
+  readonly at: null | number
+  /** Whether the bar is one that collapses; in another a label stays. */
+  readonly collapses: boolean
+  /** Whether the buttons are their icons alone, or on their way to it. */
+  readonly isCollapsed: boolean
+  /**
+   * Puts a button in the tooltip that shows its name while its label is gone,
+   * and in one that never opens while it has its label or without a name, so it
+   * stays the same element. The bar brings it, since a Button elsewhere has no
+   * use for its weight.
+   */
+  readonly name: (
+    button: ReactElement,
+    name: string | undefined,
+    isIcon: boolean,
+  ) => ReactElement
+  /** How much of the labels shows, from 1 to 0, on the UI thread. */
+  readonly open: SharedValue<number>
+  /** Tells the bar how much width a label takes, in dp, and 0 as it goes. */
+  readonly register: (id: string, width: number) => void
+  /** What `open` was at rest as the labels were last measured. */
+  readonly rest: number
+}
 
 /**
  * What a button does past its own press when it sits in an overlay's trigger
@@ -97,11 +131,12 @@ type ButtonTooltip = {
   readonly hint?: string | undefined
   readonly onHoverIn?: (() => void) | undefined
   readonly onHoverOut?: (() => void) | undefined
-  readonly onLongPress: () => void
+  /** Left out by a tooltip that is disabled, which only keeps the node. */
+  readonly onLongPress?: (() => void) | undefined
   readonly onPressIn?: (() => void) | undefined
-  readonly onPressOut: () => void
+  readonly onPressOut?: (() => void) | undefined
   /** Where the button's node is kept, for the tooltip to be placed against. */
-  readonly ref: RefObject<HostInstance | null>
+  readonly ref: Ref<HostInstance>
 }
 
 /**
@@ -118,18 +153,21 @@ type CriticalActions = {
   readonly mark: (node: HostInstance, critical: boolean) => () => void
 }
 
+const ButtonLabelsContext = createContext<ButtonLabels | null>(null)
 const ButtonSlotContext = createContext<ButtonSlots | null>(null)
 const ButtonStylesContext = createContext<ButtonStyles | null>(null)
 const ButtonTooltipContext = createContext<ButtonTooltip | null>(null)
 const CriticalActionsContext = createContext<CriticalActions | null>(null)
 
 export {
+  ButtonLabelsContext,
   ButtonSlotContext,
   ButtonStylesContext,
   ButtonTooltipContext,
   CriticalActionsContext,
 }
 export type {
+  ButtonLabels,
   ButtonSlots,
   ButtonSlotTrigger,
   ButtonStyles,
