@@ -277,7 +277,6 @@ const styles = StyleSheet.create({
   },
   measureRoom: {
     alignItems: 'flex-start',
-    height: 10_000,
     width: 10_000,
   },
   // The row's safe area, drawn over the head's words, which slide under it.
