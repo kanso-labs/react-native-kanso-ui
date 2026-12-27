@@ -12,7 +12,9 @@ import type { AppBarProps } from '../components/app-bar'
 
 import { AppBar } from '../components/app-bar'
 import * as stories from '../components/app-bar/index.stories'
+import { Button } from '../components/button'
 import { Link } from '../components/link'
+import { PlusGlyph } from '../glyphs'
 import { chromiumNameOf } from '../testing/chromium'
 import { ThemeScope } from '../theme-scope'
 import { useAppBarCollapse } from './useAppBarCollapse'
@@ -80,6 +82,20 @@ function clear() {
   }
 }
 
+const ACTION = (
+  <Button collapsesLabel icon={<PlusGlyph />} testID="action">
+    Add item
+  </Button>
+)
+const LONG_ACTION = (
+  <Button collapsesLabel icon={<PlusGlyph />} testID="action">
+    Add another item to this list
+  </Button>
+)
+const LABELLED = { trailing: ACTION }
+const LEFT_TO_RIGHT = { dir: 'ltr' }
+const RIGHT_TO_LEFT = { dir: 'rtl' }
+
 // A headline that changes its words with no render of the bar.
 function Counting() {
   const [count, setCount] = useState(1)
@@ -138,6 +154,22 @@ function headingInRow() {
     throw new TypeError('expected a heading in the row')
   }
   return heading
+}
+
+// The button in the trailing slot, and the room beside it.
+function laidOut() {
+  const button = boxOf('action')
+  const room = boxOf('app-bar-small')
+  const isStart = button.left < room.left
+  return {
+    button: button.width,
+    // The edge of the button that is the row's own end.
+    end: isStart ? button.left : button.right,
+    gap: isStart ? room.left - button.right : button.left - room.right,
+    height: button.height,
+    label: boxOf('button-label-box').width,
+    room: { left: room.left, width: room.width },
+  }
 }
 
 function linkInRow() {
@@ -450,6 +482,64 @@ describe('a bar that collapses with the scroll', () => {
     expect(heading.firstElementChild?.textContent).toBe('Overall it holds…')
     expect(getComputedStyle(heading).fontSize).toBe('22px')
     expect(await nameInRow()).toBe('Overall it holds US$ 1,234,567.89')
+  })
+
+  it.each([
+    { direction: LEFT_TO_RIGHT, id: 'app-bar-label', name: 'left to right' },
+    {
+      direction: RIGHT_TO_LEFT,
+      id: 'app-bar-label-rtl',
+      name: 'right to left',
+    },
+  ])(
+    'draws a button as its icon, and leaves the headline’s room as it was, $name',
+    async ({ direction, id }) => {
+      await mountedAs(
+        id,
+        <View {...direction}>
+          <Screen bar={LABELLED} content={2000} />
+        </View>,
+      )
+      const action = elementOf('action')
+      action.id = 'app-bar-action'
+      action.focus({ preventScroll: true })
+      const open = laidOut()
+      expect(open.label).toBeGreaterThan(20)
+      expect(open.button).toBeGreaterThan(open.height + open.label)
+
+      await scrollTo(700)
+      const collapsed = laidOut()
+
+      expect(collapsed.button).toBeCloseTo(collapsed.height, 0)
+      expect(collapsed.label).toBe(0)
+      expect(collapsed.room).toEqual(open.room)
+      expect(collapsed.end).toBeCloseTo(open.end, 0)
+      expect(collapsed.gap).toBeGreaterThanOrEqual(0)
+      expect(document.activeElement).toBe(action)
+      expect(elementOf('action')).toBe(action)
+      expect(await chromiumNameOf(action.id, 'id')).toBe('Add item')
+
+      await scrollTo(0)
+      expect(laidOut()).toEqual(open)
+    },
+  )
+
+  it('leaves a button its icon where the row has no room for the label', async () => {
+    await mounted('app-bar-label-plain', {
+      bar: { contentMaxInlineSize: 150 },
+      content: 2000,
+    })
+    const { foot } = measure()
+    clear()
+
+    await mounted('app-bar-label-tight', {
+      bar: { contentMaxInlineSize: 150, trailing: LONG_ACTION },
+      content: 2000,
+    })
+
+    expect(laidOut().label).toBe(0)
+    expect(laidOut().button).toBeCloseTo(laidOut().height, 0)
+    expect(measure().foot).toBe(foot)
   })
 
   it('follows the words of a headline that changes them itself', async () => {
