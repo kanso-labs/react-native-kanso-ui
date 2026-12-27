@@ -42,6 +42,7 @@ import { SafeArea } from '../../safe-area'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
 import { useTypeRole } from '../../typography/roles'
+import { useFit } from './fit'
 
 // Kanso's app bar, from its AppBar page and the `k-topbar` and `k-pagehead`
 // classes, keeping Material Design's flexible bars' collapse, as kanso-ui's
@@ -91,7 +92,10 @@ import { useTypeRole } from '../../typography/roles'
 // - The row has room for one line beside the slots, so `collapsedHeadline`
 //   can say something shorter there. Compose's two-row bar takes its title per
 //   state for the same reason, and iOS keeps a `largeTitle` beside its
-//   `title`. The heading keeps the full headline's name.
+//   `title`. The heading keeps the full headline's name. Those words are
+//   set smaller where the room is too narrow for them, down to the library's
+//   smallest type, and where they do not fit even then the row shows
+//   `collapsedHeadlineFallback`, or the headline: src/components/app-bar/fit.ts.
 // - The row's headline and subtitle grow no further than `ROW_TEXT_SCALE`
 //   with the device's text size; the head, a scroll away, has them at the full size.
 // - A screen reader finds one of the two, the head's until the middle of that
@@ -256,6 +260,26 @@ const styles = StyleSheet.create({
   kickerRowCenter: {
     justifyContent: 'center',
   },
+  // A copy of the short headline to be measured, in a box of no size that
+  // cuts it off, and a room in it that no words fill, so they are as wide as
+  // they are at their own size.
+  measure: {
+    height: 0,
+    opacity: 0,
+    overflow: 'hidden',
+    pointerEvents: 'none',
+    position: 'absolute',
+    start: 0,
+    top: 0,
+    // Out of a selection too, which would copy it after the words shown.
+    userSelect: 'none',
+    width: 0,
+  },
+  measureRoom: {
+    alignItems: 'flex-start',
+    height: 10_000,
+    width: 10_000,
+  },
   // The row's safe area, drawn over the head's words, which slide under it.
   over: {
     pointerEvents: 'box-none',
@@ -302,6 +326,13 @@ const COLLAPSING_AREA = [styles.safeArea, styles.shown]
 // which takes them from the keyboard as well, and which a browser does not
 // refuse over a control that holds the focus.
 const HIDDEN = Platform.OS === 'web' ? null : ({ 'aria-hidden': true } as const)
+
+// The copy to be measured, which nobody reads on any platform.
+const UNREAD = {
+  accessibilityElementsHidden: true,
+  'aria-hidden': true,
+  importantForAccessibility: 'no-hide-descendants',
+} as const
 
 // Text a screen reader reads and nobody sees, on the web alone: a dp square at
 // the start of its line, clipped away. React Native's types name no
@@ -423,7 +454,7 @@ type AppBarProps = Omit<ViewProps, 'children'> & {
    *
    * Collapsed, the headline and the subtitle are a line each, cut with an
    * ellipsis; a screen reader still reads the whole headline.
-   * `collapsedHeadline` says something shorter there.
+   * `collapsedHeadline` says something shorter there, and is never cut.
    *
    * Collapsed, the two grow with the device's text size up to 1.4 times.
    * Nothing is lost at 200%, since the page head, at the top of the page, has
@@ -459,10 +490,27 @@ type AppBarProps = Omit<ViewProps, 'children'> & {
    * link's own words, and on the web, where these words are hidden from it,
    * one would still take the keyboard's focus.
    *
+   * It is never cut. Where the room between the slots is too narrow it is set
+   * smaller, and the subtitle in the same proportion, down to `label-small`,
+   * the library's smallest type, which grows with the device's text size as
+   * the line does. Where it does not fit even then the bar shows
+   * `collapsedHeadlineFallback`, or `headline`, and it comes back once there
+   * is room. To know, the bar renders it twice, once to be measured, out of
+   * sight and of a screen reader's reach, so an element here has its effects
+   * and refs twice.
+   *
    * Only for a bar with `collapse` and a page head, and a `headline`. Without
    * it the collapsed bar shows `headline`.
    */
   readonly collapsedHeadline?: ReactNode
+  /**
+   * What stands in place of a `collapsedHeadline` that does not fit even at
+   * the smallest size, cut with an ellipsis where it is too long itself.
+   * Without it that is `headline`, whose end the line cuts: give this where
+   * the cut could fall inside a figure and leave another figure, as the words
+   * before it alone. A screen reader still reads the full `headline`.
+   */
+  readonly collapsedHeadlineFallback?: ReactNode
   /**
    * Where the bar's content starts on each edge, in dp: the headline where
    * nothing comes before it, and the leading icon's glyph where something
@@ -573,6 +621,7 @@ type CollapsingBarProps = Omit<ViewProps, 'children'> &
   Pick<
     AppBarProps,
     | 'collapsedHeadline'
+    | 'collapsedHeadlineFallback'
     | 'contentMaxInlineSize'
     | 'headline'
     | 'headlineRef'
@@ -628,6 +677,7 @@ function AppBar({
   collapse: follows,
   collapsed = false,
   collapsedHeadline,
+  collapsedHeadlineFallback,
   contentInset,
   contentMaxInlineSize,
   headline,
@@ -703,6 +753,7 @@ function AppBar({
         centred={centred}
         collapse={follows}
         collapsedHeadline={collapsedHeadline}
+        collapsedHeadlineFallback={collapsedHeadlineFallback}
         contentMaxInlineSize={contentMaxInlineSize}
         headline={headline}
         headlineRef={headlineRef}
@@ -821,6 +872,7 @@ function CollapsingBar({
   centred,
   collapse,
   collapsedHeadline,
+  collapsedHeadlineFallback,
   contentMaxInlineSize,
   headline,
   headlineRef,
@@ -931,8 +983,18 @@ function CollapsingBar({
   })
 
   const words = touchesOn(isPlain(headline) && isPlain(subtitle))
-  const short = hasHead && hasContent(collapsedHeadline)
-  const rowHeadline = short ? collapsedHeadline : headline
+  const shortens =
+    hasHead && hasContent(headline) && hasContent(collapsedHeadline)
+  const { labelSmallSize, tBodySmallSize, tSectionSize } = theme.typography
+  const { isTooWide, onRoomLayout, onWordsLayout, share, wordsRef } = useFit({
+    fits: shortens,
+    least: labelSmallSize / tSectionSize,
+    roomRef: rowWords,
+  })
+  const fits = shortens && !isTooWide
+  const shorter = fits ? collapsedHeadline : collapsedHeadlineFallback
+  const short = shortens && hasContent(shorter)
+  const rowHeadline = short ? shorter : headline
   const rowTouches = touchesOn(isPlain(rowHeadline) && isPlain(subtitle))
   // On native the shorter headline is named by the words the head draws, and
   // by those that can be read off the prop until the first are drawn. On the
@@ -1048,6 +1110,7 @@ function CollapsingBar({
             ) : null}
             <Animated.View
               {...(inRow ? null : HIDDEN)}
+              onLayout={onRoomLayout}
               pointerEvents={inRow ? rowTouches : 'none'}
               ref={rowWords}
               style={composeStyles<AnimatedStyle<ViewStyle>>(own.text, small)}
@@ -1057,15 +1120,17 @@ function CollapsingBar({
                 <Line
                   centred={centred}
                   heading
+                  keepsWhole={fits}
                   label={fullName}
                   maxScale={hasHead ? ROW_TEXT_SCALE : undefined}
                   numberOfLines={hasHead ? 1 : undefined}
                   ref={inRow ? headlineRef : undefined}
                   role="tSection"
+                  size={fits && share < 1 ? tSectionSize * share : undefined}
                   style={own.line}
                 >
                   {short && web ? (
-                    <Shortened whole={headline}>{collapsedHeadline}</Shortened>
+                    <Shortened whole={headline}>{shorter}</Shortened>
                   ) : (
                     rowHeadline
                   )}
@@ -1077,10 +1142,32 @@ function CollapsingBar({
                   maxScale={hasHead ? ROW_TEXT_SCALE : undefined}
                   numberOfLines={hasHead ? 1 : undefined}
                   role="tBodySmall"
+                  size={
+                    fits && share < 1
+                      ? Math.max(tBodySmallSize * share, labelSmallSize)
+                      : undefined
+                  }
                   style={own.subtitle}
                 >
                   {subtitle}
                 </Line>
+              ) : null}
+              {shortens ? (
+                <View {...UNREAD} style={styles.measure}>
+                  <View style={styles.measureRoom}>
+                    <Line
+                      centred={false}
+                      maxScale={ROW_TEXT_SCALE}
+                      onLayout={onWordsLayout}
+                      ref={wordsRef}
+                      role="tSection"
+                      style={own.line}
+                      testID="app-bar-measure"
+                    >
+                      {collapsedHeadline}
+                    </Line>
+                  </View>
+                </View>
               ) : null}
             </Animated.View>
             {hasTrailing ? (
@@ -1303,34 +1390,46 @@ function Line({
   centred,
   children,
   heading = false,
+  keepsWhole,
   label,
   maxScale,
   numberOfLines,
+  onLayout,
   onTextLayout,
   ref,
   role,
+  size,
   style,
+  testID,
 }: {
   readonly centred: boolean
   readonly children: ReactNode
   readonly heading?: boolean
+  /** Whether native shrinks the words rather than cut them. */
+  readonly keepsWhole?: boolean
   /** What a screen reader says in place of the words drawn. */
   readonly label?: string
   /** How far the OS text size grows it; all the way without one. */
   readonly maxScale?: number
   readonly numberOfLines?: number
+  readonly onLayout?: (event: LayoutChangeEvent) => void
   readonly onTextLayout?: (event: TextLayoutEvent) => void
   readonly ref?: Ref<ComponentRef<typeof NativeText>>
   readonly role: TypeRole
+  /** The type's size in place of the role's, on the role's own line. */
+  readonly size?: number
   readonly style: TextStyle
+  readonly testID?: string
 }) {
   const type = useTypeRole(role)
 
   return (
     <RNText
+      adjustsFontSizeToFit={Platform.OS === 'web' ? undefined : keepsWhole}
       aria-label={label}
       maxFontSizeMultiplier={maxScale}
       numberOfLines={numberOfLines}
+      onLayout={onLayout}
       onTextLayout={onTextLayout}
       ref={ref}
       role={heading ? 'heading' : undefined}
@@ -1338,7 +1437,9 @@ function Line({
         type,
         style,
         centred ? styles.center : null,
+        size === undefined ? null : { fontSize: size },
       )}
+      testID={testID}
     >
       {children}
     </RNText>

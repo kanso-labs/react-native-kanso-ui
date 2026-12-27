@@ -1688,6 +1688,14 @@ const { bar, contentInset, scrollView } = useAppBarCollapse()
   `headline`, a component's words included, so leave out of it only what can
   wait for the top of the screen. On the web a link in `headline` still takes
   the keyboard's focus, and the bar shows the whole headline while it does.
+- **`collapsedHeadline` is never cut**, since a figure without its last digits
+  reads as another figure. Where the room between the slots is too narrow it is
+  set smaller, and the subtitle with it, down to `label-small`, the library's
+  smallest type, which grows with the device's text size as the line does. Where
+  it does not fit even then the bar shows `headline`, cut at its end as any
+  title is. Give `collapsedHeadlineFallback` where that cut could fall inside a
+  figure too, such as the words before it: `"You have…"`. It is rendered twice,
+  once out of sight to be measured, so an element there has its effects twice.
 - **The collapsed headline and subtitle grow up to 1.4 times** with the device's
   text size, so a figure such as `$1,245.32` or `US$ 1,245.32` stays whole
   beside Back and two actions in a 360dp window. The page head, at the top of

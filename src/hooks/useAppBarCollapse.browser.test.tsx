@@ -65,15 +65,19 @@ const runApplication = AppRegistry.runApplication.bind(
 ) => Mounted['root']
 
 afterEach(() => {
-  for (const { container, root } of drawn.splice(0)) {
-    root?.unmount()
-    container.remove()
-  }
+  clear()
   vi.restoreAllMocks()
 })
 
 function boxOf(id: string) {
   return elementOf(id).getBoundingClientRect()
+}
+
+function clear() {
+  for (const { container, root } of drawn.splice(0)) {
+    root?.unmount()
+    container.remove()
+  }
 }
 
 // A headline that changes its words with no render of the bar.
@@ -128,6 +132,14 @@ async function frames(count: number): Promise<void> {
   await frames(count - 1)
 }
 
+function headingInRow() {
+  const heading = elementOf('app-bar-small').querySelector('[role="heading"]')
+  if (!(heading instanceof HTMLElement)) {
+    throw new TypeError('expected a heading in the row')
+  }
+  return heading
+}
+
 function linkInRow() {
   const link = elementOf('app-bar-small').querySelector('[role="link"]')
   if (!(link instanceof HTMLElement)) {
@@ -167,10 +179,7 @@ async function mountedAs(name: string, element: ReactNode) {
 
 // The name Chromium gives the heading in the row.
 async function nameInRow() {
-  const heading = elementOf('app-bar-small').querySelector('[role="heading"]')
-  if (heading === null) {
-    throw new TypeError('expected a heading in the row')
-  }
+  const heading = headingInRow()
   heading.id = 'app-bar-row-heading'
   return chromiumNameOf(heading.id, 'id')
 }
@@ -379,6 +388,51 @@ describe('a bar that collapses with the scroll', () => {
     expect(await nameInRow()).toBe('A headline that holds $1,245.32')
   })
 
+  it('sets a shorter headline to fit its room, or shows the headline', async () => {
+    const bar = {
+      collapsedHeadline: 'US$ 1,234,567.89',
+      headline: 'Overall it holds US$ 1,234,567.89',
+      subtitle: undefined,
+    }
+    await mounted('app-bar-room', { bar, content: 2000 })
+    const { width } = boxOf('app-bar-measure')
+    const margins = SCREEN.width - boxOf('app-bar-small').width
+    const seen: unknown[] = []
+
+    for (const share of [1.1, 0.8, 0.6, 0.45]) {
+      clear()
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one bar at a time
+      await mounted('app-bar-room', {
+        bar: { ...bar, contentMaxInlineSize: margins + width * share },
+        content: 2000,
+      })
+      // oxlint-disable-next-line eslint/no-await-in-loop -- as above
+      await scrollTo(700)
+      const heading = headingInRow()
+      const figure = heading.querySelector('[aria-hidden="true"]')
+      seen.push(
+        figure === null
+          ? heading.textContent
+          : {
+              isWhole:
+                figure.getBoundingClientRect().right <=
+                heading.getBoundingClientRect().right,
+              share: Math.round(
+                (Number.parseFloat(getComputedStyle(heading).fontSize) / 22) *
+                  10,
+              ),
+            },
+      )
+    }
+
+    expect(seen).toEqual([
+      { isWhole: true, share: 10 },
+      { isWhole: true, share: 8 },
+      { isWhole: true, share: 6 },
+      bar.headline,
+    ])
+  })
+
   it('follows the words of a headline that changes them itself', async () => {
     await mounted('app-bar-own-headline', {
       bar: { collapsedHeadline: 'Label', headline: <Counting /> },
@@ -401,7 +455,7 @@ describe('a bar that collapses with the scroll', () => {
       content: 2000,
     })
     await scrollTo(700)
-    const row = elementOf('app-bar-small')
+    const row = headingInRow()
     const link = linkInRow()
     const whole = link.parentElement ?? link
     expect(row.textContent).toBe('LabelHeadline')
