@@ -8,6 +8,7 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated'
 
 import type { ButtonLabels } from './slots'
 
+import { domElementOf } from '../dom-element'
 import { widthOf } from '../press/width'
 import { composeStyles } from '../theme/styles'
 
@@ -74,11 +75,9 @@ function CollapsingLabel({
   })
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- a component in the label can draw other words on any render, and the same ones set nothing
   useLayoutEffect(() => {
-    if (
-      typeof HTMLElement !== 'undefined' &&
-      line.current instanceof HTMLElement
-    ) {
-      onWords?.(line.current.innerText.trim() || undefined)
+    const element = domElementOf(line.current)
+    if (element !== undefined) {
+      onWords?.(textIn(element))
     }
   })
   useLayoutEffect(() => {
@@ -146,6 +145,13 @@ function LabelLead({
 // whole number rounds.
 function settledAt(before: number, next: number): number {
   return Math.abs(before - next) <= 0.5 ? before : next
+}
+
+// The words of the label's first text, past a toggle's copy that holds its bold
+// width.
+function textIn(line: HTMLElement): string | undefined {
+  const text = line.querySelector<HTMLElement>('[dir]') ?? line
+  return text.textContent.trim() || undefined
 }
 
 function widthTo(report: (width: number) => void) {

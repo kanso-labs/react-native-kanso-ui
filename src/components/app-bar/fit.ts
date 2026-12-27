@@ -4,6 +4,7 @@ import type { HostInstance, LayoutChangeEvent, Text } from 'react-native'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Platform } from 'react-native'
 
+import { domElementOf } from '../../dom-element'
 import { widthOf } from '../../press/width'
 
 // Keeps the short headline of a collapsed bar whole in the one line it has,
@@ -85,10 +86,7 @@ function settled(now: number, next: number): number {
 // How much of the short words the web's line shows, 1 where it cuts none of
 // them or shows none, as while the focus is in the whole headline.
 function shownOf(room: HostInstance | null): number {
-  if (typeof HTMLElement === 'undefined' || !(room instanceof HTMLElement)) {
-    return 1
-  }
-  const line = room.firstElementChild
+  const line = domElementOf(room)?.firstElementChild
   return line?.firstElementChild?.getAttribute('aria-hidden') === 'true' &&
     line.scrollWidth > line.clientWidth
     ? line.clientWidth / line.scrollWidth

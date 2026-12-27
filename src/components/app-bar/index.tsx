@@ -38,6 +38,7 @@ import type { TypeRole } from '../../typography/roles'
 
 import { ButtonLabelsContext } from '../../button/slots'
 import { warnDeprecated, warnIgnored } from '../../deprecation'
+import { domElementOf } from '../../dom-element'
 import { useForcedColors } from '../../field/contrast'
 import { IconStyleContext } from '../../glyphs/icon-style'
 import { COLLAPSED_BLOCK_SIZE } from '../../hooks/useAppBarScroll'
@@ -1417,13 +1418,9 @@ function edgePadding(
 
 // The element in `node` that has the page's focus, on the web.
 function focusIn(node: unknown): HTMLElement | undefined {
-  if (typeof HTMLElement === 'undefined' || !(node instanceof HTMLElement)) {
-    return undefined
-  }
-  const { activeElement } = node.ownerDocument
-  return activeElement instanceof HTMLElement && node.contains(activeElement)
-    ? activeElement
-    : undefined
+  const element = domElementOf(node)
+  const active = domElementOf(element?.ownerDocument.activeElement)
+  return element?.contains(active ?? null) === true ? active : undefined
 }
 
 // A view's height as it is committed, or 0 where it has no DOM API to ask.
@@ -1563,10 +1560,11 @@ function Line({
 }
 
 // React Native Web hands no element `inert`, so it is set on the element a
-// ref holds. Nothing on native is an `HTMLElement`.
+// ref holds.
 function setInert(node: HostInstance | null, inert: boolean) {
-  if (typeof HTMLElement !== 'undefined' && node instanceof HTMLElement) {
-    node.inert = inert
+  const element = domElementOf(node)
+  if (element !== undefined) {
+    element.inert = inert
   }
 }
 
