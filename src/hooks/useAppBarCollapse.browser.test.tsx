@@ -433,6 +433,25 @@ describe('a bar that collapses with the scroll', () => {
     ])
   })
 
+  it('cuts the words given for a figure that does not fit', async () => {
+    await mounted('app-bar-fallback', {
+      bar: {
+        collapsedHeadline: 'US$ 1,234,567.89',
+        collapsedHeadlineFallback: 'Overall it holds…',
+        contentMaxInlineSize: 100,
+        headline: 'Overall it holds US$ 1,234,567.89',
+        subtitle: undefined,
+      },
+      content: 2000,
+    })
+    await scrollTo(700)
+    const heading = headingInRow()
+
+    expect(heading.firstElementChild?.textContent).toBe('Overall it holds…')
+    expect(getComputedStyle(heading).fontSize).toBe('22px')
+    expect(await nameInRow()).toBe('Overall it holds US$ 1,234,567.89')
+  })
+
   it('follows the words of a headline that changes them itself', async () => {
     await mounted('app-bar-own-headline', {
       bar: { collapsedHeadline: 'Label', headline: <Counting /> },
