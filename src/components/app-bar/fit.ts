@@ -23,7 +23,10 @@ import { Platform } from 'react-native'
 // stopped at `minimumFontScale` with the words still cut. The line has it as
 // well, with no smallest size: words that change by themselves, or a window
 // that turns, are laid out a frame before their new width is told, and it
-// keeps them whole in that frame. React Native Web has no such prop.
+// keeps them whole in that frame. React Native Web has no such prop, and a
+// browser that rounds the width of each letter draws smaller type wider than
+// its size says, so there the line is asked whether it cuts the words, before
+// it is painted, and gives up a little more for as long as it does.
 
 type Fit = {
   /** Whether the words do not fit at the smallest share. */
@@ -51,7 +54,25 @@ type Widths = { readonly room: number; readonly words: number }
 // before the first paint is a whole number.
 const SPARE = 1
 
+// How much of its size the type gives up at a time where the web's line still
+// cuts the words.
+const TRIM = 0.97
+
 const NO_WIDTHS: Widths = { room: 0, words: 0 }
+
+// Whether the web's line cuts the short words it shows. It shows none while the
+// focus is in the whole headline, or where they are too wide.
+function cutsWords(room: HostInstance | null): boolean {
+  if (typeof HTMLElement === 'undefined' || !(room instanceof HTMLElement)) {
+    return false
+  }
+  const line = room.firstElementChild
+  return (
+    line !== null &&
+    line.firstElementChild?.getAttribute('aria-hidden') === 'true' &&
+    line.scrollWidth > line.clientWidth
+  )
+}
 
 // A width that could not be asked for leaves the one a layout event told.
 function settled(now: number, next: number): number {
@@ -74,11 +95,27 @@ function useFit({ fits, least, roomRef }: FitOptions): Fit {
     }
   })
 
+  // What was given up on the web past what the widths say, for as long as they
+  // are the same.
+  const [trim, setTrim] = useState({ by: 1, room: 0, words: 0 })
+
   // Nothing is known on a server alone, where the web shows the headline until
   // its code runs, rather than a figure that may be cut.
   const { room, words } = widths ?? NO_WIDTHS
+  const trimmed = trim.room === room && trim.words === words ? trim.by : 1
   const share =
-    room === 0 || words + SPARE <= room ? 1 : Math.max(room - SPARE, 0) / words
+    trimmed *
+    (room === 0 || words + SPARE <= room
+      ? 1
+      : Math.max(room - SPARE, 0) / words)
+
+  // It ends, since below the smallest share the line shows other words.
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- any render can change how the line is drawn
+  useLayoutEffect(() => {
+    if (fits && room > 0 && cutsWords(roomRef.current)) {
+      setTrim({ by: trimmed * TRIM, room, words })
+    }
+  })
 
   return {
     isTooWide:
