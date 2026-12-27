@@ -107,6 +107,14 @@ async function coolDown() {
   await view.unmount()
 }
 
+function disabled(isDisabled: boolean) {
+  return withScope(
+    <Tooltip isDisabled={isDisabled} label="Supporting text" testID="tooltip">
+      <Button testID="trigger">Label</Button>
+    </Tooltip>,
+  )
+}
+
 // A tooltip whose open state the call site holds, opened from a press on
 // something other than its trigger.
 function Held() {
@@ -518,6 +526,15 @@ describe('Tooltip', () => {
   })
 
   describe('placement', () => {
+    it('sits by a trigger it was disabled around at first', async () => {
+      await render(disabled(true))
+      await screen.rerender(disabled(false))
+      await fireEvent(trigger(), 'longPress')
+      await laidOut()
+
+      expect(styleOf(surface())).toMatchObject({ left: 150, top: 344 })
+    })
+
     it("sits below its trigger, centred on it, Kanso's 4dp away", async () => {
       await renderTooltip({ defaultOpen: true })
       await laidOut()

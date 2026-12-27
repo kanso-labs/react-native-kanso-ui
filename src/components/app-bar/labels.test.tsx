@@ -17,12 +17,14 @@ import {
   screen,
   within,
 } from '@testing-library/react-native'
+import { Profiler } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import Animated, { getAnimatedStyle } from 'react-native-reanimated'
 
 import type { AppBarProps } from '.'
 
 import { AppBar } from '.'
+import { ButtonStylesContext } from '../../button/slots'
 import { PlusGlyph } from '../../glyphs'
 import { useAppBarCollapse } from '../../hooks/useAppBarCollapse'
 import { ThemeScope } from '../../theme-scope'
@@ -66,6 +68,10 @@ const ACTION = (
   </Button>
 )
 
+const PLAIN = <Button icon={PLUS}>Add item</Button>
+// What a component that draws its own button lays over it.
+const STYLES = { height: 48 }
+
 function button(): TestInstance {
   return screen.getByTestId('action')
 }
@@ -92,6 +98,10 @@ async function lay(testID: string, width: number) {
   await fireEvent(hidden(testID), 'layout', {
     nativeEvent: { layout: { height: 20, width, x: 0, y: 0 } },
   })
+}
+
+function Noun() {
+  return <>{' item'}</>
 }
 
 // How much of the slot the row takes back, its gap put aside.
@@ -333,6 +343,92 @@ describe('a button that collapses its label in an AppBar', () => {
     ).toBe('Add item')
   })
 
+  it.each([
+    [
+      'words and a component',
+      <Button collapsesLabel icon={PLUS} key="mixed" testID="action">
+        Add
+        <Noun />
+      </Button>,
+    ],
+    [
+      'a component, in a toggle',
+      <Button
+        collapsesLabel
+        defaultSelected={false}
+        icon={PLUS}
+        key="toggle"
+        testID="action"
+        variant="tonal"
+      >
+        <Words />
+      </Button>,
+    ],
+  ])('is named by all its label draws, from %s', async (_name, trailing) => {
+    await show({ trailing })
+    const text = hidden('button-label-line')
+      .queryAll((inside) => typeof inside.props.onTextLayout === 'function')
+      .at(0)
+    if (text === undefined) {
+      throw new TypeError('expected a label that tells its words')
+    }
+    await fireEvent(text, 'textLayout', {
+      nativeEvent: { lines: [{ height: 20, text: 'Add item' }] },
+    })
+    await scroll(HEAD)
+    await run(1000)
+
+    expect(
+      button().props['aria-label'] ?? button().props.accessibilityLabel,
+    ).toBe('Add item')
+  })
+
+  it('arrives as its icon in a bar that has collapsed', async () => {
+    await render(<Screen trailing={null} />)
+    await lay('app-bar-small', ROOM)
+    await scroll(HEAD)
+    await run(1000)
+    expect(small()).toBe(1)
+
+    await screen.rerender(<Screen trailing={ACTION} />)
+    await lay('button-label-line', LINE)
+
+    expect(StyleSheet.flatten(hidden('button-label-box').props.style)).toEqual(
+      expect.objectContaining({ opacity: 0, width: 0 }),
+    )
+    await run()
+    expect(label().width).toBe(0)
+    expect(small()).toBe(1)
+  })
+
+  it('gives the row its room back as it leaves the bar', async () => {
+    await show()
+    expect(reach()).toBe(LABELS)
+
+    await screen.rerender(<Screen trailing={null} />)
+    await screen.rerender(<Screen trailing={PLAIN} />)
+
+    expect(
+      screen.queryByTestId('app-bar-reach', { includeHiddenElements: true }),
+    ).toBeNull()
+  })
+
+  it('renders nothing for a width in a bar without one', async () => {
+    const commits = jest.fn()
+    await render(
+      <Profiler id="bar" onRender={commits}>
+        <Screen trailing={null} />
+      </Profiler>,
+    )
+    await run()
+    commits.mockClear()
+
+    await lay('app-bar-small', ROOM)
+    await lay('app-bar-small', ROOM / 2)
+
+    expect(commits).not.toHaveBeenCalled()
+  })
+
   it('has a target of 48dp each way once it is its icon', async () => {
     await show()
     expect(button().props.hitSlop).toMatchObject({ left: 0, top: 4 })
@@ -408,6 +504,13 @@ describe('a button that collapses its label in an AppBar', () => {
       <ButtonGroup aria-label="Actions" key="group">
         {ACTION}
       </ButtonGroup>,
+      {},
+    ],
+    [
+      'a component around it styles it',
+      <ButtonStylesContext key="styled" value={STYLES}>
+        {ACTION}
+      </ButtonStylesContext>,
       {},
     ],
   ])('keeps its label where %s', async (_name, trailing, props) => {

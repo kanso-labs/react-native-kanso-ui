@@ -7,6 +7,7 @@ import { AppRegistry, Text, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { userEvent } from 'vitest/browser'
 
 import type { AppBarProps } from '../components/app-bar'
 
@@ -93,6 +94,13 @@ const LONG_ACTION = (
   </Button>
 )
 const LABELLED = { trailing: ACTION }
+const DRAWN = {
+  trailing: (
+    <Button collapsesLabel icon={<PlusGlyph />} testID="action">
+      <Words />
+    </Button>
+  ),
+}
 const LEFT_TO_RIGHT = { dir: 'ltr' }
 const RIGHT_TO_LEFT = { dir: 'rtl' }
 
@@ -245,6 +253,10 @@ function Screen({ bar: own, content, inset = true }: ScreenProps) {
 // A headline that draws words of its own.
 function Whole() {
   return <Text>A headline that holds $1,245.32</Text>
+}
+
+function Words() {
+  return <>Add item</>
 }
 
 const NONE = { bottom: 0, top: 0 }
@@ -523,6 +535,23 @@ describe('a bar that collapses with the scroll', () => {
       expect(laidOut()).toEqual(open)
     },
   )
+
+  it('shows the words of a component in the tooltip of its icon', async () => {
+    await mounted('app-bar-label-tooltip', { bar: DRAWN, content: 2000 })
+    await scrollTo(700)
+    await userEvent.hover(elementOf('action'))
+
+    await expect
+      .poll(() =>
+        [...document.querySelectorAll('[role="tooltip"], [dir]')].filter(
+          (found) =>
+            found.textContent === 'Add item' &&
+            !elementOf('action').contains(found),
+        ),
+      )
+      .not.toHaveLength(0)
+    await userEvent.unhover(elementOf('action'))
+  })
 
   it('leaves a button its icon where the row has no room for the label', async () => {
     await mounted('app-bar-label-plain', {
