@@ -525,6 +525,35 @@ describe('Tooltip', () => {
     })
   })
 
+  describe('disabled', () => {
+    it('goes if it was open, and stays gone', async () => {
+      await render(disabled(false))
+      await fireEvent(trigger(), 'hoverIn')
+      await advance(2000)
+      await laidOut()
+      expect(shown()).toBe(true)
+
+      await screen.rerender(disabled(true))
+      await advance(1000)
+      expect(shown()).toBe(false)
+
+      await fireEvent(trigger(), 'hoverOut')
+      await screen.rerender(disabled(false))
+      await advance(2000)
+      expect(shown()).toBe(false)
+    })
+
+    it('is not drawn though it is told to be open', async () => {
+      const onOpenChange = jest.fn()
+      await renderTooltip({ isDisabled: true, isOpen: true, onOpenChange })
+      await advance(2000)
+
+      expect(shown()).toBe(false)
+      expect(onOpenChange).toHaveBeenCalledTimes(1)
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+    })
+  })
+
   describe('placement', () => {
     it('sits by a trigger it was disabled around at first', async () => {
       await render(disabled(true))

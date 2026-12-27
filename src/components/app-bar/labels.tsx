@@ -2,7 +2,7 @@ import type { ContextType, ReactElement, ReactNode } from 'react'
 import type { ViewStyle } from 'react-native'
 import type { AnimatedStyle, SharedValue } from 'react-native-reanimated'
 
-import { use, useCallback, useState } from 'react'
+import { use, useCallback, useMemo, useState } from 'react'
 import { StyleSheet } from 'react-native'
 import Animated, { useAnimatedStyle } from 'react-native-reanimated'
 
@@ -10,6 +10,7 @@ import type { ButtonLabels } from '../../button/slots'
 import type { Room } from './fit'
 
 import { ButtonTooltipContext } from '../../button/slots'
+import { refsOf } from '../../ref'
 import { composeStyles } from '../../theme/styles'
 import { Tooltip } from '../tooltip'
 
@@ -67,7 +68,8 @@ function isTightFor(total: number, room: Room): boolean {
 }
 
 // A tooltip around the button already, which the call site gives, stays the
-// one that opens.
+// one that opens unless it is disabled. Both keep the button's node, whichever
+// opens, since they can change places.
 function KeepTooltip({
   children,
   value,
@@ -76,26 +78,42 @@ function KeepTooltip({
   readonly value: ContextType<typeof ButtonTooltipContext>
 }) {
   const own = use(ButtonTooltipContext)
-  return (
-    <ButtonTooltipContext value={value ?? own}>{children}</ButtonTooltipContext>
-  )
+  const both = useMemo(() => {
+    const opens = value?.onLongPress === undefined ? own : value
+    return opens === null
+      ? null
+      : { ...opens, ref: refsOf(value?.ref, own?.ref) }
+  }, [own, value])
+  return <ButtonTooltipContext value={both}>{children}</ButtonTooltipContext>
 }
 
-function nameButton(button: ReactElement, name: string | undefined) {
-  return <Named name={name}>{button}</Named>
+function nameButton(
+  button: ReactElement,
+  name: string | undefined,
+  isIcon: boolean,
+) {
+  return (
+    <Named isIcon={isIcon} name={name}>
+      {button}
+    </Named>
+  )
 }
 
 function Named({
   children,
+  isIcon,
   name,
 }: {
   readonly children: ReactNode
+  readonly isIcon: boolean
   readonly name: string | undefined
 }) {
   const around = use(ButtonTooltipContext)
   return (
     <Tooltip
-      isDisabled={name === undefined || around !== null}
+      isDisabled={
+        !isIcon || name === undefined || around?.onLongPress !== undefined
+      }
       label={name ?? ''}
     >
       <KeepTooltip value={around}>{children}</KeepTooltip>

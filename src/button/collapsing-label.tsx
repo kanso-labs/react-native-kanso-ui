@@ -1,5 +1,9 @@
 import type { ComponentRef, ReactNode } from 'react'
-import type { LayoutChangeEvent, ViewStyle } from 'react-native'
+import type {
+  LayoutChangeEvent,
+  LayoutRectangle,
+  ViewStyle,
+} from 'react-native'
 import type { AnimatedStyle } from 'react-native-reanimated'
 
 import { useId, useLayoutEffect, useRef, useState } from 'react'
@@ -9,14 +13,19 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated'
 import type { ButtonLabels } from './slots'
 
 import { domElementOf } from '../dom-element'
-import { widthOf } from '../press/width'
+import { heightOf, widthOf } from '../press/width'
 import { composeStyles } from '../theme/styles'
 
 // The label of a button that gives up the label while the app bar
 // it sits in is collapsed: `collapsesLabel` in Button. The label is never taken
 // out. The box around it closes from its width to none and fades, and what it
 // holds stays laid out on one line at its own width, so it neither wraps nor
-// changes the button's height on the way.
+// changes the button's height on the way in.
+//
+// The box closes in height too, where the text is large enough for the label to
+// be what makes the button tall, so the icon alone is as tall as it is wide. A
+// `lg` button keeps its label's height instead: it can be what makes the bar's
+// row tall, and nothing in the row moves as a label goes.
 //
 // All of the width that goes is in two views, the room before the icon and the
 // label's own box, with the gap before the label and the room after it. What
@@ -27,6 +36,8 @@ type CollapsingLabelProps = {
   readonly children: ReactNode
   /** The gap between the icon and the label, in dp. */
   readonly gap: number
+  /** Whether the label's height goes with it. */
+  readonly givesHeight: boolean
   readonly labels: ButtonLabels
   /** The room at either end that goes with the label, in dp. */
   readonly lead: number
@@ -34,12 +45,20 @@ type CollapsingLabelProps = {
   readonly onWords?: ((words: string | undefined) => void) | undefined
 }
 
+type Size = Pick<LayoutRectangle, 'height' | 'width'>
+
+const UNMEASURED: Size = { height: 0, width: 0 }
+
 const styles = StyleSheet.create({
   box: {
     alignItems: 'flex-start',
     flexShrink: 0,
+    justifyContent: 'center',
     overflow: 'hidden',
   },
+  // Out of the box's own layout, which would otherwise lay the label out in no
+  // more height than the box has, and tell that as the label's.
+  free: { position: 'absolute' },
   line: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -55,6 +74,7 @@ const styles = StyleSheet.create({
 function CollapsingLabel({
   children,
   gap,
+  givesHeight,
   labels,
   lead,
   onWords,
@@ -62,15 +82,15 @@ function CollapsingLabel({
   const { at, open, register, rest } = labels
   const id = useId()
   const line = useRef<ComponentRef<typeof View>>(null)
-  const [width, setWidth] = useState(0)
+  const [{ height, width }, setSize] = useState(UNMEASURED)
 
   // Before the first paint where the platform can say, as the bar measures its
   // own, and by the layout event otherwise.
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- any render can change the label's width, and one that did not sets nothing
   useLayoutEffect(() => {
-    const now = widthOf(line.current)
-    if (now > 0) {
-      setWidth((before) => settledAt(before, now))
+    const now = { height: heightOf(line.current), width: widthOf(line.current) }
+    if (now.width > 0) {
+      setSize((before) => settledAt(before, now))
     }
   })
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- a component in the label can draw other words on any render, and the same ones set nothing
@@ -93,23 +113,41 @@ function CollapsingLabel({
     // Until it is measured the label is as wide as it is, or not there.
     return width === 0 && share > 0
       ? { opacity: share }
-      : { opacity: share, width: share * width }
+      : {
+          opacity: share,
+          width: share * width,
+          ...(givesHeight ? { height: share * height } : undefined),
+        }
   })
   // What the first animated value is drawn over by, which was worked out
   // before the label was measured.
   const now = at ?? rest
   const resting: ViewStyle =
-    width === 0 && now > 0 ? {} : { opacity: now, width: now * width }
+    width === 0 && now > 0
+      ? {}
+      : {
+          opacity: now,
+          width: now * width,
+          ...(givesHeight ? { height: now * height } : undefined),
+        }
 
   return (
     <Animated.View
       style={composeStyles<AnimatedStyle<ViewStyle>>(styles.box, box, resting)}
       testID="button-label-box"
     >
-      <View style={width === 0 && now > 0 ? undefined : styles.room}>
+      <View
+        style={
+          width === 0 && now > 0
+            ? undefined
+            : givesHeight
+              ? composeStyles<ViewStyle>(styles.room, styles.free)
+              : styles.room
+        }
+      >
         <View
-          onLayout={widthTo((next) => {
-            setWidth((before) => settledAt(before, next))
+          onLayout={sizeTo((next) => {
+            setSize((before) => settledAt(before, next))
           })}
           ref={line}
           style={composeStyles<ViewStyle>(styles.line, {
@@ -141,10 +179,19 @@ function LabelLead({
   return <Animated.View style={style} testID="button-label-lead" />
 }
 
-// The width a layout event tells stands until it changes by more than what a
+// The size a layout event tells stands until it changes by more than what a
 // whole number rounds.
-function settledAt(before: number, next: number): number {
-  return Math.abs(before - next) <= 0.5 ? before : next
+function settledAt(before: Size, { height, width }: Size): Size {
+  return Math.abs(before.width - width) <= 0.5 &&
+    Math.abs(before.height - height) <= 0.5
+    ? before
+    : { height, width }
+}
+
+function sizeTo(report: (size: Size) => void) {
+  return (event: LayoutChangeEvent) => {
+    report(event.nativeEvent.layout)
+  }
 }
 
 // The words of the label's first text, past a toggle's copy that holds its bold
@@ -152,12 +199,6 @@ function settledAt(before: number, next: number): number {
 function textIn(line: HTMLElement): string | undefined {
   const text = line.querySelector<HTMLElement>('[dir]') ?? line
   return text.textContent.trim() || undefined
-}
-
-function widthTo(report: (width: number) => void) {
-  return (event: LayoutChangeEvent) => {
-    report(event.nativeEvent.layout.width)
-  }
 }
 
 export { CollapsingLabel, LabelLead }

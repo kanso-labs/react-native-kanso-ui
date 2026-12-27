@@ -455,6 +455,38 @@ describe('a button that collapses its label in an AppBar', () => {
     expect(tooltips()).toHaveLength(1)
   })
 
+  it('takes its open tooltip away as its label comes back', async () => {
+    await show()
+    await scroll(HEAD)
+    await run(1000)
+    const closed = unheard()
+    await fireEvent(button(), 'hoverIn')
+    await run(1000)
+    expect(tooltips()).toHaveLength(1)
+    expect(unheard()).toBeGreaterThan(closed)
+
+    await scroll(0)
+    await run(1000)
+
+    expect(tooltips()).toHaveLength(0)
+    expect(unheard()).toBeLessThanOrEqual(closed)
+  })
+
+  it('shows its name though a tooltip around it is disabled', async () => {
+    await show({
+      trailing: (
+        <Tooltip isDisabled label="Hint" purpose="hint">
+          {ACTION}
+        </Tooltip>
+      ),
+    })
+    await scroll(HEAD)
+    await fireEvent(button(), 'longPress')
+    await run(1000)
+
+    expect(tooltips()).toHaveLength(1)
+  })
+
   it('leaves a tooltip of the call site’s own to open', async () => {
     await show({
       trailing: (
@@ -558,6 +590,15 @@ function tooltips() {
     .length > 1
     ? ['Add item']
     : []
+}
+
+// The views no screen reader reaches, a tooltip's own among them, with its words
+// or without.
+function unheard() {
+  const root = screen.root
+  return root === null
+    ? 0
+    : root.queryAll((inside) => inside.props['aria-hidden'] === true).length
 }
 
 function Words() {

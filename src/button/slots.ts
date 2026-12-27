@@ -1,4 +1,4 @@
-import type { ReactElement, RefObject } from 'react'
+import type { ReactElement, Ref, RefObject } from 'react'
 import type { GestureResponderEvent, HostInstance } from 'react-native'
 import type { SharedValue } from 'react-native-reanimated'
 
@@ -20,12 +20,13 @@ type ButtonLabels = {
   readonly isCollapsed: boolean
   /**
    * Puts a button in the tooltip that shows its name while its label is gone,
-   * and in one that never opens without a name, so it stays the same element.
+   * and in one that never opens while it has its label or without a name, so it stays the same element.
    * The bar brings it, since a Button elsewhere has no use for its weight.
    */
   readonly name: (
     button: ReactElement,
     name: string | undefined,
+    isIcon: boolean,
   ) => ReactElement
   /** How much of the labels shows, from 1 to 0, on the UI thread. */
   readonly open: SharedValue<number>
@@ -129,11 +130,12 @@ type ButtonTooltip = {
   readonly hint?: string | undefined
   readonly onHoverIn?: (() => void) | undefined
   readonly onHoverOut?: (() => void) | undefined
+  /** Left out by a tooltip that is disabled, which only keeps the node. */
   readonly onLongPress?: (() => void) | undefined
   readonly onPressIn?: (() => void) | undefined
   readonly onPressOut?: (() => void) | undefined
   /** Where the button's node is kept, for the tooltip to be placed against. */
-  readonly ref: RefObject<HostInstance | null>
+  readonly ref: Ref<HostInstance>
 }
 
 /**

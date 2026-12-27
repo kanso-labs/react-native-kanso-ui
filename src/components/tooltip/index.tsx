@@ -264,7 +264,9 @@ function Tooltip({
   })
   const anchor = useRef<HostInstance>(null)
   const hovered = useRef(false)
-  const [present, setPresent] = useState(state.isOpen)
+  const wasDisabled = useRef(false)
+  const isShown = state.isOpen && !isDisabled
+  const [present, setPresent] = useState(isShown)
   const pointer = trigger !== 'focus'
   // What the trigger takes on: the pointer resting on it and leaving it, the
   // held press that opens the tooltip, and a press that closes it, at once as
@@ -310,9 +312,23 @@ function Tooltip({
   )
 
   // Mounted the moment it opens, and kept until its exit has run.
-  if (state.isOpen && !present) {
+  if (isShown && !present) {
     setPresent(true)
   }
+
+  // One disabled while it is open goes, and does not come back when it is
+  // enabled again: the trigger no longer tells it that the pointer has left.
+  // Once, as it is disabled, since a call site that holds it open is asked and
+  // may not answer.
+  useEffect(() => {
+    if (isDisabled && !wasDisabled.current) {
+      hovered.current = false
+      if (state.isOpen) {
+        state.close(true)
+      }
+    }
+    wasDisabled.current = isDisabled
+  }, [isDisabled, state])
 
   return (
     <>
@@ -323,7 +339,7 @@ function Tooltip({
             align={align}
             alignOffset={alignOffset}
             anchor={anchor}
-            isOpen={state.isOpen}
+            isOpen={isShown}
             label={label}
             ref={ref}
             setPresent={setPresent}

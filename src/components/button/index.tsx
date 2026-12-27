@@ -567,9 +567,10 @@ function BarButton({
       name={words}
       onWords={collapses ? setDrawnWords : undefined}
     />,
-    collapses && labels.isCollapsed
+    collapses
       ? (props['aria-label'] ?? props.accessibilityLabel ?? words)
       : undefined,
+    labels.isCollapsed,
   )
 }
 
@@ -952,6 +953,7 @@ function ButtonBody({
       ) : (
         <CollapsingLabel
           gap={gapsOf(theme)[size]}
+          givesHeight={size !== 'lg'}
           labels={collapsing}
           lead={lead}
           onWords={onWords}

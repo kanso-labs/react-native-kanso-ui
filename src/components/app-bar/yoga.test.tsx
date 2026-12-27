@@ -66,6 +66,11 @@ const ACTION = (
     Add item
   </Button>
 )
+const LARGE = (
+  <Button collapsesLabel icon={<PlusGlyph />} size="lg" testID="action">
+    Add item
+  </Button>
+)
 const SQUARE = (
   <IconButton aria-label="Add item">
     <View />
@@ -299,10 +304,42 @@ describe('a collapsing AppBar in Yoga', () => {
       const action = laid.boxOf(view('action'))
       // Where an icon button's box ends, whose glyph is at the 16dp margin.
       expect(action.left + action.width).toBe(NARROW - 8)
-      expect(action.width).toBe(initialOffset === 0 ? 50 + line.width : 40)
+      // Its icon alone is as tall as it is wide, whatever its label's height.
+      expect(action).toMatchObject(
+        initialOffset === 0
+          ? { height: Math.max(40, line.height + 16), width: 50 + line.width }
+          : { height: 40, width: 40 },
+      )
       expect(laid.boxOf(view('app-bar-cover')).height).toBe(TOP_BAR)
     },
   )
+
+  it('keeps a row a tall label made tall, as the label goes', async () => {
+    const heights: number[] = []
+    for (const initialOffset of [0, 400]) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one bar at a time
+      const tree = await rendered(
+        { initialOffset, subtitle: undefined, trailing: LARGE },
+        { fontScale: 2 },
+      )
+      const line = tree.boxOf(view('button-label-line'))
+      tree.release()
+      // oxlint-disable-next-line eslint/no-await-in-loop -- as above
+      await fireEvent(view('button-label-line'), 'layout', {
+        nativeEvent: { layout: { ...line, x: 0, y: 0 } },
+      })
+      laid = layoutOf(screen.root)
+      laid.layout(PHONE, HEIGHT)
+      heights.push(laid.boxOf(view('app-bar-cover')).height)
+      laid.release()
+      laid = undefined
+      // oxlint-disable-next-line eslint/no-await-in-loop -- as above
+      await screen.unmount()
+    }
+
+    expect(heights[0]).toBeGreaterThan(TOP_BAR)
+    expect(heights[1]).toBe(heights[0])
+  })
 
   it('grows the headline all the way in its head', async () => {
     const tree = await rendered({}, { fontScale: 1.5 })
