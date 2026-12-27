@@ -65,7 +65,7 @@ type Room = {
 // before the first paint is a whole number.
 const SPARE = 1
 
-// How much of its size the type gives up at a time where the web's line still
+// The least of its size the type gives up at a time where the web's line still
 // cuts the words.
 const TRIM = 0.97
 
@@ -76,24 +76,23 @@ function besideOf(now: Beside, next: Beside): Beside {
     : { labels: next.labels, width }
 }
 
-// Whether the web's line cuts the short words it shows. It shows none while the
-// focus is in the whole headline, or where they are too wide.
-function cutsWords(room: HostInstance | null): boolean {
-  if (typeof HTMLElement === 'undefined' || !(room instanceof HTMLElement)) {
-    return false
-  }
-  const line = room.firstElementChild
-  return (
-    line !== null &&
-    line.firstElementChild?.getAttribute('aria-hidden') === 'true' &&
-    line.scrollWidth > line.clientWidth
-  )
-}
-
 // A width that could not be asked for leaves the one a layout event told, and
 // so does one that differs by no more than a whole number's rounding.
 function settled(now: number, next: number): number {
   return next === 0 || Math.abs(now - next) <= 0.5 ? now : next
+}
+
+// How much of the short words the web's line shows, 1 where it cuts none of
+// them or shows none, as while the focus is in the whole headline.
+function shownOf(room: HostInstance | null): number {
+  if (typeof HTMLElement === 'undefined' || !(room instanceof HTMLElement)) {
+    return 1
+  }
+  const line = room.firstElementChild
+  return line?.firstElementChild?.getAttribute('aria-hidden') === 'true' &&
+    line.scrollWidth > line.clientWidth
+    ? line.clientWidth / line.scrollWidth
+    : 1
 }
 
 function useFit({ fits, least, room }: FitOptions): Fit {
@@ -123,14 +122,14 @@ function useFit({ fits, least, room }: FitOptions): Fit {
   // It ends, since below the smallest share the line shows other words.
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- any render can change how the line is drawn
   useLayoutEffect(() => {
-    if (
-      fits &&
-      room.width > 0 &&
-      words !== undefined &&
-      cutsWords(room.view.current)
-    ) {
+    const shown = fits && share >= least ? shownOf(room.view.current) : 1
+    if (room.width > 0 && words !== undefined && shown < 1) {
       // oxlint-disable-next-line react/set-state-in-effect -- as above
-      setTrim({ by: trimmed * TRIM, room: room.width, words })
+      setTrim({
+        by: trimmed * Math.min(shown, TRIM),
+        room: room.width,
+        words,
+      })
     }
   })
 
