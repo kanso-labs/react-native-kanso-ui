@@ -8,7 +8,12 @@ import Animated from 'react-native-reanimated'
 import type { AppBarProps } from '.'
 
 import { AppBar } from '.'
-import { ArrowBackGlyph, ChevronEndGlyph, SearchGlyph } from '../../glyphs'
+import {
+  ArrowBackGlyph,
+  ChevronEndGlyph,
+  PlusGlyph,
+  SearchGlyph,
+} from '../../glyphs'
 import { useAppBarCollapse } from '../../hooks/useAppBarCollapse'
 import { useTheme } from '../../theme/scope'
 import { composeStyles, themedStyles } from '../../theme/styles'
@@ -35,6 +40,19 @@ const TRAILING = (
 // Buttons that leave a figure little room in the row, and too little.
 const NARROWING = <Button size="xs">Add an item</Button>
 const WIDE = <Button>Add another item to this</Button>
+
+// The same action where it may give up its label, and one whose label is wider
+// than the row's room.
+const ACTION = (
+  <Button collapsesLabel icon={<PlusGlyph />} key="action">
+    Add item
+  </Button>
+)
+const LONG_ACTION = (
+  <Button collapsesLabel icon={<PlusGlyph />} key="long">
+    Add another item to this list of them
+  </Button>
+)
 
 // A kicker naming the parent a detail screen opened from, as a link back to
 // it.
@@ -373,6 +391,31 @@ const CollapsedHeadlineTooWide: Story = {
   ),
 }
 
+// A button that gives up its label as the bar collapses, for the room the
+// headline then has. The first screen is at its top and the second opens
+// scrolled; in the third the row has no room for the label at either.
+const CollapsingAction: Story = {
+  parameters: { scrolls: true },
+  render: () => (
+    <Stack gap="lg" style={styles.phone}>
+      {[
+        { opensAt: 0, trailing: ACTION },
+        { opensAt: 400, trailing: ACTION },
+        { opensAt: 0, trailing: LONG_ACTION },
+      ].map((props) => (
+        <ScrollingScreen
+          collapsedHeadline="US$ 1,234,567.89"
+          headline="Overall it holds US$ 1,234,567.89"
+          key={`${props.opensAt} ${props.trailing.key}`}
+          kicker={undefined}
+          subtitle={undefined}
+          {...props}
+        />
+      ))}
+    </Stack>
+  ),
+}
+
 // A screen that opens already scrolled opens on its collapsed bar.
 const CollapsingScrolled: Story = {
   parameters: { scrolls: true },
@@ -495,6 +538,7 @@ export {
   CollapsedHeadline,
   CollapsedHeadlineTooWide,
   Collapsing,
+  CollapsingAction,
   CollapsingLinks,
   CollapsingLongHeadline,
   CollapsingScrolled,

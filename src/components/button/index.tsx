@@ -19,6 +19,7 @@ import type {
 } from '../../button'
 import type { PaletteName } from '../../button/palettes'
 import type { DrawnSize } from '../../button/size'
+import type { ButtonLabels } from '../../button/slots'
 import type { ButtonAvailability } from '../../button/unavailable'
 import type { IconStyle } from '../../glyphs/icon-style'
 import type { ResolvedTheme } from '../../theme/scope'
@@ -537,6 +538,40 @@ const edgedSizesOf = themedStyles((theme) => {
   })
 })
 
+// A button in an app bar's slot that gives up its label there. It is in the
+// tooltip whether or not the label is gone, which keeps it the same one, with
+// its focus, as the label goes and comes back.
+function BarButton({
+  labels,
+  ...props
+}: ButtonProps & { readonly labels: ButtonLabels }) {
+  const { children, icon, unavailableReason } = props
+  const group = use(ButtonGroupItemContext)
+  const own = use(ButtonStylesContext)
+  // The label's words as they were drawn, where they cannot be read off it.
+  const [drawnWords, setDrawnWords] = useState<string>()
+  const words = spokenTextOf(children) ?? drawnWords
+  const collapses =
+    labels.collapses &&
+    group === null &&
+    own === null &&
+    unavailableReason === undefined &&
+    hasContent(icon) &&
+    hasContent(children)
+
+  return labels.name(
+    <ButtonBody
+      {...props}
+      collapsing={collapses ? labels : null}
+      name={words}
+      onWords={collapses ? setDrawnWords : undefined}
+    />,
+    collapses && labels.isCollapsed
+      ? (props['aria-label'] ?? props.accessibilityLabel ?? words)
+      : undefined,
+  )
+}
+
 /**
  * Kanso's button, at six emphasis levels and three control heights, round or
  * square, with web's props and values. Given `href` it is a link with the
@@ -571,10 +606,22 @@ const edgedSizesOf = themedStyles((theme) => {
  * target through `hitSlop`, which a `hitSlop` of the call site's own replaces.
  * `style`, `ref` and `testID` land on the `Pressable`.
  */
-function Button({
+function Button(props: ButtonProps) {
+  const bar = use(ButtonLabelsContext)
+
+  return props.collapsesLabel === true && bar !== null ? (
+    <BarButton {...props} labels={bar} />
+  ) : (
+    <ButtonBody {...props} />
+  )
+}
+
+// The button itself.
+function ButtonBody({
   accessibilityHint,
   children,
-  collapsesLabel = false,
+  collapsesLabel: _collapsesLabel,
+  collapsing = null,
   defaultSelected,
   delayLongPress,
   disableRipple = false,
@@ -585,6 +632,7 @@ function Button({
   isDisabled: ownDisabled = false,
   isPending = false,
   isSelected,
+  name,
   onBlur,
   onChange,
   onFocus,
@@ -595,6 +643,7 @@ function Button({
   onPress,
   onPressIn,
   onPressOut,
+  onWords,
   pendingLabel,
   ref,
   shape = 'round',
@@ -605,7 +654,14 @@ function Button({
   unavailableReason,
   variant = 'filled',
   ...props
-}: ButtonProps) {
+}: ButtonProps & {
+  /** The bar, for a button that gives up its label there. */
+  readonly collapsing?: ButtonLabels | null
+  /** What that button is called, in both of its forms. */
+  readonly name?: string | undefined
+  /** Hears the words its label draws. */
+  readonly onWords?: ((words: string | undefined) => void) | undefined
+}) {
   const theme = useTheme()
   const messages = useMessages()
   const reasonId = useId()
@@ -694,22 +750,7 @@ function Button({
     own,
   )
 
-  // The app bar around it, for a button that gives up its label there.
-  const bar = use(ButtonLabelsContext)
-  const labels = collapsesLabel ? bar : null
-  const collapsing =
-    labels?.collapses === true &&
-    group === null &&
-    own === null &&
-    !reasoned &&
-    hasContent(icon) &&
-    hasContent(children)
-      ? labels
-      : null
   const isIconAlone = collapsing?.isCollapsed === true
-  // The label's words as they were drawn, where they cannot be read off it.
-  const [drawnWords, setDrawnWords] = useState<string>()
-  const words = spokenTextOf(children) ?? drawnWords
 
   // The width a standard group widens the button from, recorded as it is
   // laid out, before the press feedback that tells the group of a press.
@@ -823,23 +864,19 @@ function Button({
         </View>
       </View>
     ) : (
-      <ButtonLabel
-        concealed={pending}
-        onWords={collapsing === null ? undefined : setDrawnWords}
-        style={labelStyle}
-      >
+      <ButtonLabel concealed={pending} onWords={onWords} style={labelStyle}>
         {children}
       </ButtonLabel>
     )
 
-  const button = (
+  return (
     <AnimatedPressable
       id={id}
       role={href === undefined ? 'button' : 'link'}
       {...(isToggle ? toggleState(action.selected) : undefined)}
       {...membership?.accessibility}
       {...(collapsing !== null && Platform.OS !== 'web'
-        ? nameOf(words, props)
+        ? nameOf(name, props)
         : selectable || (reasoned && Platform.OS !== 'web')
           ? nameOf(children, props)
           : undefined)}
@@ -925,17 +962,6 @@ function Button({
       ) : null}
     </AnimatedPressable>
   )
-
-  // In the tooltip whether or not the label is gone, which keeps the button the
-  // same one, with its focus, as it goes and comes back.
-  return labels === null
-    ? button
-    : labels.name(
-        button,
-        isIconAlone
-          ? (props['aria-label'] ?? props.accessibilityLabel ?? words)
-          : undefined,
-      )
 }
 
 // What takes the bold copy of a selectable button's label, and an unavailable
@@ -966,7 +992,7 @@ function ButtonLabel({
   readonly concealed: boolean
   readonly id?: string
   /** Hears the words native draws, the whole of them however they came. */
-  readonly onWords?: (words: string | undefined) => void
+  readonly onWords?: ((words: string | undefined) => void) | undefined
   readonly style: StyleProp<TextStyle>
 }) {
   return (
