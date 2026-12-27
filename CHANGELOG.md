@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.32.0](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.31.0...v0.32.0) (2026-12-27)
+
+
+### Features
+
+* **app-bar:** fit a collapsed headline to its row ([#1235](https://github.com/kanso-labs/react-native-kanso-ui/issues/1235)) ([9fa47dc](https://github.com/kanso-labs/react-native-kanso-ui/commit/9fa47dc828a266bd6a6cbaa10d8ec9b25ad3fb73))
+* **button:** give up the label in a collapsed app bar ([#1239](https://github.com/kanso-labs/react-native-kanso-ui/issues/1239)) ([a353d1d](https://github.com/kanso-labs/react-native-kanso-ui/commit/a353d1d278f6ae06331b8c8e9002615e4b1e13e7))
+
 ## [0.31.0](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.30.0...v0.31.0) (2026-12-26)
 
 
