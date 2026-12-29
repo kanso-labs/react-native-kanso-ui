@@ -59,7 +59,7 @@ def shrink():
     for impl in IMPL:
         for size in ('md','lg'):
             for r in range(3,(112 if size=='md' else 124),6):
-                show('sub',size=size,color=1,impl=impl); tell('to',.3,y=300,hold=0); tell('set',1.3,reach=r)
+                show('sub',size=size,color=1,impl=impl); tell('to',.5,y=300,hold=0); tell('set',1.3,reach=r)
                 a=tell('where',.05); note(shrink=r,size=size,impl=impl,offset=a and a.get('offset')); shot(f'P1-{size}-{impl}-{r}')
     for impl in IMPL:
         for r in (33,45,51,69,87):
@@ -107,7 +107,7 @@ def ends(tag,schemes):
     for size in ('md','lg'):
         for c in ('one','sub','two','long','label','under','he'):
             for rtl in (0,1):
-                for sch in schemes: pair(f'{tag}-{size}-{c}-{rtl}-{sch}',c,(0,300),wait=.6 if c in ('label','under') else .1,size=size,rtl=rtl,scheme=sch)
+                for sch in schemes: pair(f'{tag}-{size}-{c}-{rtl}-{sch}',c,(0,900),wait=.6 if c in ('label','under') else .1,size=size,rtl=rtl,scheme=sch)
 @step
 def rest(): ends('B1',('light','dark'))
 @step

@@ -14,6 +14,7 @@ const post = (path: string, body: unknown) =>
 let seen: any = null
 let scroller: any = null
 let touch: any = null
+let lift: any = null
 let offset: any = null
 let at = 0
 let top = 0
@@ -58,6 +59,7 @@ function Page({ ask }: { readonly ask: any }) {
   useEffect(() => {
     scroller = ref
     touch = scrollView.onTouchStart
+    lift = scrollView.onTouchEnd
   }, [ref])
   const glyph = (color: string) => <View style={{ backgroundColor: color, height: 20, width: 20 }} />
   const ib = (name: string) => <IconButton aria-label={name}>{glyph('#777777')}</IconButton>
@@ -65,7 +67,7 @@ function Page({ ask }: { readonly ask: any }) {
   let headline: any = tint(c.h, '#ff0000')
   if (c.icon) headline = <>{c.h} <View style={{ backgroundColor: '#ff0000', height: 24, width: 24 }} /></>
   if (c.link) headline = <Link href="/x" onPress={(e: any) => { e?.preventDefault?.(); void post('log', { pressed: at }) }}>{c.h}</Link>
-  const trailing = c.t === 'three' ? <>{ib('A')}{ib('B')}{ib('C')}</>
+  const trailing = c.t === 'three' ? <>{ib('A')}{ib('B')}{ib('C')}{ib('D')}{ib('E')}</>
     : c.t === 'label' ? <Button collapsesLabel icon={glyph('#777777')}>Add an item</Button>
     : c.t === 'none' ? undefined : <>{ib('A')}{ib('B')}</>
   const spacer = ask.reach === null ? 100 : Math.max(0, viewport + (ask.reach ?? 1500) - contentInset.top)
@@ -116,7 +118,7 @@ export function Harness() {
             last.current = said.n
             if (said.op === 'show') { seen = null; setAsk({ ...said, key: said.n }) }
             if (said.op === 'set') setAsk((now: any) => ({ ...now, ...said, key: now.key, over: { ...now.over, ...said.over } }))
-            if (said.op === 'to') { at = said.y; if (said.animated !== 1 && said.hold !== 0 && Platform.OS === 'ios') { touch?.() } scroller?.current?.scrollTo({ animated: said.animated === 1, y: said.y }) }
+            if (said.op === 'to') { at = said.y; if (said.animated !== 1 && said.hold !== 0 && Platform.OS === 'ios') { touch?.() } if (said.hold === 0) { lift?.({ nativeEvent: { touches: [] } }) } scroller?.current?.scrollTo({ animated: said.animated === 1, y: said.y }) }
             if (said.op === 'rtl') { I18nManager.allowRTL(true); I18nManager.forceRTL(said.on === 1) }
             if (said.op === 'busy') {
               const end = Date.now() + said.total

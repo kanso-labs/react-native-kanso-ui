@@ -43,6 +43,7 @@ import { warnDeprecated, warnIgnored } from '../../deprecation'
 import { domElementOf } from '../../dom-element'
 import { useForcedColors } from '../../field/contrast'
 import { IconStyleContext } from '../../glyphs/icon-style'
+import { AT_REST } from '../../hooks/useAppBarCollapse'
 import { COLLAPSED_BLOCK_SIZE } from '../../hooks/useAppBarScroll'
 import { useReducedMotion, useReduceMotion } from '../../motion'
 import { spokenTextOf, textOf, wordsOf } from '../../plain-text'
@@ -1361,7 +1362,10 @@ function CollapsingBar({
   })
   const backing = useAnimatedStyle(() => {
     'worklet'
-    return { opacity: travel.get() !== null && open.get() > 0 ? 1 : 0 }
+    // Nothing is under a label at the top of the page.
+    const isOver =
+      travel.get() !== null && open.get() > 0 && offset.get() > AT_REST
+    return { opacity: isOver ? 1 : 0 }
   })
   const kickerFade = useAnimatedStyle(() => {
     'worklet'
