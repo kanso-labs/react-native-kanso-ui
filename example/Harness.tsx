@@ -38,6 +38,8 @@ const CASES: Record<string, Case> = {
   label2: { headline: 'A headline long enough for two lines', trailing: ADD },
   link: { headline: <Link href="/headline" onPress={() => { console.log('PRESSED') }}>Headline</Link> },
   long: { headline: 'Headline and more', trailing: THREE_ACTIONS },
+  long3: { headline: 'Headline and then more', trailing: THREE_ACTIONS },
+  longhe3: { headline: 'כותרת ראשית ועוד הרבה מילים', trailing: THREE_ACTIONS },
   longhe: { headline: 'כותרת ראשית ועוד מילים', trailing: THREE_ACTIONS },
   longrtl: { headline: 'Headline and more', rtl: true, trailing: THREE_ACTIONS },
   noback: { leading: undefined },
