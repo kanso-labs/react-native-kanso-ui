@@ -44,6 +44,7 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           pip install --break-system-packages pillow numpy
           S=$ANDROID_HOME/cmdline-tools/latest/bin
+          export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
           (yes || true) | $S/sdkmanager "emulator" "platform-tools" "system-images;android-36;google_apis;x86_64" > /dev/null
           mkdir -p $ANDROID_AVD_HOME
           echo no | $S/avdmanager create avd -n probe -k "system-images;android-36;google_apis;x86_64" -d pixel_6
@@ -56,7 +57,7 @@ jobs:
           adb shell wm size; adb shell wm density
           python3 drive.py android
       - if: always()
-        run: adb logcat -d 2>/dev/null | grep -E "ReactNativeJS|AndroidRuntime|FATAL" | tail -200 > logcat.txt || true
+        run: $ANDROID_HOME/platform-tools/adb logcat -d 2>/dev/null | grep -E "ReactNativeJS|AndroidRuntime|FATAL" | tail -200 > logcat.txt || true
       - if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
@@ -102,4 +103,28 @@ jobs:
           path: |
             example/out
             example/xcode.log
+          retention-days: 3
+  web:
+    name: Web, main beside this head
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: .tool-versions
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          npx storybook build -o sb-now
+          git checkout origin/main -- src .storybook package.json
+          npx storybook build -o sb-main
+          node web.mjs
+      - if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: web
+          path: web-out
           retention-days: 3

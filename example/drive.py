@@ -45,7 +45,7 @@ def sweep(tag,case,step=4,near=True,extra=(),**k):
     a=show(case,**k); s=(a or {}).get('seen') or {}; w=s.get('way'); head=(s.get('given') or {}).get('head',72)
     ys=set(range(0,int(head)+12,step))|{300}|set(extra)
     if w and near: ys|={round(w['dock']+i/D,3) for i in range(-6,7)}
-    for y in sorted(ys): tell('to',.08,y=y); shot(f'{tag}@{y}',case=case,y=y,k=k,tag=tag)
+    for y in sorted(ys): tell('to',.08,y=y); shot(f'{tag}@{y}',case=case,y=y,k=k)
 STEPS=[]
 def step(f): STEPS.append(f); return f
 @step
