@@ -24,6 +24,7 @@ import Animated, {
   Easing,
   useAnimatedReaction,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
   withDelay,
   withTiming,
@@ -35,6 +36,7 @@ import type { IconStyle, KansoIconStep } from '../../glyphs/icon-style'
 import type { AppBarCollapse } from '../../hooks/useAppBarCollapse'
 import type { ResolvedTheme } from '../../theme/scope'
 import type { TypeRole } from '../../typography/roles'
+import type { Travel } from './travel'
 
 import { ButtonLabelsContext } from '../../button/slots'
 import { warnDeprecated, warnIgnored } from '../../deprecation'
@@ -52,6 +54,8 @@ import { composeStyles, themedStyles } from '../../theme/styles'
 import { useTypeRole } from '../../typography/roles'
 import { useFit, useRoom } from './fit'
 import { isTightFor, Reach, useLabels, useLabelWidths } from './labels'
+import { partOf, placeAt, titleAt } from './travel'
+import { isSheer, SoftEdge, useTravel } from './travelling'
 
 // Kanso's app bar, from its AppBar page and the `k-topbar` and `k-pagehead`
 // classes, keeping Material Design's flexible bars' collapse, as kanso-ui's
@@ -93,11 +97,26 @@ import { isTightFor, Reach, useLabels, useLabelWidths } from './labels'
 // - The head's words slide up with them, under the row, which paints its own
 //   `paper` over them. The kicker fades as it goes under and is then taken
 //   out, so its controls are nobody's to reach.
-// - The headline is drawn twice, in the head and in the row, and only while
-//   its first line leaves under the row does one fade into the other, their
-//   opacities adding to one, so a bar resting anywhere else shows one
-//   headline at full strength. Compose fades both over the whole collapse,
-//   which leaves a stretch where neither can be read.
+// - The headline is drawn twice, in the head and in the row, and travels from
+//   the one to the other as one title that shrinks on its way: travel.ts. The
+//   row's takes its place where the two are the same words in the same place.
+//   Its subtitle goes under the row with the page, and the row's comes in
+//   where that happens.
+// - Where it does not travel the two fade across, each in its own place, only
+//   while the first line leaves under the row, their opacities adding to one,
+//   so a bar resting anywhere else shows one headline at full strength.
+//   Compose fades both over the whole collapse, which leaves a stretch where
+//   neither can be read. That is a bar with a `collapsedHeadline`, whose ends
+//   are other words, or a centred one, whose ends share no edge; a reader who
+//   asked for less motion; the web, which says nothing of where its lines are
+//   drawn and moves them from the main thread; and any bar whose two ends have
+//   not been measured, or that travel.ts finds no way between.
+// - What the head's words leave under is drawn twice as well: over all of them
+//   in the row, for the fade, and among them, over the kicker and the subtitle
+//   and under the headline, for the travel. So the headline is over the row's
+//   `paper` and under its slots, and stays in the box a screen reader's finger
+//   finds it in. The bar goes from one to the other on the UI thread, at either
+//   end alone, where both draw the same.
 // - A button in `trailing` may give up its label as that fade begins, for the
 //   room the row's headline needs: `collapsesLabel` in Button, and labels.tsx.
 // - The row has room for one line beside the slots, so `collapsedHeadline`
@@ -109,8 +128,8 @@ import { isTightFor, Reach, useLabels, useLabelWidths } from './labels'
 //   `collapsedHeadlineFallback`, or the headline: src/components/app-bar/fit.ts.
 // - The row's headline and subtitle grow no further than `ROW_TEXT_SCALE`
 //   with the device's text size; the head, a scroll away, has them at the full size.
-// - A screen reader finds one of the two, the head's until the middle of that
-//   fade and the row's after, which is a render of the bar, as the kicker's
+// - A screen reader finds one of the two, the head's until they have changed
+//   over, or the middle of the fade, and the row's after, which is a render of the bar, as the kicker's
 //   going is. On the web the other of the two is `inert`, so the keyboard
 //   does not reach a link it holds either; on native a link in a headline is
 //   a span of it, which takes no focus of its own.
@@ -212,6 +231,16 @@ const styles = StyleSheet.create({
     start: 0,
     top: 0,
   },
+  // What is under a button's label while the headline stands in the title's
+  // place, as wide as the slot.
+  backing: {
+    bottom: 0,
+    end: 0,
+    pointerEvents: 'none',
+    position: 'absolute',
+    start: 0,
+    top: 0,
+  },
   center: {
     textAlign: 'center',
   },
@@ -248,6 +277,16 @@ const styles = StyleSheet.create({
     position: 'absolute',
     start: 0,
     top: 0,
+  },
+  // The same among the head's words, over all of them but the headline.
+  coverWithin: {
+    pointerEvents: 'none',
+    position: 'absolute',
+    zIndex: 1,
+  },
+  // A headline cut to its first line, while it stands in for the title.
+  cut: {
+    overflow: 'hidden',
   },
   // Between the strip's slots, holding them at either end.
   gap: {
@@ -300,6 +339,10 @@ const styles = StyleSheet.create({
   pinned: {
     zIndex: 1,
   },
+  // The start of the row, which says which way the bar is laid out.
+  probe: {
+    width: 1,
+  },
   row: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -325,6 +368,16 @@ const styles = StyleSheet.create({
   // it a flattened one.
   shown: {
     pointerEvents: 'box-none',
+  },
+  // The headline on its way, over what the other words leave under. It is moved
+  // from its corner, so its own size has no part in where it goes.
+  travelling: {
+    transformOrigin: 'top left',
+    zIndex: 2,
+  },
+  // Drawn over words, and in no way of a press on them.
+  untouched: {
+    pointerEvents: 'none',
   },
 })
 
@@ -361,6 +414,21 @@ const UNSEEN = {
 } as TextStyle
 
 const NO_SIDES: Sides = { left: 0, right: 0 }
+
+// A headline that stays where it is laid out.
+const STILL: Travel = {
+  dock: Number.MAX_VALUE,
+  early: 1,
+  later: 0,
+  lift: 0,
+  origin: { x: 0, y: 0 },
+  patch: undefined,
+  scale: { x: 1, y: 1 },
+  shift: 0,
+  small: undefined,
+  subtitle: undefined,
+  swap: { from: 0, to: 0 },
+}
 
 // What has left the head: nothing, the kicker, or the headline too, which the
 // row has then taken over.
@@ -663,6 +731,7 @@ type Sides = { readonly left: number; readonly right: number }
 type SlotProps = {
   readonly children: ReactNode
   readonly color: ColorValue
+  readonly onLayout?: (event: LayoutChangeEvent) => void
 }
 
 // Where a line sits in the page head, in dp from its top.
@@ -898,6 +967,17 @@ function AppBar({
   )
 }
 
+// Two readers of one event.
+function both<Event>(
+  first: (event: Event) => void,
+  second: ((event: Event) => void) | undefined,
+) {
+  return (event: Event) => {
+    first(event)
+    second?.(event)
+  }
+}
+
 // How far the bar has collapsed at an offset: every dp scrolled from the top
 // until the head is gone. An overscroll past the top is no collapse.
 function collapsedBy(offset: number, head: number): number {
@@ -992,7 +1072,8 @@ function CollapsingBar({
     kickerTop + (kickerBox?.height ?? kickerHeight),
     COLLAPSED_BLOCK_SIZE,
   )
-  const kickerLeaves = kicker === null ? middle : kickerEnd
+  const hasKicker = kicker !== null
+  const kickerLeaves = hasKicker ? kickerEnd : middle
 
   const rowWords = useRef<HostInstance | null>(null)
   // The labels go as the headlines start to change over.
@@ -1072,6 +1153,42 @@ function CollapsingBar({
     },
   )
 
+  // The `paper` slides, so a fill the call site gives the bar slides too.
+  const { backgroundColor, ...place } = StyleSheet.flatten([style]) ?? {}
+  const paper = backgroundColor ?? theme.colors.paper
+  const role = HEADLINE_ROLES[size]
+  const mayTravel =
+    Platform.OS !== 'web' &&
+    hasHead &&
+    hasContent(headline) &&
+    !hasContent(collapsedHeadline) &&
+    !centred
+  const {
+    boxAt,
+    lines,
+    linesAt,
+    patch,
+    rowHeight,
+    top: linesTop,
+    travel,
+  } = useTravel({
+    hasLabels: some,
+    hasLeading,
+    hasSubtitle,
+    hasTrailing,
+    head,
+    initialOffset,
+    isSheer: isSheer(paper),
+    mayTravel: mayTravel && !reduced,
+    measures: mayTravel,
+    offset,
+    tracking: {
+      large: theme.typography[`${role}Tracking`] * fontScale,
+      small:
+        theme.typography.tSectionTracking * Math.min(fontScale, ROW_TEXT_SCALE),
+    },
+  })
+
   const [left, setLeft] = useState(() =>
     leftAt(collapsedBy(initialOffset, head), kickerLeaves, middle),
   )
@@ -1082,7 +1199,13 @@ function CollapsingBar({
   useAnimatedReaction(
     () => {
       'worklet'
-      return leftAt(collapsedBy(offset.get(), head), kickerLeaves, middle)
+      const by = collapsedBy(offset.get(), head)
+      const way = travel.get()
+      if (way === null) {
+        return leftAt(by, kickerLeaves, middle)
+      }
+      const handed = (way.swap.from + way.swap.to) / 2
+      return leftAt(by, hasKicker ? kickerLeaves : handed, handed)
     },
     (now, before) => {
       'worklet'
@@ -1110,10 +1233,13 @@ function CollapsingBar({
   const shorter = fits ? collapsedHeadline : collapsedHeadlineFallback
   const short = shortens && hasContent(shorter)
   const rowHeadline = short ? shorter : headline
-  const rowTouches = touchesOn(isPlain(rowHeadline) && isPlain(subtitle))
+  const rowTouches = inRow
+    ? touchesOn(isPlain(rowHeadline) && isPlain(subtitle))
+    : 'none'
   // On native the shorter headline is named by the words the head draws, and
   // by those that can be read off the prop until the first are drawn. On the
-  // web the heading holds the whole headline, and the browser names it.
+  // web the heading holds the whole headline, and the browser names it. No
+  // headline travels there either, so nothing that would move one is drawn.
   const web = Platform.OS === 'web'
   const fullName =
     short && !web ? (drawnWords ?? spokenTextOf(headline)) : undefined
@@ -1132,22 +1258,112 @@ function CollapsingBar({
   })
   const large = useAnimatedStyle(() => {
     'worklet'
-    return { opacity: 1 - through(collapsedBy(offset.get(), head), from, to) }
+    return {
+      opacity:
+        travel.get() === null
+          ? 1 - partOf(collapsedBy(offset.get(), head), from, to)
+          : 1,
+    }
+  })
+  // How much of the row's own lines the buttons' labels leave to be seen.
+  const seen = useDerivedValue(() => {
+    'worklet'
+    return !some || isTight ? 1 : open.get() > 0 ? 0 : cleared.get()
   })
   const small = useAnimatedStyle(() => {
     'worklet'
-    if (!hasHead) {
+    if (!hasHead || travel.get() !== null) {
       return { opacity: 1 }
     }
-    const shown = through(collapsedBy(offset.get(), head), from, to)
-    const seen = !some || isTight ? 1 : open.get() > 0 ? 0 : cleared.get()
-    return { opacity: shown * seen }
+    const shown = partOf(collapsedBy(offset.get(), head), from, to)
+    return { opacity: shown * seen.get() }
+  })
+  // Each line on its own, for a headline that travels: its subtitle does not.
+  const smallTitle = useAnimatedStyle(() => {
+    'worklet'
+    const way = travel.get()
+    return {
+      opacity:
+        way === null || !hasHead
+          ? 1
+          : titleAt(way, collapsedBy(offset.get(), head), seen.get()),
+    }
+  })
+  const smallSubtitle = useAnimatedStyle(() => {
+    'worklet'
+    const span = travel.get()?.small
+    return {
+      opacity:
+        span === undefined || !hasHead
+          ? 1
+          : partOf(collapsedBy(offset.get(), head), span.from, span.to) *
+            seen.get(),
+    }
+  })
+  const largeSubtitle = useAnimatedStyle(() => {
+    'worklet'
+    const span = travel.get()?.subtitle
+    return {
+      opacity:
+        span === undefined
+          ? 1
+          : 1 - partOf(collapsedBy(offset.get(), head), span.from, span.to),
+    }
+  })
+  // A headline of several lines that stands in for the title past where they
+  // are to be gone, while a label is still over it, is its first line alone.
+  const isCut = some && lines > 1
+  const travelling = useAnimatedStyle(() => {
+    'worklet'
+    const way = travel.get()
+    if (way === null) {
+      return { opacity: 1, transform: placeAt(STILL, 0, 0) }
+    }
+    const by = collapsedBy(offset.get(), head)
+    const cut = isCut && by >= way.swap.to ? way.later : 0
+    return {
+      opacity: 1 - titleAt(way, by, seen.get()),
+      transform: placeAt(way, by, cut),
+    }
+  })
+  const uncut = useAnimatedStyle(() => {
+    'worklet'
+    const way = travel.get()
+    const isPastLines =
+      isCut && way !== null && collapsedBy(offset.get(), head) >= way.swap.to
+    return { transform: [{ translateY: isPastLines ? way.later : 0 }] }
+  })
+  const softEdge = useAnimatedStyle(() => {
+    'worklet'
+    const way = travel.get()
+    return {
+      opacity:
+        way === null
+          ? 0
+          : partOf(collapsedBy(offset.get(), head), 0, way.early),
+    }
+  })
+  const cover = useAnimatedStyle(() => {
+    'worklet'
+    return { opacity: travel.get() === null ? 1 : 0 }
+  })
+  // Among words that slide, and it does not.
+  const coverWithin = useAnimatedStyle(() => {
+    'worklet'
+    return {
+      opacity: travel.get() === null ? 0 : 1,
+      transform: [{ translateY: collapsedBy(offset.get(), head) }],
+    }
+  })
+  const backing = useAnimatedStyle(() => {
+    'worklet'
+    return { opacity: travel.get() !== null && open.get() > 0 ? 1 : 0 }
   })
   const kickerFade = useAnimatedStyle(() => {
     'worklet'
     return {
       opacity:
-        1 - through(collapsedBy(offset.get(), head), kickerTop, kickerEnd),
+        1 - partOf(collapsedBy(offset.get(), head), kickerTop, kickerEnd),
     }
   })
   const rule = useAnimatedStyle(() => {
@@ -1156,13 +1372,10 @@ function CollapsingBar({
     return {
       opacity:
         head > 0
-          ? through(collapsedBy(at, head), head - RULE_FADE, head)
+          ? partOf(collapsedBy(at, head), head - RULE_FADE, head)
           : Number(at > 0),
     }
   })
-
-  // The `paper` slides, so a fill the call site gives the bar slides too.
-  const { backgroundColor, ...place } = StyleSheet.flatten([style]) ?? {}
 
   return (
     <View
@@ -1177,8 +1390,7 @@ function CollapsingBar({
         <Animated.View
           style={composeStyles<AnimatedStyle<ViewStyle>>(
             styles.backdrop,
-            own.paper,
-            backgroundColor === undefined ? null : { backgroundColor },
+            { backgroundColor: paper },
             paperSlide,
           )}
           testID="app-bar-paper"
@@ -1205,6 +1417,7 @@ function CollapsingBar({
           })}
         >
           <View
+            onLayout={boxAt('row')}
             style={composeStyles<ViewStyle>(
               styles.row,
               own.row,
@@ -1215,60 +1428,98 @@ function CollapsingBar({
               },
             )}
           >
-            <View
-              style={composeStyles<ViewStyle>(
+            <Animated.View
+              style={composeStyles<AnimatedStyle<ViewStyle>>(
                 styles.cover,
-                own.paper,
-                backgroundColor === undefined ? null : { backgroundColor },
+                { backgroundColor: paper },
+                web ? null : cover,
               )}
               testID="app-bar-cover"
             />
+            {mayTravel ? (
+              <View
+                {...UNREAD}
+                onLayout={boxAt('probe')}
+                style={composeStyles<ViewStyle>(styles.measure, styles.probe)}
+              >
+                <View style={styles.measureRoom}>
+                  <Line
+                    centred={false}
+                    maxScale={ROW_TEXT_SCALE}
+                    onTextLayout={linesAt('copy')}
+                    role="tSection"
+                    style={own.line}
+                    testID="app-bar-copy"
+                  >
+                    {headline}
+                  </Line>
+                </View>
+              </View>
+            ) : null}
             {hasLeading ? (
-              <Slot color={theme.colors.ink}>{leading}</Slot>
+              <Slot color={theme.colors.ink} onLayout={boxAt('leading')}>
+                {leading}
+              </Slot>
             ) : null}
             <Animated.View
               {...(inRow ? null : HIDDEN)}
-              onLayout={room.onLayout}
-              pointerEvents={inRow ? rowTouches : 'none'}
+              onLayout={both(room.onLayout, boxAt('small'))}
+              pointerEvents={rowTouches}
               ref={rowWords}
               style={composeStyles<AnimatedStyle<ViewStyle>>(own.text, small)}
               testID="app-bar-small"
             >
               {hasContent(headline) ? (
-                <Line
-                  centred={centred}
-                  heading
-                  keepsWhole={fits}
-                  label={fullName}
-                  maxScale={hasHead ? ROW_TEXT_SCALE : undefined}
-                  numberOfLines={hasHead ? 1 : undefined}
-                  ref={inRow ? headlineRef : undefined}
-                  role="tSection"
-                  size={fits && share < 1 ? tSectionSize * share : undefined}
-                  style={own.line}
+                <Animated.View
+                  onLayout={boxAt('smallTitle')}
+                  pointerEvents={rowTouches}
+                  style={web ? null : smallTitle}
+                  testID="app-bar-small-title"
                 >
-                  {short && web ? (
-                    <Shortened whole={headline}>{shorter}</Shortened>
-                  ) : (
-                    rowHeadline
-                  )}
-                </Line>
+                  <Line
+                    centred={centred}
+                    heading
+                    keepsWhole={fits}
+                    label={fullName}
+                    maxScale={hasHead ? ROW_TEXT_SCALE : undefined}
+                    numberOfLines={hasHead ? 1 : undefined}
+                    onTextLayout={linesAt('smallLines')}
+                    ref={inRow ? headlineRef : undefined}
+                    role="tSection"
+                    size={fits && share < 1 ? tSectionSize * share : undefined}
+                    style={own.line}
+                  >
+                    {short && web ? (
+                      <Shortened whole={headline}>{shorter}</Shortened>
+                    ) : (
+                      rowHeadline
+                    )}
+                  </Line>
+                </Animated.View>
               ) : null}
               {hasSubtitle ? (
-                <Line
-                  centred={centred}
-                  maxScale={hasHead ? ROW_TEXT_SCALE : undefined}
-                  numberOfLines={hasHead ? 1 : undefined}
-                  role="tBodySmall"
-                  size={
-                    fits && share < 1
-                      ? Math.max(tBodySmallSize * share, labelSmallSize)
-                      : undefined
-                  }
-                  style={own.subtitle}
+                <Animated.View
+                  onLayout={boxAt('smallSubtitle')}
+                  pointerEvents={rowTouches}
+                  style={web ? null : smallSubtitle}
+                  testID="app-bar-small-subtitle"
                 >
-                  {subtitle}
-                </Line>
+                  <Line
+                    centred={centred}
+                    maxScale={hasHead ? ROW_TEXT_SCALE : undefined}
+                    numberOfLines={hasHead ? 1 : undefined}
+                    onTextLayout={linesAt('smallSubtitleLines')}
+                    role="tBodySmall"
+                    size={
+                      fits && share < 1
+                        ? Math.max(tBodySmallSize * share, labelSmallSize)
+                        : undefined
+                    }
+                    style={own.subtitle}
+                  >
+                    {subtitle}
+                  </Line>
+                </Animated.View>
               ) : null}
               {shortens ? (
                 <View {...UNREAD} style={styles.measure}>
@@ -1292,8 +1543,19 @@ function CollapsingBar({
               <Trailing
                 color={theme.colors.ink}
                 labels={context}
+                onLayout={boxAt('trailing')}
                 total={some ? widths.total : 0}
               >
+                {mayTravel && some ? (
+                  <Animated.View
+                    style={composeStyles<AnimatedStyle<ViewStyle>>(
+                      styles.backing,
+                      { backgroundColor: paper },
+                      backing,
+                    )}
+                    testID="app-bar-backing"
+                  />
+                ) : null}
                 {trailing}
               </Trailing>
             ) : null}
@@ -1347,7 +1609,7 @@ function CollapsingBar({
                 </Animated.View>
               )}
               <Animated.View
-                onLayout={topTo(setHeadlineTop)}
+                onLayout={both(topTo(setHeadlineTop), boxAt('lines'))}
                 pointerEvents={words}
                 style={composeStyles<AnimatedStyle<ViewStyle>>(
                   own.lines,
@@ -1356,25 +1618,88 @@ function CollapsingBar({
                 testID="app-bar-large-words"
               >
                 {hasContent(headline) ? (
-                  <Line
-                    centred={centred}
-                    heading
-                    onTextLayout={drawnTo(setFirstLine, setDrawnWords)}
-                    ref={inRow ? undefined : headlineRef}
-                    role={HEADLINE_ROLES[size]}
-                    style={own.line}
+                  <Animated.View
+                    // Android fades each of a view's children by itself, and a
+                    // soft edge half clear would show the words under it.
+                    needsOffscreenAlphaCompositing={patch !== undefined}
+                    onLayout={boxAt('headline')}
+                    pointerEvents={words}
+                    style={composeStyles<AnimatedStyle<ViewStyle>>(
+                      ...(web
+                        ? []
+                        : [
+                            styles.travelling,
+                            isCut ? styles.cut : null,
+                            travelling,
+                          ]),
+                    )}
+                    testID="app-bar-headline"
                   >
-                    {headline}
-                  </Line>
+                    <Animated.View
+                      pointerEvents={words}
+                      style={web ? null : uncut}
+                      testID="app-bar-headline-lines"
+                    >
+                      <Line
+                        centred={centred}
+                        heading
+                        onTextLayout={both(
+                          drawnTo(setFirstLine, setDrawnWords),
+                          linesAt('large'),
+                        )}
+                        ref={inRow ? undefined : headlineRef}
+                        role={role}
+                        style={own.line}
+                      >
+                        {headline}
+                      </Line>
+                    </Animated.View>
+                    {patch === undefined ? null : (
+                      <Animated.View
+                        style={composeStyles<AnimatedStyle<ViewStyle>>(
+                          StyleSheet.absoluteFill,
+                          styles.untouched,
+                          softEdge,
+                        )}
+                        testID="app-bar-soft-edge"
+                      >
+                        <SoftEdge {...patch} color={paper} />
+                      </Animated.View>
+                    )}
+                  </Animated.View>
                 ) : null}
                 {hasSubtitle ? (
-                  <Line
-                    centred={centred}
-                    role="tBodySmall"
-                    style={own.subtitle}
+                  <Animated.View
+                    onLayout={boxAt('subtitle')}
+                    pointerEvents={words}
+                    style={web ? null : largeSubtitle}
+                    testID="app-bar-large-subtitle"
                   >
-                    {subtitle}
-                  </Line>
+                    <Line
+                      centred={centred}
+                      onTextLayout={linesAt('subtitleLines')}
+                      role="tBodySmall"
+                      style={own.subtitle}
+                    >
+                      {subtitle}
+                    </Line>
+                  </Animated.View>
+                ) : null}
+                {mayTravel ? (
+                  <Animated.View
+                    style={composeStyles<AnimatedStyle<ViewStyle>>(
+                      styles.coverWithin,
+                      {
+                        backgroundColor: paper,
+                        height: rowHeight,
+                        left: -inset,
+                        right: -inset,
+                        top: -linesTop - rowHeight,
+                      },
+                      coverWithin,
+                    )}
+                    testID="app-bar-cover-within"
+                  />
                 ) : null}
               </Animated.View>
             </Animated.View>
@@ -1636,13 +1961,15 @@ function sidesTo(report: (next: (now: Sides) => Sides) => void) {
 
 // A slot's icons draw at 24dp in `ink`. An icon button inside it hands its
 // own icon the button's colour instead.
-function Slot({ children, color }: SlotProps) {
+function Slot({ children, color, onLayout }: SlotProps) {
   const theme = useTheme()
   const own = stylesOf(theme)
 
   return (
     <IconStyleContext value={iconStyleOf(color, theme.sizing)}>
-      <View style={own.slot}>{children}</View>
+      <View onLayout={onLayout} style={own.slot}>
+        {children}
+      </View>
     </IconStyleContext>
   )
 }
@@ -1654,12 +1981,6 @@ function spanTo(report: (span: Span) => void) {
   }
 }
 
-// How far `at` is from one point to another, held between 0 and 1.
-function through(at: number, from: number, to: number): number {
-  'worklet'
-  return Math.min(Math.max((at - from) / (to - from), 0), 1)
-}
-
 function topTo(report: (top: number) => void) {
   return (event: LayoutChangeEvent) => {
     report(event.nativeEvent.layout.y)
@@ -1668,7 +1989,9 @@ function topTo(report: (top: number) => void) {
 
 // What a line does with a touch: words alone leave it to the screen beneath,
 // and a link among them takes its own. Android's text takes none anyway, and a
-// screen reader's finger there finds nothing in a view that says so.
+// screen reader's finger there finds nothing in a view that says so. The views
+// within one say the same as it does: on the web a `box-none` view gives its
+// children their touches back, inside a view that takes none too.
 function touchesOn(plain: boolean): 'box-none' | 'none' {
   return plain && Platform.OS !== 'android' ? 'none' : 'box-none'
 }
@@ -1678,6 +2001,7 @@ function Trailing({
   children,
   color,
   labels,
+  onLayout,
   total,
 }: SlotProps & {
   readonly labels: ButtonLabels
@@ -1698,7 +2022,9 @@ function Trailing({
         />
       ) : null}
       <ButtonLabelsContext value={labels}>
-        <Slot color={color}>{children}</Slot>
+        <Slot color={color} onLayout={onLayout}>
+          {children}
+        </Slot>
       </ButtonLabelsContext>
     </>
   )

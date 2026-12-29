@@ -14,8 +14,9 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import type { Box, Ends, Given, Lines, Patch, Travel } from './travel'
 
 import { HIDDEN } from '../../glyphs/hidden'
+import { AT_REST } from '../../hooks/useAppBarCollapse'
 import { composeStyles } from '../../theme/styles'
-import { linesOf, travelBetween } from './travel'
+import { isMirroredBy, linesOf, travelBetween } from './travel'
 
 // What a bar whose headline travels keeps of where its two ends were drawn, and
 // the way between them on the UI thread. See travel.ts.
@@ -33,14 +34,11 @@ type TravelOptions = Given & {
   readonly initialOffset: number
   /** Whether the headline may travel at all. */
   readonly mayTravel: boolean
-  /** Whether it may once the reader's settings let it, so it is measured. */
+  /** Whether the platform says where its texts are drawn. */
   readonly measures: boolean
   /** How far the page has scrolled, on the UI thread. */
   readonly offset: SharedValue<number>
 }
-
-// Within this many dp of an end the bar is at it, as `useAppBarCollapse` has it.
-const AT_REST = 0.5
 
 // How far the soft edge goes under what comes after it, so no hair of the words
 // shows where the two meet between pixels.
@@ -158,6 +156,9 @@ function useTravel({
       setEnds(told.current)
     }
   }
+  // Kept for a bar whose headline may not travel as well: a view and a text say
+  // where they are drawn once, and nothing again when that is the same, so a bar
+  // that loses its `collapsedHeadline` would never hear of most of them.
   const boxAt = (name: BoxName) =>
     measures
       ? ({ nativeEvent }: LayoutChangeEvent) => {
@@ -211,6 +212,8 @@ function useTravel({
 
   return {
     boxAt,
+    isMirrored: isMirroredBy(ends),
+    isUnderLabels: way?.isUnderLabels ?? false,
     /** How many lines the page head's headline takes. */
     lines: ends.large?.count ?? 1,
     linesAt,

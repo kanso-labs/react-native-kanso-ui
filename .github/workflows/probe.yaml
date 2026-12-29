@@ -4,14 +4,13 @@ permissions:
   contents: read
 jobs:
   android:
-    if: false
     name: Android, flags ${{ matrix.flags }}
     runs-on: ubuntu-24.04
     timeout-minutes: 170
     strategy:
       fail-fast: false
       matrix:
-        flags: [true, false]
+        flags: [true]
     env:
       ANDROID_AVD_HOME: /home/runner/.android/avd
     defaults:
@@ -74,7 +73,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        flags: [true, false]
+        flags: [true]
     timeout-minutes: 170
     defaults:
       run:
@@ -99,7 +98,7 @@ jobs:
           xcrun simctl list devices | grep "$ID"
           xcrun simctl boot "$ID" && xcrun simctl bootstatus "$ID" -b
           xcrun simctl install booted ios/build/Build/Products/Release-iphonesimulator/Probe.app
-          /tmp/v/bin/python drive.py ios travel realrtl fades scales
+          /tmp/v/bin/python drive.py ios
       - if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
@@ -107,29 +106,4 @@ jobs:
           path: |
             example/out
             example/xcode.log
-          retention-days: 3
-  web:
-    if: false
-    name: Web, main beside this head
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v7.2.0
-        with:
-          node-version-file: .tool-versions
-      - run: npm ci --ignore-scripts
-      - run: npx playwright install --with-deps chromium
-      - run: |
-          npx storybook build -o sb-now
-          git checkout origin/main -- src .storybook package.json
-          npx storybook build -o sb-main
-          node web.mjs
-      - if: always()
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: web
-          path: web-out
           retention-days: 3

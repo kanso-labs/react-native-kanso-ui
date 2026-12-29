@@ -14,6 +14,7 @@ const post = (path: string, body: unknown) =>
 let seen: any = null
 let scroller: any = null
 let touch: any = null
+let offset: any = null
 let at = 0
 let top = 0
 ;(globalThis as any).__probe = (told: any) => {
@@ -36,6 +37,9 @@ const words: Record<string, any> = {
   three: { h: 'A headline that is long enough to be set in three lines or so', s: 'Supporting line' },
   two: { h: 'A headline that is long enough for two', s: 'Supporting line' },
   twoplain: { h: 'A headline that is long enough for two' },
+  hetwo: { h: 'כותרת ראשית ארוכה מספיק לשתי שורות', s: 'שורת משנה' },
+  under: { h: 'Headline and some more', t: 'label' },
+  heunder: { h: 'כותרת ראשית ועוד קצת', t: 'label' },
   he: { h: 'כותרת ראשית', s: 'שורת משנה' },
   helong: { h: 'כותרת ראשית ועוד קצת', t: 'three' },
 }
@@ -50,6 +54,7 @@ function Page({ ask }: { readonly ask: any }) {
   const [viewport, setViewport] = useState(0)
   const { bar, contentInset, scrollView } = useAppBarCollapse({ initialOffset: ask.open ?? 0 })
   const { onLayout, ref } = scrollView
+  offset = bar.collapse.offset
   useEffect(() => {
     scroller = ref
     touch = scrollView.onTouchStart
@@ -111,7 +116,7 @@ export function Harness() {
             last.current = said.n
             if (said.op === 'show') { seen = null; setAsk({ ...said, key: said.n }) }
             if (said.op === 'set') setAsk((now: any) => ({ ...now, ...said, key: now.key, over: { ...now.over, ...said.over } }))
-            if (said.op === 'to') { at = said.y; if (said.animated !== 1 && Platform.OS === 'ios') { touch?.() } scroller?.current?.scrollTo({ animated: said.animated === 1, y: said.y }) }
+            if (said.op === 'to') { at = said.y; if (said.animated !== 1 && said.hold !== 0 && Platform.OS === 'ios') { touch?.() } scroller?.current?.scrollTo({ animated: said.animated === 1, y: said.y }) }
             if (said.op === 'rtl') { I18nManager.allowRTL(true); I18nManager.forceRTL(said.on === 1) }
             if (said.op === 'busy') {
               const end = Date.now() + said.total
@@ -123,7 +128,7 @@ export function Harness() {
               setTimeout(hold, 300)
             }
             await new Promise<void>((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done())) })
-            await post('ack', { isRTL: I18nManager.isRTL, n: said.n, reduced, seen, top })
+            await post('ack', { isRTL: I18nManager.isRTL, n: said.n, reduced, offset: offset?.get(), seen, top })
           }
         } catch { /* the server is not up yet */ }
         await new Promise((done) => { setTimeout(done, 25) })
@@ -137,7 +142,7 @@ export function Harness() {
   return (
     <SafeAreaProvider>
       <StatusBar hidden />
-      <ThemeScope scheme={ask.scheme ?? 'light'} style={styles.fill}>
+      <ThemeScope theme={ask.slow === undefined ? undefined : { '--kui-motion-duration-medium1': `${ask.slow}ms` }} scheme={ask.scheme ?? 'light'} style={styles.fill}>
         <Page ask={ask} key={ask.key} />
       </ThemeScope>
     </SafeAreaProvider>

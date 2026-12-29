@@ -54,7 +54,7 @@ import { composeStyles, themedStyles } from '../../theme/styles'
 import { useTypeRole } from '../../typography/roles'
 import { useFit, useRoom } from './fit'
 import { isTightFor, Reach, useLabels, useLabelWidths } from './labels'
-import { partOf, placeAt, titleAt } from './travel'
+import { partOf, placeAt, SOFT, titleAt } from './travel'
 import { isSheer, SoftEdge, useTravel } from './travelling'
 
 // Kanso's app bar, from its AppBar page and the `k-topbar` and `k-pagehead`
@@ -232,7 +232,8 @@ const styles = StyleSheet.create({
     top: 0,
   },
   // What is under a button's label while the headline stands in the title's
-  // place, as wide as the slot.
+  // place, as wide as the slot. A soft edge comes before it over words that go
+  // under, by the gap the row leaves beside a slot.
   backing: {
     bottom: 0,
     end: 0,
@@ -419,6 +420,7 @@ const NO_SIDES: Sides = { left: 0, right: 0 }
 const STILL: Travel = {
   dock: Number.MAX_VALUE,
   early: 1,
+  isUnderLabels: false,
   later: 0,
   lift: 0,
   origin: { x: 0, y: 0 },
@@ -1165,6 +1167,8 @@ function CollapsingBar({
     !centred
   const {
     boxAt,
+    isMirrored,
+    isUnderLabels,
     lines,
     linesAt,
     patch,
@@ -1172,15 +1176,15 @@ function CollapsingBar({
     top: linesTop,
     travel,
   } = useTravel({
-    hasLabels: some,
     hasLeading,
     hasSubtitle,
     hasTrailing,
     head,
     initialOffset,
     isSheer: isSheer(paper),
+    labels: widths.total,
     mayTravel: mayTravel && !reduced,
-    measures: mayTravel,
+    measures: Platform.OS !== 'web',
     offset,
     tracking: {
       large: theme.typography[`${role}Tracking`] * fontScale,
@@ -1554,7 +1558,17 @@ function CollapsingBar({
                       backing,
                     )}
                     testID="app-bar-backing"
-                  />
+                  >
+                    {isUnderLabels ? (
+                      <SoftEdge
+                        color={paper}
+                        isMirrored={isMirrored}
+                        soft={SOFT}
+                        start={-theme.spacing.kansoXs - SOFT}
+                        width={theme.spacing.kansoXs + SOFT}
+                      />
+                    ) : null}
+                  </Animated.View>
                 ) : null}
                 {trailing}
               </Trailing>

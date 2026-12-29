@@ -49,131 +49,76 @@ def sweep(tag,case,step=4,near=True,extra=(),**k):
     for y in sorted(ys): tell('to',.08,y=y); shot(f'{tag}@{y}',case=case,y=y,k=k)
 STEPS=[]
 def step(f): STEPS.append(f); return f
+IMPL=('main','now')
+def pair(tag,case,ys,wait=.1,**k):
+    for impl in IMPL:
+        show(case,impl=impl,**k)
+        for y in ys: tell('to',wait,y=y); shot(f'{tag}-{impl}@{y}',case=case,y=y,k=k,impl=impl)
 @step
-def travel():
+def shrink():
+    for impl in IMPL:
+        for size in ('md','lg'):
+            for r in range(3,(112 if size=='md' else 124),6):
+                show('sub',size=size,color=1,impl=impl); tell('to',.3,y=300,hold=0); tell('set',1.3,reach=r)
+                a=tell('where',.05); note(shrink=r,size=size,impl=impl,offset=a and a.get('offset')); shot(f'P1-{size}-{impl}-{r}')
+    for impl in IMPL:
+        for r in (33,45,51,69,87):
+            show('sub',color=1,impl=impl); tell('to',.3,y=300,hold=0); tell('busy',0,block=150,total=2500); tell('set',3.5,reach=r)
+            a=tell('where',.05); note(shrink=r,size='busy',impl=impl,offset=a and a.get('offset')); shot(f'P1-busy-{impl}-{r}')
+    # Let go under a finger, a page that is as long as it was, and one that grows.
+    show('sub',color=1); tell('to',.3,y=300,hold=0); tell('set',1,reach=900); a=tell('where',.05); note(shrink='still long',impl='now',offset=a and a.get('offset'))
+    for sch in ('light','dark'):
+        for impl in IMPL:
+            show('sub',size='md',impl=impl,scheme=sch); tell('to',.3,y=300,hold=0); tell('set',1.3,reach=69); shot(f'Q1-{sch}-{impl}')
+Y=(0,12,24,32,40,44,48,52,56,60,66,72,80,96,300)
+@step
+def drop():
+    for impl in IMPL:
+        show('sub',impl=impl,color=1,over={'c':'Shorter'}); tell('to',.3,y=300); tell('to',.3,y=0); tell('set',.6,over={'c':None})
+        for y in (0,30,44,300,40,0): tell('to',y=y); shot(f'P5-{impl}@{y}')
+    show('sub',color=1)
+    for y in (0,30,44,300,40,0): tell('to',y=y); shot(f'P5-ref@{y}')
+@step
+def under():
+    for c,k in (('under',{}),('heunder',{'rtl':1}),('label',{}),('label2',{})):
+        for sch in (('light','dark') if c=='under' else ('light',)):
+            for impl in IMPL:
+                show(c,impl=impl,slow=6000,scheme=sch,**k); tell('to',.2,y=60)
+                for i in range(5): shot(f'P6-{c}-{sch}-{impl}@{i}'); time.sleep(.7)
+                show(c,impl=impl,slow=6000,scheme=sch,**k)
+                for y in (30,40,46,50,56): tell('to',.02,y=y); shot(f'P6-{c}-{sch}-{impl}-way@{y}')
+@step
+def ltr():
     for size in ('md','lg'):
-        for c in ('one','sub','two','three','kicksub','long','desc','icon'): sweep(f'A-{size}-{c}',c,size=size,color=1,step=2 if AND else 4)
-        sweep(f'A-{size}-rtlstyle-he','he',size=size,color=1,rtl=1); sweep(f'A-{size}-rtlstyle-helong','helong',size=size,color=1,rtl=1)
+        for c in ('one','sub','two','long','desc','kicksub','label'): pair(f'A-{size}-{c}',c,Y,wait=.6 if c=='label' else .1,size=size,color=1)
+        for c in ('helong','hetwo','he'): pair(f'A-{size}-{c}',c,Y,size=size,color=1)
+        for c in ('he','helong','hetwo','long','two'): pair(f'A-{size}-rtlview-{c}',c,Y,size=size,color=1,rtl=1)
 @step
-def rest():
-    for size in ('md','lg'):
-        for c in ('one','noback','sub','kicksub','two','three','long','label','icon','link'):
-            for rtl in (0,1):
-                for sch in ('light','dark'):
-                    if sch=='dark' and rtl: continue
-                    for impl in ('now','main'):
-                        show(c,size=size,rtl=rtl,scheme=sch,impl=impl)
-                        for y in (0,300):
-                            tell('to',.45 if c=='label' else .1,y=y); shot(f'B-{size}-{c}-{rtl}-{sch}-{impl}@{y}',y=y)
-@step
-def fades():
-    for size in ('md','lg'):
-        for c,k in (('shorter',{}),('center',{}),('long',{'bg':'rgba(200,220,255,0.5)'}),('label',{'bg':'rgba(200,220,255,0.5)'})):
-            for impl in ('now','main'):
-                show(c,size=size,impl=impl,**k)
-                for y in range(0,90,8): tell('to',.5 if c=='label' else .08,y=y); shot(f'C-{size}-{c}-{impl}@{y}',y=y)
-@step
-def states():
-    for size in ('md','lg'):
-        show('sub',size=size,color=1); tell('to',y=40); shot(f'E-{size}-words@40a'); a=tell('set',.5,over={'h':'A headline that is long enough for two'}); note(words=a); shot(f'E-{size}-words@40b')
-        for y in (44,60,300,60,0,40): tell('to',y=y); shot(f'E-{size}-words-after@{y}-{n}')
-        show('one',size=size,color=1); tell('to',y=40); tell('set',.5,over={'k':'Kicker','s':'Supporting line'}); shot(f'E-{size}-appear@40')
-        for y in (50,60,70,300): tell('to',y=y); shot(f'E-{size}-appear@{y}')
-        for r in range(3,115,6):
-            show('sub',size=size,color=1); tell('to',y=300); tell('set',1.0,reach=r); shot(f'E-{size}-shorter-{r}')
-            if AND and r%12==3:
-                show('sub',size=size,color=1,reach=None); tell('set',.5,reach=r); ash('input swipe 500 1800 500 600 250'); time.sleep(1); shot(f'E-{size}-after-{r}')
-        show('sub',size=size,color=1,open=40); shot(f'E-{size}-open@40'); show('sub',size=size,color=1,open=300); shot(f'E-{size}-open@300'); tell('to',y=40); shot(f'E-{size}-open300@40')
-@step
-def android_states():
-    if not AND: return
-    show('sub',color=1); tell('to',y=40); shot('F-bg@40a'); ash('input keyevent HOME'); time.sleep(2); ash(f'am start -n {APP}/.MainActivity'); time.sleep(1.5); shot('F-bg@40b')
-    show('two',color=1); tell('to',y=40); ash('wm user-rotation lock 1'); time.sleep(2.5); shot('F-rot@40',full=True)
-    for y in (44,60,80,300,40,0): tell('to',y=y); shot(f'F-rot-after@{y}',full=True)
-    ash('wm user-rotation lock 0'); time.sleep(2)
-    for refresh in (0,1):
-        show('sub',color=1,refresh=refresh); p=subprocess.Popen(['adb','shell','input swipe 500 700 500 1700 2500'])
-        for i in range(5): time.sleep(.3); shot(f'F-pull{refresh}-{i}',full=True)
-        p.wait(); time.sleep(.3); shot(f'F-pull{refresh}-end',full=True)
-    ash('wm size 2000x1200; wm density 240'); launch()
-    for c in ('noback','sub','two'):
-        for k in ({},{'max':600}):
-            for impl in ('now','main'):
-                show(c,impl=impl,color=1,**k)
-                for y in (0,20,40,46,49,300): tell('to',y=y); shot(f'F-tablet-{c}-{len(k)}-{impl}@{y}',full=True)
-    ash('wm size reset; wm density reset'); launch()
-@step
-def tree():
-    if not AND: return
-    for c in ('sub','two'):
-        for impl in ('now','main'):
-            a=show(c,impl=impl); w=((a or {}).get('seen') or {}).get('way') or {'dock':50}
-            for y in (0,30,round(w['dock']-1.2),round(w['dock']+18),300):
-                tell('to',.6,y=y); ash('uiautomator dump /sdcard/d.xml'); open(f'{OUT}/T-{c}-{impl}@{y}.xml','w').write(ash('cat /sdcard/d.xml')); shot(f'T-{c}-{impl}@{y}')
-    a=show('link'); top=(a or {}).get('top',0)
-    for y in (0,20,30,40,46,49,60,300):
-        tell('to',.4,y=y); note(tap=y)
-        x,yy=(200,int((top+max(28,84-y))*D)); ash(f'input tap {x} {yy}'); time.sleep(.4)
-@step
-def realrtl():
+def rtl():
     tell('rtl',1,on=1); a=launch(); note(isRTL=a and a['isRTL'])
-    for c in ('he','helong','long','two','label'): sweep(f'D-{c}',c,color=1,step=6,near=c=='he')
-    for c in ('he','helong','two'):
-        for impl in ('now','main'):
-            show(c,impl=impl)
-            for y in (0,300): tell('to',y=y); shot(f'D-rest-{c}-{impl}@{y}',y=y)
+    for size in ('md','lg'):
+        for c in ('one','he','helong','hetwo','long','two'): pair(f'D-{size}-{c}',c,Y,size=size,color=1)
+    for c in ('long','two','he','heunder'):
+        for sch in ('light','dark'): pair(f'Q2-{sch}-{c}',c,(0,24,40,48,56,300),wait=.5 if c=='heunder' else .1,scheme=sch)
     tell('rtl',1,on=0); launch()
+    for c in ('helong','hetwo'):
+        for sch in ('light','dark'): pair(f'Q2ltr-{sch}-{c}',c,(0,24,40,48,56,300),scheme=sch)
+def ends(tag,schemes):
+    for size in ('md','lg'):
+        for c in ('one','sub','two','long','label','under','he'):
+            for rtl in (0,1):
+                for sch in schemes: pair(f'{tag}-{size}-{c}-{rtl}-{sch}',c,(0,300),wait=.6 if c in ('label','under') else .1,size=size,rtl=rtl,scheme=sch)
+@step
+def rest(): ends('B1',('light','dark'))
 @step
 def scales():
     for s,ios in ((1.3,'extra-extra-extra-large'),(2.0,'accessibility-large')):
         if AND: ash(f'settings put system font_scale {s}')
         else: sh('xcrun','simctl','ui','booted','content_size',ios)
-        time.sleep(1); launch()
-        for size in ('md','lg'):
-            for c in ('one','sub','two'): sweep(f'S{s}-{size}-{c}',c,size=size,color=1,step=8)
-            for c in ('one','sub','two','long'):
-                for rtl in (0,1):
-                    for impl in ('now','main'):
-                        show(c,size=size,impl=impl,rtl=rtl)
-                        for y in (0,300): tell('to',y=y); shot(f'B{s}-{size}-{c}-{rtl}-light-{impl}@{y}',y=y)
+        time.sleep(1); launch(); ends(f'B{s}',('light',))
     if AND: ash('settings put system font_scale 1.0')
     else: sh('xcrun','simctl','ui','booted','content_size','large')
     launch()
-def video(tag,case,busy,gestures,**k):
-    show(case,color=1,**k)
-    if AND: p=subprocess.Popen(['adb','shell','screenrecord --bit-rate 24000000 --time-limit 16 /sdcard/v.mp4'])
-    else: p=subprocess.Popen(['xcrun','simctl','io','booted','recordVideo','--codec=h264','--force',f'{OUT}/V-{tag}.mp4'])
-    time.sleep(1.5)
-    if busy: tell('busy',.6,block=busy,total=11000)
-    for g in gestures:
-        if AND: ash(g[0])
-        elif not busy: tell('to',y=g[1],animated=1)
-        time.sleep(g[2])
-    if AND: p.wait(); adb('pull','/sdcard/v.mp4',f'{OUT}/V-{tag}.mp4')
-    else: p.send_signal(2); p.wait(30)
-    time.sleep(3 if busy else .3); note(video=tag)
-@step
-def videos():
-    if AND: ash('wm size 540x1200; wm density 210'); time.sleep(1); launch()
-    slow=[('input swipe 270 900 270 750 3000',100,.8),('input swipe 270 700 270 860 3000',0,.8)]
-    fast=[('input swipe 270 900 270 500 90',300,1.5),('input swipe 270 500 270 1000 90',0,1.8)]
-    let=[('input swipe 270 900 270 855 400',50,1.2),('input swipe 270 900 270 870 300',100,1.2),('input swipe 270 700 270 730 300',0,1.2)]
-    for c in ('one','sub','two','label','label2'):
-        for busy in (0,2500):
-            video(f'{c}-slow-{busy}',c,busy,slow); video(f'{c}-fast-{busy}',c,busy,fast)
-    video('sub-settle-0','sub',0,let)
-    if AND: ash('wm size reset; wm density reset'); time.sleep(1); launch()
-@step
-def reduced():
-    if AND:
-        for s in ('transition','window'): ash(f'settings put global {s}_animation_scale 0')
-        ash('settings put global animator_duration_scale 0')
-    else: sh('xcrun','simctl','spawn','booted','defaults','write','com.apple.Accessibility','ReduceMotionEnabled','-bool','true')
-    a=launch(); note(reduced=a and a['reduced'])
-    for c in ('one','sub','two','label'):
-        for impl in ('now','main'):
-            show(c,impl=impl)
-            for y in range(0,90,8): tell('to',y=y); shot(f'R-{c}-{impl}@{y}',y=y)
 if AND: ash('settings put system font_scale 1.0')
 launch()
 want=sys.argv[2:]
