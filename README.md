@@ -1660,8 +1660,10 @@ const { bar, contentInset, scrollView } = useAppBarCollapse()
   than the page head takes it as extra room at its end, so the bar can collapse
   whole. Content that fits under the expanded bar does not scroll. A page that
   can still scroll only part of the head, as one that fits may while the
-  keyboard is open, settles open, and so does one that gets shorter while it is
-  scrolled.
+  keyboard is open, settles open. One that gets shorter while it is scrolled,
+  and is left with less than the head to scroll, is given the same room, and
+  settles at the end nearer to where that left it: open from the first half of
+  the head, and collapsed from the second.
 - **The view that scrolls is one of Reanimated's**, or is drawn with one, such
   as `KeyboardAwareScrollView`. Spread `scrollView` before the screen's own
   props, and call its handlers from any of the same name the screen has, such as
@@ -1685,14 +1687,20 @@ const { bar, contentInset, scrollView } = useAppBarCollapse()
   hands over to the top bar's as it goes under it.
 - **The headline fades into the top bar instead** wherever it cannot travel: on
   the web, under reduced motion, with a `collapsedHeadline`, with the deprecated
-  `align="center"`, on a bar one sees through that has words to hide, such as
-  those past the room or under a `collapsesLabel` button's label, where a
-  headline's later lines would have no time to go, and until the platform has
-  said where both ends are drawn.
+  `align="center"`, where it is wider than the bar even at the title's size, on
+  a bar one sees through that has words to hide, such as those past the room or
+  under a `collapsesLabel` button's label, where a headline's later lines would
+  have no time to go, and until the platform has said where both ends are drawn.
+  So do words of the other direction than the bar's, such as English in a bar
+  that runs right to left, where they take several lines or are cut in the top
+  bar.
+- **A link in `headline` takes no press while it is under the top bar**, on its
+  way to the title's place, which is about half of the way for one line at `md`.
+  It takes one again as the title. The bar does not rest there by itself.
 - **`headline` is rendered three times on iOS and Android**, in the page head,
   in the top bar and once out of sight and of a screen reader's reach, to be
   measured, so an element there has its effects and refs three times. With a
-  `collapsedHeadline` it is not measured.
+  `collapsedHeadline` the third is left out.
 - **Under reduced motion** the bar still follows the scroll, and rests where it
   is let go.
 - **Collapsed, the headline is one line**, cut with an ellipsis. A screen reader

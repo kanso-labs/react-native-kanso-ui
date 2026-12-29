@@ -57,6 +57,11 @@ import { useTheme } from '../theme/scope'
 // slack and nothing a person waits for.
 const FLING_WAIT = 50
 
+// How long a page that got shorter than the head waits for the room at its end
+// before it settles without it, in ms. That is two renders of the screen, which
+// a slow device takes some frames over.
+const ROOM_WAIT = 500
+
 const NO_HEAD: Head = { grew: false, height: 0, laidOut: false }
 
 // Within this many dp of an end the bar is at it. An offset comes back
@@ -240,6 +245,11 @@ function useAppBarCollapse<
   const settling = useSharedValue(false)
   const wait = useSharedValue(0)
   const known = useSharedValue<Extent>({ content: 0, viewport: 0 })
+  // How tall the content is as last laid out. Android tells no scroll event of
+  // the room drawn at its end, and `known` hears of nothing else.
+  const laid = useSharedValue(0)
+  // Whether a page that got shorter is still to be given that room.
+  const awaitsRoom = useSharedValue(false)
   // Whether a finger is scrolling, or is down without having moved.
   const dragging = useSharedValue(false)
   const held = useSharedValue(false)
@@ -270,8 +280,7 @@ function useAppBarCollapse<
     // A page can scroll by less than the head, as one that scrolls only while
     // the keyboard is open does. It settles open: the content would stop short
     // of a bar that collapsed.
-    const { content, viewport } = known.get()
-    const reach = content - viewport
+    const reach = laid.get() - known.get().viewport
     const to =
       at < end / 2 || reach < end - ROOM_SLACK ? 0 : Math.min(end, reach)
     settled.set(at)
@@ -297,13 +306,13 @@ function useAppBarCollapse<
   }
 
   // Settles once a finger has lifted, unless a fling has taken over by then.
-  const rest = () => {
+  const rest = (after = FLING_WAIT) => {
     'worklet'
     const from = offset.get()
     wait.set(0)
     wait.set(
       withDelay(
-        FLING_WAIT,
+        after,
         withTiming(
           1,
           { duration: 0, reduceMotion: ReduceMotion.Never },
@@ -389,13 +398,23 @@ function useAppBarCollapse<
     [head],
   )
 
-  const onContentSizeChange = useCallback(
-    (_width: number, height: number) => {
-      fit(extent.current.viewport, height)
-      warnUninset(ref.current, head)
-    },
-    [fit, head, ref],
-  )
+  const lay = (height: number) => {
+    'worklet'
+    laid.set(height)
+    if (
+      awaitsRoom.get() &&
+      height - known.get().viewport >= range.get() - ROOM_SLACK
+    ) {
+      awaitsRoom.set(false)
+      rest()
+    }
+  }
+
+  const onContentSizeChange = (_width: number, height: number) => {
+    fit(extent.current.viewport, height)
+    scheduleOnUI(lay, height)
+    warnUninset(ref.current, head)
+  }
 
   const onLayout = useCallback(
     (event: LayoutChangeEvent) => {
@@ -447,11 +466,16 @@ function useAppBarCollapse<
           content: contentSize.height,
           viewport: layoutMeasurement.height,
         })
+        laid.set(contentSize.height)
         scheduleOnRN(onExtent, contentSize.height, layoutMeasurement.height)
         // A page that gets shorter is brought back to its new end, with no
-        // finger to lift after it and maybe halfway up the head.
+        // finger to lift after it and maybe halfway up the head. One that can
+        // still scroll by some of the head is about to be given the rest.
         if (contentSize.height < content) {
-          rest()
+          const reach = contentSize.height - layoutMeasurement.height
+          const lacks = reach > AT_REST && reach < range.get() - ROOM_SLACK
+          awaitsRoom.set(lacks)
+          rest(lacks ? ROOM_WAIT : FLING_WAIT)
         }
       }
     },
@@ -533,7 +557,7 @@ function warnUninset(scroller: unknown, head: number) {
   }
 }
 
-export { useAppBarCollapse }
+export { AT_REST, useAppBarCollapse }
 export type {
   AppBarCollapse,
   AppBarCollapseOptions,

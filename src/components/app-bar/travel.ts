@@ -28,6 +28,9 @@ import type { TextLayoutEvent } from 'react-native'
 // - **Later lines are gone before they would leave the bar**, or reach the
 //   subtitle coming up under them. Where there is no time for that, or the words
 //   would pass the bar's own edge, it does not travel.
+// - **Words of the other direction than the bar's travel only whole**, on one
+//   line. They are aligned to the bar's start and read from its end, so the
+//   letters a cut or a second line leaves there are others at each end.
 //
 // Material's CollapsingTextHelper does the same on Android: it moves and scales
 // one text between two measured places, and blends two layouts only where their
@@ -75,7 +78,6 @@ type Ends = {
 
 /** What the bar says of itself, beside what was drawn. */
 type Given = {
-  readonly hasLabels: boolean
   readonly hasLeading: boolean
   readonly hasSubtitle: boolean
   readonly hasTrailing: boolean
@@ -83,6 +85,8 @@ type Given = {
   readonly head: number
   /** Whether what is behind the bar shows through its colour. */
   readonly isSheer: boolean
+  /** How wide the labels that the buttons give up are together. */
+  readonly labels: number
   /** The letter spacing of each end, as it grows with the text size. */
   readonly tracking: { readonly large: number; readonly small: number }
 }
@@ -98,6 +102,8 @@ type Lines = {
   readonly descent: number
   /** Whether any of it has a capital letter with an accent. */
   readonly isAccented: boolean
+  /** Whether its words run right to left, whichever way it is laid out. */
+  readonly isRightToLeft: boolean
   /** The last line's height. */
   readonly last: number
   /** The letters it has. */
@@ -129,6 +135,8 @@ type Travel = {
   readonly dock: number
   /** Where it has the title's size and column. */
   readonly early: number
+  /** Whether its words go under the buttons while they have their labels. */
+  readonly isUnderLabels: boolean
   /** What the headline has under its first line. */
   readonly later: number
   /** How far it rises past the page, where the page leaves it short. */
@@ -186,6 +194,13 @@ const ACCENTED = 1.3
 // A capital letter and its accent, taken apart.
 const ACCENT = /[A-Z][\u0300-\u036f]/u
 
+// Words whose first letter is one of a script that runs right to left. The
+// platforms set a text by its first letter that has a direction, whatever the
+// layout's own, and say nothing of it with the lines. Figures, marks and emoji
+// have none, and words without any letter run left to right.
+const RIGHT_TO_LEFT =
+  /^[^A-Za-z\u{00aa}\u{00b5}\u{00ba}\u{00c0}-\u{00d6}\u{00d8}-\u{00f6}\u{00f8}-\u{02b8}\u{0370}-\u{0590}\u{0904}-\u{1fff}\u{200e}\u{2c00}-\u{d7ff}\u{f900}-\u{fb1c}\u{ff21}-\u{ffdc}\u{10000}-\u{107ff}\u{11003}-\u{1e7ff}\u{20000}-\u{3ffff}]*[\u{05be}-\u{064a}\u{066d}-\u{06ef}\u{06fa}-\u{08c7}\u{200f}\u{fb1d}-\u{fdff}\u{fe70}-\u{fefc}\u{10800}-\u{10fff}\u{1e800}-\u{1efff}]/u
+
 // How far short of the whole collapse a page may come to rest, by the slack
 // `useAppBarCollapse` leaves the room at a page's end.
 const REST = 1
@@ -224,6 +239,11 @@ function handOver(
   }
 }
 
+/** Whether the bar is laid out right to left, which a view may set for it. */
+function isMirroredBy({ probe, row }: Ends): boolean {
+  return probe !== undefined && row !== undefined && probe.x > row.width / 2
+}
+
 /** A text's lines, or nothing where the platform says too little of them. */
 function linesOf(
   lines: TextLayoutEvent['nativeEvent']['lines'],
@@ -247,6 +267,9 @@ function linesOf(
         descent: descender,
         isAccented: lines.some(({ text }) =>
           ACCENT.test(text.normalize('NFD')),
+        ),
+        isRightToLeft: RIGHT_TO_LEFT.test(
+          lines.map(({ text }) => text).join(''),
         ),
         last: last.height,
         letters: lines.reduce((sum, { text }) => sum + text.length, 0),
@@ -356,8 +379,7 @@ function travelBetween(ends: Ends, given: Given): Travel | undefined {
   ) {
     return undefined
   }
-  // The layout's own direction, which a view may set for all it holds.
-  const isMirrored = probe.x > row.width / 2
+  const isMirrored = isMirroredBy(ends)
   // Words start at the edge of their box. Where a line says it starts is not
   // read: React Native keeps the lines it has measured by their words and room
   // and not by their direction, so it can say where they started in the other.
@@ -404,10 +426,12 @@ function travelBetween(ends: Ends, given: Given): Travel | undefined {
   const last = isSingle ? end : Math.min(end, crosses)
   const goes = aside + large.widest * scale.x
   const spills = goes > room + 0.5
+  const isCut = spills || copy.whole > smallTitle.width + 0.5
   if (
     (!isSingle && crosses < dock + SWAP) ||
     goes > edge + 0.5 ||
-    (given.isSheer && (spills || given.hasLabels))
+    (given.isSheer && (spills || given.labels > 0)) ||
+    (large.isRightToLeft !== isMirrored && (isCut || !isSingle))
   ) {
     return undefined
   }
@@ -418,8 +442,7 @@ function travelBetween(ends: Ends, given: Given): Travel | undefined {
     copy.whole -
     large.whole * scale.y -
     copy.letters * (given.tracking.small - given.tracking.large * scale.y)
-  const isOther =
-    !isSingle || copy.whole > smallTitle.width + 0.5 || Math.abs(apart) > SAME
+  const isOther = !isSingle || isCut || Math.abs(apart) > SAME
   const swap = {
     from: dock,
     to: isOther ? Math.min(last, dock + CROSSING) : dock,
@@ -428,6 +451,7 @@ function travelBetween(ends: Ends, given: Given): Travel | undefined {
   const travel: Travel = {
     dock,
     early,
+    isUnderLabels: given.labels > 0 && goes > room - given.labels + 0.5,
     later: headline.height * (1 - 1 / large.count),
     lift: dock - way,
     origin,
@@ -476,5 +500,5 @@ function travelBetween(ends: Ends, given: Given): Travel | undefined {
   }
 }
 
-export { linesOf, partOf, placeAt, titleAt, travelBetween }
+export { isMirroredBy, linesOf, partOf, placeAt, SOFT, titleAt, travelBetween }
 export type { Box, Ends, Given, Lines, Patch, Span, Travel }
