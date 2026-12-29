@@ -111,9 +111,13 @@ type Lines = {
 /** The patch over the words that go past the room, in the headline's own dp. */
 type Patch = {
   readonly isMirrored: boolean
-  readonly left: number
   /** How much of its width the soft edge takes. */
   readonly soft: number
+  /**
+   * How far it is from where the headline starts, the same either way it is laid
+   * out: an app that runs right to left swaps a view's `left` for its `right`.
+   */
+  readonly start: number
   readonly width: number
 }
 
@@ -270,14 +274,12 @@ function patchOver({
   aside,
   edge,
   isMirrored,
-  origin,
   room,
   scale,
 }: {
   readonly aside: number
   readonly edge: number
   readonly isMirrored: boolean
-  readonly origin: Travel['origin']
   readonly room: number
   readonly scale: Travel['scale']
 }): Patch {
@@ -286,8 +288,8 @@ function patchOver({
   const width = Math.max(0, (edge - aside) / scale.x - at)
   return {
     isMirrored,
-    left: isMirrored ? origin.x - at - width : origin.x + at,
     soft: Math.min(soft, width),
+    start: at,
     width,
   }
 }
@@ -430,7 +432,7 @@ function travelBetween(ends: Ends, given: Given): Travel | undefined {
     lift: dock - way,
     origin,
     patch: spills
-      ? patchOver({ aside, edge, isMirrored, origin, room, scale })
+      ? patchOver({ aside, edge, isMirrored, room, scale })
       : undefined,
     scale,
     shift,
