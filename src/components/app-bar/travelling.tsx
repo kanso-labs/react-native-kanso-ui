@@ -83,8 +83,8 @@ function isSheer(color: ColorValue): boolean {
 function SoftEdge({
   color,
   isMirrored,
-  left,
   soft,
+  start,
   width,
 }: Patch & { readonly color: ColorValue }) {
   const id = `soft${useId()}`
@@ -93,7 +93,7 @@ function SoftEdge({
     <>
       <View
         style={composeStyles<ViewStyle>(styles.patch, {
-          left: isMirrored ? left + width - soft : left,
+          start,
           width: soft,
         })}
       >
@@ -121,7 +121,7 @@ function SoftEdge({
       <View
         style={composeStyles<ViewStyle>(styles.patch, {
           backgroundColor: color,
-          left: isMirrored ? left : left + soft - LAP,
+          start: start + soft - LAP,
           width: width - soft + LAP,
         })}
       />

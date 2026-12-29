@@ -164,6 +164,16 @@ function headingInRow() {
   return heading
 }
 
+// Whether a press on the link of a title is the link's, near the foot of it.
+function isLinkPressedIn(title: string): boolean {
+  const link = elementOf(title).querySelector('[role="link"]')
+  if (link === null) {
+    throw new TypeError('expected a link')
+  }
+  const { bottom, left } = link.getBoundingClientRect()
+  return link.contains(document.elementFromPoint(left + 10, bottom - 4))
+}
+
 // The button in the trailing slot, and the room beside it.
 function laidOut() {
   const button = boxOf('action')
@@ -379,12 +389,30 @@ describe('a bar that collapses with the scroll', () => {
       expect(scroller.contains(pressedAt(y))).toBe(true)
     }
 
+    await scrollTo(20)
+    for (const y of [TOP_BAR + 2, 90, 130]) {
+      expect(scroller.contains(pressedAt(y))).toBe(true)
+    }
+
     await scrollTo(700)
     const content = elementOf('content')
     for (const y of [TOP_BAR + 2, 90, 130, EXPANDED - 2, 300]) {
       expect(content.contains(pressedAt(y))).toBe(true)
     }
     expect(scroller.contains(pressedAt(TOP_BAR - 4))).toBe(false)
+  })
+
+  it('leaves a link in the headline its press, at the top, on the way and collapsed', async () => {
+    await mounted('app-bar-press-link', {
+      bar: { headline: <Link href="/headline">Headline</Link> },
+      content: 2000,
+    })
+
+    expect(isLinkPressedIn('app-bar-large')).toBe(true)
+    await scrollTo(20)
+    expect(isLinkPressedIn('app-bar-large')).toBe(true)
+    await scrollTo(700)
+    expect(isLinkPressedIn('app-bar-small')).toBe(true)
   })
 
   it('leaves one headline link for the keyboard, and no kicker’s once gone', async () => {
