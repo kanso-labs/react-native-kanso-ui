@@ -1233,10 +1233,13 @@ function CollapsingBar({
   const shorter = fits ? collapsedHeadline : collapsedHeadlineFallback
   const short = shortens && hasContent(shorter)
   const rowHeadline = short ? shorter : headline
-  const rowTouches = touchesOn(isPlain(rowHeadline) && isPlain(subtitle))
+  const rowTouches = inRow
+    ? touchesOn(isPlain(rowHeadline) && isPlain(subtitle))
+    : 'none'
   // On native the shorter headline is named by the words the head draws, and
   // by those that can be read off the prop until the first are drawn. On the
-  // web the heading holds the whole headline, and the browser names it.
+  // web the heading holds the whole headline, and the browser names it. No
+  // headline travels there either, so nothing that would move one is drawn.
   const web = Platform.OS === 'web'
   const fullName =
     short && !web ? (drawnWords ?? spokenTextOf(headline)) : undefined
@@ -1429,7 +1432,7 @@ function CollapsingBar({
               style={composeStyles<AnimatedStyle<ViewStyle>>(
                 styles.cover,
                 { backgroundColor: paper },
-                cover,
+                web ? null : cover,
               )}
               testID="app-bar-cover"
             />
@@ -1461,7 +1464,7 @@ function CollapsingBar({
             <Animated.View
               {...(inRow ? null : HIDDEN)}
               onLayout={both(room.onLayout, boxAt('small'))}
-              pointerEvents={inRow ? rowTouches : 'none'}
+              pointerEvents={rowTouches}
               ref={rowWords}
               style={composeStyles<AnimatedStyle<ViewStyle>>(own.text, small)}
               testID="app-bar-small"
@@ -1469,8 +1472,8 @@ function CollapsingBar({
               {hasContent(headline) ? (
                 <Animated.View
                   onLayout={boxAt('smallTitle')}
-                  pointerEvents="box-none"
-                  style={smallTitle}
+                  pointerEvents={rowTouches}
+                  style={web ? null : smallTitle}
                   testID="app-bar-small-title"
                 >
                   <Line
@@ -1497,8 +1500,8 @@ function CollapsingBar({
               {hasSubtitle ? (
                 <Animated.View
                   onLayout={boxAt('smallSubtitle')}
-                  pointerEvents="box-none"
-                  style={smallSubtitle}
+                  pointerEvents={rowTouches}
+                  style={web ? null : smallSubtitle}
                   testID="app-bar-small-subtitle"
                 >
                   <Line
@@ -1617,17 +1620,21 @@ function CollapsingBar({
                 {hasContent(headline) ? (
                   <Animated.View
                     onLayout={boxAt('headline')}
-                    pointerEvents="box-none"
+                    pointerEvents={words}
                     style={composeStyles<AnimatedStyle<ViewStyle>>(
-                      styles.travelling,
-                      isCut ? styles.cut : null,
-                      travelling,
+                      ...(web
+                        ? []
+                        : [
+                            styles.travelling,
+                            isCut ? styles.cut : null,
+                            travelling,
+                          ]),
                     )}
                     testID="app-bar-headline"
                   >
                     <Animated.View
-                      pointerEvents="box-none"
-                      style={uncut}
+                      pointerEvents={words}
+                      style={web ? null : uncut}
                       testID="app-bar-headline-lines"
                     >
                       <Line
@@ -1661,8 +1668,8 @@ function CollapsingBar({
                 {hasSubtitle ? (
                   <Animated.View
                     onLayout={boxAt('subtitle')}
-                    pointerEvents="box-none"
-                    style={largeSubtitle}
+                    pointerEvents={words}
+                    style={web ? null : largeSubtitle}
                     testID="app-bar-large-subtitle"
                   >
                     <Line
@@ -1979,7 +1986,9 @@ function topTo(report: (top: number) => void) {
 
 // What a line does with a touch: words alone leave it to the screen beneath,
 // and a link among them takes its own. Android's text takes none anyway, and a
-// screen reader's finger there finds nothing in a view that says so.
+// screen reader's finger there finds nothing in a view that says so. The views
+// within one say the same as it does: on the web a `box-none` view gives its
+// children their touches back, inside a view that takes none too.
 function touchesOn(plain: boolean): 'box-none' | 'none' {
   return plain && Platform.OS !== 'android' ? 'none' : 'box-none'
 }

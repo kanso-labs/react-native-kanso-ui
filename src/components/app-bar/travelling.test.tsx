@@ -1,4 +1,5 @@
 /* oxlint-disable eslint/no-await-in-loop -- a scroll is a run of events, each after the last */
+import type { StyleProp, ViewStyle } from 'react-native'
 import type * as Reanimated from 'react-native-reanimated'
 import type { TestInstance } from 'test-renderer'
 
@@ -18,7 +19,7 @@ import {
   within,
 } from '@testing-library/react-native'
 import { Profiler } from 'react'
-import { Dimensions, Platform } from 'react-native'
+import { Dimensions, I18nManager, Platform, StyleSheet } from 'react-native'
 import Animated, { getAnimatedStyle } from 'react-native-reanimated'
 
 import type { AppBarProps } from '.'
@@ -240,6 +241,27 @@ async function show(of: Case = {}, props: ScreenProps = {}) {
 function slotOf(name: string) {
   return screen.queryByRole('button', { name })?.parent ?? null
 }
+// From where to where a view is drawn across what holds it, as React Native
+// places it: in an app that swaps them, `left` is read as the start and `right`
+// as the end.
+function spanOf(
+  view: string | TestInstance,
+  across: number,
+  isMirrored: boolean,
+  swaps: boolean,
+): number[] {
+  if (typeof view === 'string') {
+    throw new TypeError('expected a view')
+  }
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a view's own
+  const style = view.props.style as StyleProp<ViewStyle>
+  const { left, start, width } = StyleSheet.flatten(style) ?? {}
+  const along = Number(start ?? left)
+  const isFromEnd = isMirrored && (start !== undefined || swaps)
+  const from = isFromEnd ? across - along - Number(width) : along
+  return [from, from + Number(width)]
+}
+
 // What the views that hold the headlines do with a touch.
 function touches() {
   return ['app-bar-large', 'app-bar-large-words', 'app-bar-small'].map(
@@ -453,6 +475,37 @@ describe('a collapsing bar whose headline travels', () => {
     expect(opacityOf('app-bar-soft-edge')).toBeCloseTo(0.5)
     await scroll(travel.early)
     expect(opacityOf('app-bar-soft-edge')).toBe(1)
+  })
+
+  // An app that runs right to left swaps `left` and `right`, unless it says not
+  // to, and a bar in a view set that way swaps nothing.
+  it.each([
+    ['left to right', false, false],
+    ['in a view set right to left', true, false],
+    ['in an app that runs right to left', true, true],
+  ])('has its soft edge past the room %s', async (_name, isMirrored, swaps) => {
+    jest.replaceProperty(I18nManager, 'isRTL', swaps)
+    jest.replaceProperty(I18nManager, 'doLeftAndRightSwapInRTL', swaps)
+    const of = { isMirrored, lines: TOO_LONG, trailing: WIDE }
+    const { travel } = await show(of)
+    const { lines, small } = barOf(of).boxes
+    if (lines === undefined || small === undefined) {
+      throw new TypeError('expected both ends to be laid out')
+    }
+
+    const [{ translateX }, , { scaleX }] = placeAt(travel, travel.early, 0)
+    const [soft, solid] = hidden('app-bar-soft-edge').children.map((view) =>
+      spanOf(view, lines.width, isMirrored, swaps).map(
+        (x) => lines.x + translateX + x * scaleX,
+      ),
+    )
+    // The soft part ends where the room does, and the whole one goes on from
+    // there, but for a hair under it, to the end of the bar.
+    const end = isMirrored ? small.x : small.x + small.width
+    const [near, far] = isMirrored ? [1, 0] : [0, 1]
+    expect(soft[far]).toBeCloseTo(end)
+    expect(solid[near]).toBeCloseTo(end + (isMirrored ? 1 : -1) * scaleX)
+    expect(solid[far]).toBeCloseTo(isMirrored ? 0 : WINDOW)
   })
 
   it('has no soft edge over words that fit', async () => {
@@ -686,7 +739,46 @@ describe('a bar that keeps the fade', () => {
     const { head } = await show()
 
     expect(measures()).toBe(false)
-    await expectFade(head)
+    for (const at of downAndBack(head)) {
+      await scroll(at)
+      expect(
+        opacityOf('app-bar-small') + opacityOf('app-bar-large-words'),
+      ).toBeCloseTo(1)
+    }
+    // Nor does it draw anything for the travel, or move what holds the titles.
+    for (const testID of [
+      'app-bar-headline',
+      'app-bar-headline-lines',
+      'app-bar-small-title',
+    ]) {
+      expect(animatedKeysOf(hidden(testID))).toEqual([])
+    }
+    expect(
+      screen.queryByTestId('app-bar-cover-within', {
+        includeHiddenElements: true,
+      }),
+    ).toBeNull()
+  })
+
+  // React Native Web gives the children of a `box-none` view their touches back,
+  // whatever is around it.
+  it('leaves words alone to the page beneath, at both ends, on the web', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web')
+    const { head } = await show({ subtitle: true })
+    const views = [
+      'app-bar-headline',
+      'app-bar-headline-lines',
+      'app-bar-large-subtitle',
+      'app-bar-small-title',
+      'app-bar-small-subtitle',
+    ]
+
+    for (const at of [0, head]) {
+      await scroll(at)
+      expect(
+        views.map((testID): unknown => hidden(testID).props.pointerEvents),
+      ).toEqual(views.map(() => 'none'))
+    }
   })
 
   it('has no head to travel from when it is small', async () => {

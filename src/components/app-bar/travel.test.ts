@@ -322,8 +322,9 @@ describe('words past the room', () => {
         throw new TypeError('expected a patch')
       }
       const { xOf } = drawnAt(bar, bar.travel.early)
-      const near = isMirrored ? patch.left + patch.width : patch.left
-      const far = isMirrored ? patch.left : patch.left + patch.width
+      const along = (at: number) => (isMirrored ? headline.width - at : at)
+      const near = along(patch.start)
+      const far = along(patch.start + patch.width)
       const solid = isMirrored ? near - patch.soft : near + patch.soft
       const end = isMirrored ? small.x : small.x + small.width
 
