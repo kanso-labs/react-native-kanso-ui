@@ -508,6 +508,14 @@ describe('a collapsing bar whose headline travels', () => {
     expect(solid[far]).toBeCloseTo(isMirrored ? 0 : WINDOW)
   })
 
+  it('fades with its soft edge as one, where it has one', async () => {
+    await show({ lines: TOO_LONG, trailing: WIDE })
+
+    expect(
+      hidden('app-bar-headline').props.needsOffscreenAlphaCompositing,
+    ).toBe(true)
+  })
+
   it('has no soft edge over words that fit', async () => {
     await show()
 

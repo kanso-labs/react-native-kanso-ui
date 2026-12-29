@@ -1619,6 +1619,9 @@ function CollapsingBar({
               >
                 {hasContent(headline) ? (
                   <Animated.View
+                    // Android fades each of a view's children by itself, and a
+                    // soft edge half clear would show the words under it.
+                    needsOffscreenAlphaCompositing={patch !== undefined}
                     onLayout={boxAt('headline')}
                     pointerEvents={words}
                     style={composeStyles<AnimatedStyle<ViewStyle>>(
