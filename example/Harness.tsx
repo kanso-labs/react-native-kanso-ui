@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Linking, StatusBar, StyleSheet, Text as RNText, View } from 'react-native'
+import { I18nManager, Linking, StatusBar, StyleSheet, Text as RNText, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 
@@ -38,6 +38,8 @@ const CASES: Record<string, Case> = {
   label2: { headline: 'A headline long enough for two lines', trailing: ADD },
   link: { headline: <Link href="/headline" onPress={() => { console.log('PRESSED') }}>Headline</Link> },
   long: { headline: 'Headline and more', trailing: THREE_ACTIONS },
+  longhe: { headline: 'כותרת ראשית ועוד מילים', trailing: THREE_ACTIONS },
+  longrtl: { headline: 'Headline and more', rtl: true, trailing: THREE_ACTIONS },
   noback: { leading: undefined },
   one: {},
   rtl: { headline: 'כותרת ראשית', rtl: true },
@@ -72,6 +74,12 @@ function read(url: null | string, now: Ask): Ask {
   const q = Object.fromEntries(query.split('&').filter(Boolean).map((one) => one.split('=')))
   if (path === 'to') {
     scroller?.scrollTo({ animated: q.animated === '1', y: Number(q.y) })
+    return now
+  }
+  if (path === 'force') {
+    I18nManager.allowRTL(true)
+    I18nManager.forceRTL(q.rtl === '1')
+    console.log('FORCE', q.rtl, 'now', I18nManager.isRTL, I18nManager.doLeftAndRightSwapInRTL)
     return now
   }
   if (path === 'set') {
