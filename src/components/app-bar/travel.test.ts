@@ -70,6 +70,23 @@ function sheer(of: Case) {
   return travelBetween(ends, given)
 }
 
+// How long the change of titles is where the title's own box is `width` wide.
+function swapIn(of: Case, width: number) {
+  const { ends, given } = barOf(of)
+  const { smallTitle } = ends
+  if (smallTitle === undefined) {
+    throw new TypeError('expected a title')
+  }
+  const travel = travelBetween(
+    { ...ends, smallTitle: { ...smallTitle, width } },
+    given,
+  )
+  if (travel === undefined) {
+    throw new TypeError('expected the headline to travel')
+  }
+  return travel.swap.to - travel.swap.from
+}
+
 // Where the top bar's title is.
 function titleOf({ ends, travel }: ReturnType<typeof travelling>) {
   const { small, smallLines } = known(ends)
@@ -365,6 +382,26 @@ describe('words past the room', () => {
   })
 })
 
+// The title's box is as wide as the row's lines it is in, so the two say the same
+// of a bar as it is laid out today. Told apart by hand, either is enough.
+describe('a title that is cut', () => {
+  it('crosses over where its own box is narrower than its words', () => {
+    const { copy, small } = known(barOf().ends)
+
+    expect(copy.whole).toBeLessThan(small.width)
+    expect(swapIn({}, copy.whole)).toBe(0)
+    expect(swapIn({}, copy.whole - 1)).toBeGreaterThan(0)
+  })
+
+  it('crosses over where its words go past the room, however wide its box', () => {
+    const of = { lines: TOO_LONG, trailing: WIDE }
+    const { copy, small } = known(barOf(of).ends)
+
+    expect(copy.whole).toBeGreaterThan(small.width)
+    expect(swapIn(of, copy.whole + 1)).toBeGreaterThan(0)
+  })
+})
+
 describe('words under a button’s label', () => {
   it.each([
     ['go under one that reaches them', ['A headline of a length'], true],
@@ -374,6 +411,16 @@ describe('words under a button’s label', () => {
 
     expect(travel.isUnderLabels).toBe(expected)
     expect(travelling({ lines }).travel.isUnderLabels).toBe(false)
+  })
+
+  it('go under it without going past the room', () => {
+    const { travel } = travelling({
+      labels: true,
+      lines: ['Headline of a room'],
+    })
+
+    expect(travel.isUnderLabels).toBe(true)
+    expect(travel.patch).toBeUndefined()
   })
 })
 

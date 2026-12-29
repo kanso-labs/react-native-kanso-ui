@@ -30,7 +30,7 @@ import { AppBar } from '.'
 import { ArrowBackGlyph, PlusGlyph } from '../../glyphs'
 import { useAppBarCollapse } from '../../hooks/useAppBarCollapse'
 import { animatedKeysOf } from '../../testing/animated'
-import { barOf, WINDOW } from '../../testing/app-bar'
+import { barOf, TARGET, WINDOW } from '../../testing/app-bar'
 import { scopeFor } from '../../theme/scope'
 import { Button } from '../button'
 import { IconButton } from '../icon-button'
@@ -102,6 +102,31 @@ const STAYS: Travel = {
 type ScreenProps = Partial<AppBarProps> & {
   readonly initialOffset?: number
   readonly onRender?: () => void
+}
+
+// Whether each view that only the travel reads tells the bar where it is, or
+// where its text is. The headline's own text says how tall its first line is
+// too, which the fade goes by, so it is left out.
+function areAsked() {
+  const said = [
+    'app-bar-small-title',
+    'app-bar-small-subtitle',
+    'app-bar-large-subtitle',
+  ].map((testID) => hidden(testID))
+  const texts = said.flatMap((view) =>
+    view.queryAll((one) => one.type === 'Text'),
+  )
+  const views = [
+    hidden('app-bar-cover').parent,
+    slotOf('Back'),
+    slotOf('Search'),
+    hidden('app-bar-headline'),
+  ]
+  return [...views, ...said, ...texts].map(
+    (view) =>
+      view?.props.onLayout !== undefined ||
+      view?.props.onTextLayout !== undefined,
+  )
 }
 
 // The offsets down to the end of the collapse and back up.
@@ -412,6 +437,25 @@ describe('a collapsing bar whose headline travels', () => {
 
     expect(title.props.maxFontSizeMultiplier).toBe(1.4)
     expect(hidden('app-bar-copy').props.maxFontSizeMultiplier).toBe(1.4)
+  })
+
+  // Each end's letter spacing grows with the text size, and adds up over a line.
+  it('takes a long line for the same words at both ends', async () => {
+    Dimensions.set({ window: { ...window, fontScale: 0.7 } })
+    const { travel } = await show(
+      {
+        leading: false,
+        lines: ['Headline of one long li'],
+        size: 'md',
+        text: { large: 0.7, small: 0.7 },
+      },
+      { leading: undefined },
+    )
+
+    await scroll(travel.dock - 0.01)
+    expect(opacityOf('app-bar-small-title')).toBe(0)
+    await scroll(travel.dock)
+    expect(opacityOf('app-bar-small-title')).toBe(1)
   })
 
   it('has the kicker leave as it goes under the row, before the title', async () => {
@@ -729,7 +773,9 @@ describe('a button that gives up its label beside it', () => {
   it('has none over words that end before it', async () => {
     await show({ labels: true, trailing: 100 })
 
-    expect(hidden('app-bar-backing').children).toEqual([])
+    // By their number: a failure that held the views themselves could not be told
+    // by a Jest worker, since they hold one another.
+    expect(hidden('app-bar-backing').children).toHaveLength(0)
   })
 
   it('has the top bar’s subtitle wait for the label too', async () => {
@@ -918,6 +964,18 @@ describe('a bar that keeps the fade', () => {
         includeHiddenElements: true,
       }),
     ).toBeNull()
+  })
+
+  it('asks nothing of where its two ends are on the web', async () => {
+    const of = { subtitle: true, trailing: TARGET }
+
+    await show(of)
+    expect(areAsked()).not.toContain(false)
+    await screen.unmount()
+
+    jest.replaceProperty(Platform, 'OS', 'web')
+    await show(of)
+    expect(areAsked()).not.toContain(true)
   })
 
   // React Native Web gives the children of a `box-none` view their touches back,
