@@ -474,5 +474,12 @@ function travelBetween(ends: Ends, given: Given): Travel | undefined {
   }
 }
 
-export { linesOf, partOf, placeAt, titleAt, travelBetween }
+function traced(ends: Ends, given: Given): Travel | undefined {
+  const way = travelBetween(ends, given)
+  // @ts-expect-error -- probe
+  globalThis.__probe?.({ ends, given, way: way ?? null })
+  return way
+}
+
+export { linesOf, partOf, placeAt, titleAt, traced as travelBetween }
 export type { Box, Ends, Given, Lines, Patch, Span, Travel }
