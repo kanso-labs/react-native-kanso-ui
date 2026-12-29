@@ -1277,6 +1277,45 @@ describe('useAppBarCollapse', () => {
       expect(collapsed()).toBe(0)
     })
 
+    // It can still scroll by some of the head, so the bar gives it the rest as
+    // room at its end. Android says nothing of that by a scroll event.
+    it.each([
+      [HEAD / 2 - 1, 0],
+      [HEAD / 2, HEAD],
+      [HEAD - 5, HEAD],
+    ])(
+      'settles a page left with %ddp to scroll by its new end, at %d',
+      async (left, end) => {
+        await show()
+        await scroll(400)
+
+        content = VIEWPORT + left
+        await scroll(left)
+        await fireEvent(scroller(), 'contentSizeChange', 400, content)
+        expect(paddingOf('paddingBottom')).toBe(HEAD - left)
+        // However slow the screen is to draw it.
+        await run(200)
+        expect(scrollTo).not.toHaveBeenCalled()
+        content = VIEWPORT + HEAD
+        await fireEvent(scroller(), 'contentSizeChange', 400, content)
+        await run(50 + motion.durationMedium1 + 50)
+
+        expect(scrollTo).toHaveBeenLastCalledWith(end)
+      },
+    )
+
+    it('settles one open on the web, which waits for no room', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
+      await show()
+      await scroll(400)
+
+      content = VIEWPORT + HEAD - 5
+      await scroll(HEAD - 5)
+      await run(50 + motion.durationMedium1 + 50)
+
+      expect(scrollTo).toHaveBeenLastCalledWith(0)
+    })
+
     it('leaves a page that gets shorter under a finger to it', async () => {
       await show()
       await fireEvent(scroller(), 'scrollBeginDrag', eventAt(0))

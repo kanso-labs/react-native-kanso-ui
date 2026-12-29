@@ -27,6 +27,9 @@ const UNDER = 0.24
 const CAP = 0.73
 const LETTER = 0.52
 
+// How wide the labels of the slot's buttons are together.
+const LABELS = 72
+
 type Bar = {
   readonly boxes: Pick<Ends, BoxName>
   readonly ends: Ends
@@ -37,6 +40,8 @@ type Bar = {
 type BoxName = Exclude<keyof Ends, TextName>
 
 type Case = {
+  /** Whether the words run the other way than the bar is laid out. */
+  readonly foreign?: boolean
   /** How wide a view among the words is, which is as wide at any size. */
   readonly icon?: number
   readonly isMirrored?: boolean
@@ -74,6 +79,7 @@ type Words = {
 
 // The bar of a case as it would be laid out, and as it would report it.
 function barOf({
+  foreign = false,
   icon = 0,
   isMirrored = false,
   isSheer = false,
@@ -98,7 +104,13 @@ function barOf({
     role: Role,
     scale: number,
     width: number,
-  ) => setIn(said, role, { icon, isMirrored, scale, width })
+  ) =>
+    setIn(isMirrored === foreign ? said : said.map(hebrewOf), role, {
+      icon,
+      isMirrored,
+      scale,
+      width,
+    })
 
   const joined = lines.join(' ')
   const large = words(
@@ -175,12 +187,12 @@ function barOf({
       subtitleLines: linesOf(texts.subtitleLines ?? []),
     },
     given: {
-      hasLabels: labels,
       hasLeading: leading,
       hasSubtitle: subtitle,
       hasTrailing: trailing > 0,
       head: top + block + spacing.kanso2xl,
       isSheer,
+      labels: labels ? LABELS : 0,
       tracking: {
         large:
           typography[size === 'lg' ? 'tDisplayTracking' : 'tHeadlineTracking'] *
@@ -190,6 +202,11 @@ function barOf({
     },
     texts,
   }
+}
+
+// As many letters that run right to left.
+function hebrewOf(text: string): string {
+  return text.replaceAll(/[a-z]/giu, 'א')
 }
 
 // Lines set in a role, in a room that cuts one that is too wide.

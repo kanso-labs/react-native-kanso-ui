@@ -237,6 +237,19 @@ describe('the change of titles', () => {
     },
   )
 
+  // The two roles differ by their letter spacing, which adds up over a line.
+  it('is a step for a long line too, which each end spaces by its own', () => {
+    const { travel } = travelling({
+      leading: false,
+      lines: ['Headline of one long li'],
+      size: 'md',
+      text: { large: 0.7, small: 0.7 },
+      trailing: 0,
+    })
+
+    expect(travel.swap).toEqual({ from: travel.dock, to: travel.dock })
+  })
+
   it.each([
     ['a later line', { lines: TWO }],
     ['later lines and a subtitle', { lines: THREE, subtitle: true }],
@@ -349,6 +362,18 @@ describe('words past the room', () => {
   it('have none where they fit', () => {
     expect(travelling().travel.patch).toBeUndefined()
     expect(travelling({ lines: TWO }).travel.patch).toBeUndefined()
+  })
+})
+
+describe('words under a button’s label', () => {
+  it.each([
+    ['go under one that reaches them', ['A headline of a length'], true],
+    ['do not where they end before it', ['Headline'], false],
+  ])('%s', (_name, lines, expected) => {
+    const { travel } = travelling({ labels: true, lines })
+
+    expect(travel.isUnderLabels).toBe(expected)
+    expect(travelling({ lines }).travel.isUnderLabels).toBe(false)
   })
 })
 
@@ -516,6 +541,29 @@ describe('a headline that stays', () => {
   })
 })
 
+// Such words start at the far end of their line, where a cut or a second line
+// leaves other letters at each end.
+describe('words of the other direction than the bar’s', () => {
+  it.each([
+    ['left to right in a bar right to left', true],
+    ['right to left in a bar left to right', false],
+  ])('travel whole on one line alone, %s', (_name, isMirrored) => {
+    const wayOf = (of: Case) => {
+      const { ends, given } = barOf({ foreign: true, isMirrored, ...of })
+      return travelBetween(ends, given)
+    }
+
+    expect(wayOf({})).toEqual(travelling({ isMirrored }).travel)
+    expect(wayOf({ lines: TOO_LONG, trailing: WIDE })).toBeUndefined()
+    expect(wayOf({ lines: TWO })).toBeUndefined()
+    // Of its own direction it goes on doing both.
+    expect(
+      wayOf({ foreign: false, lines: TOO_LONG, trailing: WIDE }),
+    ).toBeDefined()
+    expect(wayOf({ foreign: false, lines: TWO })).toBeDefined()
+  })
+})
+
 describe('the lines of a text', () => {
   const line = {
     ascender: 40,
@@ -538,6 +586,7 @@ describe('the lines of a text', () => {
       count: 2,
       descent: 12,
       isAccented: false,
+      isRightToLeft: false,
       last: 50,
       letters: 11,
       whole: 160,
@@ -550,6 +599,31 @@ describe('the lines of a text', () => {
     expect(linesOf([{ ...line, text: text.toLowerCase() }])?.isAccented).toBe(
       false,
     )
+  })
+
+  it.each([
+    ['כותרת', true],
+    ['عنوان', true],
+    ['12 כותרת', true],
+    ['📅 כותרת Headline', true],
+    ['\u200fHeadline', true],
+    ['Headline כותרת', false],
+    ['見出し כותרת', false],
+    ['Überschrift', false],
+    ['$1,245.32', false],
+    ['١٢', false],
+    ['', false],
+  ])('run the way of the first letter with one, as %j', (text, expected) => {
+    expect(linesOf([{ ...line, text }])?.isRightToLeft).toBe(expected)
+  })
+
+  it('run the way of a later line where the first has no letter', () => {
+    const lines = [
+      { ...line, text: '12 ' },
+      { ...line, text: 'כותרת' },
+    ]
+
+    expect(linesOf(lines)?.isRightToLeft).toBe(true)
   })
 
   // React Native keeps the lines it has measured whatever way they are set.

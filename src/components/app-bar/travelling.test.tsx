@@ -87,6 +87,7 @@ const window = Dimensions.get('window')
 const STAYS: Travel = {
   dock: 1,
   early: 1,
+  isUnderLabels: false,
   later: 0,
   lift: 0,
   origin: { x: 0, y: 0 },
@@ -110,6 +111,15 @@ function downAndBack(head: number, step = 7): number[] {
     down.push(at)
   }
   return [...down, head, ...down.reverse()]
+}
+
+// Which way across a soft edge its colour comes in.
+function gradientOf(testID: string) {
+  const [gradient] = hidden(testID).queryAll(
+    (view) => view.type === 'RNSVGLinearGradient',
+  )
+  const { x1, x2 } = gradient.props
+  return { x1: Number(x1), x2: Number(x2) }
 }
 
 // What the headline is drawn by.
@@ -144,16 +154,19 @@ async function layOut(of: Case = {}) {
     await lay(hidden('button-label-line'), LABEL_BOX)
     await lay(hidden('app-bar-backing').parent, boxes.trailing)
   }
-  // A bar whose headline stays asks for no more.
-  if (measures()) {
+  // The web says nothing of where it draws a text, and is asked for no more.
+  if (Platform.OS !== 'web') {
     await lay(hidden('app-bar-cover').parent, boxes.row)
-    await lay(hidden('app-bar-copy').parent?.parent ?? null, boxes.probe)
     await lay(slotOf('Back'), boxes.leading)
     await lay(slotOf('Search'), boxes.trailing)
     await lay(hidden('app-bar-small-title'), boxes.smallTitle)
     await lay(hidden('app-bar-headline'), boxes.headline)
-    await write('app-bar-copy', texts.copy)
     await write('app-bar-small-title', texts.smallLines)
+  }
+  // A bar whose headline stays draws no copy.
+  if (measures()) {
+    await lay(hidden('app-bar-copy').parent?.parent ?? null, boxes.probe)
+    await write('app-bar-copy', texts.copy)
   }
   if (boxes.subtitle !== undefined) {
     await lay(hidden('app-bar-small-subtitle'), boxes.smallSubtitle)
@@ -262,6 +275,12 @@ function spanOf(
   return [from, from + Number(width)]
 }
 
+function styleOf(testID: string): ViewStyle {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a view's own
+  const style = hidden(testID).props.style as StyleProp<ViewStyle>
+  return StyleSheet.flatten(style) ?? {}
+}
+
 // What the views that hold the headlines do with a touch.
 function touches() {
   return ['app-bar-large', 'app-bar-large-words', 'app-bar-small'].map(
@@ -367,6 +386,51 @@ describe('a collapsing bar whose headline travels', () => {
     expect(opacityOf('app-bar-large-subtitle')).toBe(1)
     expect(opacityOf('app-bar-small-subtitle')).toBe(0)
     expect(opacityOf('app-bar-soft-edge')).toBe(0)
+  })
+
+  // `placeAt` counts from its corner, and the words around it leave under the
+  // row's `paper` while it stays over that.
+  it('moves from its corner, over what the other words leave under', async () => {
+    const of = { subtitle: true }
+    await show(of)
+    const { lines, row } = barOf(of).boxes
+    const cover = styleOf('app-bar-cover-within')
+    const drawn = styleOf('app-bar-headline')
+
+    expect(drawn.transformOrigin).toBe('top left')
+    expect(drawn.zIndex).toBeGreaterThan(Number(cover.zIndex))
+    // From the top of the row, which is as far over the lines.
+    expect(cover.top).toBe(-(lines?.y ?? 0) - (row?.height ?? 0))
+    expect(cover.height).toBe(row?.height)
+  })
+
+  it('is measured by a copy that grows as the title does', async () => {
+    await show()
+    const title = within(hidden('app-bar-small-title')).getByText('Headline', {
+      includeHiddenElements: true,
+    })
+
+    expect(title.props.maxFontSizeMultiplier).toBe(1.4)
+    expect(hidden('app-bar-copy').props.maxFontSizeMultiplier).toBe(1.4)
+  })
+
+  it('has the kicker leave as it goes under the row, before the title', async () => {
+    const of = { kicker: true }
+    const { travel } = await show(of, { kicker: 'Kicker' })
+    await lay(hidden('app-bar-kicker'), {
+      height: 16,
+      width: WINDOW,
+      x: 0,
+      y: 8,
+    })
+    await run()
+
+    expect(travel.dock).toBeGreaterThan(30)
+    await scroll(30)
+    expect(
+      screen.queryByText('Kicker', { includeHiddenElements: true }),
+    ).toBeNull()
+    expect(headline().opacity).toBe(1)
   })
 
   it('holds past either end of the page', async () => {
@@ -506,6 +570,10 @@ describe('a collapsing bar whose headline travels', () => {
     expect(soft[far]).toBeCloseTo(end)
     expect(solid[near]).toBeCloseTo(end + (isMirrored ? 1 : -1) * scaleX)
     expect(solid[far]).toBeCloseTo(isMirrored ? 0 : WINDOW)
+    // Clear where the words come from, and the bar's colour where they go.
+    expect(gradientOf('app-bar-soft-edge')).toEqual(
+      isMirrored ? { x1: 1, x2: 0 } : { x1: 0, x2: 1 },
+    )
   })
 
   it('fades with its soft edge as one, where it has one', async () => {
@@ -628,6 +696,51 @@ describe('what changes under a headline on its way', () => {
 })
 
 describe('a button that gives up its label beside it', () => {
+  // As in a fling that docks the headline before the label has gone.
+  it.each([
+    ['left to right', false],
+    ['right to left', true],
+  ])(
+    'has a soft edge before its paper over words that go under, %s',
+    async (_name, isMirrored) => {
+      const lines = ['A headline of a length']
+      await show({ isMirrored, labels: true, lines, trailing: 100 })
+
+      const [soft, solid] = hidden('app-bar-backing').children.map((view) =>
+        spanOf(view, 0, false, false),
+      )
+      // Clear from 24dp before the gap at the slot, and whole over the gap.
+      expect(soft).toEqual([-28, -4])
+      expect(solid).toEqual([-5, 0])
+      expect(gradientOf('app-bar-backing')).toEqual(
+        isMirrored ? { x1: 1, x2: 0 } : { x1: 0, x2: 1 },
+      )
+    },
+  )
+
+  it('has no paper under it at the top of the page', async () => {
+    await show({ labels: true, trailing: 100 })
+
+    expect(opacityOf('app-bar-backing')).toBe(0)
+    await scroll(20)
+    expect(opacityOf('app-bar-backing')).toBe(1)
+  })
+
+  it('has none over words that end before it', async () => {
+    await show({ labels: true, trailing: 100 })
+
+    expect(hidden('app-bar-backing').children).toEqual([])
+  })
+
+  it('has the top bar’s subtitle wait for the label too', async () => {
+    const { head } = await show({ labels: true, subtitle: true, trailing: 100 })
+    await scroll(head)
+
+    expect(opacityOf('app-bar-small-subtitle')).toBe(0)
+    await run(1000)
+    expect(opacityOf('app-bar-small-subtitle')).toBe(1)
+  })
+
   // The travel with the label's own time in it: the headline stands in the
   // title's place until the label has gone and the two can change.
   it('leaves the title’s place neither empty nor under the label', async () => {
@@ -727,6 +840,45 @@ describe('a bar that keeps the fade', () => {
     const { head } = await show(of, props)
 
     await expectFade(head)
+  })
+
+  it('does on a sheer bar with a label for its words to go under', async () => {
+    const { head } = await show(
+      { labels: true, trailing: 100 },
+      { style: { backgroundColor: 'rgba(255, 255, 255, 0.5)' } },
+    )
+
+    for (const at of downAndBack(head)) {
+      await scroll(at)
+      expect(headline().transform).toEqual(placeAt(STAYS, 0, 0))
+    }
+  })
+
+  // oxlint-disable-next-line jest/expect-expect -- `expectFade` does
+  it('does until it knows where its trailing slot is', async () => {
+    const { head } = await show({}, { trailing: SEARCH })
+
+    await expectFade(head)
+  })
+
+  // React Native says where a text and a view are drawn once, and nothing again
+  // where that is the same, so a bar has to have heard of them by then.
+  it('does with a shorter headline, and travels once that is gone', async () => {
+    const of = { subtitle: true, trailing: 0 }
+    const { head, travel } = await show(of, { collapsedHeadline: 'Shorter' })
+    await expectFade(head)
+    await scroll(0)
+
+    await screen.rerender(<Screen subtitle="Supporting line" />)
+    const { boxes, texts } = barOf(of)
+    // What is drawn anew alone, and the title, which says other words.
+    await lay(hidden('app-bar-copy').parent?.parent ?? null, boxes.probe)
+    await write('app-bar-copy', texts.copy)
+    await write('app-bar-small-title', texts.smallLines)
+    await run()
+
+    await scroll(40)
+    expect(headline().transform).toEqual(placeAt(travel, 40, 0))
   })
 
   it('does under reduced motion, and travels once it is off', async () => {
