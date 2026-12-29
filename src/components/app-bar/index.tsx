@@ -1625,7 +1625,11 @@ function CollapsingBar({
                     )}
                     testID="app-bar-headline"
                   >
-                    <Animated.View pointerEvents="box-none" style={uncut}>
+                    <Animated.View
+                      pointerEvents="box-none"
+                      style={uncut}
+                      testID="app-bar-headline-lines"
+                    >
                       <Line
                         centred={centred}
                         heading

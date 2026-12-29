@@ -377,6 +377,28 @@ describe('a collapsing bar whose headline travels', () => {
     }
   })
 
+  // A consumer's tests tell the bar's animated views from their own by it.
+  it('names every view it moves with its own prefix', async () => {
+    await show({ subtitle: true })
+    const unnamed: unknown[] = []
+
+    for (const text of screen.getAllByText(/Headline|Supporting line/u, {
+      includeHiddenElements: true,
+    })) {
+      for (let view = text.parent; view !== null; view = view.parent) {
+        const { testID } = view.props
+        if (
+          animatedKeysOf(view).length > 0 &&
+          !String(testID).startsWith('app-bar-')
+        ) {
+          unnamed.push(testID)
+        }
+      }
+    }
+
+    expect(unnamed).toEqual([])
+  })
+
   it('renders only as the heading changes hands', async () => {
     const onRender = jest.fn()
     const { head, travel } = await show({}, { onRender })
