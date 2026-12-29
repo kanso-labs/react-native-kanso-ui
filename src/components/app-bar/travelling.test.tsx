@@ -718,6 +718,14 @@ describe('a button that gives up its label beside it', () => {
     },
   )
 
+  it('has no paper under it at the top of the page', async () => {
+    await show({ labels: true, trailing: 100 })
+
+    expect(opacityOf('app-bar-backing')).toBe(0)
+    await scroll(20)
+    expect(opacityOf('app-bar-backing')).toBe(1)
+  })
+
   it('has none over words that end before it', async () => {
     await show({ labels: true, trailing: 100 })
 
