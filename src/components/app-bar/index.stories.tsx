@@ -89,7 +89,7 @@ const SHORT = PARAGRAPHS.slice(0, 5)
 // How far a large bar with no more than a headline has collapsed as the headline
 // is halfway up, and as it is where the title is, in dp.
 const HALFWAY = 40
-const DOCKED = 82
+const DOCKED = 72
 
 const LARGE_TEXT: KuiTheme = {
   '--kui-typography-t-body-small-line-height': '30px',

@@ -35,8 +35,7 @@ function drawnAt({ ends, travel }: ReturnType<typeof travelling>, at: number) {
         scaleY,
     start:
       start +
-      (travel.origin.x > headline.width / 2 ? large.right : large.left) *
-        scaleX,
+      (travel.origin.x > headline.width / 2 ? headline.width : 0) * scaleX,
     whole: large.whole * scaleX,
     xOf: (x: number) => start + x * scaleX,
   }
@@ -76,9 +75,7 @@ function titleOf({ ends, travel }: ReturnType<typeof travelling>) {
   const { small, smallLines } = known(ends)
   return {
     baseline: small.y + smallLines.baseline,
-    start:
-      small.x +
-      (travel.origin.x > WINDOW / 2 ? smallLines.right : smallLines.left),
+    start: small.x + (travel.origin.x > WINDOW / 2 ? small.width : 0),
   }
 }
 
@@ -320,7 +317,7 @@ describe('words past the room', () => {
         trailing: WIDE,
       })
       const { patch } = bar.travel
-      const { large, small } = known(bar.ends)
+      const { headline, large, small } = known(bar.ends)
       if (patch === undefined) {
         throw new TypeError('expected a patch')
       }
@@ -335,7 +332,9 @@ describe('words past the room', () => {
       expect(Math.abs(xOf(near) - end)).toBeCloseTo(24)
       // To the bar's own edge, past all the words.
       expect(xOf(far)).toBeCloseTo(isMirrored ? 0 : WINDOW)
-      const last = xOf(isMirrored ? large.left : large.right)
+      const last = xOf(
+        isMirrored ? headline.width - large.widest : large.widest,
+      )
       expect(isMirrored ? last < end : last > end).toBe(true)
     },
   )
@@ -539,9 +538,7 @@ describe('the lines of a text', () => {
       descent: 12,
       isAccented: false,
       last: 50,
-      left: 0,
       letters: 11,
-      right: 100,
       whole: 160,
       widest: 100,
     })
@@ -552,6 +549,11 @@ describe('the lines of a text', () => {
     expect(linesOf([{ ...line, text: text.toLowerCase() }])?.isAccented).toBe(
       false,
     )
+  })
+
+  // React Native keeps the lines it has measured whatever way they are set.
+  it('are the same wherever the platform says they start', () => {
+    expect(linesOf([{ ...line, x: 227 }])).toEqual(linesOf([line]))
   })
 
   it('are none where it draws none, or says too little', () => {

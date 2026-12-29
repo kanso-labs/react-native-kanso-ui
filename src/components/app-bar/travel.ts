@@ -100,12 +100,8 @@ type Lines = {
   readonly isAccented: boolean
   /** The last line's height. */
   readonly last: number
-  /** The start of the first line on the left. */
-  readonly left: number
   /** The letters it has. */
   readonly letters: number
-  /** The end of the first line on the right. */
-  readonly right: number
   /** How wide its words would be on one line. */
   readonly whole: number
   /** Its widest line. */
@@ -233,10 +229,10 @@ function linesOf(
   if (first === undefined || last === undefined) {
     return undefined
   }
-  const { ascender, capHeight, descender, height, width, x, y } = first
+  const { ascender, capHeight, descender, height, width, y } = first
   const widths = lines.map((line) => line.width)
   const isKnown =
-    [ascender, descender, x, y, ...widths].every((value) =>
+    [ascender, descender, y, ...widths].every((value) =>
       Number.isFinite(value),
     ) && [capHeight, height, width].every((value) => value > 0)
   return isKnown
@@ -249,9 +245,7 @@ function linesOf(
           ACCENT.test(text.normalize('NFD')),
         ),
         last: last.height,
-        left: x,
         letters: lines.reduce((sum, { text }) => sum + text.length, 0),
-        right: x + width,
         // Android counts the space a line breaks at in its width, so the lines
         // come to the words on one line.
         whole: widths.reduce((sum, value) => sum + value, 0),
@@ -362,12 +356,13 @@ function travelBetween(ends: Ends, given: Given): Travel | undefined {
   }
   // The layout's own direction, which a view may set for all it holds.
   const isMirrored = probe.x > row.width / 2
-  // A line that ends in a space has it past the edge its words start at.
-  const startOf = (words: Lines, box: Box) =>
-    isMirrored ? Math.min(words.right, box.width) : words.left
-  const origin = { x: startOf(large, headline), y: large.baseline }
+  // Words start at the edge of their box. Where a line says it starts is not
+  // read: React Native keeps the lines it has measured by their words and room
+  // and not by their direction, so it can say where they started in the other.
+  const startOf = (box: Box) => (isMirrored ? box.width : 0)
+  const origin = { x: startOf(headline), y: large.baseline }
   const start = lines.x + headline.x + origin.x
-  const shift = small.x + smallTitle.x + startOf(smallLines, smallTitle) - start
+  const shift = small.x + smallTitle.x + startOf(smallTitle) - start
   // The same lengths along the line, from the headline's start.
   const aside = isMirrored ? -shift : shift
   const room = isMirrored ? start - small.x : small.x + small.width - start
