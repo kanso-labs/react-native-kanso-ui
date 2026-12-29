@@ -1623,9 +1623,9 @@ out and says nothing.
 
 `useAppBarCollapse` ties a `md` or `lg` AppBar to its screen's scroll. The page
 head leaves with the content, dp for dp, and comes back when the content is at
-its top again; the headline fades into the top bar as its first line goes under
-it. Let go halfway, the bar settles at the nearer end. All of it runs on the UI
-thread.
+its top again. The headline travels with it, shrinking and moving aside on its
+way, and becomes the title of the top bar. Let go halfway, the bar settles at
+the nearer end. All of it runs on the UI thread.
 
 ```tsx
 const { bar, contentInset, scrollView } = useAppBarCollapse()
@@ -1660,7 +1660,8 @@ const { bar, contentInset, scrollView } = useAppBarCollapse()
   than the page head takes it as extra room at its end, so the bar can collapse
   whole. Content that fits under the expanded bar does not scroll. A page that
   can still scroll only part of the head, as one that fits may while the
-  keyboard is open, settles open.
+  keyboard is open, settles open, and so does one that gets shorter while it is
+  scrolled.
 - **The view that scrolls is one of Reanimated's**, or is drawn with one, such
   as `KeyboardAwareScrollView`. Spread `scrollView` before the screen's own
   props, and call its handlers from any of the same name the screen has, such as
@@ -1678,6 +1679,20 @@ const { bar, contentInset, scrollView } = useAppBarCollapse()
 - **A screen that opens scrolled** passes the offset it hands to `contentOffset`
   as `initialOffset`, and opens on the collapsed bar. React Native Web reads no
   `contentOffset`, so on the web the screen scrolls there itself.
+- **The headline is one title on its way.** Its first line stops on the title's
+  baseline, where the title takes its place. Later lines, and words that go past
+  the room between the slots, are gone by then, and the page's own subtitle
+  hands over to the top bar's as it goes under it.
+- **The headline fades into the top bar instead** wherever it cannot travel: on
+  the web, under reduced motion, with a `collapsedHeadline`, with the deprecated
+  `align="center"`, on a bar one sees through that has words to hide, such as
+  those past the room or under a `collapsesLabel` button's label, where a
+  headline's later lines would have no time to go, and until the platform has
+  said where both ends are drawn.
+- **`headline` is rendered three times on iOS and Android**, in the page head,
+  in the top bar and once out of sight and of a screen reader's reach, to be
+  measured, so an element there has its effects and refs three times. With a
+  `collapsedHeadline` it is not measured.
 - **Under reduced motion** the bar still follows the scroll, and rests where it
   is let go.
 - **Collapsed, the headline is one line**, cut with an ellipsis. A screen reader
@@ -1711,13 +1726,14 @@ const { bar, contentInset, scrollView } = useAppBarCollapse()
   icon alone while the bar is collapsed, as Material Design's extended FAB
   becomes a FAB on scroll, and has its label again at the top. The label goes
   over `duration-medium1` as the headlines start to change over, or at once
-  under reduced motion, and the collapsed headline comes in only once it has
-  gone. The headline's room is worked out for the button as its icon throughout.
-  It is one button with one name, which a held press shows in a tooltip while
-  the label is gone, so it needs no `Tooltip` around it. Where the row has no
-  room for the label on one line even at the top, the button stays its icon.
-  Outside a bar that collapses, without an `icon`, in a ButtonGroup and beside
-  `unavailableReason` it changes nothing.
+  under reduced motion, and the top bar's title comes in only once it has gone:
+  a headline that travels stands in its place until then. The headline's room is
+  worked out for the button as its icon throughout. It is one button with one
+  name, which a held press shows in a tooltip while the label is gone, so it
+  needs no `Tooltip` around it. Where the row has no room for the label on one
+  line even at the top, the button stays its icon. Outside a bar that collapses,
+  without an `icon`, in a ButtonGroup and beside `unavailableReason` it changes
+  nothing.
 - **The kicker's controls go with it.** They are taken out once the kicker has
   gone under the top bar, so one that keeps state of its own starts again.
 
@@ -1891,6 +1907,26 @@ one, which `defineProductTheme` fills with `paper` when a palette leaves it out.
 Code that maps every `ProductRole`, such as a `Record<ProductRole, …>`, gains a
 `ring` entry. The seven demo schemes draw Kanso's translucent scrim rather than
 an opaque one.
+
+### Upgrading to AppBar's travelling headline
+
+A `md` or `lg` AppBar with `collapse` from `useAppBarCollapse` moves its
+headline into the top bar as the page scrolls, on iOS and Android, where it
+faded one headline out and the other in. No prop, type or test ID changes, and
+the bar at the top of the page and once it has collapsed is as it was.
+[AppBar that follows the scroll](#appbar-that-follows-the-scroll) says when it
+keeps the fade.
+
+- **A test of the bar's opacities** may need a change if it hands the bar layout
+  events. Without any, as in most Jest suites, the bar never learns where its
+  headline is drawn and keeps the fade. Once it has, `app-bar-small` and
+  `app-bar-large-words` stay at 1, and `app-bar-small-title` and
+  `app-bar-headline` say which of the two is drawn.
+- **A test that finds the headline by its words** with hidden elements included
+  finds one more, `app-bar-copy`. Every view the bar draws for this has a
+  `testID` that starts with `app-bar-`.
+- **A page that gets shorter while it is scrolled** settles, where the bar could
+  be left halfway.
 
 ## Peer dependencies
 

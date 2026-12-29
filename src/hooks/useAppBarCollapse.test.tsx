@@ -1264,6 +1264,58 @@ describe('useAppBarCollapse', () => {
       expect(at).toBeCloseTo(HEAD)
     })
 
+    // Native brings the page back to its new end, and says so in an event.
+    it('settles a page that gets shorter under it', async () => {
+      await show()
+      await scroll(400)
+
+      content = VIEWPORT + 40
+      await scroll(40)
+      await run(1000)
+
+      expect(scrollTo).toHaveBeenLastCalledWith(0)
+      expect(collapsed()).toBe(0)
+    })
+
+    it('leaves a page that gets shorter under a finger to it', async () => {
+      await show()
+      await fireEvent(scroller(), 'scrollBeginDrag', eventAt(0))
+      await scroll(400)
+
+      content = VIEWPORT + 40
+      await scroll(40)
+      await run(1000)
+
+      expect(scrollTo).not.toHaveBeenCalled()
+      expect(collapsed()).toBe(40)
+    })
+
+    it('leaves a page that gets longer where it is', async () => {
+      await show()
+      await scroll(40)
+
+      content = LONG * 2
+      await scroll(41)
+      await run(1000)
+
+      expect(scrollTo).not.toHaveBeenCalled()
+    })
+
+    it('settles at the end on a page whose content came after it', async () => {
+      await show({}, VIEWPORT - HEAD - 100)
+      content = VIEWPORT + 30
+      await fireEvent(scroller(), 'contentSizeChange', 400, content)
+      expect(paddingOf('paddingBottom')).toBe(HEAD - 30)
+      content = VIEWPORT + HEAD
+      await fireEvent(scroller(), 'contentSizeChange', 400, content)
+
+      await drag(20, 60)
+      await run(1000)
+
+      expect(scrollTo).toHaveBeenLastCalledWith(HEAD)
+      expect(collapsed()).toBe(HEAD)
+    })
+
     it('rests where it is under reduced motion, and still follows the scroll', async () => {
       mockReducedMotion = true
       await show()

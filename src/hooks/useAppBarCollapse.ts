@@ -448,6 +448,11 @@ function useAppBarCollapse<
           viewport: layoutMeasurement.height,
         })
         scheduleOnRN(onExtent, contentSize.height, layoutMeasurement.height)
+        // A page that gets shorter is brought back to its new end, with no
+        // finger to lift after it and maybe halfway up the head.
+        if (contentSize.height < content) {
+          rest()
+        }
       }
     },
   })
