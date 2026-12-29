@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.33.0](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.32.1...v0.33.0) (2026-12-29)
+
+
+### Features
+
+* **app-bar:** the headline travels into the bar as the page scrolls ([#1254](https://github.com/kanso-labs/react-native-kanso-ui/issues/1254)) ([a4b3ed6](https://github.com/kanso-labs/react-native-kanso-ui/commit/a4b3ed6ee71db30998ede79e9a4dd1b347993f53))
+
 ## [0.32.1](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.32.0...v0.32.1) (2026-12-28)
 
 
