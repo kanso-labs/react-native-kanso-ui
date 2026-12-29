@@ -4,17 +4,33 @@
       "adaptiveIcon": {
         "backgroundColor": "#ffffff",
         "foregroundImage": "./assets/icon.png"
-      }
+      },
+      "package": "org.kansolabs.probe"
     },
     "experiments": {
       "reactCompiler": true,
       "tsconfigPaths": false
     },
     "icon": "./assets/icon.png",
-    "name": "Kanso UI",
-    "platforms": ["android", "ios"],
+    "name": "Probe",
+    "platforms": [
+      "android",
+      "ios"
+    ],
     "slug": "react-native-kanso-ui-example",
     "userInterfaceStyle": "automatic",
-    "version": "0.0.0"
+    "version": "0.0.0",
+    "orientation": "default",
+    "ios": {
+      "bundleIdentifier": "org.kansolabs.probe",
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
+      }
+    },
+    "extra": {
+      "supportsRTL": true
+    }
   }
 }

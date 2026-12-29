@@ -500,5 +500,12 @@ function travelBetween(ends: Ends, given: Given): Travel | undefined {
   }
 }
 
-export { isMirroredBy, linesOf, partOf, placeAt, SOFT, titleAt, travelBetween }
+function traced(ends: Ends, given: Given): Travel | undefined {
+  const way = travelBetween(ends, given)
+  // @ts-expect-error -- probe
+  globalThis.__probe?.({ ends, given, impl: 'now', way: way ?? null })
+  return way
+}
+
+export { isMirroredBy, linesOf, partOf, placeAt, SOFT, titleAt, traced as travelBetween }
 export type { Box, Ends, Given, Lines, Patch, Span, Travel }

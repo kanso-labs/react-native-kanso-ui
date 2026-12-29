@@ -1,0 +1,133 @@
+name: Probe
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  android:
+    name: Android, flags ${{ matrix.flags }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    strategy:
+      fail-fast: false
+      matrix:
+        flags: [true]
+    env:
+      ANDROID_AVD_HOME: /home/runner/.android/avd
+    defaults:
+      run:
+        working-directory: example
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: .tool-versions
+      - run: npm ci
+      - run: node -e "const f=require('fs'),p=JSON.parse(f.readFileSync('package.json'));p.reanimated={staticFeatureFlags:{ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS:${{ matrix.flags }},IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS:${{ matrix.flags }}}};f.writeFileSync('package.json',JSON.stringify(p,null,2))"
+      - run: npx expo prebuild --platform android --no-install
+      - run: |
+          sed -i 's/<application /<application android:usesCleartextTraffic="true" android:supportsRtl="true" /; s/\(android:supportsRtl="[a-z]*"\)\(.*\) android:supportsRtl="[a-z]*"/\1\2/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:screenOrientation="portrait"//' android/app/src/main/AndroidManifest.xml
+          grep -n "<application" -A3 android/app/src/main/AndroidManifest.xml
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
+      - run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --console=plain -q 2>&1 | tail -60
+        shell: bash -o pipefail {0}
+        working-directory: example/android
+        env:
+          JAVA_HOME: /usr/lib/jvm/temurin-17-jdk-amd64
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: apk-${{ matrix.flags }}
+          path: example/android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 3
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          pip install --break-system-packages pillow numpy
+          S=$ANDROID_HOME/cmdline-tools/latest/bin
+          export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
+          (yes || true) | $S/sdkmanager "emulator" "platform-tools" "system-images;android-36;google_apis;x86_64" > /dev/null
+          mkdir -p $ANDROID_AVD_HOME
+          echo no | $S/avdmanager create avd -n probe -k "system-images;android-36;google_apis;x86_64" -d pixel_6
+          I=$(find /home/runner -name config.ini -path '*probe.avd*' 2>/dev/null | head -1); echo "avd: $I"; export ANDROID_AVD_HOME=$(dirname $(dirname $I))
+          printf 'hw.lcd.width=1080\nhw.lcd.height=2400\nhw.lcd.density=420\nhw.ramSize=4096\nhw.keyboard=yes\n' >> $I
+          nohup $ANDROID_HOME/emulator/emulator -avd probe -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -no-audio -memory 4096 -cores 4 > emu.log 2>&1 &
+          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
+          sleep 20; adb install -r android/app/build/outputs/apk/release/app-release.apk
+          adb shell settings put secure immersive_mode_confirmations confirmed
+          adb shell wm size; adb shell wm density
+          python3 drive.py android
+      - if: always()
+        run: $ANDROID_HOME/platform-tools/adb logcat -d 2>/dev/null | grep -E "ReactNativeJS|AndroidRuntime|FATAL" | tail -200 > logcat.txt || true
+      - if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: android-${{ matrix.flags }}
+          path: |
+            example/out
+            example/emu.log
+            example/logcat.txt
+          retention-days: 3
+  ios:
+    name: iOS, flags ${{ matrix.flags }}
+    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        flags: [true]
+    timeout-minutes: 170
+    defaults:
+      run:
+        working-directory: example
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: .tool-versions
+      - run: npm ci
+      - run: node -e "const f=require('fs'),p=JSON.parse(f.readFileSync('package.json'));p.reanimated={staticFeatureFlags:{ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS:true,IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS:${{ matrix.flags }}}};f.writeFileSync('package.json',JSON.stringify(p,null,2))"
+      - run: npx expo prebuild --platform ios --no-install
+      - run: pod install
+        working-directory: example/ios
+      - run: |
+          set -o pipefail
+          xcodebuild -workspace Probe.xcworkspace -scheme Probe -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO > ../xcode.log 2>&1 || { grep -E "error:|failed" ../xcode.log | head -40; tail -40 ../xcode.log; exit 1; }
+        working-directory: example/ios
+      - run: |
+          python3 -m venv /tmp/v && /tmp/v/bin/pip install pillow numpy
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone') and 'Pro' in x['name']][-1])")
+          xcrun simctl list devices | grep "$ID"
+          xcrun simctl boot "$ID" && xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install booted ios/build/Build/Products/Release-iphonesimulator/Probe.app
+          /tmp/v/bin/python drive.py ios
+      - if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ios-${{ matrix.flags }}
+          path: |
+            example/out
+            example/xcode.log
+          retention-days: 3
+  web:
+    name: Web, main beside this head
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: .tool-versions
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          npx storybook build -o sb-now
+          git checkout a4b3ed6 -- src .storybook package.json
+          npx storybook build -o sb-main
+          node web.mjs
+      - if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: web
+          path: web-out
+          retention-days: 3
