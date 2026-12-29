@@ -7,7 +7,7 @@ import { registerRootComponent } from 'expo'
 import { useFonts } from 'expo-font'
 import { createElement } from 'react'
 
-import Storybook from './.rnstorybook'
+import { Harness } from './Harness'
 
 // The families the tokens name first, each under the name a type role looks
 // for: the family's own for its regular face, and the family followed by the
@@ -30,7 +30,7 @@ const FACES = {
 function App() {
   const [loaded, error] = useFonts(FACES)
 
-  return loaded || error !== null ? createElement(Storybook) : null
+  return loaded || error !== null ? createElement(Harness) : null
 }
 
 registerRootComponent(App)

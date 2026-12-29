@@ -11,10 +11,23 @@
       "tsconfigPaths": false
     },
     "icon": "./assets/icon.png",
-    "name": "Kanso UI",
-    "platforms": ["android", "ios"],
+    "name": "Travel",
+    "platforms": [
+      "android",
+      "ios"
+    ],
     "slug": "react-native-kanso-ui-example",
     "userInterfaceStyle": "automatic",
-    "version": "0.0.0"
+    "version": "0.0.0",
+    "scheme": "travel",
+    "ios": {
+      "bundleIdentifier": "org.kansolabs.travel",
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true,
+          "NSAllowsArbitraryLoads": true
+        }
+      }
+    }
   }
 }

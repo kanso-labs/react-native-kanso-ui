@@ -7,7 +7,7 @@
   "scripts": {
     "android": "expo start --android --localhost",
     "export": "expo export",
-    "ios": "expo start --ios",
+    "ios": "expo run:ios",
     "start": "expo start",
     "typecheck": "tsc --noEmit"
   },
@@ -40,5 +40,11 @@
   "devDependencies": {
     "@types/react": "19.3.4",
     "typescript": "6.0.3"
+  },
+  "reanimated": {
+    "staticFeatureFlags": {
+      "ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS": true,
+      "IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS": true
+    }
   }
 }

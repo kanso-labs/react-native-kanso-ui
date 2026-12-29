@@ -356,6 +356,7 @@ function travelBetween(ends: Ends, given: Given): Travel | undefined {
   }
   // The layout's own direction, which a view may set for all it holds.
   const isMirrored = probe.x > row.width / 2
+  console.log('ENDS', JSON.stringify({ copy, headline, large, lines, row, small, smallLines, smallTitle }))
   // Words start at the edge of their box. Where a line says it starts is not
   // read: React Native keeps the lines it has measured by their words and room
   // and not by their direction, so it can say where they started in the other.
