@@ -89,6 +89,11 @@ def foreign():
             a=tell('none',0); note(mixed=c,rtl=rtl,rl=((((a or {}).get('seen') or {}).get('ends') or {}).get('large') or {}).get('isRightToLeft'),way=((a or {}).get('seen') or {}).get('way') is not None)
 CASES=(('one',0),('one',1),('noback',0),('sub',0),('kicksub',0),('two',0),('three',0),('long',0),('label',0),('label',1),('label2',0),('shorter',0),('center',0),('he',1),('helong',1),('hetwo',1),('link',0),('two',1),('long',1))
 @step
+def wide():
+    for rtl,hs in ((1,('Headline and more to','Headline and more tex','Headline and more text')),(0,('כותרת ראשית ועוד קצת מילים','כותרת ראשית ועוד קצת מיל'))):
+        for i,h in enumerate(hs):
+            for y in ('md','lg'): pairs(f'N-{y}-{i}-{rtl}','long',[*range(0,114,6),300],size=y,color=1,rtl=rtl,over={'h':h})
+@step
 def rest():
     for size in ('md','lg'):
         for c,rtl in CASES:
