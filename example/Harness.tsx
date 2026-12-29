@@ -1,6 +1,6 @@
 /* A reviewer's probe: draws this branch's bar and main's in the same page. */
 import { useEffect, useRef, useState } from 'react'
-import { I18nManager, RefreshControl, StatusBar, StyleSheet, Text as T, View } from 'react-native'
+import { I18nManager, Platform, RefreshControl, StatusBar, StyleSheet, Text as T, View } from 'react-native'
 import Animated, { useReducedMotion } from 'react-native-reanimated'
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -13,6 +13,7 @@ const post = (path: string, body: unknown) =>
 
 let seen: any = null
 let scroller: any = null
+let touch: any = null
 let at = 0
 let top = 0
 ;(globalThis as any).__probe = (told: any) => {
@@ -51,6 +52,7 @@ function Page({ ask }: { readonly ask: any }) {
   const { onLayout, ref } = scrollView
   useEffect(() => {
     scroller = ref
+    touch = scrollView.onTouchStart
   }, [ref])
   const glyph = (color: string) => <View style={{ backgroundColor: color, height: 20, width: 20 }} />
   const ib = (name: string) => <IconButton aria-label={name}>{glyph('#777777')}</IconButton>
@@ -109,7 +111,7 @@ export function Harness() {
             last.current = said.n
             if (said.op === 'show') { seen = null; setAsk({ ...said, key: said.n }) }
             if (said.op === 'set') setAsk((now: any) => ({ ...now, ...said, key: now.key, over: { ...now.over, ...said.over } }))
-            if (said.op === 'to') { at = said.y; scroller?.current?.scrollTo({ animated: said.animated === 1, y: said.y }) }
+            if (said.op === 'to') { at = said.y; if (said.animated !== 1 && Platform.OS === 'ios') { touch?.() } scroller?.current?.scrollTo({ animated: said.animated === 1, y: said.y }) }
             if (said.op === 'rtl') { I18nManager.allowRTL(true); I18nManager.forceRTL(said.on === 1) }
             if (said.op === 'busy') {
               const end = Date.now() + said.total
