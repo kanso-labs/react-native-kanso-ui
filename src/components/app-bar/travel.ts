@@ -197,7 +197,9 @@ const ACCENT = /[A-Z][\u0300-\u036f]/u
 // Words whose first letter is one of a script that runs right to left. The
 // platforms set a text by its first letter that has a direction, whatever the
 // layout's own, and say nothing of it with the lines. Figures, marks and emoji
-// have none, and words without any letter run left to right.
+// have none. Words without any letter are taken to run left to right, as iOS has
+// them. Android lays them out the way the bar runs, so a bar that runs right to
+// left fades some there that could travel, which is the safe side to be wrong on.
 const RIGHT_TO_LEFT =
   /^[^A-Za-z\u{00aa}\u{00b5}\u{00ba}\u{00c0}-\u{00d6}\u{00d8}-\u{00f6}\u{00f8}-\u{02b8}\u{0370}-\u{0590}\u{0904}-\u{1fff}\u{200e}\u{2c00}-\u{d7ff}\u{f900}-\u{fb1c}\u{ff21}-\u{ffdc}\u{10000}-\u{107ff}\u{11003}-\u{1e7ff}\u{20000}-\u{3ffff}]*[\u{05be}-\u{064a}\u{066d}-\u{06ef}\u{06fa}-\u{08c7}\u{200f}\u{fb1d}-\u{fdff}\u{fe70}-\u{fefc}\u{10800}-\u{10fff}\u{1e800}-\u{1efff}]/u
 

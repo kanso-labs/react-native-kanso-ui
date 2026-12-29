@@ -49,6 +49,9 @@ const HEAD = 84
 // The view that scrolls, which is as tall whatever the bar does, in dp.
 const VIEWPORT = 600
 const LONG = 2000
+// How long a page that got shorter waits for its room, and a frame, in ms.
+const ROOM_WAIT = 500
+const FRAME = 16
 
 // Where a large headline hands over to the small one: from a quarter to 65%
 // of its line under the top bar, the line starting 8dp below it, and as tall
@@ -1304,13 +1307,64 @@ describe('useAppBarCollapse', () => {
       },
     )
 
-    it('settles one open on the web, which waits for no room', async () => {
+    // To the millisecond before, and then by the few frames it takes to begin.
+    it('waits half a second for that room, and settles open without it', async () => {
+      await show()
+      await scroll(400)
+
+      content = VIEWPORT + HEAD - 5
+      await scroll(HEAD - 5)
+      await run(ROOM_WAIT - 1)
+      expect(scrollTo).not.toHaveBeenCalled()
+      await run(1 + FRAME * 3)
+      expect(scrollTo).toHaveBeenCalled()
+
+      await run(motion.durationMedium1)
+      expect(scrollTo).toHaveBeenLastCalledWith(0)
+    })
+
+    // As a screen that scrolls itself there does, with no finger to lift.
+    it('leaves a page that never got shorter where it is as it is laid out', async () => {
+      await show()
+      await scroll(40)
+
+      await fireEvent(scroller(), 'contentSizeChange', 400, content + 100)
+      await run(1000)
+
+      expect(scrollTo).not.toHaveBeenCalled()
+    })
+
+    it('leaves one that has been given its room alone from then on', async () => {
+      await show()
+      await scroll(400)
+      content = VIEWPORT + HEAD - 5
+      await scroll(HEAD - 5)
+      content = VIEWPORT + HEAD
+      await fireEvent(scroller(), 'contentSizeChange', 400, content)
+      await run(1000)
+      expect(scrollTo).toHaveBeenLastCalledWith(HEAD)
+
+      await scroll(40)
+      scrollTo.mockClear()
+      await fireEvent(scroller(), 'contentSizeChange', 400, content + 100)
+      await run(1000)
+
+      expect(scrollTo).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['which waits for no room', false],
+      ['whatever room it is laid out with since', true],
+    ])('settles one open on the web, %s', async (_name, isLaidOut) => {
       jest.replaceProperty(Platform, 'OS', 'web')
       await show()
       await scroll(400)
 
       content = VIEWPORT + HEAD - 5
       await scroll(HEAD - 5)
+      if (isLaidOut) {
+        await fireEvent(scroller(), 'contentSizeChange', 400, VIEWPORT + HEAD)
+      }
       await run(50 + motion.durationMedium1 + 50)
 
       expect(scrollTo).toHaveBeenLastCalledWith(0)
