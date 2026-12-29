@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.33.1](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.33.0...v0.33.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **app-bar:** rest a shorter page alike on Android and iOS, and fade cut words of the other direction ([#1261](https://github.com/kanso-labs/react-native-kanso-ui/issues/1261)) ([c44e62b](https://github.com/kanso-labs/react-native-kanso-ui/commit/c44e62b40094821a85bba94375fbcafdecbaeb9e))
+
+
+### Dependencies
+
+* update storybook to v11.1.2 ([#1250](https://github.com/kanso-labs/react-native-kanso-ui/issues/1250)) ([830c659](https://github.com/kanso-labs/react-native-kanso-ui/commit/830c659ee3faeaa407886db8c777f51f186e9c72))
+
 ## [0.33.0](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.32.1...v0.33.0) (2026-12-29)
 
 
