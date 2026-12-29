@@ -1304,6 +1304,18 @@ describe('useAppBarCollapse', () => {
       },
     )
 
+    it('settles one open on the web, which waits for no room', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
+      await show()
+      await scroll(400)
+
+      content = VIEWPORT + HEAD - 5
+      await scroll(HEAD - 5)
+      await run(50 + motion.durationMedium1 + 50)
+
+      expect(scrollTo).toHaveBeenLastCalledWith(0)
+    })
+
     it('leaves a page that gets shorter under a finger to it', async () => {
       await show()
       await fireEvent(scroller(), 'scrollBeginDrag', eventAt(0))

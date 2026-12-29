@@ -1663,7 +1663,7 @@ const { bar, contentInset, scrollView } = useAppBarCollapse()
   keyboard is open, settles open. One that gets shorter while it is scrolled,
   and is left with less than the head to scroll, is given the same room, and
   settles at the end nearer to where that left it: open from the first half of
-  the head, and collapsed from the second.
+  the head, and collapsed from the second. On the web it settles open.
 - **The view that scrolls is one of Reanimated's**, or is drawn with one, such
   as `KeyboardAwareScrollView`. Spread `scrollView` before the screen's own
   props, and call its handlers from any of the same name the screen has, such as

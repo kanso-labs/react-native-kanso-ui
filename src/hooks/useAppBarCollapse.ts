@@ -264,6 +264,10 @@ function useAppBarCollapse<
   // the content by an uneven gap, so there it follows the events.
   const leads = Platform.OS !== 'android'
 
+  // Whether a page that gets shorter waits for the room at its end. On the web
+  // it settles by what the scroll event says it has left.
+  const waits = Platform.OS !== 'web'
+
   const settle = () => {
     'worklet'
     const at = offset.get()
@@ -412,7 +416,9 @@ function useAppBarCollapse<
 
   const onContentSizeChange = (_width: number, height: number) => {
     fit(extent.current.viewport, height)
-    scheduleOnUI(lay, height)
+    if (waits) {
+      scheduleOnUI(lay, height)
+    }
     warnUninset(ref.current, head)
   }
 
@@ -473,7 +479,8 @@ function useAppBarCollapse<
         // still scroll by some of the head is about to be given the rest.
         if (contentSize.height < content) {
           const reach = contentSize.height - layoutMeasurement.height
-          const lacks = reach > AT_REST && reach < range.get() - ROOM_SLACK
+          const lacks =
+            waits && reach > AT_REST && reach < range.get() - ROOM_SLACK
           awaitsRoom.set(lacks)
           rest(lacks ? ROOM_WAIT : FLING_WAIT)
         }
