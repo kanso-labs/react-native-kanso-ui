@@ -86,7 +86,7 @@ function settled(now: number, next: number): number {
 // How much of the short words the web's line shows, 1 where it cuts none of
 // them or shows none, as while the focus is in the whole headline.
 function shownOf(room: HostInstance | null): number {
-  const line = domElementOf(room)?.firstElementChild
+  const line = domElementOf(room)?.firstElementChild?.firstElementChild
   return line?.firstElementChild?.getAttribute('aria-hidden') === 'true' &&
     line.scrollWidth > line.clientWidth
     ? line.clientWidth / line.scrollWidth
