@@ -69,7 +69,6 @@ jobs:
           retention-days: 3
   ios:
     name: iOS, flags true
-    if: false
     runs-on: macos-26
     timeout-minutes: 170
     defaults:
@@ -95,7 +94,7 @@ jobs:
           xcrun simctl list devices | grep "$ID"
           xcrun simctl boot "$ID" && xcrun simctl bootstatus "$ID" -b
           xcrun simctl install booted ios/build/Build/Products/Release-iphonesimulator/Probe.app
-          /tmp/v/bin/python drive.py ios
+          /tmp/v/bin/python drive.py ios travel realrtl videos states scales
       - if: always()
         uses: actions/upload-artifact@v7.0.2
         with:

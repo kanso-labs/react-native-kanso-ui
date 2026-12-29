@@ -29,6 +29,7 @@ def grab():
     sh('xcrun','simctl','io','booted','screenshot','--type=png','/tmp/s.png'); return Image.open('/tmp/s.png').convert('RGB')
 D=2.625 if AND else 3
 def shot(tag,full=False,**k):
+    if time.time()-T0>105*60: note(error='out of time'); print('out of time'); os._exit(0)
     im=grab()
     if not full: im=im.crop((0,0,im.width,int(260*D)))
     f=tag.replace('/','_')+'.png'; im.save(f'{OUT}/{f}'); note(shot=tag,f=f,**k)
@@ -51,7 +52,7 @@ def step(f): STEPS.append(f); return f
 @step
 def travel():
     for size in ('md','lg'):
-        for c in ('one','sub','two','three','kicksub','long','desc','icon'): sweep(f'A-{size}-{c}',c,size=size,color=1,step=2)
+        for c in ('one','sub','two','three','kicksub','long','desc','icon'): sweep(f'A-{size}-{c}',c,size=size,color=1,step=2 if AND else 4)
         sweep(f'A-{size}-rtlstyle-he','he',size=size,color=1,rtl=1); sweep(f'A-{size}-rtlstyle-helong','helong',size=size,color=1,rtl=1)
 @step
 def rest():
