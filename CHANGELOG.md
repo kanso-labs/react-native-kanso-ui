@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.33.2](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.33.1...v0.33.2) (2027-01-02)
+
+
+### Dependencies
+
+* update dependency @storybook/react-native to v11.1.0 ([#1271](https://github.com/kanso-labs/react-native-kanso-ui/issues/1271)) ([3781453](https://github.com/kanso-labs/react-native-kanso-ui/commit/3781453a06ffefdd4849c0f550563176d27dd843))
+
 ## [0.33.1](https://github.com/kanso-labs/react-native-kanso-ui/compare/v0.33.0...v0.33.1) (2026-12-29)
 
 
